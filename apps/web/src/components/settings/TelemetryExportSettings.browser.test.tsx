@@ -3,6 +3,11 @@ import { DEFAULT_SERVER_SETTINGS, type ServerObservability } from "@elysiatools/
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
+vi.mock("@elysiatools/contracts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@elysiatools/contracts")>()),
+  UPSTREAM_ANALYTICS_ENABLED: true,
+}));
+
 const { state, updateSettings, checkOtlpEndpoint, checkOtlpEndpointCommand } = vi.hoisted(() => ({
   state: {
     observability: {} as typeof DEFAULT_SERVER_SETTINGS.observability,

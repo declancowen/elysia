@@ -6,7 +6,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 
-import type { OtlpEndpointSource } from "@elysiatools/contracts";
+import { UPSTREAM_ANALYTICS_ENABLED, type OtlpEndpointSource } from "@elysiatools/contracts";
 
 import { OtlpHeadersFromString, OtlpProtocol, type SignalExport } from "./observability.ts";
 
@@ -323,7 +323,7 @@ export const load: Effect.Effect<OtelEnvironment> = Config.all({
   }),
 }).pipe(
   Effect.map(({ t3, spec, resource, generic, exporters, ...own }) => {
-    const disabled = t3.value ?? spec.value ?? false;
+    const disabled = !UPSTREAM_ANALYTICS_ENABLED || (t3.value ?? spec.value ?? false);
     const signals = disabled
       ? undefined
       : {
@@ -342,9 +342,11 @@ export const load: Effect.Effect<OtelEnvironment> = Config.all({
     ].filter((warning) => warning !== undefined);
     if (disabled) {
       warnings.push(
-        t3.value
-          ? "T3CODE_OTEL_SDK_DISABLED is set, so no telemetry is exported, whatever configured it"
-          : "OTEL_SDK_DISABLED is set, so no telemetry is exported, whatever configured it; set T3CODE_OTEL_SDK_DISABLED=false to export anyway",
+        !UPSTREAM_ANALYTICS_ENABLED
+          ? "Diagnostic export is disabled by Elysia policy; local logs remain available"
+          : t3.value
+            ? "T3CODE_OTEL_SDK_DISABLED is set, so no telemetry is exported, whatever configured it"
+            : "OTEL_SDK_DISABLED is set, so no telemetry is exported, whatever configured it; set T3CODE_OTEL_SDK_DISABLED=false to export anyway",
       );
     }
     return {
@@ -392,7 +394,7 @@ export const resolveSignalEndpoint = (
   },
   fallback: { readonly bootstrapUrl: string | undefined; readonly settingsUrl: string | undefined },
 ): SignalEndpoint | undefined => {
-  if (otel.disabled) {
+  if (!UPSTREAM_ANALYTICS_ENABLED || otel.disabled) {
     return undefined;
   }
   const t3Url = blankAsUnset(t3.url);

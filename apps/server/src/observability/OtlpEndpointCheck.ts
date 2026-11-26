@@ -1,7 +1,8 @@
-import type {
-  OtlpEndpointCheckInput,
-  OtlpEndpointCheckResult,
-  OtlpSignal,
+import {
+  UPSTREAM_ANALYTICS_ENABLED,
+  type OtlpEndpointCheckInput,
+  type OtlpEndpointCheckResult,
+  type OtlpSignal,
 } from "@elysiatools/contracts";
 import { layerOtlpSerialization } from "@elysiatools/shared/observability";
 import * as Clock from "effect/Clock";
@@ -51,6 +52,7 @@ const make = Effect.gen(function* () {
     signal,
     url,
   }: OtlpEndpointCheckInput) {
+    if (!UPSTREAM_ANALYTICS_ENABLED) return { _tag: "Disabled" } as const;
     const { url: runningUrl, export: signalExport } = running[signal];
     const headers = url === runningUrl ? signalExport.headers : undefined;
     const body = yield* Effect.gen(function* () {

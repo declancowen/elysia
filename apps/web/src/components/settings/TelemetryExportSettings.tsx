@@ -1,8 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
-import type {
-  OtlpEndpointCheckResult,
-  OtlpSignal,
-  ServerObservability,
+import {
+  UPSTREAM_ANALYTICS_ENABLED,
+  type OtlpEndpointCheckResult,
+  type OtlpSignal,
+  type ServerObservability,
 } from "@elysiatools/contracts";
 import { useEffect, useEffectEvent, useState } from "react";
 
@@ -66,6 +67,8 @@ function endpointStatus(url: string, check: EndpointCheck | undefined) {
   const { result } = check;
   if (result === null) return { label: "Checking…", dot: "bg-warning" };
   switch (result._tag) {
+    case "Disabled":
+      return { label: "Disabled by Elysia policy", dot: "bg-muted-foreground/40" };
     case "Accepted":
       return { label: `Connected · ${Math.round(result.latencyMs)} ms`, dot: "bg-success" };
     case "Rejected":
@@ -77,6 +80,15 @@ function endpointStatus(url: string, check: EndpointCheck | undefined) {
 
 export function TelemetryExportSettings() {
   const { environment, scope } = useSettingsScope();
+  if (!UPSTREAM_ANALYTICS_ENABLED) {
+    return (
+      <SettingsSection title="Diagnostic export" id="telemetry-export">
+        <p className="text-sm text-muted-foreground">
+          External diagnostic reporting is disabled in Elysia. Logs remain on this machine.
+        </p>
+      </SettingsSection>
+    );
+  }
   if (scope.kind !== "environment" || !environment) {
     return (
       <SettingsSection title="OpenTelemetry export" id="telemetry-export">

@@ -4,6 +4,11 @@ import { type ReactNode } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
+vi.mock("@elysiatools/contracts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@elysiatools/contracts")>()),
+  UPSTREAM_ANALYTICS_ENABLED: true,
+}));
+
 const { state, updateSettings } = vi.hoisted(() => ({
   state: { observability: {} as typeof DEFAULT_SERVER_SETTINGS.observability },
   updateSettings: vi.fn(async () => ({ _tag: "Success" as const, value: undefined })),

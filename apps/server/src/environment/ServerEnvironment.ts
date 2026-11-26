@@ -2,6 +2,7 @@ import {
   EnvironmentId,
   ORCHESTRATION_PROTOCOL_VERSION,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
+  UPSTREAM_ANALYTICS_ENABLED,
   type ExecutionEnvironmentDescriptor,
 } from "@elysiatools/contracts";
 import * as HostProcess from "@elysiatools/shared/HostProcess";
@@ -232,7 +233,7 @@ export const make = Effect.gen(function* () {
       storageCleanup: true,
       storageCleanupRun: true,
       databaseStorage: true,
-      otlpEndpointCheck: true,
+      otlpEndpointCheck: UPSTREAM_ANALYTICS_ENABLED,
       projectWorktreeCleanup: true,
       settledWorktreeCleanup: true,
       worktreesDirectory: true,

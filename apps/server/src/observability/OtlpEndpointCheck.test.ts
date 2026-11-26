@@ -16,7 +16,12 @@ import {
   HttpServerRequest,
   HttpServerResponse,
 } from "effect/http";
-import { describe } from "vite-plus/test";
+import { describe, vi } from "vite-plus/test";
+
+vi.mock("@elysiatools/contracts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@elysiatools/contracts")>()),
+  UPSTREAM_ANALYTICS_ENABLED: true,
+}));
 
 import * as ServerConfig from "../config.ts";
 import * as OtlpEndpointCheck from "./OtlpEndpointCheck.ts";

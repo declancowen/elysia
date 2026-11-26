@@ -1,3 +1,4 @@
+import { UPSTREAM_ANALYTICS_ENABLED } from "@elysiatools/contracts";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -152,7 +153,7 @@ export function layer(
   config: RelayClientTracingConfig | null,
   resource: RelayClientTracingResource,
 ): Layer.Layer<never, never, HttpClient.HttpClient> {
-  if (config === null) {
+  if (!UPSTREAM_ANALYTICS_ENABLED || config === null) {
     return Layer.succeed(RelayClientTracer, Option.none());
   }
 

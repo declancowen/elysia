@@ -101,3 +101,19 @@ Applied migration identities are durable state. Incoming upstream migrations tha
 Brand changes do not authorize rewriting persisted event keys or cross-client protocols. Preserve legacy aliases until a migration covers existing history and every producer and consumer; render current Elysia labels at the presentation boundary.
 
 A newly added upstream connection feature must pass the same Elysia policy at the UI, RPC/HTTP admission and service boundaries. Hiding its button alone does not preserve the fork policy. Keep dormant upstream code coherent without enabling it accidentally. Revisit only when the product policy changes, with an explicit decision covering all entry points and clients.
+
+## UPSTREAM-004: Elysia and T3 Code own separate application state
+
+**Accepted, 2026-11-20.** Extends [UPSTREAM-003](#upstream-003-existing-state-and-disabled-capabilities-survive-merges).
+
+Elysia's default home is `~/.elysia`; upstream T3 Code's is `~/.t3`. Keep application databases, Electron profiles, service identities, app launchers and update feeds separate across installs and upstream merges. Neither app may silently adopt the other's state. A global `T3CODE_HOME` override must not redirect both applications to one home.
+
+The migration identities are incompatible: Elysia records `57_ProjectionProjectAgentProfile`, while upstream records `57_ScheduledTaskWebhooks`. Separate directories can still contain an incompatible historical copy. Preserve that data before recovery; do not rename or delete migration records to make the other build start. A per-launch home override can verify startup with a separate profile, but does not repair or migrate the original database or establish that normal Finder startup uses the new home.
+
+## UPSTREAM-005: Application diagnostics stay on the host
+
+**Accepted, 2026-11-26.** Extends [UPSTREAM-003](#upstream-003-existing-state-and-disabled-capabilities-survive-merges).
+
+The fork policy disables upstream product analytics, relay tracing, crash dispatch and agent activity publishing. Apply the same policy at diagnostic exporter and endpoint-probe boundaries, including explicit collector arguments, environment overrides and saved settings; hiding controls or removing a build-time token is insufficient. Keep local file logs and resource diagnostics. A mobile native build must not carry a working upstream crash collector or receive an upstream OTA that can replace these guards.
+
+Native Claude and company CLI authentication, inference, compression and tracing remain under the CLI's control under [CLI-001](#cli-001-native-authentication-ownership). Application analytics policy must not rewrite that configuration. Future upstream telemetry or feedback entry points require the same denial at their owning service before collecting identities or making requests.

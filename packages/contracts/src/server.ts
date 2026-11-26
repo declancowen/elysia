@@ -323,6 +323,7 @@ export const OtlpEndpointCheckInput = Schema.Struct({
 export type OtlpEndpointCheckInput = typeof OtlpEndpointCheckInput.Type;
 
 export const OtlpEndpointCheckResult = Schema.Union([
+  Schema.TaggedStruct("Disabled", {}),
   Schema.TaggedStruct("Accepted", { latencyMs: Schema.Number }),
   Schema.TaggedStruct("Rejected", { status: Schema.Number }),
   Schema.TaggedStruct("Unreachable", { timedOut: Schema.Boolean }),

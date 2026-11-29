@@ -339,7 +339,7 @@ async function setup() {
   closeAgentDialog();
   host = document.createElement("div");
   document.body.append(host);
-  root = resources.use(await renderUi(null, { container: host, router: false }));
+  root = resources.use(await renderUi(null, { i18n: true, container: host, router: false }));
 
   return resources;
 }
@@ -453,7 +453,7 @@ it("keeps the editor and field values available after a native save failure", as
 
 it.each([
   [new Error("Native update rejected"), "Native update rejected"],
-  ["untyped rejection", "Could not save this agent. Try again."],
+  ["untyped rejection", "untyped rejection"],
 ])("keeps the agent editor retryable after a rejected save (%s)", async (cause, message) => {
   await using _fixture = await setup();
   state.update.mockRejectedValueOnce(cause);

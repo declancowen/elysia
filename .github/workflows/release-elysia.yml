@@ -265,6 +265,8 @@ jobs:
             src/components/ThreadNotificationCoordinator.badge.browser.test.tsx
           vp test run --project browser src/components/ChatMarkdown.browser.test.tsx \
             --testNamePattern 'opens a folder from its chat link'
+          vp test run --project browser src/components/chat/MessagesTimeline.browser.test.tsx \
+            --testNamePattern 'folds a user message only when the fold hides at least as much as it shows'
 
       - name: Test desktop stable updater and settings
         run: |

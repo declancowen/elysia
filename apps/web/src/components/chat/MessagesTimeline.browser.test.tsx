@@ -877,6 +877,12 @@ describe("MessagesTimeline messages", () => {
     expect(medium!.dataset.userMessageCollapsible).toBe("false");
     expect(medium!.textContent).toContain("Line 11");
     const foldedHeight = long!.offsetHeight;
+    expect(long!.dataset.userMessageCollapsed).toBe("true");
+    expect(
+      long!
+        .closest('[data-timeline-row-kind="message"]')
+        ?.querySelector('button[aria-label="Copy message"]'),
+    ).not.toBeNull();
     await click(screen.button("Show full message"));
     expect(long!.offsetHeight).toBeGreaterThanOrEqual(foldedHeight * 2);
   });

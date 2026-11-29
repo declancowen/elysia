@@ -2,6 +2,7 @@ import { McpCapabilityUnavailableError, OrchestratorMcpFailure } from "@elysiato
 import * as Schema from "effect/Schema";
 import * as Tool from "effect/ai/Tool";
 import * as Toolkit from "effect/ai/Toolkit";
+import { McpSchema } from "effect/ai";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as RepositoryInitialization from "../../../project/RepositoryInitialization.ts";
 import {
@@ -30,6 +31,7 @@ const InitializeGitTool = Tool.make("initialize_git", {
   .annotate(Tool.Readonly, false)
   .annotate(Tool.Destructive, false)
   .annotate(Tool.Idempotent, true)
-  .annotate(Tool.OpenWorld, false);
+  .annotate(Tool.OpenWorld, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 export const RepositoryToolkit = Toolkit.make(InitializeGitTool);

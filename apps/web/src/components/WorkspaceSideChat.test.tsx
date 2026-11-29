@@ -104,7 +104,7 @@ it.each(["page", "task"] as const)(
   async (kind) => {
     const host = document.createElement("div");
     document.body.append(host);
-    await using root = await renderUi(null, { container: host, router: false });
+    await using root = await renderUi(null, { i18n: true, container: host, router: false });
     const target =
       kind === "page"
         ? { kind, id: PageId.make("page-11111111-1111-1111-1111-111111111111") }
@@ -208,10 +208,10 @@ it.each(["page", "task"] as const)(
 
 it.each([
   [new Error("Scratch workspace unavailable"), "Scratch workspace unavailable"],
-  ["untyped rejection", "Could not open chat."],
+  ["untyped rejection", "untyped rejection"],
 ])("releases a failed side-chat start and allows a retry (%s)", async (cause, message) => {
   const host = document.body.appendChild(document.createElement("div"));
-  await using root = await renderUi(null, { container: host, router: false });
+  await using root = await renderUi(null, { i18n: true, container: host, router: false });
   function Harness() {
     return useWorkspaceSideChat({
       environmentId: EnvironmentId.make("local"),

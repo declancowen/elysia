@@ -36,6 +36,7 @@ const decodeProject = Schema.decodeUnknownEffect(ProjectStore.ProjectRow);
 const projectInput = {
   projectId: "project-scheduled-routing",
   title: "Release",
+  hasCustomTitle: false,
   workspaceRoot: "/projects/release",
   defaultModelSelection: null,
   defaultThreadEnvMode: null,
@@ -45,6 +46,7 @@ const projectInput = {
   faviconPath: null,
   projectIcon: null,
   scripts: [],
+  trackedFolders: [],
   createdAt: "2026-10-03T00:00:00Z",
   updatedAt: "2026-10-03T00:00:00Z",
   deletedAt: null,
@@ -230,7 +232,14 @@ it.effect("routes channel schedules through the current dedicated chat and selec
         isScratchProject: () => Effect.succeed(false),
       }),
       Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
-      Layer.mock(ThreadManagementService.ThreadManagementService)({}),
+      Layer.mock(ThreadManagementService.ThreadManagementService)({
+        getThreadShell: (threadId) =>
+          Effect.succeed(
+            threadId === "stale-chat"
+              ? ({ projectId: channel.projectId, deletedAt: null, archivedAt: null } as never)
+              : null,
+          ),
+      }),
       Layer.mock(ProjectStore.ProjectStoreV2)({
         get: (id) => {
           if (id === "lead" && leadMissing) return Effect.succeedNone;
@@ -351,6 +360,12 @@ it.effect("uses the current agent conversation and preserves the schedule's mode
         },
       }),
       Layer.mock(ThreadManagementService.ThreadManagementService)({
+        getThreadShell: (threadId) =>
+          Effect.succeed(
+            threadId === "stale-chat"
+              ? ({ projectId: project.projectId, deletedAt: null, archivedAt: null } as never)
+              : null,
+          ),
         sendToThread: (input) => {
           calls.push(input);
           // The schedule records dispatch success without reading the returned thread projection.
@@ -420,6 +435,12 @@ it.effect("launches project runs separately and preserves explicitly targeted le
         },
       }),
       Layer.mock(ThreadManagementService.ThreadManagementService)({
+        getThreadShell: (threadId) =>
+          Effect.succeed(
+            threadId === "legacy-target"
+              ? ({ projectId: project.projectId, deletedAt: null, archivedAt: null } as never)
+              : null,
+          ),
         sendToThread: (input) => {
           sends.push(input);
           return Effect.succeed({ delivery: "queued" } as never);

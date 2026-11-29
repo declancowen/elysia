@@ -24,7 +24,7 @@ import {
 it("edits metadata through a real menu without starting a row drag", async () => {
   const host = document.createElement("div");
   document.body.append(host);
-  await using root = await renderUi(null, { container: host, router: false });
+  await using root = await renderUi(null, { i18n: true, container: host, router: false });
   const drag = vi.fn();
   function Harness() {
     const [status, setStatus] = useState("todo");
@@ -69,7 +69,7 @@ it("edits metadata through a real menu without starting a row drag", async () =>
 it("changes visible properties across list and table without hiding the agent column", async () => {
   const host = document.createElement("div");
   document.body.append(host);
-  await using root = await renderUi(null, { container: host, router: false });
+  await using root = await renderUi(null, { i18n: true, container: host, router: false });
   function Harness() {
     const [view, setView] = useState<CollectionView>("list");
     const [properties, setProperties] = useState<CollectionProperty[]>(["project"]);
@@ -153,7 +153,7 @@ it("changes visible properties across list and table without hiding the agent co
 it("keeps one table header across groups while exposing separate agent and status cells", async () => {
   const host = document.createElement("div");
   document.body.append(host);
-  await using root = await renderUi(null, { container: host, router: false });
+  await using root = await renderUi(null, { i18n: true, container: host, router: false });
   const columns = [
     { id: "title", label: "Title" },
     { id: "agent", label: "Assigned agent" },
@@ -208,7 +208,7 @@ it("offers Pages Wall view and changes the selected card size", async () => {
 
   const host = document.createElement("div");
   document.body.append(host);
-  await using root = await renderUi(null, { container: host, router: false });
+  await using root = await renderUi(null, { i18n: true, container: host, router: false });
   function Harness() {
     const [view, setView] = useState<CollectionView>("list");
     const [size, setSize] = useState<"small" | "medium" | "large">("medium");

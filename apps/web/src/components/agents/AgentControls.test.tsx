@@ -205,7 +205,7 @@ async function setup() {
   useAgentSidebarPreferences.setState({ pinned: [], sections: [], assignment: {} });
   host = document.createElement("div");
   document.body.append(host);
-  root = resources.use(await renderUi(null, { container: host, router: false }));
+  root = resources.use(await renderUi(null, { i18n: true, container: host, router: false }));
 
   return resources;
 }

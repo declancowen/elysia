@@ -172,7 +172,7 @@ it("opens an agent or group from the conversation roster, filters roles and crea
   });
   const host = document.createElement("div");
   document.body.append(host);
-  await using root = await renderUi(null, { container: host, router: false });
+  await using root = await renderUi(null, { i18n: true, container: host, router: false });
   const render = async () =>
     await act(async () => {
       state.agents = [...state.agents];

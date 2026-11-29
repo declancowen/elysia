@@ -19,6 +19,7 @@ vi.mock("@effect/atom-react", () => ({
   useAtomValue: () => testState.faviconUrl,
 }));
 vi.mock("../state/assets", () => ({
+  refreshProjectFaviconUrl: () => {},
   projectFaviconUrlAtom: (input: unknown) => {
     testState.lastTarget = input;
   },

@@ -1050,15 +1050,14 @@ describe("ClaudeAdapterV2 T3 tool instructions", () => {
     assert.notInclude(append({ mcp: false, deviceToolsAvailable: true }), "## Elysia devices");
   });
 
-  it("gives the agent feedback line only to a session with T3 tools", () => {
-    const feedback = (mcp: boolean, agentFeedback: "off" | "auto") =>
-      append({ mcp, deviceToolsAvailable: false, agentFeedback }).includes("t3_feedback");
-    assert.include(
-      append({ mcp: true, deviceToolsAvailable: false, agentFeedback: "auto" }),
-      AGENT_FEEDBACK_INSTRUCTIONS.auto,
-    );
-    assert.isFalse(feedback(true, "off"));
-    assert.isFalse(feedback(false, "auto"));
+  it("omits agent feedback instructions under the Elysia privacy policy", () => {
+    for (const mcp of [false, true]) {
+      for (const agentFeedback of ["off", "auto"] as const) {
+        const text = append({ mcp, deviceToolsAvailable: false, agentFeedback });
+        assert.notInclude(text, AGENT_FEEDBACK_INSTRUCTIONS.auto);
+        assert.notInclude(text, "elysia_feedback");
+      }
+    }
   });
 
   it("gives native subagents the device block only in a session with device access", async () => {
@@ -4310,7 +4309,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
                   listPermissionRules: Effect.die("unexpected permission rules read"),
                   stopTask: options?.stopTask ?? (() => Effect.void),
                   interrupt: Effect.void,
-                  close: Queue.shutdown(processMessages),
+                  close: options?.close?.(processMessages) ?? Queue.shutdown(processMessages),
                 };
               }
               processQueues.push(sdkMessages);
@@ -8866,7 +8865,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
               : [],
           );
         const own: ElicitationRequest = {
-          serverName: "t3-code",
+          serverName: "elysia",
           message,
           mode: "form",
           requestedSchema: { type: "object", properties: {} },
@@ -8886,7 +8885,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         // Under Elysia's name, but nothing Elysia asked this thread.
         yield* elicit({ ...own, message: "Push tools?" });
         yield* awaitCard(3);
-        assert.deepInclude(cards().at(-1), { prompt: "Push tools?", appName: "t3-code" });
+        assert.deepInclude(cards().at(-1), { prompt: "Push tools?", appName: "elysia" });
         assert.notProperty(cards().at(-1), "pushHooks");
       }).pipe(Effect.scoped, Effect.provide(testLayer)),
     );
@@ -8898,7 +8897,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         const message = "Push tools and run this repository's hook file .husky/pre-push?";
         const pushHooks = { branch: "tools", files: [".husky/pre-push"], commands: [] };
         const own: ElicitationRequest = {
-          serverName: "t3-code",
+          serverName: "elysia",
           message,
           mode: "form",
           requestedSchema: { type: "object", properties: {} },
@@ -28175,15 +28174,16 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         let version = "0.3.8";
         let closed = 0;
         const harness = yield* makeWakeHarnessWithOptions({
+          freshQueueOnReopen: true,
           queryConfiguration: () =>
             Effect.sync(() => ({
               version,
               mcpServers: { reports: { type: "stdio" as const, command: "fixture-reports" } },
             })),
-          close: () =>
+          close: (messages) =>
             Effect.sync(() => {
               closed += 1;
-            }),
+            }).pipe(Effect.andThen(Queue.shutdown(messages))),
         });
         const now = yield* DateTime.now;
         const turn = (ordinal: number) =>
@@ -28203,7 +28203,12 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         yield* Queue.take(harness.terminalReceipts);
         yield* harness.runtime.startTurn(turn(2));
         assert.strictEqual(harness.getOpenedOptions(), original);
-        yield* harness.offerAndWait(turnOneResult);
+        yield* harness.offerAndWait(
+          makeResultFrame({
+            uuid: "00000000-0000-4000-8000-000000000603",
+            result: "Available tools checked.",
+          }),
+        );
         yield* Queue.take(harness.terminalReceipts);
 
         version = "0.3.9";

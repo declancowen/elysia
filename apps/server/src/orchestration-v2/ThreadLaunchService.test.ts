@@ -1434,7 +1434,7 @@ it.effect(
       );
       const projection = yield* preparationSettled(launched.threadId);
       assert.equal(projection.runs[0]?.status, "starting");
-      assert.match(projection.thread.branch!, /^t3\/[0-9a-f]{8}$/);
+      assert.match(projection.thread.branch!, /^elysia\/[0-9a-f]{8}$/);
       assert.equal(harness.createWorktree.mock.calls[0]?.[0]?.newRefName, projection.thread.branch);
       assert.equal(harness.runSetup.mock.calls.length, 1);
       assert.equal(harness.renameBranch.mock.calls.length, 0);
@@ -3351,7 +3351,7 @@ const withLayoutProject = <A, E>(
       yield* git.execute({ operation: "launch-test", cwd: shop, args });
     }
     yield* fileSystem.writeFileString(
-      path.join(shop, "t3.json"),
+      path.join(shop, "elysia.json"),
       JSON.stringify({
         worktreeLayout: {
           create: `echo create >> "${ran}" && git worktree add -q -b "$ELYSIA_WORKTREE_BRANCH" "$ELYSIA_WORKTREE_PROJECT_PATH"`,

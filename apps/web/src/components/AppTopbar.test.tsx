@@ -41,7 +41,7 @@ it("publishes the committed topbar host and clears it when the topbar unmounts",
   }));
   const container = document.createElement("div");
   document.body.append(container);
-  await using root = await renderUi(null, { container: container, router: false });
+  await using root = await renderUi(null, { i18n: true, container: container, router: false });
   const render = (mounted: boolean) => (
     <SidebarProvider>
       {mounted ? <AppTopbar sidebarControl={null} /> : null}
@@ -65,28 +65,24 @@ it("publishes the committed topbar host and clears it when the topbar unmounts",
 });
 
 it("moves through real browser history while preserving the sidebar toggle", async () => {
-  vi.stubGlobal("cookieStore", {
-    set: async ({ name, value }: { name: string; value: string }) => {
-      document.cookie = `${name}=${value}`;
-    },
-  });
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
   }));
+  const storageKey = "app-topbar-test-sidebar-open";
   const originalHref = window.location.href;
   window.history.pushState({}, "", "/first-chat");
   window.history.pushState({}, "", "/settings");
   const container = document.createElement("div");
   document.body.append(container);
-  await using root = await renderUi(null, { container: container, router: false });
+  await using root = await renderUi(null, { i18n: true, container: container, router: false });
   const button = (label: string) =>
     container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
   try {
     await act(async () =>
       root.rerender(
-        <SidebarProvider>
+        <SidebarProvider storageKey={storageKey}>
           <AppTopbar sidebarControl={<SidebarTrigger aria-label="Toggle main sidebar" />} />
           <SidebarState />
         </SidebarProvider>,
@@ -95,7 +91,7 @@ it("moves through real browser history while preserving the sidebar toggle", asy
     expect(container.querySelector("output")!.textContent).toBe("expanded");
     await act(async () => button("Toggle main sidebar").click());
     expect(container.querySelector("output")!.textContent).toBe("collapsed");
-    expect(document.cookie).toContain("sidebar_state=false");
+    expect(window.localStorage.getItem(storageKey)).toBe("false");
     await act(async () => {
       const traversed = new Promise<void>((resolve) =>
         window.addEventListener("popstate", () => resolve(), { once: true }),
@@ -115,7 +111,7 @@ it("moves through real browser history while preserving the sidebar toggle", asy
     expect(container.querySelector("output")!.textContent).toBe("collapsed");
     await act(async () =>
       root.rerender(
-        <SidebarProvider key="remounted">
+        <SidebarProvider key="remounted" storageKey={storageKey}>
           <SidebarState />
         </SidebarProvider>,
       ),
@@ -124,7 +120,7 @@ it("moves through real browser history while preserving the sidebar toggle", asy
   } finally {
     await act(async () => root.unmount());
     window.history.replaceState({}, "", originalHref);
-    document.cookie = "sidebar_state=; Max-Age=0";
+    window.localStorage.removeItem(storageKey);
     container.remove();
     vi.unstubAllGlobals();
   }

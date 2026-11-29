@@ -189,6 +189,7 @@ const alternateProviderInstance = {
 } satisfies ProviderInstance;
 const claudeInstanceId = ProviderInstanceId.make("claude_test");
 const claudeDriver = ProviderDriverKind.make("claudeAgent");
+const claudeModelSelection = { instanceId: claudeInstanceId, model: "claude-test" };
 const claudeProviderInstance = {
   ...providerInstance,
   instanceId: claudeInstanceId,
@@ -372,7 +373,13 @@ const layerTest = Layer.mergeAll(
   Layer.provide(SqlitePersistence.layerMemory),
   Layer.provide(layerCheckpointStoreTest),
   Layer.provide(layerServerConfig),
-  Layer.provide(ServerSettings.layerTest()),
+  Layer.provide(
+    ServerSettings.layerTest({
+      providerInstances: {
+        [claudeInstanceId]: { driver: claudeDriver, enabled: true },
+      },
+    }),
+  ),
   Layer.provide(layerTestProviderInstanceRegistry),
   Layer.provide(layerGitWorkflowTest),
   Layer.provide(layerProjectServiceTest),
@@ -2474,7 +2481,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
           threadId,
           projectId: ProjectId.make(`runtime-recovered-question-project-${trigger}-${scope}`),
           title: "Async question",
-          modelSelection,
+          modelSelection: claudeModelSelection,
           runtimeMode: "full-access",
           interactionMode: "default",
           branch: null,
@@ -2649,7 +2656,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
         threadId,
         projectId: ProjectId.make("runtime-async-question-project"),
         title: "Async question",
-        modelSelection,
+        modelSelection: claudeModelSelection,
         runtimeMode: "full-access",
         interactionMode: "default",
         branch: null,
@@ -2789,7 +2796,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
         threadId,
         projectId: ProjectId.make("runtime-async-question-files-project"),
         title: "Async question with files",
-        modelSelection,
+        modelSelection: claudeModelSelection,
         runtimeMode: "full-access",
         interactionMode: "default",
         branch: null,
@@ -3633,7 +3640,7 @@ const writeHtmlRenderRun = Effect.fn("test.writeHtmlRenderRun")(function* (input
           startedAt: now,
           completedAt: now,
           updatedAt: now,
-          toolName: "mcp__t3-code__html_render",
+          toolName: "mcp__elysia__html_render",
           input: {},
           output: [
             {
@@ -11312,7 +11319,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           threadId,
           projectId: ProjectId.make(`${threadId}:project`),
           title: "Continuation start retry",
-          modelSelection,
+          modelSelection: claudeModelSelection,
           runtimeMode: "full-access",
           interactionMode: "default",
           branch: null,
@@ -11353,7 +11360,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           messageId: messageId("cut"),
           text: "Work that the restart cut",
           attachments: [],
-          modelSelection,
+          modelSelection: claudeModelSelection,
           dispatchMode: { type: "start_immediately" },
         });
         const cut = (yield* runFor("cut"))!;
@@ -11382,7 +11389,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           messageId: messageId("continuation"),
           text: "Continue where you left off.",
           attachments: [],
-          modelSelection,
+          modelSelection: claudeModelSelection,
           dispatchMode: { type: "start_immediately" },
           restartContinuationOfRunId: cut.id,
         });
@@ -11395,7 +11402,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           messageId: messageId("queued"),
           text: "Queued behind the continuation",
           attachments: [],
-          modelSelection,
+          modelSelection: claudeModelSelection,
           dispatchMode: { type: "queue_after_active" },
         });
         const continuation = (yield* runFor("continuation"))!;

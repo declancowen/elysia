@@ -19,7 +19,8 @@ describe("workspace settings visibility", () => {
     expect(searchSettings("git", work).some((item) => item.to === "/settings/source-control")).toBe(
       false,
     );
-    expect(searchSettings("worktree", work)).toEqual([]);
+    expect(work.some((item) => item.id === "worktree-fast-checkout")).toBe(false);
+    expect(searchSettings("worktree", work).map((item) => item.id)).toEqual(["sidebar-row-layout"]);
     expect(work.some((item) => item.id === "default-model")).toBe(true);
     expect(work.some((item) => item.to === "/settings/appearance")).toBe(true);
     expect(itemsFor(true)).toEqual(SETTINGS_SEARCH_ITEMS);
@@ -39,6 +40,7 @@ describe("workspace settings visibility", () => {
       "#storage-worktrees",
       "#storage-worktrees-location",
       "#git-fetch-interval",
+      "#worktree-fast-checkout",
       "#auto-settle-merged-threads",
       "#keybinding-terminal.toggle",
     ]) {

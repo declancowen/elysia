@@ -1,3 +1,4 @@
+// @effect-diagnostics nodeBuiltinImport:off - This standalone fixture copies native CLI modules into an isolated directory.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

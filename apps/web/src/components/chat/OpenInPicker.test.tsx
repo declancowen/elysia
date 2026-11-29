@@ -1,3 +1,4 @@
+import { GTProvider, initializeGT } from "gt-react";
 import { act } from "../../../test/act";
 import {
   AuthOrchestrationOperateScope,
@@ -70,6 +71,9 @@ vi.mock("../../keybindings", () => ({
 }));
 vi.mock("../ui/button", () => ({ Button: "button" }));
 vi.mock("../ui/group", () => ({ Group: "div", GroupSeparator: "span" }));
+vi.mock("../ui/shared-tooltip", () => ({
+  SharedTooltipTrigger: ({ render }: { render: ReactElement }) => render,
+}));
 vi.mock("../ui/menu", () => ({
   Menu: ({
     open,
@@ -115,6 +119,7 @@ const editors: readonly EditorId[] = ["vscode"];
 let renderer: ReactTestRenderer | undefined;
 
 beforeEach(() => {
+  initializeGT({ defaultLocale: "en", locales: ["en"] });
   state.allowed.clear();
   state.remote = { mode: "local-exec" };
   state.clientEditors = editors;
@@ -162,8 +167,18 @@ async function renderPicker(availableEditors: readonly EditorId[] = editors, pan
         compact={!panel}
       />
     );
-    if (renderer) renderer.update(node);
-    else renderer = create(node);
+    if (renderer)
+      renderer.update(
+        <GTProvider locale="en" translations={{}}>
+          {node}
+        </GTProvider>,
+      );
+    else
+      renderer = create(
+        <GTProvider locale="en" translations={{}}>
+          {node}
+        </GTProvider>,
+      );
   });
 }
 
@@ -196,7 +211,7 @@ it.each(["local-exec", "remote-links"] as const)(
       });
     } else {
       expect(state.openUrl).toHaveBeenCalledExactlyOnceWith(
-        "vscode://vscode-remote/ssh-remote+test-host/work/project",
+        "vscode://vscode-remote/ssh-remote+test-host/work/project?windowId=_blank",
       );
     }
   },
@@ -248,7 +263,7 @@ describe("client editor links", () => {
     expect(primaryButton().props.disabled).toBe(false);
     await act(async () => primaryButton().props.onClick());
     expect(state.openUrl).toHaveBeenCalledExactlyOnceWith(
-      "vscode://vscode-remote/ssh-remote+test-host/work/project",
+      "vscode://vscode-remote/ssh-remote+test-host/work/project?windowId=_blank",
     );
     expect(state.run).not.toHaveBeenCalled();
     expect(state.markHintSeen).toHaveBeenCalledOnce();

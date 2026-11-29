@@ -8,6 +8,7 @@ import {
 import { createContext, use, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { vi } from "vite-plus/test";
+import { GTProvider, initializeGT } from "gt-react";
 import { page, utils, type Locator, type LocatorSelectors } from "vite-plus/test/browser";
 import { act } from "./act";
 
@@ -21,6 +22,8 @@ export interface RenderOptions {
   readonly container?: HTMLElement;
   /** Initial location of the test router, or `false` to render without one. */
   readonly router?: string | false;
+  /** Unit fixtures opt into the English source locale when rendering localized UI. */
+  readonly i18n?: boolean;
 }
 
 /** Queries are scoped to the container; use `page` for portals such as menus and dialogs. */
@@ -55,15 +58,28 @@ function createTestRouter(path: string): AnyRouter {
  */
 export async function render(
   ui: ReactNode,
-  { container = document.createElement("div"), router: path = "/" }: RenderOptions = {},
+  {
+    container = document.createElement("div"),
+    router: path = "/",
+    i18n = false,
+  }: RenderOptions = {},
 ): Promise<Screen> {
+  if (i18n) initializeGT({ defaultLocale: "en", locales: ["en"] });
   if (!container.isConnected) document.body.append(container);
   const root = createRoot(container);
   const router = path === false ? undefined : createTestRouter(path);
   // The router element is created once so a rerender updates the tree instead of remounting it.
   const routerElement = router && <RouterProvider router={router} />;
-  const wrap = (node: ReactNode) =>
-    routerElement ? <RoutedUi value={node}>{routerElement}</RoutedUi> : node;
+  const wrap = (node: ReactNode) => {
+    const content = i18n ? (
+      <GTProvider locale="en" translations={{}}>
+        {node}
+      </GTProvider>
+    ) : (
+      node
+    );
+    return routerElement ? <RoutedUi value={content}>{routerElement}</RoutedUi> : content;
+  };
 
   let mounted = true;
   const unmount = async () => {

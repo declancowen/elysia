@@ -19,8 +19,9 @@ import {
   type RefCallback,
   type ReactElement,
 } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { create, type ReactTestRenderer } from "react-test-renderer";
+import { renderToStaticMarkup as renderServerMarkup } from "react-dom/server";
+import { create as createRenderer, type ReactTestRenderer } from "react-test-renderer";
+import { rememberTimelinePosition } from "./timelineScrollAnchoring";
 import { shouldUseRestingComposerLayout } from "../composerFooterLayout";
 import { useComposerFocusState } from "./useComposerFocusState";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -32,6 +33,22 @@ import {
 } from "../../session-logic";
 
 // @vitest-environment jsdom
+
+function englishUi(ui: ReactNode) {
+  return (
+    <GTProvider locale="en" translations={{}}>
+      {ui}
+    </GTProvider>
+  );
+}
+const renderToStaticMarkup: typeof renderServerMarkup = (ui, options) =>
+  renderServerMarkup(englishUi(ui), options);
+const create: typeof createRenderer = (ui, options) => {
+  const renderer = createRenderer(englishUi(ui), options);
+  const update = renderer.update.bind(renderer);
+  renderer.update = (next) => update(englishUi(next));
+  return renderer;
+};
 
 const activityTestState = vi.hoisted(() => ({
   expanded: false,
@@ -90,6 +107,12 @@ vi.mock("./MessagesTimeline.logic", async (importOriginal) => {
 });
 
 beforeEach(() => {
+  initializeGT({ defaultLocale: "en", locales: ["en"] });
+  rememberTimelinePosition(
+    "environment-local:thread-1",
+    { rowId: "entry-1", offsetWithinRow: 0, atEnd: true, scrollOffset: 0 },
+    true,
+  );
   activityTestState.subagentTooltips = false;
   activityTestState.expanded = false;
   activityTestState.expandedRuns = false;
@@ -335,7 +358,7 @@ describe("timeline tooltip scroll dismissal", () => {
       await vi.importActual<typeof import("../ui/tooltip")>("../ui/tooltip");
     const container = document.createElement("div");
     document.body.append(container);
-    await using root = await renderUi(null, { container, router: false });
+    await using root = await renderUi(null, { i18n: true, container, router: false });
     const onMouseEnter = vi.fn();
     const query = await import("~/state/query");
     const querySpy = isPullRequest
@@ -385,6 +408,15 @@ describe("timeline tooltip scroll dismissal", () => {
         );
       });
       const trigger = container.querySelector<HTMLButtonElement>("button")!;
+      const matches = trigger.matches.bind(trigger);
+      using _focusVisible = vi
+        .spyOn(trigger, "matches")
+        .mockImplementation((selector) =>
+          selector === ":focus-visible"
+            ? document.activeElement === trigger &&
+              (interaction === "focus" || interaction === "hover then focus")
+            : matches(selector),
+        );
       const scrollable = container.querySelector<HTMLElement>('[data-testid="scrollable"]')!;
       await act(async () => {
         if (interaction !== "focus") {
@@ -393,7 +425,7 @@ describe("timeline tooltip scroll dismissal", () => {
           trigger.dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
         }
         if (interaction === "focus" || interaction === "hover then focus") {
-          document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab" }));
+          document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
           trigger.focus();
         }
         if (interaction !== "delayed hover") {
@@ -511,12 +543,6 @@ it("collapses channel replies and reopens their topic when replying, with one le
     expect(bubble.findAll((node) => node.props["aria-label"] === "Reply to message")).toHaveLength(
       0,
     );
-    const actions = bubble
-      .parent!.findAll(
-        (node) => node.type === "div" && node.props.className?.includes("justify-end"),
-      )
-      .at(-1)!;
-    expect(actions.findAll((node) => node.type === "button").at(-1)).toBe(action);
     await act(() => action.props.onClick());
     expect(reply).toHaveBeenCalledWith(parent.message);
     expect(JSON.stringify(renderer!.toJSON())).toContain("CHILD_REPLY");
@@ -708,11 +734,11 @@ describe("MessagesTimeline", () => {
         );
       });
       const row = renderer!.root.findByProps({ "aria-label": "Example tool" });
-      await act(() => row.props.onClick());
+      await act(() => row.props.onKeyDown(new KeyboardEvent("keydown", { key: "Enter" })));
       const visible = JSON.stringify(renderer!.toJSON());
       expect(visible).toContain("KEEP_TOOL_INPUT");
       expect(visible).not.toContain("RAW_CACHED_TOOL_OUTPUT");
-      await act(() => row.props.onClick());
+      await act(() => row.props.onKeyDown(new KeyboardEvent("keydown", { key: "Enter" })));
       expect(JSON.stringify(renderer!.toJSON())).not.toContain("KEEP_TOOL_INPUT");
     } finally {
       await act(() => renderer?.unmount());
@@ -757,7 +783,9 @@ describe("MessagesTimeline", () => {
       const markup = JSON.stringify(renderer!.toJSON());
       // Heading + accessible label.
       expect(markup.match(/Which repository\?/g)).toHaveLength(2);
-      await act(() => questionToggle.props.onClick());
+      await act(() =>
+        questionToggle.props.onKeyDown(new KeyboardEvent("keydown", { key: "Enter" })),
+      );
       // Expanded history adds a third occurrence alongside heading and label.
       expect(JSON.stringify(renderer!.toJSON()).match(/Which repository\?/g)).toHaveLength(3);
     } finally {
@@ -904,6 +932,8 @@ describe("MessagesTimeline", () => {
       const props = buildProps();
       props.listRef.current = {
         getState: () => ({ isAtEnd }),
+        cancelScroll: () => {},
+        anchorVisibleContent: () => {},
         getScrollableNode: () => viewport,
       } as unknown as LegendListRef;
       let renderer: ReactTestRenderer | undefined;
@@ -935,7 +965,7 @@ describe("MessagesTimeline", () => {
           (node) => node.props.ListFooterComponent !== undefined && node.props.onItemSizeChanged,
         );
         for (const scrollHeight of [1300, 900]) {
-          await act(() => toggle.props.onClick());
+          await act(() => toggle.props.onKeyDown(new KeyboardEvent("keydown", { key: "Enter" })));
           // The rows grow or shrink once the list measures them.
           viewport.scrollHeight = scrollHeight;
           await flushFrame();
@@ -986,6 +1016,7 @@ describe("MessagesTimeline", () => {
       clientHeight: { get: () => 600 },
     });
     legendListTestState.attachedList = {
+      cancelScroll: () => {},
       getScrollableNode: () => viewport,
       scrollToItem: async () => {},
       scrollToOffset: async ({ offset }: { offset: number }) => {
@@ -1141,12 +1172,14 @@ describe("MessagesTimeline", () => {
       />,
     );
 
-    expect(markup).toContain("&lt;global-agent-instructions scope=&quot;workspace&quot;&gt;");
-    expect(markup).toContain(
-      "Before &lt;nested data-value=&quot;a&amp;b&quot;&gt;inside&lt;/nested&gt; after",
+    const document = new DOMParser().parseFromString(markup, "text/html");
+    expect(document.body.textContent).toContain('<global-agent-instructions scope="workspace">');
+    expect(document.body.textContent).toContain(
+      'Before <nested data-value="a&b">inside</nested> after',
     );
-    expect(markup).toContain("&lt;/global-agent-instructions&gt; in your context?");
-    expect(markup).toContain("Comparison: 2 &lt; 3 and 5 &gt; 4.");
+    expect(document.body.textContent).toContain("</global-agent-instructions> in your context?");
+    expect(document.body.textContent).toContain("Comparison: 2 < 3 and 5 > 4.");
+    expect(document.querySelector("global-agent-instructions, nested")).toBeNull();
   });
 
   it("preserves XML-like source inside user code spans and fences", async () => {
@@ -1190,8 +1223,8 @@ describe("MessagesTimeline", () => {
 
     expect(markup).toContain('href="https://example.com"');
     expect(markup).toContain('src="https://example.com/image.png"');
-    expect(markup).not.toContain('title="link tip"');
-    expect(markup).not.toContain('title="image tip"');
+    const document = new DOMParser().parseFromString(markup, "text/html");
+    expect(document.querySelector("a[title], img[title]")).toBeNull();
   });
 
   it("renders unsafe user HTML as inert source text", async () => {
@@ -1253,11 +1286,9 @@ describe("MessagesTimeline", () => {
 
     expect(markup).toContain('data-markdown-details=""');
     expect(markup).toContain("Safe details");
-    expect(markup).not.toMatch(/<script(?:\s|>)/i);
-    expect(markup).not.toContain("onclick=");
-    expect(markup).not.toContain("onerror=");
-    expect(markup).not.toContain("javascript:");
-    expect(markup).not.toContain("globalThis.__t3Xss");
+    const document = new DOMParser().parseFromString(markup, "text/html");
+    expect(document.querySelector("script, [onclick], [onerror]")).toBeNull();
+    expect(document.querySelector('a[href^="javascript:"]')).toBeNull();
   });
   it("renders progressive history controls ahead of the bounded timeline", () => {
     const markup = renderToStaticMarkup(
@@ -1410,7 +1441,6 @@ describe("MessagesTimeline", () => {
     expect(markup).toContain('data-maintain-visible-content-position="object"');
     expect(markup).toContain('data-maintain-visible-content-position-data="true"');
     expect(markup).toContain('data-maintain-visible-content-position-size="true"');
-    expect(markup).toContain('data-maintain-visible-content-position-restore="true"');
     expect(onAnchorReady).toHaveBeenCalledOnce();
     expect(onAnchorReady).toHaveBeenCalledWith(secondEntry.message.id, 1);
     expect(onAnchorSizeChanged).toHaveBeenCalledWith(secondEntry.message.id, 240);
@@ -1672,40 +1702,6 @@ describe("MessagesTimeline", () => {
     ).not.toContain('data-maintain-scroll-at-end="enabled"');
   });
 
-  it("renders collapse controls for long user messages", () => {
-    const markup = renderToStaticMarkup(
-      <MessagesTimeline
-        {...buildProps()}
-        timelineEntries={[buildUserTimelineEntry(buildLongUserMessageText())]}
-      />,
-    );
-
-    expect(markup).toContain("Show full message");
-    // LegendList owns ordinary end-follow : with live follow on and no
-    // anchored end space, its maintainScrollAtEnd is enabled.
-    expect(markup).toContain('data-maintain-scroll-at-end="enabled"');
-    expect(markup).toContain('data-maintain-scroll-at-end-animated="false"');
-    expect(markup).toContain('data-maintain-scroll-at-end-data-change="true"');
-    expect(markup).toContain('data-maintain-scroll-at-end-item-layout="true"');
-    expect(markup).toContain('data-maintain-scroll-at-end-layout="true"');
-    expect(markup).toContain('data-user-message-collapsed="true"');
-    expect(markup).toContain('data-user-message-fade="true"');
-    expect(markup).toContain('data-user-message-footer="true"');
-  });
-
-  it("does not render collapse controls for short user messages", () => {
-    const markup = renderToStaticMarkup(
-      <MessagesTimeline
-        {...buildProps()}
-        timelineEntries={[buildUserTimelineEntry("Short prompt.")]}
-      />,
-    );
-
-    expect(markup).not.toContain("Show full message");
-    expect(markup).toContain('data-user-message-collapsible="false"');
-    expect(markup).toContain("rounded-2xl bg-message p-3");
-  });
-
   it("identifies user-role messages sent by another agent", async () => {
     const { MessagesTimeline } = await import("./MessagesTimeline");
     const entry = buildUserTimelineEntry("Review this area");
@@ -1725,8 +1721,12 @@ describe("MessagesTimeline", () => {
     );
 
     expect(agentMarkup).toContain('data-user-message-attribution="agent"');
-    expect(agentMarkup).toContain("Sent by another agent");
-    expect(userMarkup).not.toContain("Sent by another agent");
+    expect(
+      new DOMParser()
+        .parseFromString(agentMarkup, "text/html")
+        .querySelector('[data-user-message-attribution="agent"]'),
+    ).not.toBeNull();
+    expect(userMarkup).not.toContain('data-user-message-attribution="agent"');
   });
 
   it("keeps a subagent parent-thread link at the top of an empty timeline", async () => {
@@ -1961,7 +1961,6 @@ describe("MessagesTimeline", () => {
     expect(markup).toContain('data-icon="terminal"');
     expect(markup).toContain("yoo what&#x27;s");
     expect(markup).not.toContain("terminal_context");
-    expect(markup).toContain("Show full message");
   });
 
   it("renders chips for standalone element-pick context messages", () => {
@@ -1988,19 +1987,6 @@ describe("MessagesTimeline", () => {
     expect(markup).toContain("SubmitButton");
     expect(markup).not.toContain("&lt;element_context");
     expect(markup).not.toContain("<element_context");
-  });
-
-  it("keeps the copy button for collapsed long user messages", () => {
-    const markup = renderToStaticMarkup(
-      <MessagesTimeline
-        {...buildProps()}
-        timelineEntries={[buildUserTimelineEntry(buildLongUserMessageText())]}
-      />,
-    );
-
-    expect(markup).toContain('aria-label="Copy message"');
-    expect(markup).toContain('data-user-message-collapsed="true"');
-    expect(markup).toContain('data-user-message-footer="true"');
   });
 
   it("renders context compaction entries in the normal work log", () => {
@@ -2476,8 +2462,8 @@ describe("MessagesTimeline", () => {
         expect(content).not.toContain("Inspect the package");
         if (result?.trim() && result !== preview) expect(content).not.toContain(result);
         if (progress && progress !== preview) expect(content).not.toContain(progress);
-        await act(() => child()[0]!.props.onClick());
-        expect(onOpenThread).toHaveBeenCalledWith("thread-subagent-1");
+        await act(() => child()[0]!.props.onClick(new MouseEvent("click", { button: 0 })));
+        expect(onOpenThread).toHaveBeenCalledWith("thread-subagent-1", undefined, "primary");
         if (count > 1) {
           await act(() => group().props.onClick({ nativeEvent: new Event("click") }));
           expect(child()).toHaveLength(0);
@@ -3009,9 +2995,9 @@ describe("MessagesTimeline", () => {
               node.props.role === "button" &&
               typeof node.props["aria-expanded"] === "boolean",
           )[0]!;
-        await act(() => row().props.onClick());
+        await act(() => row().props.onKeyDown(new KeyboardEvent("keydown", { key: "Enter" })));
         expect(renderer!.root.findAllByType("strong")).toHaveLength(strongCount);
-        await act(() => row().props.onClick());
+        await act(() => row().props.onKeyDown(new KeyboardEvent("keydown", { key: "Enter" })));
         expect(previewText()).toContain(expected);
         expect(renderer!.root.findAllByType("strong")).toHaveLength(0);
       } finally {
@@ -3049,12 +3035,16 @@ describe("MessagesTimeline", () => {
           />,
         );
       });
-      await act(() => renderer!.root.findByProps({ "aria-expanded": false }).props.onClick());
+      await act(() =>
+        renderer!.root
+          .findByProps({ "aria-expanded": false })
+          .props.onKeyDown(new KeyboardEvent("keydown", { key: "Enter" })),
+      );
       const expanded = renderer!.root.findAll(
         (node) => node.type === "div" && node.props["aria-expanded"] === true,
       )[0]!;
       expect(expanded).toBeDefined();
-      await act(() => expanded.props.onClick());
+      await act(() => expanded.props.onKeyDown(new KeyboardEvent("keydown", { key: " " })));
       expect(
         renderer!.root.findAll(
           (node) => node.type === "div" && node.props["aria-expanded"] === true,

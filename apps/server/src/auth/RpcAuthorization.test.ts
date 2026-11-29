@@ -1,3 +1,13 @@
+import { vi } from "vite-plus/test";
+
+const forkPolicy = vi.hoisted(() => ({ connectionsEnabled: false }));
+vi.mock("@elysiatools/contracts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@elysiatools/contracts")>()),
+  get CONNECTIONS_ENABLED() {
+    return forkPolicy.connectionsEnabled;
+  },
+}));
+
 import {
   AuthEnvironmentMaintainScope,
   AuthDiagnosticsReadScope,
@@ -38,6 +48,18 @@ import {
   requiredScopeForDeviceList,
 } from "./RpcAuthorization.ts";
 import * as RpcAuthorization from "./RpcAuthorization.ts";
+
+const withConnections = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.acquireUseRelease(
+    Effect.sync(() => {
+      forkPolicy.connectionsEnabled = true;
+    }),
+    () => effect,
+    () =>
+      Effect.sync(() => {
+        forkPolicy.connectionsEnabled = false;
+      }),
+  );
 
 describe("RPC authorization scopes", () => {
   it("requires orchestration operate permission to create and delegate to agents", () => {
@@ -325,7 +347,7 @@ it.effect("reads a linked environment's thread only for a client that may read t
     expect((yield* reader[WS_METHODS.peerLinksNames]({})).links).toEqual([
       { environmentId: input.environmentId, label: "Box" },
     ]);
-  }).pipe(Effect.scoped),
+  }).pipe(withConnections, Effect.scoped),
 );
 
 it.effect("pairs a client with a linked environment only for one that may hand out access", () =>
@@ -378,7 +400,7 @@ it.effect("pairs a client with a linked environment only for one that may hand o
       "unsupported",
     );
     expect(asked).toBe(1);
-  }).pipe(Effect.scoped),
+  }).pipe(withConnections, Effect.scoped),
 );
 
 it.effect("hands out a link code or a guest link only within what the session itself holds", () =>
@@ -448,7 +470,7 @@ it.effect("hands out a link code or a guest link only within what the session it
     expect(handled).toBe(1);
     yield* supervisor[WS_METHODS.guestShareCreate]({ threadId }).pipe(Effect.exit);
     expect(handled).toBe(2);
-  }).pipe(Effect.scoped),
+  }).pipe(withConnections, Effect.scoped),
 );
 
 it.effect.each([WS_METHODS.subscribeVcsBranch, WS_METHODS.subscribeVcsStatus] as const)(

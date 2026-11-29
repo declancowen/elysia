@@ -1,8 +1,9 @@
+import { GTProvider, initializeGT } from "gt-react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { cloneElement, createRef, type ReactElement, type ReactNode } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { act } from "../../../test/act";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { threadEnvironment } from "../../state/threads";
 import { QueuedRunsControl, type QueuedRunsControlHandle } from "./QueuedRunsControl";
 
@@ -21,7 +22,7 @@ vi.mock("@elysiatools/client-runtime/state/thread-workflows", () => ({
 }));
 
 vi.mock("../../state/entities", () => ({
-  useThreadProjection: () => state.projection,
+  useQuietThreadProjection: () => state.projection,
   useQuietThreadShell: () => null,
 }));
 
@@ -64,6 +65,7 @@ vi.mock("../ui/tooltip", () => ({
     render?: ReactElement<{ children?: ReactNode }>;
   }) => (render ? cloneElement(render, undefined, children) : children),
   TooltipPopup: () => null,
+  useTooltipScrollTracker: () => null,
 }));
 
 describe("QueuedRunsControl automatic completion delivery", () => {
@@ -90,18 +92,20 @@ describe("QueuedRunsControl automatic completion delivery", () => {
     };
 
     const html = renderToStaticMarkup(
-      <QueuedRunsControl
-        onImageExpand={() => {}}
-        editBlockedReason={null}
-        timestampFormat="locale"
-        onOpenThread={() => {}}
-        environmentId={"environment:test" as never}
-        optimisticMessages={[]}
-        threadId={"thread:test" as never}
-        editingRunId={null}
-        onEditQueuedRun={() => undefined}
-        onCancelEdit={() => undefined}
-      />,
+      <GTProvider locale="en" translations={{}}>
+        <QueuedRunsControl
+          onImageExpand={() => {}}
+          editBlockedReason={null}
+          timestampFormat="locale"
+          onOpenThread={() => {}}
+          environmentId={"environment:test" as never}
+          optimisticMessages={[]}
+          threadId={"thread:test" as never}
+          editingRunId={null}
+          onEditQueuedRun={() => undefined}
+          onCancelEdit={() => undefined}
+        />
+      </GTProvider>,
     );
 
     expect(html).toBe("");
@@ -140,19 +144,21 @@ describe("QueuedRunsControl attachments and edit mode", () => {
     try {
       await act(() => {
         renderer = create(
-          <QueuedRunsControl
-            onImageExpand={() => {}}
-            ref={control}
-            editBlockedReason={null}
-            timestampFormat="locale"
-            onOpenThread={() => {}}
-            environmentId={"environment:test" as never}
-            optimisticMessages={[]}
-            threadId={"thread:test" as never}
-            editingRunId={null}
-            onEditQueuedRun={onEdit}
-            onCancelEdit={() => {}}
-          />,
+          <GTProvider locale="en" translations={{}}>
+            <QueuedRunsControl
+              onImageExpand={() => {}}
+              ref={control}
+              editBlockedReason={null}
+              timestampFormat="locale"
+              onOpenThread={() => {}}
+              environmentId={"environment:test" as never}
+              optimisticMessages={[]}
+              threadId={"thread:test" as never}
+              editingRunId={null}
+              onEditQueuedRun={onEdit}
+              onCancelEdit={() => {}}
+            />
+          </GTProvider>,
         );
       });
       expect(renderer!.root.findByType("img").props.src).toBe("https://assets.test/attachment-1");
@@ -199,25 +205,27 @@ describe("QueuedRunsControl attachments and edit mode", () => {
     };
 
     const html = renderToStaticMarkup(
-      <QueuedRunsControl
-        onImageExpand={() => {}}
-        editBlockedReason={null}
-        timestampFormat="locale"
-        onOpenThread={() => {}}
-        environmentId={"environment:test" as never}
-        optimisticMessages={[
-          {
-            id: "message:acknowledged" as never,
-            inputIntent: "queued_turn",
-            text: "hello",
-            attachments: [],
-          },
-        ]}
-        threadId={"thread:test" as never}
-        editingRunId={null}
-        onEditQueuedRun={() => undefined}
-        onCancelEdit={() => undefined}
-      />,
+      <GTProvider locale="en" translations={{}}>
+        <QueuedRunsControl
+          onImageExpand={() => {}}
+          editBlockedReason={null}
+          timestampFormat="locale"
+          onOpenThread={() => {}}
+          environmentId={"environment:test" as never}
+          optimisticMessages={[
+            {
+              id: "message:acknowledged" as never,
+              inputIntent: "queued_turn",
+              text: "hello",
+              attachments: [],
+            },
+          ]}
+          threadId={"thread:test" as never}
+          editingRunId={null}
+          onEditQueuedRun={() => undefined}
+          onCancelEdit={() => undefined}
+        />
+      </GTProvider>,
     );
 
     expect(html).toBe("");
@@ -228,20 +236,26 @@ describe("QueuedRunsControl attachments and edit mode", () => {
     state.workflow = workflowWithAttachment();
 
     const html = renderToStaticMarkup(
-      <QueuedRunsControl
-        onImageExpand={() => {}}
-        editBlockedReason={null}
-        timestampFormat="locale"
-        onOpenThread={() => {}}
-        environmentId={"environment:test" as never}
-        optimisticMessages={[]}
-        threadId={"thread:test" as never}
-        editingRunId={"run:queued" as never}
-        onEditQueuedRun={() => undefined}
-        onCancelEdit={() => undefined}
-      />,
+      <GTProvider locale="en" translations={{}}>
+        <QueuedRunsControl
+          onImageExpand={() => {}}
+          editBlockedReason={null}
+          timestampFormat="locale"
+          onOpenThread={() => {}}
+          environmentId={"environment:test" as never}
+          optimisticMessages={[]}
+          threadId={"thread:test" as never}
+          editingRunId={"run:queued" as never}
+          onEditQueuedRun={() => undefined}
+          onCancelEdit={() => undefined}
+        />
+      </GTProvider>,
     );
 
     expect(html).toContain("Queued with a screenshot");
   });
+});
+
+beforeEach(() => {
+  initializeGT({ defaultLocale: "en", locales: ["en"] });
 });

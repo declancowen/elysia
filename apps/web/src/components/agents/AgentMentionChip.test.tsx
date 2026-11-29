@@ -64,7 +64,7 @@ vi.mock("./useDelegatedAgents", () => ({
 it("resolves sent agent mentions to their avatar, retains archived history, and handles a missing agent", async () => {
   const host = document.createElement("div");
   document.body.append(host);
-  await using root = await renderUi(null, { container: host, router: false });
+  await using root = await renderUi(null, { i18n: true, container: host, router: false });
   const render = async (allowArchived = false, status?: AgentGetDelegationResult["status"]) =>
     await act(async () =>
       root.rerender(
@@ -144,7 +144,7 @@ it("shows plain clickable agent names and task-specific status in sent messages"
   const source = { environmentId: EnvironmentId.make("local"), threadId: ThreadId.make("source") };
   const host = document.createElement("div");
   document.body.append(host);
-  await using root = await renderUi(null, { container: host, router: false });
+  await using root = await renderUi(null, { i18n: true, container: host, router: false });
   const render = (agentProjectId?: ProjectId) =>
     root.rerender(
       <>

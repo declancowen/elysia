@@ -6,6 +6,7 @@ import { SidebarProvider, useSidebar } from "../ui/sidebar";
 import { SettingsSidebarNav } from "./SettingsSidebarNav";
 
 vi.mock("@tanstack/react-router", () => ({
+  useRouter: () => ({ preloadRoute: async () => {} }),
   useNavigate: () => vi.fn(),
   useLocation: ({ select }: { select: (location: { hash: string; search: object }) => unknown }) =>
     select({ hash: "", search: {} }),
@@ -54,7 +55,7 @@ it("keeps slash search inside the floating Settings sidebar without opening the 
           <SettingsSidebarNav pathname="/settings/general" preview />
         </div>
       </SidebarProvider>,
-      { container: host, router: false },
+      { i18n: true, container: host, router: false },
     );
     await act(async () =>
       document.body.dispatchEvent(

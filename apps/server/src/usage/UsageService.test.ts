@@ -158,6 +158,12 @@ const WINDOW: UsageSummaryInput = {
   untilDay: UsageDay.make("2026-08-02"),
 };
 
+const claudeSource = (summary: UsageSummary) => {
+  const source = summary.sources.find((source) => source.fingerprint.provider === "claude");
+  if (source === undefined) throw new Error("Expected the Claude transcript source");
+  return source;
+};
+
 const setup = Effect.gen(function* () {
   const home = yield* Effect.promise(() =>
     NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "usage-service-test-")).then((home) =>
@@ -3473,13 +3479,13 @@ describe("UsageService", () => {
           const service = yield* UsageService.make;
           const partial = yield* service.readSummary(WINDOW);
           assert.strictEqual(totalOutputTokens(partial), 5);
-          assert.strictEqual(partial.sources[0]?.status, "partial");
+          assert.strictEqual(claudeSource(partial).status, "partial");
 
           yield* Effect.promise(() => NodeFSP.chmod(unreadable, 0o600));
           const healthy = yield* service.readSummary(WINDOW);
           assert.strictEqual(totalOutputTokens(healthy), 12);
-          assert.strictEqual(healthy.sources[0]?.status, "ok");
-          assert.isNull(healthy.sources[0]?.message);
+          assert.strictEqual(claudeSource(healthy).status, "ok");
+          assert.isNull(claudeSource(healthy).message);
         }).pipe(
           Effect.provide(layerService({ prefix: "usage-service-unreadable", home, settings })),
         );
@@ -3620,11 +3626,11 @@ describe("UsageService", () => {
           { model: "orbit-1", outputTokens: 21, costUsd: 240, records: 3, sessions: 2 },
           { model: "orbit-2", outputTokens: 5, costUsd: 120, records: 1, sessions: 1 },
         ]);
-        assert.strictEqual(unfiltered.sources[0]?.distinctSessions, 2);
+        assert.strictEqual(claudeSource(unfiltered).distinctSessions, 2);
         assert.strictEqual(unfiltered.modelFilter, undefined);
         assert.strictEqual(noOp, unfiltered);
         assert.deepStrictEqual(keepNothing.buckets, []);
-        assert.strictEqual(keepNothing.sources[0]?.distinctSessions, 0);
+        assert.strictEqual(claudeSource(keepNothing).distinctSessions, 0);
 
         const kept = [
           { model: "orbit-1", outputTokens: 3, costUsd: 40, records: 1, sessions: 1 },
@@ -3635,7 +3641,7 @@ describe("UsageService", () => {
         assert.deepStrictEqual(cells(hourly), kept);
         assert.strictEqual(hourly.buckets[0]?.hourStart, "2026-08-01T10:00:00.000Z");
         for (const summary of [included, excluded, hourly]) {
-          assert.strictEqual(summary.sources[0]?.distinctSessions, 1);
+          assert.strictEqual(claudeSource(summary).distinctSessions, 1);
         }
         // Equal filters share one scan and echo one canonical form.
         assert.strictEqual(reordered, included);
@@ -4267,7 +4273,7 @@ describe("UsageService", () => {
         yield* Effect.promise(() => NodeFSP.writeFile(transcript + ".jsonl", content));
         const moved = yield* restarted.readSummary(WINDOW);
         assert.deepStrictEqual(moved.buckets, first.buckets);
-        assert.strictEqual(moved.sources[0]?.distinctSessions, 1);
+        assert.strictEqual(claudeSource(moved).distinctSessions, 1);
         yield* restarted.awaitPersisted;
 
         const replacementProjects = NodePath.join(home, "replacement-projects");
@@ -4278,9 +4284,12 @@ describe("UsageService", () => {
         const afterRootCleanup = yield* UsageService.make;
         const missingRoot = yield* afterRootCleanup.readSummary(WINDOW);
         assert.deepStrictEqual(missingRoot.buckets, first.buckets);
-        assert.strictEqual(missingRoot.sources[0]?.distinctSessions, 1);
-        assert.strictEqual(missingRoot.sources[0]?.status, "ok");
-        assert.deepStrictEqual(missingRoot.sources[0]?.fingerprint, first.sources[0]?.fingerprint);
+        assert.strictEqual(claudeSource(missingRoot).distinctSessions, 1);
+        assert.strictEqual(claudeSource(missingRoot).status, "ok");
+        assert.deepStrictEqual(
+          claudeSource(missingRoot).fingerprint,
+          claudeSource(first).fingerprint,
+        );
         yield* Effect.promise(async () => {
           const projects = NodePath.join(home, "claude", "projects");
           await NodeFSP.rename(replacementProjects, projects);
@@ -4288,7 +4297,10 @@ describe("UsageService", () => {
         });
         const recreated = yield* afterRootCleanup.readSummary(WINDOW);
         assert.strictEqual(totalOutputTokens(recreated), 12);
-        assert.deepStrictEqual(recreated.sources[0]?.fingerprint, first.sources[0]?.fingerprint);
+        assert.deepStrictEqual(
+          claudeSource(recreated).fingerprint,
+          claudeSource(first).fingerprint,
+        );
 
         const merged = mergeUsage(
           [
@@ -4314,7 +4326,7 @@ describe("UsageService", () => {
           sinceDay: UsageDay.make("2026-08-02"),
         });
         assert.deepStrictEqual(outsideWindow.buckets, []);
-        assert.strictEqual(outsideWindow.sources[0]?.distinctSessions, 0);
+        assert.strictEqual(claudeSource(outsideWindow).distinctSessions, 0);
       }).pipe(
         Effect.scoped,
         Effect.provide(
@@ -4373,10 +4385,10 @@ describe("UsageService", () => {
           const restarted = yield* UsageService.make;
           const saved = yield* restarted.readSummary(window);
           assert.strictEqual(totalOutputTokens(saved), expected);
-          assert.deepStrictEqual(saved.sources[0]?.fingerprint, first.sources[0]?.fingerprint);
+          assert.deepStrictEqual(claudeSource(saved).fingerprint, claudeSource(first).fingerprint);
           const narrow = yield* restarted.readSummary(WINDOW);
           assert.strictEqual(totalOutputTokens(narrow), 0);
-          assert.strictEqual(narrow.sources[0]?.distinctSessions, 0);
+          assert.strictEqual(claudeSource(narrow).distinctSessions, 0);
 
           const config = yield* ServerSettings.ServerSettingsService;
           yield* config.updateSettings({ usageHistoryRetentionDays: 1 });
@@ -4668,7 +4680,7 @@ describe("UsageService", () => {
 
       const reached = yield* service.readSummary(WINDOW);
       assert.deepStrictEqual(reached.buckets, first.buckets);
-      assert.strictEqual(reached.sources[0]?.status, "ok");
+      assert.strictEqual(claudeSource(reached).status, "ok");
 
       const later = yield* service.readSummary({
         timeZone: "UTC",
@@ -4676,8 +4688,8 @@ describe("UsageService", () => {
         untilDay: UsageDay.make("2026-08-12"),
       });
       assert.deepStrictEqual(later.buckets, []);
-      assert.strictEqual(later.sources[0]?.status, "missing");
-      assert.strictEqual(later.sources[0]?.scannedFiles, 0);
+      assert.strictEqual(claudeSource(later).status, "missing");
+      assert.strictEqual(claudeSource(later).scannedFiles, 0);
     }),
   );
 

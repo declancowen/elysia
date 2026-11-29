@@ -102,7 +102,7 @@ function button(label: string) {
 
 it("opens an existing installation without stale cancellation or credential errors", async () => {
   setup.auth = authState({ phase: "cancelled", flowId: "old", message: "Sign-in cancelled." });
-  await using screen = await renderDom(view(), { router: false });
+  await using screen = await renderDom(view(), { i18n: true, router: false });
   expect(screen.container.querySelector('section[aria-label="Installed"]')?.textContent).toContain(
     "Claude Code",
   );
@@ -124,7 +124,10 @@ it("changes credentials in Settings without repeating onboarding package groups"
     status: "ready",
     auth: { status: "authenticated" },
   } as const;
-  await using screen = await renderDom(view(connectedProvider, false), { router: false });
+  await using screen = await renderDom(view(connectedProvider, false), {
+    i18n: true,
+    router: false,
+  });
   expect(screen.container.querySelector('section[aria-label="Installed"]')).toBeNull();
   expect(screen.container.querySelector('section[aria-label="Not installed"]')).toBeNull();
   expect(button("Disconnect Elysia")).toBeDefined();
@@ -240,6 +243,7 @@ it("changes credentials in Settings without repeating onboarding package groups"
 
 it("offers missing prerequisite installation when Elysia exists but Claude Code does not", async () => {
   await using screen = await renderDom(view({ ...provider, runtimeVersion: null }), {
+    i18n: true,
     router: false,
   });
   expect(screen.container.querySelector('section[aria-label="Installed"]')?.textContent).toContain(
@@ -260,7 +264,7 @@ it("tracks installation progress and reports only a newly attempted flow's failu
   setup.auth = authState({ phase: "failed", flowId: "old", message: "Old failure" });
   await using screen = await renderDom(
     view({ ...provider, version: null, runtimeVersion: null, installed: false }),
-    { router: false },
+    { i18n: true, router: false },
   );
   await act(async () => button("Continue")!.click());
   expect(setup.start).toHaveBeenCalledOnce();
@@ -302,7 +306,7 @@ it("tracks installation progress and reports only a newly attempted flow's failu
 });
 
 it("allows entry and marks the company connection active only after verified authentication", async () => {
-  await using screen = await renderDom(view(), { router: false });
+  await using screen = await renderDom(view(), { i18n: true, router: false });
   expect(screen.container.textContent).not.toContain("VPN/Zscaler");
   await act(async () => button("Continue")!.click());
   expect(onContinue).not.toHaveBeenCalled();
@@ -322,7 +326,7 @@ it.each(["throw", "reject"] as const)(
         throw diagnostic;
       });
     else setup.start.mockRejectedValueOnce(diagnostic);
-    await using screen = await renderDom(view(), { router: false });
+    await using screen = await renderDom(view(), { i18n: true, router: false });
     await act(async () => button("Continue")!.click());
     expect(button("Continue")?.disabled).toBe(false);
     expect(screen.container.querySelector('[role="alert"]')?.textContent).toBe(
@@ -355,7 +359,7 @@ it("submits credentials from the single footer button, then gates entry on verif
       ],
     },
   });
-  await using screen = await renderDom(view(), { router: false });
+  await using screen = await renderDom(view(), { i18n: true, router: false });
   expect(button("Connect Elysia")).toBeUndefined();
   expect(button("Continue")).toBeUndefined();
   const fields = screen.container.querySelectorAll("input");

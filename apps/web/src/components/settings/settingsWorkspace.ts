@@ -13,6 +13,7 @@ const CODE_SETTINGS_TARGETS = new Set([
   "storage-worktrees-location",
   "new-threads",
   "worktree-submodules",
+  "worktree-fast-checkout",
   "start-from-origin",
   "add-project-starts-in",
   "auto-settle-merged-threads",

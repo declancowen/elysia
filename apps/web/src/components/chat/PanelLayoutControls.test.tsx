@@ -12,7 +12,7 @@ import { PanelLayoutControls } from "./PanelLayoutControls";
 it("hides terminal access in Work and restores its open state when returning to Code", async () => {
   const container = document.createElement("div");
   document.body.append(container);
-  await using root = await renderUi(null, { container: container, router: false });
+  await using root = await renderUi(null, { i18n: true, container: container, router: false });
   const render = (showTerminalControl: boolean) =>
     root.rerender(
       <PanelLayoutControls

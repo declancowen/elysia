@@ -1,9 +1,9 @@
 import { expect, it, vi } from "vite-plus/test";
-import * as NodeFS from "node:fs";
 
 import { remoteCacheUrl } from "./remoteCache.ts";
 
-vi.mock("node:fs", () => ({ readFileSync: vi.fn() }));
+const fileSystem = vi.hoisted(() => ({ readFileSync: vi.fn() }));
+vi.mock("node:fs", () => fileSystem);
 
 it("does not configure an upstream artifact cache or read its credentials", () => {
   expect(remoteCacheUrl("/fixture", {}, "/fixture-home")).toBeUndefined();
@@ -14,5 +14,5 @@ it("does not configure an upstream artifact cache or read its credentials", () =
       "/fixture-home",
     ),
   ).toBeUndefined();
-  expect(NodeFS.readFileSync).not.toHaveBeenCalled();
+  expect(fileSystem.readFileSync).not.toHaveBeenCalled();
 });

@@ -34,7 +34,8 @@ const state = vi.hoisted(() => ({
 }));
 const environmentId = EnvironmentId.make("scheduled-editor-local");
 const instanceId = ProviderInstanceId.make("claudeAgent");
-vi.mock("@effect/atom-react", () => ({
+vi.mock("@effect/atom-react", async (original) => ({
+  ...(await original<typeof import("@effect/atom-react")>()),
   useAtomValue: (atom: string) =>
     atom === "providers"
       ? state.providers
@@ -42,17 +43,23 @@ vi.mock("@effect/atom-react", () => ({
         ? true
         : atom === "keybindings"
           ? []
-          : null,
+          : undefined,
 }));
-vi.mock("../../state/server", () => ({
-  EMPTY_SERVER_PROVIDERS: [],
-  primaryServerKeybindingsAtom: "keybindings",
-  serverEnvironment: {
-    scheduledTasksLive: () => "tasks",
-    providersValueAtom: () => "providers",
-    upsertScheduledTask: { permissionAtom: () => "permission" },
-  },
-}));
+vi.mock("../../state/server", async () => {
+  const { Atom } = await import("effect/reactivity");
+  const config = Atom.make(null);
+  return {
+    EMPTY_SERVER_PROVIDERS: [],
+    primaryServerKeybindingsAtom: "keybindings",
+    serverEnvironment: {
+      scheduledTasksLive: () => "tasks",
+      configValueAtom: () => config,
+      refreshProviders: "refresh",
+      providersValueAtom: () => "providers",
+      upsertScheduledTask: { permissionAtom: () => "permission" },
+    },
+  };
+});
 vi.mock("../../state/query", () => ({
   useEnvironmentQuery: () => ({ data: { tasks: [] }, error: null }),
 }));
@@ -288,7 +295,7 @@ afterEach(async () => {
 });
 
 it("groups destinations with icons and excludes archived and other-environment spaces", async () => {
-  await using _screen = await renderDom(view(), { router: false });
+  await using _screen = await renderDom(view(), { i18n: true, router: false });
   expect(destination().querySelector("svg")).not.toBeNull();
   await click(destination());
   expect(
@@ -307,7 +314,7 @@ it("groups destinations with icons and excludes archived and other-environment s
 });
 
 it("lets an agent task change model and saves the choice in its dedicated thread", async () => {
-  await using _screen = await renderDom(view(), { router: false });
+  await using _screen = await renderDom(view(), { i18n: true, router: false });
   await selectDestination("Alex");
   expect(destination().querySelector(".agent-avatar")).not.toBeNull();
   await selectModel("Careful model");
@@ -326,7 +333,7 @@ it("lets an agent task change model and saves the choice in its dedicated thread
 });
 
 it("follows the newly selected agent's model before accepting an explicit override", async () => {
-  await using _screen = await renderDom(view(), { router: false });
+  await using _screen = await renderDom(view(), { i18n: true, router: false });
   await selectModel("Careful model");
   await selectDestination("Alex");
   expect(button("Scheduled task model").textContent).toContain("Fast model");
@@ -343,7 +350,7 @@ it("follows the newly selected agent's model before accepting an explicit overri
 });
 
 it("refuses an agent destination whose dedicated chat is unavailable", async () => {
-  await using _screen = await renderDom(view(), { router: false });
+  await using _screen = await renderDom(view(), { i18n: true, router: false });
   state.threads.delete(agent.agentProfile!.conversationThreadId!);
   await selectDestination("Alex");
   await fillDetails();
@@ -356,7 +363,7 @@ it("refuses an agent destination whose dedicated chat is unavailable", async () 
 });
 
 it("routes a channel task to its dedicated thread and keeps member models", async () => {
-  await using _screen = await renderDom(view(), { router: false });
+  await using _screen = await renderDom(view(), { i18n: true, router: false });
   await selectDestination("Team");
   expect(document.body.textContent).toContain("Channel members use their own selected models.");
   expect(document.body.querySelector('[aria-label="Scheduled task model"]')).toBeNull();
@@ -378,7 +385,7 @@ it("asks for a replacement when an agent's saved model is no longer installed", 
     ...state.threads.get(id)!,
     modelSelection: { instanceId, model: "retired-model" },
   });
-  await using _screen = await renderDom(view(), { router: false });
+  await using _screen = await renderDom(view(), { i18n: true, router: false });
   await selectDestination("Alex");
   await fillDetails();
   expect(document.body.textContent).toContain("The saved model (retired-model) is unavailable");
@@ -392,7 +399,7 @@ it("asks for a replacement when an agent's saved model is no longer installed", 
 });
 
 it("saves project tasks without a dedicated thread so each run starts its own thread", async () => {
-  await using _screen = await renderDom(view(), { router: false });
+  await using _screen = await renderDom(view(), { i18n: true, router: false });
   await fillDetails();
   await click(button("Create task"));
   expect(state.save).toHaveBeenCalledWith({
@@ -407,7 +414,7 @@ it("saves project tasks without a dedicated thread so each run starts its own th
 });
 
 it("saves a one-time task from its date and local time", async () => {
-  await using _screen = await renderDom(view(), { router: false });
+  await using _screen = await renderDom(view(), { i18n: true, router: false });
   await fillDetails();
   await click(button("Once"));
   const runAt = document.querySelector<HTMLInputElement>('input[type="datetime-local"]');
@@ -430,7 +437,7 @@ it("saves a one-time task from its date and local time", async () => {
 });
 
 it("keeps a one-time draft open until its run time is valid", async () => {
-  await using _screen = await renderDom(view(), { router: false });
+  await using _screen = await renderDom(view(), { i18n: true, router: false });
   await fillDetails();
   await click(button("Once"));
   await click(button("Create task"));

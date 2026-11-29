@@ -1,5 +1,6 @@
 import * as RepositoryInitialization from "../../../project/RepositoryInitialization.ts";
 import * as DateTime from "effect/DateTime";
+import * as Context from "effect/Context";
 import { ClaudeProviderCapabilitiesV2 } from "../../../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
 import * as ProjectionStore from "../../../orchestration-v2/ProjectionStore.ts";
 import * as ProjectStore from "../../../orchestration-v2/ProjectStore.ts";
@@ -424,9 +425,30 @@ describe("repository toolkit", () => {
             type: "object",
             additionalProperties: false,
           });
-          const call = (arguments_: Record<string, unknown>) =>
+          const outside: McpInvocationContext.McpInvocationScope = {
+            ...invocation,
+            thread: undefined,
+            client: { sessionId: "outside", label: "Outside client", access: "full-access" },
+          };
+          if (entry === undefined) return yield* Effect.die("initialize_git was not registered");
+          const enabledWhen = Context.getOrUndefined(entry.annotations, McpSchema.EnabledWhen);
+          if (enabledWhen === undefined) return yield* Effect.die("Missing thread visibility rule");
+          const visible = (scope: McpInvocationContext.McpInvocationScope) =>
+            Effect.sync(() =>
+              enabledWhen({
+                protocolVersion: "2025-06-18",
+                capabilities: {},
+                clientInfo: undefined,
+              }),
+            ).pipe(Effect.provideService(McpInvocationContext.McpInvocationContext, scope));
+          expect(yield* visible(invocation)).toBe(true);
+          expect(yield* visible(outside)).toBe(false);
+          const call = (
+            arguments_: Record<string, unknown>,
+            scope: McpInvocationContext.McpInvocationScope = invocation,
+          ) =>
             server.callTool({ name: "initialize_git", arguments: arguments_ }).pipe(
-              Effect.provideService(McpInvocationContext.McpInvocationContext, invocation),
+              Effect.provideService(McpInvocationContext.McpInvocationContext, scope),
               Effect.provideService(
                 McpSchema.McpServerClient,
                 McpSchema.McpServerClient.of({
@@ -443,6 +465,9 @@ describe("repository toolkit", () => {
                 }),
               ),
             );
+          expect(yield* call({}, outside).pipe(Effect.flip)).toMatchObject({
+            _tag: "InvalidParams",
+          });
           const rejected = yield* call({
             cwd: "/private/other-project",
             flags: ["--bare"],

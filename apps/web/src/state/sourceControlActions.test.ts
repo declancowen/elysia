@@ -8,6 +8,13 @@ import {
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import {
+  useGitStackedAction,
+  usePreparePullRequestThreadAction,
+  useSourceControlPublishRepositoryAction,
+  useVcsInitAction,
+  useVcsPullAction,
+} from "./sourceControlActions";
 
 const state = vi.hoisted(() => ({
   scopes: new Map<string, Set<string>>(),
@@ -56,14 +63,6 @@ vi.mock("./sourceControl", () => ({
 vi.mock("./git", () => ({
   gitEnvironment: { preparePullRequestThread: { action: "prepare" } },
 }));
-
-import {
-  useGitStackedAction,
-  usePreparePullRequestThreadAction,
-  useSourceControlPublishRepositoryAction,
-  useVcsInitAction,
-  useVcsPullAction,
-} from "./sourceControlActions";
 
 const primary = EnvironmentId.make("primary");
 const secondary = EnvironmentId.make("secondary");

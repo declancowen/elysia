@@ -9,8 +9,8 @@ import { createContext, use, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { vi } from "vite-plus/test";
 import { page, utils, type Locator, type LocatorSelectors } from "vite-plus/test/browser";
-
 import { act } from "./act";
+
 export { act } from "./act";
 
 export interface RenderOptions {

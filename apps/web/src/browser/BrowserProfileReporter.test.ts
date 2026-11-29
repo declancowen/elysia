@@ -1,7 +1,6 @@
-import type { EnvironmentServerConfig } from "@elysiatools/client-runtime/connection";
+import { type EnvironmentServerConfig } from "@elysiatools/client-runtime/connection";
 import { EnvironmentId } from "@elysiatools/contracts";
 import { describe, expect, it } from "vite-plus/test";
-
 import {
   type ProfileReport,
   type ReportedProfiles,

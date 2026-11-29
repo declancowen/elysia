@@ -1,6 +1,5 @@
 import { EnvironmentId } from "@elysiatools/contracts";
 import { describe, expect, it } from "vite-plus/test";
-
 import { attachmentUploadBlockReason } from "./attachmentUploadState";
 
 const environmentId = EnvironmentId.make("environment-1");

@@ -4,9 +4,7 @@ vi.mock("vite-plus/test/browser", () => ({
 }));
 import { render as renderUi } from "../../../test/render";
 import { act } from "../../../test/act";
-// @vitest-environment jsdom
 import * as DateTime from "effect/DateTime";
-
 import {
   EnvironmentId,
   MessageId,
@@ -17,6 +15,10 @@ import {
   type AgentGetDelegationResult,
 } from "@elysiatools/contracts";
 import { expect, it, vi } from "vite-plus/test";
+import { useThreadOverviewStore } from "../chat/threadOverviewStore";
+import { AgentMentionChip, AgentMessageStatus, SentAgentMentionChip } from "./AgentMentionChip";
+
+// @vitest-environment jsdom
 
 const state = vi.hoisted(() => ({
   sourceChannel: false,
@@ -58,8 +60,6 @@ vi.mock("./useDelegatedAgents", () => ({
       },
     })),
 }));
-import { useThreadOverviewStore } from "../chat/threadOverviewStore";
-import { AgentMentionChip, AgentMessageStatus, SentAgentMentionChip } from "./AgentMentionChip";
 
 it("resolves sent agent mentions to their avatar, retains archived history, and handles a missing agent", async () => {
   const host = document.createElement("div");

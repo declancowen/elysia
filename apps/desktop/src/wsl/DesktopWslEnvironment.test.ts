@@ -1,23 +1,33 @@
 // @effect-diagnostics nodeBuiltinImport:off - the executed suite runs the generated install script through a real POSIX shell.
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Redacted from "effect/Redacted";
+import * as Sink from "effect/Sink";
+import * as Stream from "effect/Stream";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { afterAll, expect } from "vite-plus/test";
 import * as NodeChildProcess from "node:child_process";
 
 import { ManagedPolicyFileError } from "@elysiatools/shared/managedPolicyFile";
 
+import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import * as DesktopManagedPolicy from "../app/DesktopManagedPolicy.ts";
 import {
+  DesktopWslEnvironment,
+  layer as layerDesktopWslEnvironment,
   buildWslRuntimeInstallScript,
   makeIsAvailable,
-  buildWslRuntimeInvalidateScript,
   buildWslRuntimePruneScript,
   buildWslRuntimeProbeScript,
   parseResolvedPath,
+  parseElysiaHome,
   parseWslRuntimeRoot,
+  windowsToWslPathImpl,
 } from "./DesktopWslEnvironment.ts";
 
 // The install script only fails the way this file cares about when a real shell
@@ -80,21 +90,26 @@ const readField = (stdout: string, field: string) => {
   return line.slice(field.length + 1).trim();
 };
 
-const SERVER_ENTRY_SOURCE = '#!/bin/sh\necho "t3code wsl runtime test server 0.0.0"\n';
+const SERVER_ENTRY_SOURCE = '#!/bin/sh\necho "elysia wsl runtime test server 0.0.0"\n';
 
 describe("WSL runtime cache", () => {
   it.each([
     [
       "install",
-      (id: string) => buildWslRuntimeInstallScript("/runtime.tar.gz", id, "b".repeat(64)),
+      (id: string) => buildWslRuntimeInstallScript("/runtime.tar.gz", id, "b".repeat(64), null),
     ],
-    ["prune", buildWslRuntimePruneScript],
-    ["invalidate", buildWslRuntimeInvalidateScript],
+    ["prune", (id: string) => buildWslRuntimePruneScript(id, null)],
   ] as const)("sanitizes cache ids in the %s script", (_, buildScript) => {
     const runtimeId = "1.2.3/x64; touch /tmp/nope";
     const script = buildScript(runtimeId);
     expect(script).toContain("/1.2.3_x64__touch__tmp_nope");
     expect(script).not.toContain(runtimeId);
+    expect(script).toContain('runtime_parent="$HOME/.elysia/wsl-runtime"');
+    expect(script).not.toContain("$HOME/.t3/");
+    if (script.includes("runtime_entry_runs()")) {
+      expect(script).toContain('[ -x "$1/elysia" ]');
+      expect(script).not.toContain('"$1/t3"');
+    }
   });
 });
 
@@ -111,12 +126,12 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
       [
         "set -eu",
         "work=$(mktemp -d)",
-        'stage="$work/stage/t3-0.0.0-linux-x64"',
+        'stage="$work/stage/elysia-0.0.0-linux-x64"',
         'mkdir -p "$stage/node_modules/node-pty/build/Release" "$work/home"',
-        `printf '%s' ${sh(serverEntry)} > "$stage/t3"`,
-        'chmod +x "$stage/t3"',
+        `printf '%s' ${sh(serverEntry)} > "$stage/elysia"`,
+        'chmod +x "$stage/elysia"',
         `printf '%s' 'pty-native-payload' > "$stage/node_modules/node-pty/build/Release/pty.node"`,
-        `tar -czf "$work/wsl-runtime.tar.gz" -C "$work/stage" t3-0.0.0-linux-x64`,
+        `tar -czf "$work/wsl-runtime.tar.gz" -C "$work/stage" elysia-0.0.0-linux-x64`,
         `printf 'work:%s\\n' "$work"`,
         `printf 'archiveSha:%s\\n' "$(sha256sum "$work/wsl-runtime.tar.gz" | cut -d ' ' -f 1)"`,
       ].join("\n"),
@@ -129,22 +144,27 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
     const archiveSha = readField(result.stdout, "archiveSha");
     const runtimeId = `sha256-${archiveSha}`;
     // WSL does not inherit HOME; embed the fixture's override in the script.
-    const installScript = (archive = archivePath, sha = archiveSha) =>
+    const installScript = (
+      archive = archivePath,
+      sha = archiveSha,
+      elysiaHome: string | null = null,
+    ) =>
       [
         `HOME=${sh(`${work}/home`)}`,
         "export HOME",
-        buildWslRuntimeInstallScript(archive, runtimeId, sha),
+        buildWslRuntimeInstallScript(archive, runtimeId, sha, elysiaHome),
       ].join("\n");
     return {
       work,
       archivePath,
       archiveSha,
       runtimeId,
-      runtimeParent: `${work}/home/.t3/wsl-runtime`,
-      runtimeRoot: `${work}/home/.t3/wsl-runtime/${runtimeId}`,
-      serverEntry: `${work}/home/.t3/wsl-runtime/${runtimeId}/t3`,
+      runtimeParent: `${work}/home/.elysia/wsl-runtime`,
+      runtimeRoot: `${work}/home/.elysia/wsl-runtime/${runtimeId}`,
+      serverEntry: `${work}/home/.elysia/wsl-runtime/${runtimeId}/elysia`,
       installScript,
-      install: (archive?: string, sha?: string) => runShell(installScript(archive, sha)),
+      install: (archive?: string, sha?: string, elysiaHome?: string | null) =>
+        runShell(installScript(archive, sha, elysiaHome)),
     };
   };
 
@@ -162,7 +182,7 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
         "  }",
         '  eval "$2"',
         "); }",
-        buildWslRuntimeProbeScript(fixture.runtimeRoot),
+        buildWslRuntimeProbeScript(),
       ].join("\n"),
     );
 
@@ -190,6 +210,26 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
     expect(provider.stdout).toBe("linux-node-provider\n");
   });
 
+  it("stages the runtime under the login shell's ELYSIA_HOME and reports it to the launcher", () => {
+    const fixture = createFixture();
+    const elysiaHome = `${fixture.work}/home/.config/elysia home`;
+    const install = fixture.install(undefined, undefined, elysiaHome);
+    expect(install.status, install.stderr).toBe(0);
+    expect(parseWslRuntimeRoot(install.stdout)).toBe(
+      `${elysiaHome}/wsl-runtime/${fixture.runtimeId}`,
+    );
+    expect(runShell(`test ! -e ${sh(`${fixture.work}/home/.t3`)}`).status).toBe(0);
+
+    const probe = runShell(
+      [
+        `bash() { ( export ELYSIA_HOME=${sh(elysiaHome)}; eval "$2" ); }`,
+        buildWslRuntimeProbeScript(),
+      ].join("\n"),
+    );
+    expect(probe.status, probe.stderr).toBe(0);
+    expect(parseElysiaHome(probe.stdout)).toBe(elysiaHome);
+  });
+
   it("keeps the inherited PATH when bash is unavailable", () => {
     const fixture = createFixture();
     expect(fixture.install().status).toBe(0);
@@ -197,7 +237,7 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
       [
         "bash() { return 127; }",
         'export PATH="/fixture/bin:/usr/bin:/bin"',
-        buildWslRuntimeProbeScript(fixture.runtimeRoot),
+        buildWslRuntimeProbeScript(),
       ].join("\n"),
     );
 
@@ -250,7 +290,7 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
         "set -eu",
         `printf '%s' ${sh(brokenEntry)} > ${sh(fixture.serverEntry)}`,
         `chmod +x ${sh(fixture.serverEntry)}`,
-        `sha256sum ${sh(fixture.serverEntry)} | cut -d ' ' -f 1 > ${sh(`${fixture.runtimeRoot}/.t3code-wsl-runtime-ready`)}`,
+        `sha256sum ${sh(fixture.serverEntry)} | cut -d ' ' -f 1 > ${sh(`${fixture.runtimeRoot}/.elysia-wsl-runtime-ready`)}`,
       ].join("\n"),
     );
     expect(corrupt.status, corrupt.stderr).toBe(0);
@@ -288,9 +328,9 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
         ': > "$work/tar-calls"',
         'PATH="$work/bin:$PATH"',
         "export PATH",
-        `cat > "$work/install.sh" <<'T3CODE_INSTALL_SCRIPT'`,
+        `cat > "$work/install.sh" <<'ELYSIA_INSTALL_SCRIPT'`,
         fixture.installScript(),
-        "T3CODE_INSTALL_SCRIPT",
+        "ELYSIA_INSTALL_SCRIPT",
         // Keep runtime roots out of both racers' argv so their /proc scans cannot match themselves.
         'sh "$work/install.sh" > "$work/first.out" 2>&1 &',
         "first=$!",
@@ -362,22 +402,113 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
         "set -eu",
         `runtime_parent=${sh(fixture.runtimeParent)}`,
         'mkdir -p "$runtime_parent/sha256-current" "$runtime_parent/sha256-previous"',
-        'printf ready > "$runtime_parent/sha256-current/.t3code-wsl-runtime-ready"',
-        'printf ready > "$runtime_parent/sha256-previous/.t3code-wsl-runtime-ready"',
+        'printf ready > "$runtime_parent/sha256-current/.elysia-wsl-runtime-ready"',
+        'printf ready > "$runtime_parent/sha256-previous/.elysia-wsl-runtime-ready"',
         `touch -d "10 minutes ago" ${sh(fixture.runtimeRoot)}`,
         'touch -d "1 minute ago" "$runtime_parent/sha256-previous"',
-        `cat > ${sh(`${fixture.work}/select.sh`)} <<'T3CODE_SELECT_SCRIPT'`,
+        `cat > ${sh(`${fixture.work}/select.sh`)} <<'ELYSIA_SELECT_SCRIPT'`,
         fixture.installScript(),
-        "T3CODE_SELECT_SCRIPT",
+        "ELYSIA_SELECT_SCRIPT",
         `sh ${sh(`${fixture.work}/select.sh`)}`,
         `HOME=${sh(`${fixture.work}/home`)}`,
         "export HOME",
-        buildWslRuntimePruneScript("sha256-current"),
+        buildWslRuntimePruneScript("sha256-current", null),
         `test -d ${sh(fixture.runtimeRoot)}`,
       ].join("\n"),
     );
 
     expect(selected.status, `${selected.stdout}\n${selected.stderr}`).toBe(0);
+  });
+
+  // Runs the distro side on the local bash, so a Windows dev box using the wsl.exe runner skips it.
+  describe.skipIf(posixShellRunner?.file !== "bash")("prepareRuntime through wsl.exe", () => {
+    // Emulates `wsl.exe [-d <distro>] [--cd <dir>] [--|--exec] <argv>` in a distro with automount off.
+    const layerFakeWslExe = (home: string) =>
+      Layer.effect(
+        ChildProcessSpawner.ChildProcessSpawner,
+        Effect.map(ChildProcessSpawner.ChildProcessSpawner, (local) =>
+          ChildProcessSpawner.make((command) => {
+            if (!ChildProcess.isStandardCommand(command) || command.command !== "wsl.exe") {
+              return local.spawn(command);
+            }
+            const args = command.args.map((word) =>
+              Redacted.isRedacted(word) ? Redacted.value(word) : word,
+            );
+            while (args.length > 0) {
+              const flag = args[0];
+              if (flag === "-d" || flag === "--distribution" || flag === "--cd") {
+                args.splice(0, 2);
+              } else if (flag === "--" || flag === "--exec" || flag === "-e") {
+                args.shift();
+                break;
+              } else {
+                break;
+              }
+            }
+            const [file = "sh", ...rest] =
+              args[0] === "wslpath"
+                ? [
+                    "sh",
+                    "-c",
+                    'printf "wslpath: %s\\n" "$1" >&2; exit 1',
+                    "wslpath",
+                    args.at(-1) ?? "",
+                  ]
+                : args;
+            return local.spawn(
+              ChildProcess.make(file, rest, {
+                ...command.options,
+                env: { ...command.options.env, HOME: home },
+                extendEnv: true,
+              }),
+            );
+          }),
+        ),
+      );
+
+    const layerWslEnvironment = (home: string) =>
+      layerDesktopWslEnvironment.pipe(
+        Layer.provide(
+          Layer.mergeAll(
+            layerFakeWslExe(home),
+            DesktopManagedPolicy.layerTest(),
+            Layer.effect(
+              DesktopEnvironment.DesktopEnvironment,
+              Effect.map(
+                Path.Path,
+                (path) =>
+                  ({ platform: "win32", path }) as DesktopEnvironment.DesktopEnvironment["Service"],
+              ),
+            ),
+          ),
+        ),
+        Layer.provide(NodeServices.layer),
+      );
+
+    it.live("installs the runtime when wslpath cannot translate the archive's Windows path", () => {
+      const fixture = createFixture();
+      return Effect.gen(function* () {
+        const wsl = yield* DesktopWslEnvironment;
+        // The archive's Windows path; with no drives mounted, wslpath cannot map it into the distro.
+        const translated = yield* wsl.windowsToWslPath("Ubuntu", fixture.archivePath);
+        expect(translated._tag).toBe("None");
+
+        const prepared = yield* wsl.prepareRuntime(
+          "Ubuntu",
+          {
+            windowsPath: fixture.archivePath,
+            runtimeId: fixture.runtimeId,
+            sha256: fixture.archiveSha,
+          },
+          null,
+        );
+
+        expect(prepared).toEqual({ ok: true, linuxAppRoot: fixture.runtimeRoot });
+        const version = runShell(`${sh(fixture.serverEntry)} --version`);
+        expect(version.status, version.stderr).toBe(0);
+        expect(version.stdout).toBe("elysia wsl runtime test server 0.0.0\n");
+      }).pipe(Effect.provide(layerWslEnvironment(`${fixture.work}/home`)));
+    });
   });
 
   it("prunes old and markerless caches without touching retained, active, locked, or unrelated roots", () => {
@@ -386,9 +517,9 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
         "set -eu",
         "work=$(mktemp -d)",
         'home="$work/home"',
-        'runtime_parent="$home/.t3/wsl-runtime"',
+        'runtime_parent="$home/.elysia/wsl-runtime"',
         'mkdir -p "$runtime_parent"',
-        'make_ready() { mkdir -p "$runtime_parent/$1"; printf ready > "$runtime_parent/$1/.t3code-wsl-runtime-ready"; }',
+        'make_ready() { mkdir -p "$runtime_parent/$1"; printf ready > "$runtime_parent/$1/.elysia-wsl-runtime-ready"; }',
         "make_ready sha256-current",
         "make_ready sha256-previous",
         "make_ready sha256-active",
@@ -399,11 +530,11 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
         'touch -d "4 minutes ago" "$runtime_parent/sha256-active"',
         'touch -d "3 minutes ago" "$runtime_parent/sha256-old"',
         'touch -d "2 minutes ago" "$runtime_parent/sha256-locked"',
-        holdRuntimeBusy('"$runtime_parent/sha256-active/t3"'),
+        holdRuntimeBusy('"$runtime_parent/sha256-active/elysia"'),
         holdInstallLock('"$runtime_parent/.sha256-locked.install.lock"'),
         `HOME="$home"`,
         "export HOME",
-        buildWslRuntimePruneScript("sha256-current"),
+        buildWslRuntimePruneScript("sha256-current", null),
         'test -d "$runtime_parent/sha256-current"',
         'test -d "$runtime_parent/sha256-previous"',
         'test -d "$runtime_parent/sha256-active"',
@@ -436,8 +567,41 @@ describe("parseResolvedPath", () => {
 
 // Path.layer joins with POSIX separators here, so the test windir is a POSIX path.
 const WSL_EXE = "/windows/System32/wsl.exe";
+const STORE_SERVICE = "HKLM\\SYSTEM\\CurrentControlSet\\Services\\WSLService";
+const INBOX_SERVICE = "HKLM\\SYSTEM\\CurrentControlSet\\Services\\LxssManager";
+const SERVICES_ROOT = "HKLM\\SYSTEM\\CurrentControlSet\\Services";
 
-const isAvailable = (policy?: Parameters<typeof DesktopManagedPolicy.layerTest>[0]) =>
+const registrySpawner = (keys: ReadonlyArray<string>) =>
+  ChildProcessSpawner.make((command) =>
+    Effect.succeed(
+      ChildProcessSpawner.makeHandle({
+        pid: ChildProcessSpawner.ProcessId(1),
+        stdout: Stream.empty,
+        stderr: Stream.empty,
+        all: Stream.empty,
+        exitCode: Effect.succeed(
+          ChildProcessSpawner.ExitCode(
+            command._tag === "StandardCommand" &&
+              command.command === "reg.exe" &&
+              [SERVICES_ROOT, ...keys].some((key) => command.args.includes(key))
+              ? 0
+              : 1,
+          ),
+        ),
+        isRunning: Effect.succeed(false),
+        kill: () => Effect.void,
+        stdin: Sink.drain,
+        getInputFd: () => Sink.drain,
+        getOutputFd: () => Stream.empty,
+        unref: Effect.succeed(Effect.void),
+      }),
+    ),
+  );
+
+const isAvailable = (
+  policy?: Parameters<typeof DesktopManagedPolicy.layerTest>[0],
+  serviceKeys: ReadonlyArray<string> = [STORE_SERVICE],
+) =>
   makeIsAvailable("win32", "/windows").pipe(
     Effect.provide(
       Layer.mergeAll(
@@ -446,9 +610,53 @@ const isAvailable = (policy?: Parameters<typeof DesktopManagedPolicy.layerTest>[
         DesktopManagedPolicy.layerTest(policy),
       ),
     ),
+    Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, registrySpawner(serviceKeys)),
   );
 
 describe("makeIsAvailable", () => {
+  it.effect("needs a registered WSL service, not just the System32 install stub", () =>
+    Effect.gen(function* () {
+      assert.isFalse(yield* isAvailable(undefined, []));
+      assert.isTrue(yield* isAvailable(undefined, [INBOX_SERVICE]));
+    }),
+  );
+
+  it.effect("keeps WSL when registry tools are disabled by policy and reg.exe cannot answer", () =>
+    Effect.gen(function* () {
+      const denied = new TextEncoder().encode(
+        "ERROR: Registry editing has been disabled by your administrator.\r\n",
+      );
+      const blockedRegistry = ChildProcessSpawner.make(() =>
+        Effect.succeed(
+          ChildProcessSpawner.makeHandle({
+            pid: ChildProcessSpawner.ProcessId(1),
+            stdout: Stream.empty,
+            stderr: Stream.make(denied),
+            all: Stream.make(denied),
+            exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(1)),
+            isRunning: Effect.succeed(false),
+            kill: () => Effect.void,
+            stdin: Sink.drain,
+            getInputFd: () => Sink.drain,
+            getOutputFd: () => Stream.empty,
+            unref: Effect.succeed(Effect.void),
+          }),
+        ),
+      );
+      const available = yield* makeIsAvailable("win32", "/windows").pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            FileSystem.layerNoop({ exists: (path) => Effect.succeed(path === WSL_EXE) }),
+            Path.layer,
+            DesktopManagedPolicy.layerTest(undefined),
+          ),
+        ),
+        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, blockedRegistry),
+      );
+      assert.isTrue(available);
+    }),
+  );
+
   it.effect("turns WSL off on a machine with a managed policy, even an invalid one", () =>
     Effect.gen(function* () {
       assert.isTrue(yield* isAvailable());
@@ -456,6 +664,51 @@ describe("makeIsAvailable", () => {
       assert.isFalse(
         yield* isAvailable(new ManagedPolicyFileError({ path: "/test", reason: "bad JSON" })),
       );
+    }),
+  );
+});
+
+describe("windowsToWslPathImpl", () => {
+  it.effect("runs wslpath without a shell so folder names stay one literal argument", () =>
+    Effect.gen(function* () {
+      const spawned: Array<ChildProcess.Command> = [];
+      const stdout = Stream.make(new TextEncoder().encode("/mnt/c/a$b & c;(d)\n"));
+      const spawner = ChildProcessSpawner.make((command) => {
+        spawned.push(command);
+        return Effect.succeed(
+          ChildProcessSpawner.makeHandle({
+            pid: ChildProcessSpawner.ProcessId(1),
+            stdout,
+            stderr: Stream.empty,
+            all: stdout,
+            exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(0)),
+            isRunning: Effect.succeed(false),
+            kill: () => Effect.void,
+            stdin: Sink.drain,
+            getInputFd: () => Sink.drain,
+            getOutputFd: () => Stream.empty,
+            unref: Effect.succeed(Effect.void),
+          }),
+        );
+      });
+
+      const converted = yield* windowsToWslPathImpl("Ubuntu", "C:\\a$b & c;(d)").pipe(
+        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+      );
+
+      assert.deepStrictEqual(converted, Option.some("/mnt/c/a$b & c;(d)"));
+      assert.lengthOf(spawned, 1);
+      const [command] = spawned;
+      assert(command?._tag === "StandardCommand");
+      assert.strictEqual(command.command, "wsl.exe");
+      assert.deepStrictEqual(command.args, [
+        "-d",
+        "Ubuntu",
+        "--exec",
+        "wslpath",
+        "-u",
+        "C:/a$b & c;(d)",
+      ]);
     }),
   );
 });

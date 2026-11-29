@@ -1,6 +1,5 @@
-import type { BrowserLinkTarget } from "@elysiatools/contracts";
+import { type BrowserLinkTarget } from "@elysiatools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
-
 import { resolveLinkTarget } from "./browserLinkTarget";
 
 const settings = vi.hoisted(() => ({ browserLinkTarget: "system" as BrowserLinkTarget }));

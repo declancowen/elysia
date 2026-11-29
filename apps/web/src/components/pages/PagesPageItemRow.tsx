@@ -1,4 +1,4 @@
-import type { ComponentProps, MouseEvent } from "react";
+import { type ComponentProps, type MouseEvent } from "react";
 import { useConversationRowClick } from "../../hooks/useConversationRowClick";
 
 /** Card padding opens the item; controls and the keyboard-accessible title own their clicks. */

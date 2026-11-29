@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
+import { resolveEnvironmentIdentificationPillLabel, resolveSidebarStageBackdropVariant } from "./SidebarStageBackdrop";
 
-import {
-  resolveEnvironmentIdentificationPillLabel,
-  resolveSidebarStageBackdropVariant,
-} from "./SidebarStageBackdrop";
+
 
 describe("SidebarStageBackdrop", () => {
   it("resolves stage artwork only when enabled", () => {

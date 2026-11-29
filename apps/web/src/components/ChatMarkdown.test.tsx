@@ -1,20 +1,24 @@
 import { render as renderUi } from "../../test/render";
 import { act } from "../../test/act";
-// @vitest-environment jsdom
-
 import { EnvironmentId, type AuthEnvironmentScope } from "@elysiatools/contracts";
 import { useThreadFindHighlights } from "./chat/threadFindHighlights";
 import { searchableMessageSegments } from "@elysiatools/shared/threadFindText";
 import { countThreadSearchOccurrences } from "@elysiatools/shared/threadSearch";
-
 import { MarkdownFindContext } from "./chat/markdownFindContext";
 import { type ComponentProps, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { describe, expect, it, vi } from "vite-plus/test";
-
 import { Button } from "./ui/button";
-import { setMarkdownTaskChecked } from "./files/filePreviewMode";
+import { setMarkdownTaskChecked } from "@elysiatools/shared/markdownTaskEdits";
+import ChatMarkdown from "./ChatMarkdown";
+import {
+  canUseMarkdownFileShellActions,
+  hasMarkdownFilePrimaryAction,
+  shouldUseMarkdownFileBrowserPrimaryAction,
+} from "./chat/MarkdownFileLink.logic";
+
+// @vitest-environment jsdom
 
 vi.mock("../hooks/useFileMetadata", () => ({ useFileMetadata: () => null }));
 vi.mock("./chat/MermaidDiagram", () => ({
@@ -82,13 +86,6 @@ vi.mock("~/lib/openPullRequestLink", () => ({
   resolvePullRequestPreviewTarget: () => null,
   useOpenChangeRequestLink: () => vi.fn(),
 }));
-
-import ChatMarkdown from "./ChatMarkdown";
-import {
-  canUseMarkdownFileShellActions,
-  hasMarkdownFilePrimaryAction,
-  shouldUseMarkdownFileBrowserPrimaryAction,
-} from "./chat/MarkdownFileLink.logic";
 
 function codeButton(renderer: ReactTestRenderer, label: string) {
   const button = renderer.root
@@ -428,7 +425,7 @@ describe("ChatMarkdown streaming", () => {
         text={text}
         onTaskListChange={({ markerOffset, checked }) => {
           editedText = setMarkdownTaskChecked(text, markerOffset, checked);
-          renderer!.update(message(editedText));
+          if (editedText !== undefined) renderer!.update(message(editedText));
         }}
       />
     );

@@ -5,6 +5,12 @@ import { AsyncResult } from "effect/reactivity";
 import { StrictMode, type ReactNode } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import {
+  EMPTY_PROJECT_SCRIPT_INPUT,
+  ProjectScriptEditorDialog,
+  type ProjectScriptActionResult,
+  type ProjectScriptEditorRequest,
+} from "./projectScriptEditor";
 
 vi.mock("~/state/session", () => ({
   readEnvironmentScope: () => true,
@@ -39,13 +45,6 @@ vi.mock("./ui/popover", () => ({
 }));
 vi.mock("./ui/switch", () => ({ Switch: "input" }));
 vi.mock("./ui/textarea", () => ({ Textarea: "textarea" }));
-
-import {
-  EMPTY_PROJECT_SCRIPT_INPUT,
-  ProjectScriptEditorDialog,
-  type ProjectScriptActionResult,
-  type ProjectScriptEditorRequest,
-} from "./projectScriptEditor";
 
 const onSubmit = vi.fn<Parameters<typeof ProjectScriptEditorDialog>[0]["onSubmit"]>();
 const onClose = vi.fn();

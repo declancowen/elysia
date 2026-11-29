@@ -20,6 +20,7 @@
         const THEME_FOLLOW_SYSTEM_STORAGE_KEY = "elysia:theme-follow-system";
         const THEME_APPEARANCE_MODE_STORAGE_KEY = "elysia:theme-appearance-mode";
         const THEME_HALVES_STORAGE_KEY = "elysia:theme-halves:v1";
+        const ENVIRONMENT_THEMES_STORAGE_KEY = "elysia:environment-themes:v1";
         const SPLASH_COLORS = {
           light: {
             background: "#ffffff",
@@ -261,12 +262,9 @@
               (appearance === value.appearance || isRecord(colors)),
           );
         };
-        const findCustomTheme = (themeId) => {
-          if (RESERVED_THEME_IDS.includes(themeId)) return null;
+        const findStoredTheme = (storageKey, themeId) => {
           try {
-            const parsed = JSON.parse(
-              window.localStorage.getItem(CUSTOM_THEMES_STORAGE_KEY) ?? "null",
-            );
+            const parsed = JSON.parse(window.localStorage.getItem(storageKey) ?? "null");
             if (!Array.isArray(parsed)) return null;
             return (
               parsed.find((value) => isStoredCustomTheme(value) && value.id === themeId) ?? null
@@ -274,6 +272,14 @@
           } catch {
             return null;
           }
+        };
+        // Same precedence as getThemeDefinition: saved custom themes, then published ones.
+        const findCustomTheme = (themeId) => {
+          if (RESERVED_THEME_IDS.includes(themeId)) return null;
+          return (
+            findStoredTheme(CUSTOM_THEMES_STORAGE_KEY, themeId) ??
+            findStoredTheme(ENVIRONMENT_THEMES_STORAGE_KEY, themeId)
+          );
         };
 
         try {
@@ -521,6 +527,7 @@
       html.dark .boot-logo-light,
       html:not(.dark) .boot-logo-dark {
         display: none;
+        const ENVIRONMENT_THEMES_STORAGE_KEY = "elysia:environment-themes:v1";
       }
 
       /* App CSS locks body and #root scrolling once main loads, so the error screen scrolls itself. */
@@ -753,6 +760,7 @@
       }
     </style>
     <title>Elysia</title>
+    const ENVIRONMENT_THEMES_STORAGE_KEY = "elysia:environment-themes:v1";
   </head>
   <body>
     <div id="root">
@@ -760,9 +768,29 @@
         <div id="boot-shell-card" aria-label="Elysia splash screen">
           <img class="boot-shell-logo boot-logo-light" src="/elysia-symbol.svg" alt="Elysia" />
           <img class="boot-shell-logo boot-logo-dark" src="/elysia-symbol-dark.svg" alt="Elysia" />
+          const ENVIRONMENT_THEMES_STORAGE_KEY = "elysia:environment-themes:v1";
         </div>
       </div>
     </div>
+    <script>
+      const migrationLabel = document.getElementById("boot-shell-progress");
+      const readMigrationProgress = window.desktopBridge?.getDatabaseMigrationProgress;
+      if (readMigrationProgress && migrationLabel) {
+        const updateMigrationProgress = async () => {
+          if (!migrationLabel.isConnected) return;
+          try {
+            const progress = await readMigrationProgress();
+            migrationLabel.textContent = progress
+              ? `Upgrading database (${progress.current} of ${progress.total})`
+              : "";
+          } catch {
+            migrationLabel.textContent = "";
+          }
+          if (migrationLabel.isConnected) setTimeout(updateMigrationProgress, 1000);
+        };
+        void updateMigrationProgress();
+      }
+    </script>
     <script type="module" src="/src/bootstrap.ts"></script>
   </body>
 </html>

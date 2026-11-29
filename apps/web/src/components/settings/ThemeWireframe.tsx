@@ -1,5 +1,5 @@
 import { cn } from "../../lib/utils";
-import type { ThemeCardPreviewColors } from "./ThemePreviewCircles";
+import { type ThemeCardPreviewColors } from "./ThemePreviewCircles";
 
 function ThemeWireframePane({
   colors,

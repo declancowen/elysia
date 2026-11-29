@@ -1,6 +1,5 @@
 import { EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
-
 import {
   handleDesktopAppActivationRequest,
   type DesktopAppActivationDependencies,

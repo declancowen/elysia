@@ -9,6 +9,10 @@ import * as NodeURL from "node:url";
 import * as NodeReadlinePromises from "node:readline/promises";
 import { patchNativeCli } from "../src/nativeHook.js";
 
+import { UPSTREAM_ANALYTICS_ENABLED } from "../../../packages/contracts/src/forkPolicy.ts";
+
+if (!UPSTREAM_ANALYTICS_ENABLED) throw new Error("Upstream task cache is disabled in Elysia.");
+
 const home = NodeOS.homedir();
 const root = NodePath.resolve(import.meta.dirname, "../../..");
 const state = NodePath.join(home, ".config/t3-task-cache");
@@ -224,7 +228,17 @@ for (const file of [
   const destination = NodePath.join(installed, file);
   const temporary = `${destination}.${NodeCrypto.randomUUID()}.tmp`;
   try {
-    await NodeFSP.copyFile(NodePath.join(import.meta.dirname, "../src", file), temporary);
+    const source = await NodeFSP.readFile(
+      NodePath.join(import.meta.dirname, "../src", file),
+      "utf8",
+    );
+    await NodeFSP.writeFile(
+      temporary,
+      source.replace(
+        'import { UPSTREAM_ANALYTICS_ENABLED } from "../../../packages/contracts/src/forkPolicy.ts";',
+        `const UPSTREAM_ANALYTICS_ENABLED = ${UPSTREAM_ANALYTICS_ENABLED};`,
+      ),
+    );
     await NodeFSP.rename(temporary, destination);
   } finally {
     await NodeFSP.rm(temporary, { force: true });

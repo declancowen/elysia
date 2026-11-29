@@ -7,7 +7,6 @@ import {
 import { type EnvironmentId, type ScopedThreadRef, ThreadId } from "@elysiatools/contracts";
 import * as Schema from "effect/Schema";
 import { AsyncResult, Atom } from "effect/reactivity";
-
 import {
   applyPreviewServerEvent,
   previewStateAtom,

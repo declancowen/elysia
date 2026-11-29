@@ -3,15 +3,14 @@ import {
   scopedThreadKey,
   scopeThreadRef,
 } from "@elysiatools/client-runtime/environment";
-import type {
-  DeviceServiceState,
-  EnvironmentId,
-  PreviewSessionSnapshot,
-  ScopedThreadRef,
-  ThreadId,
+import {
+  type DeviceServiceState,
+  type EnvironmentId,
+  type PreviewSessionSnapshot,
+  type ScopedThreadRef,
+  type ThreadId,
 } from "@elysiatools/contracts";
 import { AsyncResult } from "effect/reactivity";
-
 import { getClientSettings } from "../../hooks/useSettings";
 import {
   browserMiniPlayerSource,

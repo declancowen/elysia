@@ -1,17 +1,18 @@
+// @effect-diagnostics nodeBuiltinImport:off -- inspects the bundled development subprocess and its files.
+// @effect-diagnostics nodeBuiltinImport:off - Verifies the bundled bootstrap through Node process and filesystem fixtures.
 import * as NodeEvents from "node:events";
 import { createLogger, createServer } from "vite-plus";
 import { tailwindPlugins } from "../vite/tailwind";
-
-// @effect-diagnostics nodeBuiltinImport:off - builds and executes real dev bundles on disk.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 import * as NodeUtil from "node:util";
-
 import react from "@vitejs/plugin-react";
 import { expect, it } from "vite-plus/test";
+
+// @effect-diagnostics nodeBuiltinImport:off - builds and executes real dev bundles on disk.
 
 const execFile = NodeUtil.promisify(NodeChildProcess.execFile);
 
@@ -29,7 +30,12 @@ it("initializes React refresh before a shared UI chunk runs in bundled dev", asy
   try {
     await NodeFSP.mkdir(NodePath.join(root, "src/lib"), { recursive: true });
     await NodeFSP.writeFile(NodePath.join(root, "package.json"), '{"type":"module"}');
-    for (const file of ["index.html", "src/bootstrap.ts", "src/lib/bootError.ts"]) {
+    for (const file of [
+      "index.html",
+      "src/bootstrap.ts",
+      "src/lib/bootError.ts",
+      "src/lib/chunkReloadGuard.ts",
+    ]) {
       await NodeFSP.copyFile(new URL(`../${file}`, import.meta.url), NodePath.join(root, file));
     }
     await NodeFSP.writeFile(
@@ -97,7 +103,7 @@ export const startup = Promise.resolve().then(() => globalThis.onStarted(Shared(
       `import assert from "node:assert/strict";
 const started = Promise.withResolvers();
 globalThis.window = globalThis;
-globalThis.elysiaBrowserStorageMigration = Promise.resolve();
+globalThis.addEventListener = () => {};
 globalThis.document = {
   createElement: () => ({ relList: { supports: () => true } }),
   getElementById: () => null,

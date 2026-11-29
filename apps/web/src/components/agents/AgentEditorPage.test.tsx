@@ -4,7 +4,6 @@ vi.mock("vite-plus/test/browser", () => ({
 }));
 import { render as renderUi, type Screen } from "../../../test/render";
 import { act } from "../../../test/act";
-// @vitest-environment jsdom
 import { makeThreadFixture } from "../../test-fixtures";
 import {
   DEFAULT_SERVER_SETTINGS,
@@ -15,7 +14,7 @@ import {
   type AgentCreateResult,
 } from "@elysiatools/contracts";
 import { scopeProjectRef } from "@elysiatools/client-runtime/environment";
-import type { AtomCommandResult } from "@elysiatools/client-runtime/state/runtime";
+import { type AtomCommandResult } from "@elysiatools/client-runtime/state/runtime";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -28,9 +27,18 @@ import {
 import { AsyncResult } from "effect/reactivity";
 import * as Cause from "effect/Cause";
 import { useSyncExternalStore, type ReactNode } from "react";
-
 import { expect, it, vi } from "vite-plus/test";
-import type { Project, SidebarThreadSummary } from "../../types";
+import { type Project, type SidebarThreadSummary } from "../../types";
+import { AgentDialogHost, AgentEditorPage } from "./AgentDialog";
+import {
+  closeAgentDialog,
+  clearAgentCreationDraft,
+  openAgentDialog,
+  useAgentDialogStore,
+} from "./agentDialogStore";
+import { useConversationTabsStore } from "../../conversationTabsStore";
+
+// @vitest-environment jsdom
 
 const state = vi.hoisted(() => ({
   projects: [] as Project[],
@@ -160,15 +168,6 @@ vi.mock("../ui/sidebar", () => ({
   SidebarInset: ({ children }: { children: ReactNode }) => <main>{children}</main>,
 }));
 
-import { AgentDialogHost, AgentEditorPage } from "./AgentDialog";
-import {
-  closeAgentDialog,
-  clearAgentCreationDraft,
-  openAgentDialog,
-  useAgentDialogStore,
-} from "./agentDialogStore";
-
-import { useConversationTabsStore } from "../../conversationTabsStore";
 const environmentId = EnvironmentId.make("local");
 const projectId = ProjectId.make("agent-project");
 const threadId = ThreadId.make("durable-agent-chat");

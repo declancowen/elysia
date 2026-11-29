@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-
-import type { ResolvedKeybindingsConfig } from "@elysiatools/contracts";
-
+import { type ResolvedKeybindingsConfig } from "@elysiatools/contracts";
 import {
   preventRepeatedTerminalCloseShortcut,
   preventTerminalCloseShortcut,

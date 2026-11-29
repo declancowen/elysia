@@ -1,11 +1,12 @@
 import { act, fakeTimers, render as renderUi } from "../../../test/render";
 import { type Discovery } from "@elysiatools/client-runtime/relay";
-import type { AtomCommandResult } from "@elysiatools/client-runtime/state/runtime";
+import { type AtomCommandResult } from "@elysiatools/client-runtime/state/runtime";
 import { EnvironmentId, ORCHESTRATION_PROTOCOL_VERSION } from "@elysiatools/contracts";
 import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
+import { CloudEnvironmentConnectRows } from "./CloudEnvironmentConnectList";
 
 type DiscoveredEnvironments = Discovery.RelayEnvironmentDiscoveryState["environments"];
 
@@ -42,8 +43,6 @@ vi.mock(import("~/state/environments"), async (original) => {
     useRelayEnvironmentDiscovery: () => useSyncExternalStore(subscribe, read, read),
   };
 });
-
-import { CloudEnvironmentConnectRows } from "./CloudEnvironmentConnectList";
 
 const newMachineId = EnvironmentId.make("new-computer");
 const linkedMachines: DiscoveredEnvironments = new Map([
@@ -370,6 +369,13 @@ describe("cloud onboarding discovery", () => {
         savedEnvironments={[
           {
             environmentId: newMachineId,
+            entry: {
+              target: {
+                _tag: "RelayConnectionTarget",
+                environmentId: newMachineId,
+                label: "Work laptop",
+              },
+            },
             connection: { phase: "connected", error: null, traceId: null },
             relayManaged: true,
           },

@@ -1,9 +1,9 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import type { FileDiffMetadata } from "@pierre/diffs";
-import type {
-  EnvironmentId,
-  ReviewDiffPreviewInput,
-  ReviewDiffPreviewSource,
+import { type FileDiffMetadata } from "@pierre/diffs";
+import {
+  type EnvironmentId,
+  type ReviewDiffPreviewInput,
+  type ReviewDiffPreviewSource,
 } from "@elysiatools/contracts";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -117,7 +117,7 @@ export function useReviewFilePatches({
           {
             name: file.path,
             ...(file.previousPath ? { prevName: file.previousPath } : {}),
-            type: file.previousPath ? "rename-changed" : "change",
+            type: file.changeType ?? (file.previousPath ? "rename-changed" : "change"),
             hunks: [],
             additionLines: [],
             deletionLines: [],
@@ -201,10 +201,12 @@ function reviewFileQueries({
                   cwd,
                   ...(baseRef ? { baseRef } : {}),
                   ...(source.kind === "commit" ? { commitSha: source.id } : {}),
+                  ...(source.mergeBase ? { mergeBase: source.mergeBase } : {}),
                   ignoreWhitespace,
                   file: {
                     path: file.path,
                     previousPath: file.previousPath,
+                    ...(file.changeType ? { changeType: file.changeType } : {}),
                     sourceKind: source.kind,
                   },
                 },

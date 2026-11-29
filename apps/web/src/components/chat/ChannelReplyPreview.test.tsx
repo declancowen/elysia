@@ -3,8 +3,9 @@ import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts";
 import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
-import type { ChatMessage } from "~/types";
+import { type ChatMessage } from "~/types";
 import { ChannelReplyPreview } from "./ChannelReplyPreview";
+
 vi.mock("~/state/entities", () => ({
   useThreadShell: () => null,
   useServerConfigs: () => new Map(),

@@ -1,7 +1,5 @@
 import { NodeViewContent, NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
-
 import { languageOfInfoString, withInfoStringLanguage } from "~/composer-code-languages";
-
 import { useRenderedAppearance } from "../../hooks/useTheme";
 import { MarkdownCodeBlockFrame } from "./MarkdownCodeBlock";
 import { ComposerCodeBlockLanguagePicker } from "./ComposerCodeBlockLanguagePicker";

@@ -4,13 +4,14 @@ vi.mock("vite-plus/test/browser", () => ({
 }));
 import { render as renderUi } from "../../../test/render";
 import { act } from "../../../test/act";
-// @vitest-environment jsdom
 import { useState } from "react";
-
 import { expect, it, vi } from "vite-plus/test";
 import { ProviderDriverKind, ProviderInstanceId } from "@elysiatools/contracts";
 import { Combobox, ComboboxList, ComboboxPopup, ComboboxTrigger } from "../ui/combobox";
 import { ModelListRow } from "./ModelListRow";
+
+// @vitest-environment jsdom
+
 it.each([null, "Start a new chat to use this model"])(
   "toggles a model favorite without selecting it or closing the picker, disabled=%s",
   async (disabledReason) => {

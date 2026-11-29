@@ -1,7 +1,6 @@
 import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
 import { EnvironmentId, ThreadId } from "@elysiatools/contracts";
 import { beforeEach, expect, it } from "vite-plus/test";
-
 import { selectThreadRightPanelState, useRightPanelStore } from "../rightPanelStore";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { revealThreadTerminal } from "./revealThreadTerminal";

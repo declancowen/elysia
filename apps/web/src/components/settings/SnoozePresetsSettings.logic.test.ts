@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vite-plus/test";
-
 import { reconcileSnoozeDraft, sortSnoozeRows } from "./SnoozePresetsSettings.logic";
 
 describe("reconcileSnoozeDraft", () => {

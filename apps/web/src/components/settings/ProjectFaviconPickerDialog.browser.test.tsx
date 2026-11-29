@@ -7,8 +7,12 @@ import {
 import { AsyncResult, Atom } from "effect/reactivity";
 import { act, render } from "../../../test/render";
 import { expect, it, vi } from "vite-plus/test";
-
 import "~/index.css";
+import { appAtomRegistry } from "~/rpc/atomRegistry";
+import {
+  canPickExternalProjectFavicon,
+  ProjectFaviconPickerDialog,
+} from "./ProjectFaviconPickerDialog";
 
 type AssetResult = AsyncResult.AsyncResult<AssetCreateUrlResult, Error>;
 const state = vi.hoisted(() => ({
@@ -51,13 +55,6 @@ vi.mock(import("../ui/toast"), async (original) => {
   const actual = await original();
   return { ...actual, toastManager: { ...actual.toastManager, add: toast } };
 });
-
-import { appAtomRegistry } from "~/rpc/atomRegistry";
-
-import {
-  canPickExternalProjectFavicon,
-  ProjectFaviconPickerDialog,
-} from "./ProjectFaviconPickerDialog";
 
 function fixtures(): Disposable {
   const platform = Object.getOwnPropertyDescriptor(navigator, "platform");

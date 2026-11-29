@@ -1,10 +1,9 @@
-import type { ScopedThreadRef } from "@elysiatools/contracts";
+import { type ScopedThreadRef } from "@elysiatools/contracts";
 import { isAtomCommandInterrupted } from "@elysiatools/client-runtime/state/runtime";
 import * as Schema from "effect/Schema";
-
 import { resolveBrowserDefaults } from "~/browser/browserDefaults";
 import { isWebUrl, resolveBrowserLinkTargetPreference } from "~/browser/browserLinkTarget";
-import type { OpenPreviewMutation } from "~/browser/openFileInPreview";
+import { type OpenPreviewMutation } from "~/browser/openFileInPreview";
 import { isPreviewAvailableFor, previewRuntimeFor } from "~/browser/previewRuntime";
 import { recordVisitForThread } from "~/browserHistoryStore";
 import { applyPreviewServerSnapshot } from "~/previewStateStore";
@@ -64,7 +63,9 @@ export async function openTerminalLinkInPreview<E>(
       url: input.url,
       viewport: defaults.viewport,
       profileId: defaults.profileId,
-      ...(runtime === undefined ? {} : { runtime }),
+      ...(runtime === undefined
+        ? {}
+        : { runtime, zoomFactor: defaults.zoomFactor, colorScheme: defaults.appearance }),
     },
   });
   if (result._tag === "Failure") {

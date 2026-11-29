@@ -1,6 +1,6 @@
 import { SINGLE_PROVIDER_UI } from "@elysiatools/contracts";
-import type { ComponentProps } from "react";
-import type { ResizableWidthHandlers } from "~/hooks/useResizableWidth";
+import { type ComponentProps } from "react";
+import { type ResizableWidthHandlers } from "~/hooks/useResizableWidth";
 import { cn } from "~/lib/utils";
 
 interface Props extends Pick<
@@ -20,7 +20,7 @@ export function RightPanelResizeHandle({ handlers, className, label, ...separato
       aria-orientation="vertical"
       {...separatorProps}
       className={cn(
-        "group absolute inset-y-0 z-20 w-2 cursor-col-resize select-none",
+        "group absolute inset-y-0 z-20 w-2 cursor-col-resize touch-none select-none",
         SINGLE_PROVIDER_UI ? "-left-2" : "-left-1",
         className,
       )}

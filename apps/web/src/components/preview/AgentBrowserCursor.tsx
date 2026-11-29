@@ -1,10 +1,8 @@
-import type { DesktopPreviewPointerEvent } from "@elysiatools/contracts";
+import { type DesktopPreviewPointerEvent } from "@elysiatools/contracts";
 import { MousePointer2 } from "~/icons";
 import { useEffect, useState } from "react";
-
 import { useBrowserPointerStore } from "~/browser/browserPointerStore";
 import { useBrowserSurfaceStore } from "~/browser/browserSurfaceStore";
-
 import { agentBrowserCursorOpacity, type BrowserController } from "./agentBrowserCursorLogic";
 
 const CURSOR_ACTIVE_MS = 700;

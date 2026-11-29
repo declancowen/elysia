@@ -3,12 +3,12 @@ import {
   createPreviewStreamClient,
   type PreviewStreamClient,
 } from "@elysiatools/client-runtime/preview/server-browser-stream";
-import type { EnvironmentId, ThreadId } from "@elysiatools/contracts";
+import { type EnvironmentId, type ThreadId } from "@elysiatools/contracts";
 import { scopedThreadKey } from "@elysiatools/client-runtime/environment";
 import { previewPdfAssetUrl } from "@elysiatools/shared/preview";
 import { useSyncExternalStore } from "react";
-
 import { readPreviewStreamAccess } from "~/state/previewStream";
+import { readPreparedConnection } from "~/state/session";
 import { previewStateAtom, type ThreadPreviewState } from "~/previewStateStore";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 
@@ -175,6 +175,7 @@ export async function openServerPictureInPicture(input: {
       video.webkitSetPresentationMode?.("picture-in-picture");
     }
   } catch (error) {
+    if (stopped) return;
     onLeave();
     throw error;
   }
@@ -184,7 +185,11 @@ export async function openServerPictureInPicture(input: {
       const navigation = state.sessions[input.tabId]?.navStatus;
       if (
         navigation?._tag === "Success" &&
-        previewPdfAssetUrl(navigation.url, navigation.url) !== null
+        // The base the client loads asset PDFs through now; a connection can change route.
+        previewPdfAssetUrl(
+          navigation.url,
+          readPreparedConnection(input.environmentId)?.httpBaseUrl ?? null,
+        ) !== null
       ) {
         onLeave();
       }

@@ -1,7 +1,6 @@
 import * as Cause from "effect/Cause";
 import { AsyncResult, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
-
 import { connectionAtomRuntime } from "./runtime";
 
 function visit(path: string): Disposable {

@@ -188,19 +188,22 @@ const delegateToPersistentAgentImpl = Effect.fn("delegateToPersistentAgent")(fun
     return yield* fail("This request message was already used for a different task.");
   if (group) {
     // Channel work owns a channel run. Do not send it to the member's standalone conversation.
-    yield* ThreadMessageIntake.dispatchCommand({
-      type: "message.dispatch",
-      commandId: input.commandId,
-      threadId: input.sourceThreadId,
-      messageId: input.messageId,
-      channelAgentProjectId: input.agentProjectId,
-      text: input.text,
-      context: input.context,
-      attachments: incoming,
-      createdBy: "user",
-      creationSource: "web",
-      dispatchMode: { type: "queue_after_active" },
-    }).pipe(Effect.mapError(readError));
+    yield* ThreadMessageIntake.dispatchCommand(
+      {
+        type: "message.dispatch",
+        commandId: input.commandId,
+        threadId: input.sourceThreadId,
+        messageId: input.messageId,
+        channelAgentProjectId: input.agentProjectId,
+        text: input.text,
+        context: input.context,
+        attachments: incoming,
+        createdBy: "user",
+        creationSource: "web",
+        dispatchMode: { type: "queue_after_active" },
+      },
+      { managesProviders: false },
+    ).pipe(Effect.mapError(readError));
     return { projectId: source.projectId, threadId: input.sourceThreadId };
   }
   const key = `${input.commandId}:${input.agentProjectId}`;
@@ -384,7 +387,7 @@ const delegateToPersistentAgentImpl = Effect.fn("delegateToPersistentAgent")(fun
       dispatchMode: { type: "queue_after_active" },
       senderThreadId: input.sourceThreadId,
     } as const;
-    const deliver = ThreadMessageIntake.dispatchCommand(dispatch).pipe(
+    const deliver = ThreadMessageIntake.dispatchCommand(dispatch, { managesProviders: false }).pipe(
       Effect.mapError(readError),
       Effect.asVoid,
     );

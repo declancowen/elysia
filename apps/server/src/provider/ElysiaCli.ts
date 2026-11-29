@@ -4,6 +4,7 @@ import * as NodePath from "node:path";
 import {
   Architecture as HostProcessArchitecture,
   HomeDirectory,
+  Environment as HostProcessEnvironment,
   Platform as HostProcessPlatform,
 } from "@elysiatools/shared/HostProcess";
 import { resolveSpawnCommand } from "@elysiatools/shared/shell";
@@ -66,7 +67,7 @@ function rotationGatewayFailureDetail(diagnostic: string): string | null {
 
 function compressionFailureDetail(diagnostic: string, directGateway = false): string {
   const [, stage = "", status, direct] =
-    /(?:^|\n)ELYSIA_(?:ERROR:|WARNING:rotation-compression:)compression-(port|dependencies|start|health|route|stop|recovery)(?:-http-([1-5]\d{2}))?(-direct)?[:\r\n]/.exec(
+    /(?:^|\n)ELYSIA_(?:ERROR:|WARNING:rotation-compression:)compression-(port|dependencies|start|health|route|stop|recovery|required)(?:-http-([1-5]\d{2}))?(-direct)?[:\r\n]/.exec(
       diagnostic,
     ) ?? [];
   const reasons: Readonly<Record<string, string>> = {
@@ -78,6 +79,8 @@ function compressionFailureDetail(diagnostic: string, directGateway = false): st
       : `The compression proxy did not respond to its local health check within ${COMPRESSION_STARTUP_SECONDS} seconds.`,
     route: "The Elysia CLI did not apply the requested compression routing.",
     stop: "The Elysia CLI could not turn compression off.",
+    required:
+      "Compression is required by the installed Elysia CLI. Repair it instead of turning it off.",
     recovery: "Compression failed and Elysia could not confirm direct gateway routing.",
   };
   const reason = reasons[stage] ?? "The Elysia CLI could not change compression.";
@@ -140,6 +143,15 @@ def cli_version(file):
         return ()
     match = re.search(rb'CLI_VERSION\s*=\s*"(\d+)\.(\d+)\.(\d+)"', file.read_bytes())
     return tuple(int(part) for part in match.groups()) if match else ()
+
+def compression_required():
+    return tuple(int(part) for part in native.CLI_VERSION.split(".")) >= (0, 3, 12)
+
+def scope_compression_port(cli, port):
+    cli.COMPRESSION_PORT = port
+    for name in ("_write_compression_state", "_kill_proxy_windows"):
+        if hasattr(cli, name):
+            getattr(cli, name).__defaults__ = (port,)
 
 def copy_cli(original, destination):
     with tempfile.TemporaryDirectory(prefix=".elysia-update-", dir=destination.parent) as temporary:
@@ -647,10 +659,7 @@ def terminal_profile():
         terminal.SETTINGS_FILE = native_dir / "settings.json"
         terminal.MCP_FILE = Path(os.environ.get("ELYSIA_NATIVE_MCP_FILE", str(real_home / ".claude.json")))
         port = terminal._read_compression_state().get("port", terminal.COMPRESSION_PORT)
-        terminal.COMPRESSION_PORT = port
-        for name in ("_write_compression_state", "_kill_proxy_windows"):
-            if hasattr(terminal, name):
-                getattr(terminal, name).__defaults__ = (port,)
+        scope_compression_port(terminal, port)
         native = terminal
         yield
     finally:
@@ -824,7 +833,7 @@ def verify_compression_route(enabled, port):
             or settings["env"].get("ANTHROPIC_BASE_URL") != expected):
         raise ValueError("Native compression routing did not change")
 
-def run_native_compression(flag, port):
+def run_native_compression(flag, port, internal=False):
     global validation_error
     sys.argv = [str(script), flag]
     enabled = flag == "--compression-enable"
@@ -847,7 +856,11 @@ def run_native_compression(flag, port):
         finally:
             setattr(native, start_name, native_start)
     else:
-        native.main()
+        # Native 0.3.12 retains this helper for restart/cleanup, but rejects the user flag.
+        if internal and compression_required():
+            native.disable_compression()
+        else:
+            native.main()
     verify_compression_route(enabled, port)
     if enabled and not readiness_checked:
         raise RuntimeError("Native compression enable did not start the managed service")
@@ -861,20 +874,24 @@ def set_compression():
     validate_profile()
     native._init_globals()
     enabled = flag == "--compression-enable"
+    if not enabled and compression_required():
+        validation_error = "compression-required"
+        raise ValueError("Compression is required")
     state = native._read_compression_state()
     port = state.get("port", native.COMPRESSION_PORT)
     if enabled:
         paused = state.get("restartPending") is True
-        if paused:
-            run_native_compression("--compression-disable", port)
-        check_compression_port(port, wait_for_release=paused)
+        restarting = paused or compression_required() and state.get("enabled") is True
+        if restarting:
+            run_native_compression("--compression-disable", port, internal=True)
+        check_compression_port(port, wait_for_release=restarting)
     try:
         run_native_compression(flag, port)
     except (Exception, SystemExit):
         if enabled:
             failed_stage = validation_error
             try:
-                run_native_compression("--compression-disable", port)
+                run_native_compression("--compression-disable", port, internal=True)
                 validation_error = failed_stage + "-direct"
             except (Exception, SystemExit):
                 validation_error = "compression-recovery"
@@ -977,8 +994,16 @@ def adopt_profile():
         except OSError:
             listener.bind(("127.0.0.1", 0))
         native.COMPRESSION_STATE.write_text(json.dumps({"enabled": False, "port": listener.getsockname()[1]}))
+    scope_compression_port(native, native._read_compression_state()["port"])
     # Native plugin installation warnings must not revoke a valid company sign-in.
     validate_profile()
+    if compression_required():
+        try:
+            finish_native_update(tuple(int(part) for part in native.CLI_VERSION.split(".")))
+        except (Exception, SystemExit):
+            warnings.add("addons")
+        validate_profile()
+        return
     for prepare in [native.install_langsmith_plugin, configure_native_addons,
                     native.deploy_claude_md, native.deploy_elysia_config_command,
                     native.deploy_elysia_model_command, native.deploy_elysia_compression_command]:
@@ -1019,14 +1044,11 @@ if operation == "--init":
 # Native disable/autostart helpers otherwise reset or kill port 8787 even when
 # this profile already selected another port.
 if native.COMPRESSION_STATE.exists():
-    native.COMPRESSION_PORT = native._read_compression_state().get("port", 8787)
-    for name in ["_write_compression_state", "_kill_proxy_windows"]:
-        if hasattr(native, name):
-            getattr(native, name).__defaults__ = (native.COMPRESSION_PORT,)
+    scope_compression_port(native, native._read_compression_state().get("port", 8787))
 
 # Native setup includes key fragments in diagnostics. Keep credentials and
 # updater output private; read-only CLI commands retain their native output.
-compression_commands = ["rotate-credentials", "retry-compression", "set-compression", *compression_flags]
+compression_commands = ["rotate-credentials", "retry-compression", "set-compression", "disconnect", *compression_flags]
 sensitive = operation in ["--init", "--update", "--finish-update", "adopt", "validate", "restore-compression", "sync-native"] + compression_commands
 if sensitive:
     saved_out, saved_err = os.dup(1), os.dup(2)
@@ -1049,6 +1071,10 @@ if sensitive:
             elif operation == "set-compression" or operation in compression_flags:
                 sync_shared_credentials()
                 set_compression()
+            elif operation == "disconnect":
+                native._init_globals()
+                state = native._read_compression_state()
+                run_native_compression("--compression-disable", state.get("port", native.COMPRESSION_PORT), internal=True)
             elif operation == "sync-native":
                 sync_shared_credentials()
                 if cli_script_changed:
@@ -1195,6 +1221,7 @@ export const makeElysiaCli = Effect.fn("makeElysiaCli")(function* (input: {
   const platform = yield* HostProcessPlatform;
   const architecture = yield* HostProcessArchitecture;
   const homeDirectory = yield* HomeDirectory;
+  const hostEnvironment = yield* HostProcessEnvironment;
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -1237,24 +1264,24 @@ export const makeElysiaCli = Effect.fn("makeElysiaCli")(function* (input: {
             expandHomePath("~/.local/bin", homeDirectory),
             expandHomePath("~/.local/python", homeDirectory),
             path.join(
-              input.environment.ProgramFiles || process.env.ProgramFiles || "C:\\Program Files",
+              input.environment.ProgramFiles || hostEnvironment.ProgramFiles || "C:\\Program Files",
               "nodejs",
             ),
             path.join(
-              input.environment.ProgramFiles || process.env.ProgramFiles || "C:\\Program Files",
+              input.environment.ProgramFiles || hostEnvironment.ProgramFiles || "C:\\Program Files",
               "Git",
               "cmd",
             ),
-            ...(input.environment.LOCALAPPDATA || process.env.LOCALAPPDATA
+            ...(input.environment.LOCALAPPDATA || hostEnvironment.LOCALAPPDATA
               ? [
                   path.join(
-                    (input.environment.LOCALAPPDATA || process.env.LOCALAPPDATA)!,
+                    (input.environment.LOCALAPPDATA || hostEnvironment.LOCALAPPDATA)!,
                     "Programs",
                     "Python",
                     "Python313",
                   ),
                   path.join(
-                    (input.environment.LOCALAPPDATA || process.env.LOCALAPPDATA)!,
+                    (input.environment.LOCALAPPDATA || hostEnvironment.LOCALAPPDATA)!,
                     "Programs",
                     "Git",
                     "cmd",
@@ -1263,14 +1290,14 @@ export const makeElysiaCli = Effect.fn("makeElysiaCli")(function* (input: {
               : []),
           ]
         : []),
-      input.environment.PATH ?? process.env.PATH ?? "",
+      input.environment.PATH ?? hostEnvironment.PATH ?? "",
     ].join(platform === "win32" ? ";" : ":"),
     ELYSIA_CLI_BRIDGE,
     ELYSIA_PROFILE_ROOT: root,
     ELYSIA_PYTHON: python,
     ELYSIA_STATE_DIR: input.stateDir,
     ELYSIA_REAL_HOME:
-      input.environment.ELYSIA_REAL_HOME || process.env.HOME || process.env.USERPROFILE,
+      input.environment.ELYSIA_REAL_HOME || hostEnvironment.HOME || hostEnvironment.USERPROFILE,
     ELYSIA_NATIVE_CLAUDE_DIR: nativeClaudeDir,
     ELYSIA_NATIVE_MCP_FILE: nativeMcpFile,
     CLAUDE_CONFIG_DIR: path.join(root, ".claude"),
@@ -1576,6 +1603,12 @@ export const makeElysiaCli = Effect.fn("makeElysiaCli")(function* (input: {
     yield* run("bootstrap");
     yield* progress("4/4 · Prerequisites ready. Enter your company credentials.");
   });
+  const readCliVersion = (file: string) =>
+    fs.readFileString(file).pipe(
+      Effect.map((source) => /CLI_VERSION\s*=\s*"([^"]+)"/.exec(source)?.[1] ?? null),
+      Effect.orElseSucceed(() => null),
+    );
+  const installedVersion = readCliVersion(script);
   const compression = fs.readFileString(path.join(root, ".elysia", "compression.json")).pipe(
     Effect.flatMap(
       Schema.decodeUnknownEffect(
@@ -1589,6 +1622,15 @@ export const makeElysiaCli = Effect.fn("makeElysiaCli")(function* (input: {
             ),
           }),
         ),
+      ),
+    ),
+    Effect.flatMap((state) =>
+      installedVersion.pipe(
+        Effect.map((version) => {
+          const [major = 0, minor = 0, patch = 0] = version?.split(".").map(Number) ?? [];
+          const required = major > 0 || minor > 3 || (minor === 3 && patch >= 12);
+          return { ...state, ...(required ? { required: true } : {}) };
+        }),
       ),
     ),
     Effect.option,
@@ -1626,9 +1668,16 @@ export const makeElysiaCli = Effect.fn("makeElysiaCli")(function* (input: {
     const settings = yield* readSettings;
     if (settings._tag === "Some") {
       Object.assign(environment, settings.value.env);
-      yield* Effect.tryPromise(() =>
-        syncElysiaExtensions(nativeClaudeDir, path.join(root, ".claude")),
-      ).pipe(Effect.ignore);
+      yield* Effect.tryPromise({
+        try: () => syncElysiaExtensions(nativeClaudeDir, path.join(root, ".claude")),
+        catch: (cause) =>
+          new ProviderSetupError({
+            instanceId: input.instanceId,
+            operation: "sync-extensions",
+            detail: "Claude extensions could not be synchronized.",
+            cause,
+          }),
+      }).pipe(Effect.ignore);
     }
   });
   const reuseCredentials = Effect.fn("ElysiaCli.reuseCredentials")(function* () {
@@ -1723,12 +1772,6 @@ export const makeElysiaCli = Effect.fn("makeElysiaCli")(function* (input: {
       return { status: "unavailable", reason: "cli-unavailable" } as const;
     return parseElysiaAccountUsage(result.value.stdout);
   });
-  const readCliVersion = (file: string) =>
-    fs.readFileString(file).pipe(
-      Effect.map((source) => /CLI_VERSION\s*=\s*"([^"]+)"/.exec(source)?.[1] ?? null),
-      Effect.orElseSucceed(() => null),
-    );
-  const installedVersion = readCliVersion(script);
   const versions = Effect.gen(function* () {
     const installed = yield* installedVersion;
     return { version: installed ?? (yield* readCliVersion(source)), installedVersion: installed };
@@ -1813,13 +1856,21 @@ export const makeElysiaCli = Effect.fn("makeElysiaCli")(function* (input: {
       Effect.orElseSucceed(() => null),
     );
     const result = yield* Effect.option(
-      Effect.tryPromise(() =>
-        readElysiaQueryMcp({
-          nativeFile: nativeMcpFile,
-          managedFile: managedMcpFile,
-          cwd,
-        }),
-      ),
+      Effect.tryPromise({
+        try: () =>
+          readElysiaQueryMcp({
+            nativeFile: nativeMcpFile,
+            managedFile: managedMcpFile,
+            cwd,
+          }),
+        catch: (cause) =>
+          new ProviderSetupError({
+            instanceId: input.instanceId,
+            operation: "read-mcp-registrations",
+            detail: "Claude MCP registrations could not be read.",
+            cause,
+          }),
+      }),
     );
     if (result._tag === "Some") {
       lastMcpByWorkspace.delete(cwd);
@@ -1864,7 +1915,7 @@ export const makeElysiaCli = Effect.fn("makeElysiaCli")(function* (input: {
       Effect.timeout("20 seconds"),
       Effect.mapError(() => failure("restore-compression", "ELYSIA_ERROR:compression")),
     ),
-    logout: run("--compression-disable").pipe(
+    logout: run("disconnect").pipe(
       Effect.andThen(
         Effect.sync(() => {
           validated = false;

@@ -1,4 +1,5 @@
-import type { ComponentProps } from "react";
+import { T } from "gt-react";
+import { type ComponentProps } from "react";
 import { ExternalLinkIcon } from "~/icons";
 import { CHATGPT_USAGE_URL } from "@elysiatools/shared/usageLimits";
 import { ensureLocalApi } from "../../localApi";
@@ -12,7 +13,7 @@ export function ChatGptUsageButton(props: Omit<ComponentProps<typeof Button>, "o
       {...props}
       onClick={() => void ensureLocalApi().shell.openExternal(CHATGPT_USAGE_URL)}
     >
-      Manage usage
+      <T>Manage usage</T>
       <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
     </Button>
   );

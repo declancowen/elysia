@@ -8,6 +8,7 @@ import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { isValidElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { PullRequestThreadDialog } from "./PullRequestThreadDialog";
 
 const state = vi.hoisted(() => ({
   canOperate: false,
@@ -36,6 +37,16 @@ vi.mock("react", async (importOriginal) => ({
   },
   useRef: (current: unknown) => ({ current }),
   useEffect: () => {},
+}));
+vi.mock("gt-react", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("gt-react")>()),
+  useGT:
+    () =>
+    (text: string, values: Record<string, unknown> = {}) =>
+      text.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key])),
+  useMessages: () => (text: string) => text,
+  T: ({ children }: { children: ReactNode }) => children,
+  Var: ({ children }: { children: ReactNode }) => children,
 }));
 vi.mock("@tanstack/react-pacer", () => ({
   useDebouncedValue: (value: unknown) => [value, { state: { isPending: false } }],
@@ -113,8 +124,6 @@ vi.mock("./ui/dialog", () => ({
   DialogPopup: "DialogPopup",
   DialogTitle: "DialogTitle",
 }));
-
-import { PullRequestThreadDialog } from "./PullRequestThreadDialog";
 
 function findAction(node: ReactNode, label: string): (() => unknown) | null {
   if (Array.isArray(node)) {

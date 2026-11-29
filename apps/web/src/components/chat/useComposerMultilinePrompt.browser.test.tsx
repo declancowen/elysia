@@ -1,5 +1,4 @@
 import { expect, it } from "vite-plus/test";
-
 import { render } from "../../../test/render";
 import { useComposerMultilinePrompt } from "./useComposerMultilinePrompt";
 

@@ -1,4 +1,4 @@
-import type { EnvironmentId, ScheduledTask } from "@elysiatools/contracts";
+import { type EnvironmentId, type ScheduledTask } from "@elysiatools/contracts";
 
 export type ScheduledTabTarget =
   | { kind: "empty" }

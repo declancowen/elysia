@@ -4,13 +4,13 @@ vi.mock("vite-plus/test/browser", () => ({
 }));
 import { render as renderUi } from "../test/render";
 import { act } from "../test/act";
-// @vitest-environment jsdom
-
 import { expect, it, vi } from "vite-plus/test";
 import { PinIcon, PinOffIcon } from "@hugeicons/core-free-icons";
 import { DynamicIcon } from "./projectIcons";
 import { iconExists, getCacheSize } from "@hugeicons/core-free-icons/loader";
 import { hugeiconAssets } from "./hugeiconNames";
+
+// @vitest-environment jsdom
 
 it("renders native and saved icon names with stroke 2 and handles an unavailable icon", async () => {
   expect(Object.values(hugeiconAssets).filter((asset) => !iconExists(asset))).toEqual([]);

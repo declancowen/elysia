@@ -3,8 +3,8 @@ import { AtomRegistry } from "effect/reactivity";
 import "~/index.css";
 import { EnvironmentId } from "@elysiatools/contracts";
 import { expect, it, vi } from "vite-plus/test";
-
 import { act, render, stubGlobal } from "../../../test/render";
+import { DeviceStreamView } from "./DeviceStreamView";
 
 vi.mock(import("~/state/device"), async (original) => ({
   ...(await original()),
@@ -13,7 +13,6 @@ vi.mock(import("~/state/device"), async (original) => ({
 vi.mock(import("./DevicePhoneViewport"), () => ({
   DevicePhoneViewport: () => <></>,
 }));
-import { DeviceStreamView } from "./DeviceStreamView";
 
 const access = { httpBase: "http://test", wsBase: "ws://test", query: {}, credentials: true };
 function setup() {

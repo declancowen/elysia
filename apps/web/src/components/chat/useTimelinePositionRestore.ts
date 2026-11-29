@@ -1,7 +1,7 @@
-import type { LegendListRef } from "@legendapp/list/react";
-import type { MessagesTimelineRow } from "./MessagesTimeline.logic";
-import type { RememberedTimelinePosition } from "./timelineScrollAnchoring";
-import type { TimelineViewport } from "./timelineViewport";
+import { type LegendListRef } from "@legendapp/list/react";
+import { type MessagesTimelineRow } from "./MessagesTimeline.logic";
+import { type RememberedTimelinePosition } from "./timelineScrollAnchoring";
+import { type TimelineViewport } from "./timelineViewport";
 
 // A streaming reply moves the end every frame, so the target may never hold
 // still. Past this many frames the list's own end maintenance takes over.

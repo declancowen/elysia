@@ -1,9 +1,8 @@
-import type { ResolvedKeybindingsConfig } from "@elysiatools/contracts";
+import { type ResolvedKeybindingsConfig } from "@elysiatools/contracts";
 import { PinIcon, PinOffIcon } from "~/icons";
-import type { KeyboardEvent } from "react";
-
+import { useGT } from "gt-react";
+import { type KeyboardEvent } from "react";
 import { resolveShortcutCommand } from "../keybindings";
-
 import { cn } from "~/lib/utils";
 import { Button } from "./ui/button";
 
@@ -31,7 +30,10 @@ export function ProjectPinButton(props: {
   readonly onToggle: () => void;
   readonly shortcutLabel?: string | null;
 }) {
-  const action = `${props.pinned ? "Unpin" : "Pin"} ${props.name}`;
+  const gt = useGT();
+  const action = props.pinned
+    ? gt("Unpin {name}", { name: props.name })
+    : gt("Pin {name}", { name: props.name });
   return (
     <span
       className={cn(
@@ -44,7 +46,11 @@ export function ProjectPinButton(props: {
         variant="ghost-muted"
         tabIndex={-1}
         aria-hidden="true"
-        title={props.shortcutLabel ? `${action} (${props.shortcutLabel})` : action}
+        title={
+          props.shortcutLabel
+            ? gt("{action} ({shortcut})", { action, shortcut: props.shortcutLabel })
+            : action
+        }
         onPointerDown={(event) => event.stopPropagation()}
         onMouseDown={(event) => event.preventDefault()}
         onClick={(event) => {

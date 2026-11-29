@@ -33,7 +33,7 @@ import { serverEnvironment } from "../../state/server";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { buildThreadRouteParams } from "../../threadRoutes";
-import type { Project } from "../../types";
+import { type Project } from "../../types";
 import { resolveSidebarThreadStatus } from "../Sidebar.logic";
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
 import { Button } from "../ui/button";

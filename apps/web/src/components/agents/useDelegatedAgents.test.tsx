@@ -1,12 +1,19 @@
 import { act } from "../../../test/act";
 import { RegistryContext } from "@effect/atom-react";
-import { EnvironmentId, EventId, MessageId, ProjectId, ThreadId } from "@elysiatools/contracts";
-import type { AgentGetDelegationResult } from "@elysiatools/contracts";
-
+import {
+  EnvironmentId,
+  EventId,
+  MessageId,
+  ProjectId,
+  ThreadId,
+  type AgentGetDelegationResult,
+} from "@elysiatools/contracts";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterAll, afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { makeThreadFixture } from "../../test-fixtures";
-import type { Project, SidebarThreadSummary } from "../../types";
+import { type Project, type SidebarThreadSummary } from "../../types";
+import { appAtomRegistry } from "../../rpc/atomRegistry";
+import { groupDelegatedAgents, useDelegatedAgents } from "./useDelegatedAgents";
 
 const state = vi.hoisted(() => ({
   load: vi.fn<() => Promise<AgentGetDelegationResult>>(),
@@ -37,9 +44,6 @@ vi.mock("../../state/entities", () => ({
       ),
     ),
 }));
-
-import { appAtomRegistry } from "../../rpc/atomRegistry";
-import { groupDelegatedAgents, useDelegatedAgents } from "./useDelegatedAgents";
 
 const source = {
   environmentId: EnvironmentId.make("local"),

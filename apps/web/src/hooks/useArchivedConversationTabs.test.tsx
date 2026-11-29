@@ -1,5 +1,4 @@
 import { act } from "../../test/act";
-
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { beforeEach, expect, it, vi } from "vite-plus/test";
 import { EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts";
@@ -7,7 +6,8 @@ import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
 import { DraftId } from "../composerDraftStore";
 import { useConversationTabsStore } from "../conversationTabsStore";
 import { useArchivedConversationTabs } from "./useConversationTabNavigation";
-import type { Project, SidebarThreadSummary } from "../types";
+import { type Project, type SidebarThreadSummary } from "../types";
+
 const state = vi.hoisted(() => ({
   projects: [] as Project[],
   threads: [] as SidebarThreadSummary[],

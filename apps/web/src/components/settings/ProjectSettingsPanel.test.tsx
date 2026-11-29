@@ -1,8 +1,8 @@
 import { act } from "../../../test/act";
 import { RegistryContext } from "@effect/atom-react";
-import type {
-  DeleteProjectInput,
-  UpdateProjectInput,
+import {
+  type DeleteProjectInput,
+  type UpdateProjectInput,
 } from "@elysiatools/client-runtime/state/projects";
 import {
   AuthOrchestrationOperateScope,
@@ -24,8 +24,10 @@ import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { cloneElement, type ReactElement, type ReactNode } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-
-import type { Project } from "../../types";
+import { type Project } from "../../types";
+import { buildSidebarProjectSnapshots } from "../../sidebarProjectGrouping";
+import { ProjectFaviconPickerDialog } from "./ProjectFaviconPickerDialog";
+import { ProjectSettingsPanel } from "./ProjectSettingsPanel";
 
 type SessionResult = AsyncResult.AsyncResult<AuthSessionState, Error>;
 const state = vi.hoisted(() => ({
@@ -202,10 +204,6 @@ vi.mock("../projectScriptEditor", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../projectScriptEditor")>()),
   ProjectScriptEditorDialog: "script-editor",
 }));
-
-import { buildSidebarProjectSnapshots } from "../../sidebarProjectGrouping";
-import { ProjectFaviconPickerDialog } from "./ProjectFaviconPickerDialog";
-import { ProjectSettingsPanel } from "./ProjectSettingsPanel";
 
 const primaryId = EnvironmentId.make("primary");
 const remoteId = EnvironmentId.make("remote");

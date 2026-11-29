@@ -2,14 +2,13 @@ import { act, render } from "../../../test/render";
 import { DEFAULT_CLIENT_SETTINGS } from "@elysiatools/contracts";
 import { userEvent } from "vite-plus/test/browser";
 import { expect, it, vi } from "vite-plus/test";
+import { useSnapShotShortcutRecorder } from "./useSnapShotShortcutRecorder";
 
 const suppress = vi.hoisted(() => vi.fn<(enabled: boolean) => Promise<void>>());
 vi.mock(import("../../lib/desktopSnapShot"), async (original) => ({
   ...(await original()),
   getDesktopSnapShotBridge: () => ({ setSnapShotShortcutSuppressed: suppress }) as never,
 }));
-
-import { useSnapShotShortcutRecorder } from "./useSnapShotShortcutRecorder";
 
 function deferred<T>() {
   let resolve!: (value: T) => void;

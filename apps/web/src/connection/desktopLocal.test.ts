@@ -3,7 +3,6 @@ import {
   PRIMARY_LOCAL_ENVIRONMENT_ID,
 } from "@elysiatools/contracts";
 import { describe, expect, it } from "vite-plus/test";
-
 import { createDesktopSecondaryBootstrapsReader } from "./desktopLocal";
 
 describe("desktop local topology reads", () => {

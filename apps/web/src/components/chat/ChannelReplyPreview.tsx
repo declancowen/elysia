@@ -6,9 +6,9 @@ import { ComposerBanner } from "./ComposerBanner";
 import { AgentAvatar } from "../agents/AgentAvatar";
 import { useProject, useThreadShell } from "~/state/entities";
 import { scopeProjectRef, scopeThreadRef } from "@elysiatools/client-runtime/environment";
-import type { ProjectId, ScopedThreadRef } from "@elysiatools/contracts";
+import { type ProjectId, type ScopedThreadRef } from "@elysiatools/contracts";
 import { stripInlineContextReferences } from "~/lib/composerContextReferences";
-import type { ChatMessage } from "~/types";
+import { type ChatMessage } from "~/types";
 
 export function ChannelReplyPreview({
   message,

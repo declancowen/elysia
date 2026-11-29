@@ -1,7 +1,6 @@
 import { shortcutLabelForCommand } from "./keybindings";
 import { describe, expect, it } from "vite-plus/test";
 import { settleProjectScript, setupProjectScript } from "@elysiatools/shared/projectScripts";
-
 import {
   commandForProjectScript,
   nextProjectScriptId,

@@ -1,5 +1,4 @@
-import type { ScopedThreadRef } from "@elysiatools/contracts";
-
+import { type ScopedThreadRef } from "@elysiatools/contracts";
 import { browserMiniPlayerSource, usePreviewMiniPlayerStore } from "~/previewMiniPlayerStore";
 import { whenPreviewTabKnown } from "~/previewStateStore";
 import { useRightPanelStore } from "~/rightPanelStore";

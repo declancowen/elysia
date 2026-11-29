@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vite-plus/test";
-
 import * as ThreadUndo from "@elysiatools/client-runtime/state/thread-undo";
 
 describe("thread action ownership", () => {

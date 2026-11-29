@@ -9,7 +9,6 @@ import {
   type ServerProvider,
 } from "@elysiatools/contracts";
 import * as Effect from "effect/Effect";
-import * as Data from "effect/Data";
 import * as Schema from "effect/Schema";
 import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
 import { ProviderInstanceRegistry } from "./ProviderInstanceRegistry.ts";
@@ -54,9 +53,10 @@ const NativeStats = Schema.fromJsonString(
 const NativePort = Schema.Int.check(Schema.isBetween({ minimum: 1024, maximum: 65535 }));
 const isNativePort = Schema.is(NativePort);
 const decodeNativeStats = Schema.decodeEffect(NativeStats);
-class ElysiaStatsResponseLimitError extends Data.TaggedError("ElysiaStatsResponseLimitError")<{
-  readonly limit: number;
-}> {}
+class ElysiaStatsResponseLimitError extends Schema.TaggedError<ElysiaStatsResponseLimitError>()(
+  "ElysiaStatsResponseLimitError",
+  { limit: Schema.Number },
+) {}
 
 export const readElysiaStats = Effect.fnUntraced(function* (
   providers: ReadonlyArray<ServerProvider>,
@@ -110,7 +110,7 @@ export const readElysiaStats = Effect.fnUntraced(function* (
       Effect.succeed({
         status: "unavailable" as const,
         reason:
-          Schema.isSchemaError(error) || error instanceof ElysiaStatsResponseLimitError
+          Schema.isSchemaError(error) || Schema.is(ElysiaStatsResponseLimitError)(error)
             ? ("invalid-data" as const)
             : ("proxy-unavailable" as const),
       }),

@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@elysiatools/contracts";
+import { type ScopedThreadRef } from "@elysiatools/contracts";
 
 type SettleAndAdvance = (threadRef: ScopedThreadRef) => void;
 

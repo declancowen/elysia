@@ -4,11 +4,16 @@ vi.mock("vite-plus/test/browser", () => ({
 }));
 import { render as renderUi, type Screen } from "../../../test/render";
 import { act } from "../../../test/act";
-// @vitest-environment jsdom
-
 import { expect, it, vi } from "vite-plus/test";
-import { EventId, MessageId, ProjectId, ThreadId, TurnId } from "@elysiatools/contracts";
-import type { DelegatedAgentView } from "../agents/useDelegatedAgents";
+import {
+  EventId,
+  MessageId,
+  ProjectId,
+  ThreadId,
+  TurnId,
+  EnvironmentId,
+} from "@elysiatools/contracts";
+import { type DelegatedAgentView } from "../agents/useDelegatedAgents";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -16,6 +21,15 @@ import {
   createRouter,
   RouterContextProvider,
 } from "@tanstack/react-router";
+import { ThreadOverviewPanel, type ThreadOverviewPanelProps } from "./ThreadOverviewPanel";
+import {
+  openThreadOverviewAgent,
+  toggleThreadOverview,
+  useThreadOverviewStore,
+} from "./threadOverviewStore";
+import { type ChatAttachment } from "~/types";
+
+// @vitest-environment jsdom
 
 const state = vi.hoisted(() => ({
   wide: false,
@@ -35,15 +49,6 @@ vi.mock("../agents/useDelegatedAgents", async (importOriginal) => ({
 }));
 vi.mock("../agents/useAgents", () => ({ useAgents: () => state.roster }));
 vi.mock("../ChatMarkdown", () => ({ default: ({ text }: { text: string }) => <p>{text}</p> }));
-
-import { ThreadOverviewPanel, type ThreadOverviewPanelProps } from "./ThreadOverviewPanel";
-import {
-  openThreadOverviewAgent,
-  toggleThreadOverview,
-  useThreadOverviewStore,
-} from "./threadOverviewStore";
-import { EnvironmentId } from "@elysiatools/contracts";
-import type { ChatAttachment } from "~/types";
 
 let root: Screen;
 let host: HTMLDivElement;

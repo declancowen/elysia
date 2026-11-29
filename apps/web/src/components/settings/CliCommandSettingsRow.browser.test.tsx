@@ -1,8 +1,7 @@
 import { RegistryContext } from "@effect/atom-react";
-import type { DesktopCliCommandState } from "@elysiatools/contracts";
+import { type DesktopCliCommandState } from "@elysiatools/contracts";
 import { AtomRegistry } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
-
 import { act, render, stubGlobal } from "../../../test/render";
 import { desktopCliCommandStateAtom } from "../../state/desktopCliCommand";
 import { CliCommandSettingsRow } from "./CliCommandSettingsRow";

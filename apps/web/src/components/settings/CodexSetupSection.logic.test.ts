@@ -1,6 +1,5 @@
-import type { ProviderAuthState, ProviderInstallState } from "@elysiatools/contracts";
+import { type ProviderAuthState, type ProviderInstallState } from "@elysiatools/contracts";
 import { describe, expect, it } from "vite-plus/test";
-
 import {
   settleAuthorizationPage,
   settleHandoffAuthorizationPage,

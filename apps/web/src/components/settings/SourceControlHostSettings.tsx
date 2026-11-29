@@ -1,8 +1,8 @@
-import type { EnvironmentId } from "@elysiatools/contracts";
-import type { SourceControlDefinition } from "@elysiatools/client-runtime/source-control-clients";
+import { type EnvironmentId } from "@elysiatools/contracts";
+import { type SourceControlDefinition } from "@elysiatools/client-runtime/source-control-clients";
 import * as Equal from "effect/Equal";
+import { T } from "gt-react";
 import { useState } from "react";
-
 import { useEnvironmentSettings } from "../../hooks/useSettings";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -68,7 +68,7 @@ export function SourceControlHostSettings({
               void save(Object.fromEntries(Object.keys(saved ?? {}).map((key) => [key, ""])))
             }
           >
-            Remove
+            <T>Remove</T>
           </Button>
         </div>
       ) : null}

@@ -6,8 +6,8 @@ import {
 } from "@elysiatools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-
-import type { ThreadActionMenuId } from "../components/threadActionMenu.logic";
+import { type ThreadActionMenuId } from "../components/threadActionMenu.logic";
+import { useThreadActionMenu } from "./useThreadActionMenu";
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -58,6 +58,7 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("../state/session", () => ({
   readEnvironmentScope: (environmentId: string, scope: string) =>
     scope === AuthOrchestrationOperateScope && state.granted.has(environmentId),
+  readEnvironmentScopeDenied: (environmentId: string) => !state.granted.has(environmentId),
 }));
 vi.mock("../state/entities", () => ({
   readEnvironmentServerConfigLoaded: () => true,
@@ -156,8 +157,6 @@ vi.mock("./useThreadActions", () => ({
       ]),
     ),
 }));
-
-import { useThreadActionMenu } from "./useThreadActionMenu";
 
 const target = {
   environmentId: EnvironmentId.make("secondary"),

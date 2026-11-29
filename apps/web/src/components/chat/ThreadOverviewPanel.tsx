@@ -1,3 +1,10 @@
+import { useAtomValue } from "@effect/atom-react";
+import { type EnvironmentId } from "@elysiatools/contracts";
+import {
+  vcsEnvironment,
+  workingTreeTotalsAtom,
+  NO_WORKING_TREE_TOTALS_ATOM,
+} from "../../state/vcs";
 import { resolveThreadLineageWindow } from "@elysiatools/client-runtime/state/thread-relationships";
 import { observeResize } from "~/lib/observeResize";
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
@@ -13,10 +20,9 @@ import {
 import { createPortal } from "react-dom";
 import { useThreadOverviewStore } from "./threadOverviewStore";
 import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
-import type { ScopedThreadRef } from "@elysiatools/contracts";
+import { type ScopedThreadRef } from "@elysiatools/contracts";
 import { type DelegatedAgent } from "@elysiatools/shared/agentMentions";
-
-import type { RuntimeSubagent } from "@elysiatools/client-runtime/state/subagentRuntime";
+import { type RuntimeSubagent } from "@elysiatools/client-runtime/state/subagentRuntime";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { useCodeWorkspace } from "~/hooks/useSettings";
 import { usePanelAnimationSettings } from "~/panelAnimations";
@@ -61,6 +67,7 @@ export interface ThreadOverviewPanelProps {
   showGit?: boolean;
   showAgents?: boolean;
   changes: { additions: number; deletions: number } | null;
+  changesTarget?: { environmentId: EnvironmentId; cwd: string } | null;
   agents: { working: number; done: number };
   sources: ReadonlyArray<ChatAttachment>;
   onToggleChanges: () => void;
@@ -93,7 +100,8 @@ function OverviewPopover({
   versionControlContent,
   threadBoundaryRef,
   onDockedChange,
-  changes,
+  changes: incomingChanges,
+  changesTarget,
   showGit: showGitOverride,
   showAgents = true,
   agents,
@@ -110,6 +118,17 @@ function OverviewPopover({
   wide,
 }: ThreadOverviewPanelProps & { wide: boolean }) {
   const codeWorkspace = useCodeWorkspace();
+  const liveChanges = useAtomValue(
+    changesTarget
+      ? workingTreeTotalsAtom(
+          vcsEnvironment.status({
+            environmentId: changesTarget.environmentId,
+            input: { cwd: changesTarget.cwd },
+          }),
+        )
+      : NO_WORKING_TREE_TOTALS_ATOM,
+  );
+  const changes = liveChanges ?? incomingChanges;
   const showGit = showGitOverride ?? changes !== null;
   const { active: panelAnimationsActive, durationMs } = usePanelAnimationSettings();
   const roster = useAgents();

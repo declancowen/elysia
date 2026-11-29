@@ -1,9 +1,8 @@
 import { act } from "../../test/act";
-import type { PullRequestCheck } from "@elysiatools/contracts";
+import { type PullRequestCheck } from "@elysiatools/contracts";
 import { createElement } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { expect, it, vi } from "vite-plus/test";
-
 import { usePullRequestChecksRefresh } from "./usePullRequestChecksRefresh";
 
 it.each(["pending", "action-required"] as const)(

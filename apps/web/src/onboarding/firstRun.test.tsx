@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from "vite-plus/test";
 import { EnvironmentId, ProviderInstanceId } from "@elysiatools/contracts";
+import { completeOnboarding as complete } from "./firstRun";
 
 const mocks = vi.hoisted(() => ({
   connectionsEnabled: false,
@@ -56,8 +57,6 @@ vi.mock("@elysiatools/client-runtime/state/runtime", () => ({
     mocks.createAgent(value),
   squashAtomCommandFailure: (result: { cause: unknown }) => result.cause,
 }));
-
-import { completeOnboarding as complete } from "./firstRun";
 
 let environmentNumber = 0;
 beforeEach(() => {

@@ -1,11 +1,18 @@
 import { RegistryContext } from "@effect/atom-react";
 import { AtomRegistry } from "effect/reactivity";
-// eslint-disable-next-line elysia/require-disposable-render -- This React Test Renderer unit suite cannot import the browser harness; afterEach unmounts and disposes its registry.
 import { act } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
-import { USAGE_CONTRACT_VERSION, UsageDay, type UsageSummary } from "@elysiatools/contracts";
-import type { ElysiaAccountUsageSnapshot, ElysiaStatsSnapshot } from "@elysiatools/contracts";
+import {
+  USAGE_CONTRACT_VERSION,
+  UsageDay,
+  type UsageSummary,
+  type ElysiaAccountUsageSnapshot,
+  type ElysiaStatsSnapshot,
+} from "@elysiatools/contracts";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { ElysiaUsagePage } from "./ElysiaUsagePage";
+
+// eslint-disable-next-line elysia/require-disposable-render -- This React Test Renderer unit suite cannot import the browser harness; afterEach unmounts and disposes its registry.
 
 const state = vi.hoisted(() => ({
   load: vi.fn<() => Promise<ElysiaStatsSnapshot>>(),
@@ -58,8 +65,6 @@ vi.mock("../ui/tooltip", () => ({
   TooltipPopup: "tooltip-popup",
 }));
 vi.mock("../ui/input", () => ({ Input: "input" }));
-
-import { ElysiaUsagePage } from "./ElysiaUsagePage";
 
 let renderer: ReactTestRenderer | null;
 let registry: AtomRegistry.AtomRegistry;

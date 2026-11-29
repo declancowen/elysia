@@ -30,6 +30,7 @@ export class GitCafeApiError extends Schema.TaggedError<GitCafeApiError>()("GitC
   status: Schema.NullOr(Schema.Int),
   reason: GitCafeApiFailure,
   detail: Schema.String,
+  userFacingDetail: Schema.optional(Schema.String),
   cause: Schema.optional(Schema.Defect()),
 }) {
   override get message(): string {
@@ -82,7 +83,7 @@ const credentialFailure = (
 ): typeof GitCafeApiFailure.Type =>
   error._tag === "GitCafeCliMissingError"
     ? "missing-tool"
-    : error._tag === "GitCafeNotSignedInError"
+    : error._tag === "GitCafeNotSignedInError" || error._tag === "SettingsSecretUnresolvedError"
       ? "unauthenticated"
       : "failed";
 
@@ -150,7 +151,7 @@ export const make = Effect.gen(function* () {
     const send = (url: string) => {
       const base = HttpClientRequest.make(method)(url).pipe(
         HttpClientRequest.bearerToken(Redacted.value(credential.token)),
-        HttpClientRequest.setHeaders({ accept: "application/json", "user-agent": "t3code" }),
+        HttpClientRequest.setHeaders({ accept: "application/json", "user-agent": "elysia" }),
       );
       return Effect.gen(function* () {
         const response = yield* httpClient

@@ -15,9 +15,10 @@ import { AsyncResult } from "effect/reactivity";
 import { memo } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
-
 import "~/index.css";
 import { act, render } from "../../test/render";
+import { useComposerDraftStore } from "~/composerDraftStore";
+import GitActionsControl from "./GitActionsControl";
 
 type Branched = { readonly branch: string };
 type GitActionInput = { featureBranch?: boolean; threadId?: string; action: string };
@@ -167,14 +168,12 @@ vi.mock(import("~/components/ui/toast"), async (original) => {
   };
 });
 
-import { useComposerDraftStore } from "~/composerDraftStore";
-import GitActionsControl from "./GitActionsControl";
-
 const MemoGitActionsControl = memo(GitActionsControl);
 
 function control(thread = "thread", cwd = "/repo") {
   return (
     <MemoGitActionsControl
+      name="Project"
       gitCwd={cwd}
       activeThreadRef={{
         environmentId: EnvironmentId.make("environment"),

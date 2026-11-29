@@ -1,4 +1,4 @@
-import type { EnvironmentProject } from "@elysiatools/client-runtime/state/shell";
+import { type EnvironmentProject } from "@elysiatools/client-runtime/state/shell";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { AgentAvatar } from "../agents/AgentAvatar";
 import { AgentGroupAvatar } from "../agents/AgentGroupAvatar";

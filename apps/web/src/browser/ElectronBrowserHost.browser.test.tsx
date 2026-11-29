@@ -8,8 +8,14 @@ import {
   type PreviewSessionSnapshot,
 } from "@elysiatools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
-
 import { act, fakeTimers, render } from "../../test/render";
+import {
+  __resetClientSettingsPersistenceForTests,
+  ensureClientSettingsHydrated,
+} from "~/hooks/useSettings";
+import { reconcilePreviewServerSessions, resetPreviewStateForTests } from "~/previewStateStore";
+import { AppAtomRegistryProvider } from "~/rpc/atomRegistry";
+import { ElectronBrowserHost } from "./ElectronBrowserHost";
 
 const mocks = vi.hoisted(() => ({
   getClientSettings: vi.fn<() => Promise<ClientSettings | null>>(),
@@ -43,6 +49,7 @@ vi.mock(import("~/components/preview/previewBridge"), async (original) => ({
     closeTab: mocks.closeTab,
     registerWebview: mocks.registerWebview,
     getPreviewConfig: mocks.getPreviewConfig,
+    onStateChange: () => () => {},
   } as never,
 }));
 
@@ -50,14 +57,6 @@ vi.mock(import("~/components/preview/usePreviewBridge"), async (original) => ({
   ...(await original()),
   usePreviewBridge: () => undefined,
 }));
-
-import {
-  __resetClientSettingsPersistenceForTests,
-  ensureClientSettingsHydrated,
-} from "~/hooks/useSettings";
-import { reconcilePreviewServerSessions, resetPreviewStateForTests } from "~/previewStateStore";
-import { AppAtomRegistryProvider } from "~/rpc/atomRegistry";
-import { ElectronBrowserHost } from "./ElectronBrowserHost";
 
 const threadRef = scopeThreadRef(
   EnvironmentId.make("host-webview-order"),

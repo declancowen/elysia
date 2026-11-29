@@ -1,4 +1,4 @@
-import type { PreviewViewportSetting } from "@elysiatools/contracts";
+import { type PreviewViewportSetting } from "@elysiatools/contracts";
 
 export async function commitViewportAndAspectRatio(
   setting: PreviewViewportSetting,

@@ -4,15 +4,15 @@ vi.mock("vite-plus/test/browser", () => ({
 }));
 import { render as renderUi } from "../../../test/render";
 import { act } from "../../../test/act";
-// @vitest-environment jsdom
 import { useState } from "react";
-
 import { expect, it, vi } from "vite-plus/test";
 import {
   WorkspaceSidebarContentProvider,
   WorkspaceSidebarContentHost,
   WorkspaceSidebarContent,
 } from "./WorkspaceSidebarContent";
+
+// @vitest-environment jsdom
 
 it("moves the existing sidebar controls into the hover host and back without losing route state", async () => {
   const host = document.createElement("div");

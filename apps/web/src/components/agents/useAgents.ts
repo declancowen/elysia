@@ -1,6 +1,6 @@
 import { agentThreadIsBusy, getAgentConversation, isAgentProject } from "../../agentPresentation";
 import { useProjects, useThreadShells } from "../../state/entities";
-import type { SidebarThreadSummary } from "../../types";
+import { type SidebarThreadSummary } from "../../types";
 
 export function useAgents() {
   const projects = useProjects();

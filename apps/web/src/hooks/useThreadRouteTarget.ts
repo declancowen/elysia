@@ -1,6 +1,5 @@
-import type { ScopedThreadRef } from "@elysiatools/contracts";
+import { type ScopedThreadRef } from "@elysiatools/contracts";
 import { useParams } from "@tanstack/react-router";
-
 import {
   resolveThreadRouteRef,
   resolveThreadRouteTarget,

@@ -1,4 +1,4 @@
-import type { PullRequestRef, PullRequestStack } from "@elysiatools/contracts";
+import { type PullRequestRef, type PullRequestStack } from "@elysiatools/contracts";
 import { CheckIcon } from "~/icons";
 import { MenuItem, MenuGroupLabel } from "../ui/menu";
 import { PullRequestStackLayerContent } from "./PullRequestStackLayerContent";

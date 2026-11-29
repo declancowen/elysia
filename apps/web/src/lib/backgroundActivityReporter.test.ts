@@ -7,7 +7,6 @@ import * as Layer from "effect/Layer";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as TestClock from "effect/testing/TestClock";
 import { vi } from "vite-plus/test";
-
 import {
   layer,
   observeBackgroundActivitySubscription,
@@ -109,7 +108,7 @@ describe("layer", () => {
 
       yield* TestClock.adjust("25 seconds");
       expect(calls).toBe(2);
-    }).pipe(Effect.scoped),
+    }),
   );
 
   it.effect("keeps reporting after a report never settles", () =>
@@ -134,6 +133,6 @@ describe("layer", () => {
 
       yield* TestClock.adjust("25 seconds");
       expect(calls).toBe(2);
-    }).pipe(Effect.scoped),
+    }),
   );
 });

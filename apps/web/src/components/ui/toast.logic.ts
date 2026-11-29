@@ -1,4 +1,4 @@
-import type { ScopedThreadRef, ThreadId } from "@elysiatools/contracts";
+import { type ScopedThreadRef, type ThreadId } from "@elysiatools/contracts";
 
 /** Base UI updates omit undefined; clear actions with defined actionProps and empty children, treated as
  * invisible. */

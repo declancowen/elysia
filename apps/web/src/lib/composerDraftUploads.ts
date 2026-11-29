@@ -1,6 +1,5 @@
-import type { ScopedProjectRef, ScopedThreadRef } from "@elysiatools/contracts";
+import { type ScopedProjectRef, type ScopedThreadRef } from "@elysiatools/contracts";
 import { scopedThreadKey } from "@elysiatools/client-runtime/environment";
-
 import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { releaseDraftAttachments } from "./attachmentUploadQueue";
 

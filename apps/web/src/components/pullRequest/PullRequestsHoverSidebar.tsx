@@ -20,11 +20,14 @@ import {
   pullRequestHostActions,
   collectPullRequestListFacets,
   sortPullRequestGroups,
+  groupPullRequestsByInvolvement,
+  pullRequestEntryKey,
 } from "./pullRequestList.logic";
 import {
   writePullRequestListPreferences,
   pullRequestListPreferences,
   type PullRequestListPreferencePatch,
+  readPullRequestListPreferences,
 } from "./pullRequestListPreferences";
 import { useNavigate } from "@tanstack/react-router";
 import { useEnvironments } from "~/state/environments";
@@ -34,8 +37,6 @@ import { useConversationTabNavigation } from "~/hooks/useConversationTabNavigati
 import { SidebarContent } from "../ui/sidebar";
 import { PullRequestRow, type PullRequestRowTarget } from "./PullRequestRow";
 import { PullRequestSidebarGroup } from "./PullRequestSidebarGroup";
-import { groupPullRequestsByInvolvement, pullRequestEntryKey } from "./pullRequestList.logic";
-import { readPullRequestListPreferences } from "./pullRequestListPreferences";
 
 export function PullRequestsHoverSidebar() {
   const { environments } = useEnvironments();
@@ -206,6 +207,8 @@ export function PullRequestsHoverSidebar() {
       </div>
       <div className="shrink-0 px-3 pt-2 pb-4">
         <PullRequestSearchInput
+          label="Search pull requests"
+          placeholder="Search pull requests"
           value={preferences.q ?? ""}
           busy={query.isPending}
           onChange={(q) => update({ q: q || undefined })}
@@ -232,7 +235,8 @@ export function PullRequestsHoverSidebar() {
           ))}
           {!groups.length ? (
             <p role="status" className="px-2.5 py-2 text-sm text-muted-foreground">
-              {query.error ?? (query.isPending ? "Loading pull requests…" : "No pull requests.")}
+              {(typeof query.error === "string" ? query.error : query.error?.message) ??
+                (query.isPending ? "Loading pull requests…" : "No pull requests.")}
             </p>
           ) : null}
         </div>

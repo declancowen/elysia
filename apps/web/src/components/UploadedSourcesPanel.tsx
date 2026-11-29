@@ -1,5 +1,4 @@
 import { formatAttachmentSize } from "@elysiatools/client-runtime/state/attachments";
-
 import { ChevronRightIcon, FileIcon, Files, FolderIcon, ImageIcon, PlusIcon } from "~/icons";
 import {
   isFileAttachment,
@@ -10,7 +9,6 @@ import {
   type ChatImageAttachment,
   type ChatMessage,
 } from "~/types";
-
 import { FileSurfaceAction } from "./files/fileSurfaceChrome";
 import { Button } from "./ui/button";
 import { ScrollArea } from "./ui/scroll-area";

@@ -1,5 +1,4 @@
 import { useState } from "react";
-
 import { type ResizableWidthHandlers, useResizableWidth } from "./useResizableWidth";
 import { observeResize } from "../lib/observeResize";
 

@@ -1,23 +1,20 @@
 import { resolveThreadLineageWindow } from "@elysiatools/client-runtime/state/thread-relationships";
-/** Keep spawn order and row heights stable as live subagents report progress. */
 import { useAtomValue } from "@effect/atom-react";
-import type {
-  AgentPanelModel,
-  AgentPanelWorkflowGroup,
-  RuntimeSubagent,
-} from "@elysiatools/client-runtime/state/subagentRuntime";
 import {
+  type AgentPanelModel,
+  type AgentPanelWorkflowGroup,
+  type RuntimeSubagent,
   formatSubagentModelLabel,
   formatSubagentTokenCount,
 } from "@elysiatools/client-runtime/state/subagentRuntime";
-import type { EnvironmentId, ThreadId } from "@elysiatools/contracts";
+import { type EnvironmentId, type ThreadId } from "@elysiatools/contracts";
 import { BubblesIcon, Braces, Check, ChevronDown, ChevronRight, X } from "~/icons";
 import { useEffect, useRef, useState } from "react";
-
 import { cn } from "~/lib/utils";
 import { orchestrationEnvironment } from "~/state/orchestration";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { Button } from "~/components/ui/button";
+/** Keep spawn order and row heights stable as live subagents report progress. */
 
 /**
  * In-flight states all present as Working (one steady state, per the

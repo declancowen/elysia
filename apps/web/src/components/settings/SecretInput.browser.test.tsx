@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
-
 import { render, type Screen } from "../../../test/render";
 import { SecretInput } from "./SecretInput";
 

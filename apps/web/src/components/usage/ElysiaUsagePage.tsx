@@ -2,9 +2,7 @@ import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { Link } from "@tanstack/react-router";
 import { useContext, useEffect, useState } from "react";
 import { makeWindow, formatTokens } from "@elysiatools/shared/usageFormat";
-import { UsageDay, isEnabledProviderDriver } from "@elysiatools/contracts";
-import type { ElysiaStatsTotals } from "@elysiatools/contracts";
-
+import { UsageDay, isEnabledProviderDriver, type ElysiaStatsTotals } from "@elysiatools/contracts";
 import { useEscapeToGoBack } from "../../hooks/useNavigateBack";
 import { usePrimaryEnvironmentId } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";

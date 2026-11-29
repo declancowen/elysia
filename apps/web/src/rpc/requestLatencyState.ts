@@ -1,6 +1,5 @@
 import { WS_METHODS } from "@elysiatools/contracts";
 import { Atom } from "effect/reactivity";
-
 import { appAtomRegistry } from "./atomRegistry";
 
 const SLOW_RPC_ACK_THRESHOLD_MS = 15_000;

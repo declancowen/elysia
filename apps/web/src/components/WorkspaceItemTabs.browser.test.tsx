@@ -1,20 +1,17 @@
 import { render as renderUi, type Screen } from "../../test/render";
 import { act } from "../../test/act";
 import { type CSSProperties } from "react";
-
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
-
 import "~/index.css";
 import { WorkspacePageHeader } from "./WorkspacePageHeader";
 import { WorkspaceSurfaceHeader } from "./WorkspaceSurfaceHeader";
 import { WorkspaceTab, WorkspaceTabStrip } from "./workspace/WorkspaceTabStrip";
+import { WorkspaceItemTabs } from "./WorkspaceItemTabs";
 
 // Isolate navigation/state; the real shared strip and its overflow layout remain mounted.
 vi.mock("../conversationTabsStore", () => ({ useConversationTabsStore: { getState: () => ({}) } }));
 vi.mock("./chat/ConversationTabs", () => ({ ConversationTabs: () => <FixtureTabs /> }));
-
-import { WorkspaceItemTabs } from "./WorkspaceItemTabs";
 
 const tabs = [{ id: "pages", title: "Pages" }];
 function FixtureTabs() {

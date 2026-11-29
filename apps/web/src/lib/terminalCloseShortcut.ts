@@ -1,5 +1,4 @@
-import type { ResolvedKeybindingsConfig } from "@elysiatools/contracts";
-
+import { type ResolvedKeybindingsConfig } from "@elysiatools/contracts";
 import { isTerminalCloseShortcut, type ShortcutEventLike } from "../keybindings";
 
 export interface TerminalCloseShortcutEvent extends ShortcutEventLike {

@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-
 import { act, render, stubGlobal, type Screen } from "../../../test/render";
 import { MediaVideoPlayer } from "./MediaVideoPlayer";
 

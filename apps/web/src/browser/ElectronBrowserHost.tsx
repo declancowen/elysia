@@ -9,9 +9,7 @@ import {
 import { useAtomValue } from "@effect/atom-react";
 import { runAtomCommand } from "@elysiatools/client-runtime/state/runtime";
 import { type ComponentProps, useState } from "react";
-
 import { primaryEnvironmentIdAtom } from "~/state/primaryEnvironment";
-
 import { isElectron } from "~/env";
 import { useClientSettingsHydrated } from "~/hooks/useSettings";
 import { useDesktopHostedPreviewSessions } from "~/components/preview/usePreviewSession";
@@ -22,8 +20,8 @@ import {
 } from "~/previewStateStore";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { previewEnvironment } from "~/state/preview";
+import { readPreviewTunnelUrl } from "~/state/previewTunnel";
 import { useEnvironmentScope } from "~/state/session";
-
 import { readPreviewAnnotationTheme } from "./annotationTheme";
 import { useBrowserDefaults } from "./browserDefaults";
 import { useBrowserPointerStore } from "./browserPointerStore";
@@ -119,6 +117,11 @@ export function startElectronBrowserHost(): () => void {
       useBrowserPointerStore.getState().apply(event);
     }),
     preview.onOpenLink(openLinkInPreview),
+    preview.onTunnelAccessRequest(({ requestId, environmentId }) => {
+      void readPreviewTunnelUrl(environmentId).then((url) =>
+        preview.resolveTunnelAccess(requestId, url),
+      );
+    }),
   ];
   return () => {
     for (const dispose of disposers) dispose();

@@ -1,13 +1,12 @@
 import { availableScratchWorkspaceRoot } from "@elysiatools/client-runtime/operations/projects";
 import { isScratchProject } from "@elysiatools/client-runtime/state/projects";
-import type { EnvironmentProject } from "@elysiatools/client-runtime/state/shell";
+import { type EnvironmentProject } from "@elysiatools/client-runtime/state/shell";
 import {
   type EnvironmentId,
   type ProjectId,
   resolveEnvironmentMachineKind,
 } from "@elysiatools/contracts";
-
-import type { EnvironmentOption } from "../components/BranchToolbar.logic";
+import { type EnvironmentOption } from "../components/BranchToolbar.logic";
 import {
   deriveLogicalProjectKeyFromSettings,
   selectProjectGroupingSettings,

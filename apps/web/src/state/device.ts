@@ -4,10 +4,7 @@ import {
   type DeviceHubAccess,
   resolveDeviceHubAccess,
 } from "@elysiatools/client-runtime/state/deviceHubAccess";
-import {
-  createEnvironmentRpcQueryAtomFamily,
-  runAtomCommand,
-} from "@elysiatools/client-runtime/state/runtime";
+import { createEnvironmentRpcQueryAtomFamily } from "@elysiatools/client-runtime/state/runtime";
 import {
   type DeviceDetail,
   type DeviceServiceState,
@@ -15,9 +12,9 @@ import {
   WS_METHODS,
 } from "@elysiatools/contracts";
 import * as Effect from "effect/Effect";
+import { useMessages } from "gt-react";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
-
 import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentSession } from "./session";
@@ -43,8 +40,10 @@ export function useDeviceState(environmentId: EnvironmentId | null): {
   readonly error: string | null;
   readonly refresh: () => void;
 } {
+  const resolve = useMessages();
   const query = useEnvironmentQuery(
     environmentId === null ? null : deviceEnvironment.state({ environmentId, input: {} }),
+    resolve,
   );
   return {
     state: query.data ?? EMPTY_DEVICE_STATE,
@@ -127,23 +126,21 @@ export const deviceDetailAtom = Atom.family((key: DeviceDetailKey) =>
  */
 export const deviceDetailReadAtom = Atom.family((key: DeviceDetailKey) =>
   Atom.make((get) =>
-    Effect.promise(() =>
-      runAtomCommand(
-        get.registry,
-        deviceEnvironment.detail,
-        { environmentId: key.environmentId, input: { hostId: key.hostId, deviceId: key.deviceId } },
-        { reportFailure: false },
+    deviceEnvironment.detail
+      .run(get.registry, {
+        environmentId: key.environmentId,
+        input: { hostId: key.hostId, deviceId: key.deviceId },
+      })
+      .pipe(
+        Effect.matchCause({
+          onSuccess: (detail) => get.set(deviceDetailAtom(key), { detail, error: null }),
+          onFailure: (cause) =>
+            get.set(deviceDetailAtom(key), {
+              detail: null,
+              error: formatEnvironmentQueryError(cause),
+            }),
+        }),
       ),
-    ).pipe(
-      Effect.map((result) =>
-        get.set(
-          deviceDetailAtom(key),
-          result._tag === "Success"
-            ? { detail: result.value, error: null }
-            : { detail: null, error: formatEnvironmentQueryError(result.cause) },
-        ),
-      ),
-    ),
   ).pipe(Atom.withLabel(`device-detail-read:${key.hostId}:${key.deviceId}`)),
 );
 
@@ -153,14 +150,7 @@ export const deviceDetailReadAtom = Atom.family((key: DeviceDetailKey) =>
  */
 export const deviceHostProbeAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.make((get) =>
-    Effect.promise(() =>
-      runAtomCommand(
-        get.registry,
-        deviceEnvironment.list,
-        { environmentId, input: {} },
-        { reportFailure: false },
-      ),
-    ).pipe(Effect.asVoid),
+    deviceEnvironment.list.run(get.registry, { environmentId, input: {} }).pipe(Effect.ignore),
   ).pipe(Atom.withLabel(`device-host-probe:${environmentId}`)),
 );
 
@@ -169,7 +159,7 @@ export const NO_DEVICE_PROBE_ATOM = Atom.make(AsyncResult.initial<void, never>()
 );
 
 /**
- * The Expo account an EAS host editor shows as it opens, for the saved
+ * The Expo account an Expo host editor shows as it opens, for the saved
  * credential. Each open checks again; edits and manual checks use the command.
  */
 export const deviceEasAccountCheck = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {

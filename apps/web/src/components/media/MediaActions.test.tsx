@@ -8,6 +8,7 @@ import {
 import { AsyncResult } from "effect/reactivity";
 import { createElement, isValidElement, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { MediaActions, useMediaActions, type MediaActionSource } from "./MediaActions";
 
 function deferred<T>() {
   let resolve!: (value: T | PromiseLike<T>) => void;
@@ -76,8 +77,6 @@ vi.mock("../ui/toast", () => ({
   },
 }));
 
-import { MediaActions, useMediaActions, type MediaActionSource } from "./MediaActions";
-
 const environmentId = EnvironmentId.make("media-environment");
 const threadId = ThreadId.make("media-thread");
 const granted: Pick<AuthSessionState, "authenticated" | "scopes"> = {
@@ -114,6 +113,8 @@ function openMenu(source: MediaActionSource) {
     preventDefault() {},
     stopPropagation() {},
     currentTarget: { getBoundingClientRect: () => ({ left: 0, bottom: 0 }) },
+    type: "contextmenu",
+    button: 2,
     clientX: 1,
     clientY: 1,
   });
@@ -258,6 +259,7 @@ it.each(["workspace-file", "media-file"] as const)(
         expect.objectContaining({ id: "open-file", disabled: true }),
       ]),
       { x: 1, y: 1 },
+      "mouse",
     );
     await expect(useMediaActions(source).save()).rejects.toThrow("cannot read host files");
     await expect(useMediaActions(source).copyImage()).rejects.toThrow("cannot read host files");

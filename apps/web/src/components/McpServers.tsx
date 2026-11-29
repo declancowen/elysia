@@ -3,7 +3,6 @@ import {
   type ElysiaMcpRegistration,
   type EnvironmentId,
 } from "@elysiatools/contracts";
-
 import { SettingsPageContainer, SettingsSection } from "./settings/settingsLayout";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";

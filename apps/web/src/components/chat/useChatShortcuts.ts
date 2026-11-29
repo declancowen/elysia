@@ -1,4 +1,4 @@
-import type { KeybindingCommand, ResolvedKeybindingsConfig } from "@elysiatools/contracts";
+import { type KeybindingCommand, type ResolvedKeybindingsConfig } from "@elysiatools/contracts";
 import { useEffect, useEffectEvent } from "react";
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import { resolveChatShortcutCommand, type ShortcutMatchContext } from "../../keybindings";
@@ -9,24 +9,33 @@ import {
 } from "../../lib/terminalCloseShortcut";
 import { isInSideChatPane } from "../../lib/sideChatPane";
 import { getTerminalFocusOwner, type TerminalFocusOwner } from "../../lib/terminalFocus";
-import type { ComposerHandleRef } from "../../composerHandleContext";
-import type { BranchToolbarHandle } from "../BranchToolbar";
+import { type ComposerHandleRef } from "../../composerHandleContext";
+import { type BranchToolbarHandle } from "../BranchToolbar";
 import { shouldTypeToFocusComposer } from "./composerFocusRedirect";
 import { composerShortcutCommands } from "./composerShortcuts";
 
-/** Returning false lets the key event through untouched. */
+/** Returning false lets the key through, except for cycling while a terminal owns focus. */
 type ChatShortcutHandler = (context: {
   readonly event: KeyboardEvent;
   readonly terminalFocusOwner: TerminalFocusOwner | null;
 }) => boolean | void;
 export type ChatShortcutCommands = Partial<Record<KeybindingCommand, ChatShortcutHandler>>;
+
+/** Window-level commands the main chat still runs while focus is in its side chat pane. */
+const SIDE_CHAT_PANE_COMMANDS: ReadonlySet<KeybindingCommand> = new Set([
+  "rightPanel.toggle",
+  "rightPanel.close",
+  "rightPanel.toggleMaximized",
+]);
+
 export interface ChatShortcutsInput {
   readonly enabled: boolean;
   readonly acceptsEvent?: (event: KeyboardEvent) => boolean;
   readonly acceptsCommand?: (command: KeybindingCommand) => boolean;
   /**
-   * A side chat inside another chat leaves the window to the outer chat. It runs only
-   * composer chords, for keys pressed inside `composerElement`.
+   * A side chat inside another chat leaves the window to the outer chat. It listens on its
+   * side chat pane, around `composerElement`: find and Escape closing it anywhere in the pane,
+   * composer chords only inside `composerElement`.
    */
   readonly embedded?: boolean;
   readonly composerElement?: HTMLElement | null;
@@ -57,6 +66,9 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
   const composerElement = embedded ? (input.composerElement ?? null) : null;
   const handleShortcut = useEffectEvent((event: KeyboardEvent) => {
     if (input.acceptsEvent?.(event) === false) return;
+    if (event.target instanceof Element && event.target.closest("[data-keybinding-capture]")) {
+      return;
+    }
     const { keybindings } = input;
     if (preventRepeatedTerminalCloseShortcut(event, keybindings)) {
       event.stopPropagation();
@@ -67,11 +79,13 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
       event.stopPropagation();
       return;
     }
-    if (!input.enabled || isCommandPaletteOpen() || isInSideChatPane(event.target)) return;
+    if (!input.enabled || isCommandPaletteOpen()) return;
+    const inSideChatPane = isInSideChatPane(event.target);
     const terminalFocusOwner = getTerminalFocusOwner();
     if (event.defaultPrevented && terminalFocusOwner === null) return;
     const shortcutContext = input.getShortcutContext(event.target);
     if (
+      !inSideChatPane &&
       !shortcutContext.terminalFocus &&
       !shortcutContext.modelPickerOpen &&
       shouldTypeToFocusComposer(event) &&
@@ -84,17 +98,22 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
     const command = resolveChatShortcutCommand(event, keybindings, input.scriptKeybindings, {
       context: shortcutContext,
     });
-    if (!command || input.acceptsCommand?.(command) === false) return;
+    if (
+      !command ||
+      input.acceptsCommand?.(command) === false ||
+      (inSideChatPane && !SIDE_CHAT_PANE_COMMANDS.has(command))
+    )
+      return;
     const run =
       input.commands[command] ??
       composerShortcutCommands(input.composerRef, input.branchToolbarRef)[command] ??
       input.fallback(command);
+    if (!run) return;
+    const handled = run({ event, terminalFocusOwner });
     if (
-      !run ||
-      run({
-        event,
-        terminalFocusOwner,
-      }) === false
+      handled === false &&
+      (terminalFocusOwner === null ||
+        (command !== "terminal.previous" && command !== "terminal.next"))
     )
       return;
     event.preventDefault();
@@ -109,41 +128,44 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
       event.isComposing ||
       event.keyCode === 229 ||
       isCommandPaletteOpen() ||
-      isInSideChatPane(event.target)
+      isInSideChatPane(event.target) !== embedded
     )
       return;
     const context = input.getShortcutContext(event.target);
     if (context.terminalFocus || context.previewFocus || context.modelPickerOpen) return;
+    // The narrow right panel sheet closes on Escape and ignores defaultPrevented.
     event.preventDefault();
+    event.stopPropagation();
     input.closeThreadFind();
   });
-  const handleComposerShortcut = useEffectEvent((event: KeyboardEvent) => {
+  const handleSideChatShortcut = useEffectEvent((event: KeyboardEvent) => {
     if (event.defaultPrevented || isCommandPaletteOpen()) return;
     const command = resolveChatShortcutCommand(event, input.keybindings, input.scriptKeybindings, {
       context: input.getShortcutContext(event.target),
     });
-    const run = command
-      ? composerShortcutCommands(input.composerRef, input.branchToolbarRef)[command]
-      : undefined;
+    let run: ChatShortcutHandler | undefined;
+    if (command === "chat.find") run = input.commands[command];
+    else if (command && event.target instanceof Node && composerElement?.contains(event.target)) {
+      run = composerShortcutCommands(input.composerRef, input.branchToolbarRef)[command];
+    }
     if (!run || run({ event, terminalFocusOwner: null }) === false) return;
     event.preventDefault();
     event.stopPropagation();
   });
-  // oxlint-disable-next-line elysia/no-unreasoned-state-sync -- attaches keydown listeners for chat shortcuts and find dismissal: on the window, or on an embedded chat's composer
+  // oxlint-disable-next-line elysia/no-unreasoned-state-sync -- attaches keydown listeners for chat shortcuts and find dismissal: on the window, or on an embedded chat's side chat pane
   useEffect(() => {
-    if (embedded) {
-      if (composerElement === null) return;
-      const onComposerKeyDown = (event: KeyboardEvent) => handleComposerShortcut(event);
-      composerElement.addEventListener("keydown", onComposerKeyDown, true);
-      return () => composerElement.removeEventListener("keydown", onComposerKeyDown, true);
-    }
-    const onKeyDownCapture = (event: KeyboardEvent) => handleShortcut(event);
+    const target: Pick<HTMLElement, "addEventListener" | "removeEventListener"> | null = embedded
+      ? (composerElement?.closest<HTMLElement>("[data-side-chat-pane]") ?? null)
+      : window;
+    if (!target) return;
+    const onKeyDownCapture = (event: KeyboardEvent) =>
+      embedded ? handleSideChatShortcut(event) : handleShortcut(event);
     const onKeyDown = (event: KeyboardEvent) => dismissFind(event);
-    window.addEventListener("keydown", onKeyDownCapture, true);
-    window.addEventListener("keydown", onKeyDown);
+    target.addEventListener("keydown", onKeyDownCapture, true);
+    target.addEventListener("keydown", onKeyDown);
     return () => {
-      window.removeEventListener("keydown", onKeyDownCapture, true);
-      window.removeEventListener("keydown", onKeyDown);
+      target.removeEventListener("keydown", onKeyDownCapture, true);
+      target.removeEventListener("keydown", onKeyDown);
     };
   }, [composerElement, embedded]);
 }

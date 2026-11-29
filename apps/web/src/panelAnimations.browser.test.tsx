@@ -1,7 +1,6 @@
 import { useLayoutEffect } from "react";
 import { act, render, fakeTimers } from "../test/render";
 import { describe, expect, it, vi } from "vite-plus/test";
-
 import { usePanelNavigationSuppression, usePanelPresence } from "./panelAnimations";
 
 let observed: boolean[] = [];

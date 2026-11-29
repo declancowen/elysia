@@ -1,4 +1,5 @@
 import { readFilePreviewBytes } from "@elysiatools/client-runtime/file-preview";
+import { PreviewError } from "./previewFailure";
 
 export async function readBoundedDocument(
   src: string,
@@ -7,11 +8,11 @@ export async function readBoundedDocument(
   cache: RequestCache = "default",
 ) {
   const response = await fetch(src, { signal, cache });
-  if (Number(response.headers.get("content-length")) > limit) {
+  if (response.ok === false || Number(response.headers.get("content-length")) > limit) {
     void response.body?.cancel().catch(() => undefined);
-    throw new Error("This file is too large to preview.");
+    throw new PreviewError({ code: "document-unavailable-or-too-large" });
   }
   const bytes = await readFilePreviewBytes(response, signal, limit);
-  if (bytes.byteLength > limit) throw new Error("This file is too large to preview.");
+  if (bytes.byteLength > limit) throw new PreviewError({ code: "document-too-large" });
   return bytes.buffer;
 }

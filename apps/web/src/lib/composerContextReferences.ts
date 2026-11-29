@@ -1,4 +1,4 @@
-import type { ComposerContextId, ComposerContextKind } from "@elysiatools/contracts";
+import { type ComposerContextId, type ComposerContextKind } from "@elysiatools/contracts";
 import {
   collectComposerContextReferences,
   formatComposerContextReference,

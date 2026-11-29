@@ -3,7 +3,6 @@ import {
   PREVIEW_URL_MAX_LENGTH,
 } from "@elysiatools/contracts";
 import { describe, expect, it } from "vite-plus/test";
-
 import { boundConfiguredLocalServerUrls } from "./portDiscoveryState";
 
 describe("boundConfiguredLocalServerUrls", () => {

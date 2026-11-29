@@ -1,8 +1,6 @@
 import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
-import type { EnvironmentId, ScopedThreadRef } from "@elysiatools/contracts";
-
+import { type EnvironmentId, type ScopedThreadRef } from "@elysiatools/contracts";
 import { useProjects } from "~/state/entities";
-
 import { useHandleNewThread } from "./useHandleNewThread";
 
 export interface ActiveProjectTarget {

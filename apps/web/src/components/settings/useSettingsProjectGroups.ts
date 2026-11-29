@@ -2,7 +2,6 @@ import { SINGLE_PROVIDER_UI } from "@elysiatools/contracts";
 import { useProjects } from "../../state/entities";
 import { selectRegularProjects } from "../../agentPresentation";
 import { isScratchProject } from "@elysiatools/client-runtime/state/projects";
-
 import { useClientSettings } from "../../hooks/useSettings";
 import { buildSidebarProjectSnapshots } from "../../sidebarProjectGrouping";
 import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environments";

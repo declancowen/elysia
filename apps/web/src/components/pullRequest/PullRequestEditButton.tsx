@@ -1,6 +1,5 @@
 import { PencilIcon } from "~/icons";
-import type { ComponentProps } from "react";
-
+import { type ComponentProps } from "react";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 

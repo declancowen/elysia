@@ -1,18 +1,16 @@
 import {
   DESKTOP_PREVIEW_RECORDING_CAPTURE_TRIGGER,
   PreviewCaptureFailure,
+  type DesktopPreviewRecordingArtifact,
+  type ScopedThreadRef,
 } from "@elysiatools/contracts";
-import type { DesktopPreviewRecordingArtifact, ScopedThreadRef } from "@elysiatools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import * as Schema from "effect/Schema";
 import { Atom } from "effect/reactivity";
-
 import { previewBridge } from "~/components/preview/previewBridge";
 import { ensureClientSettingsHydrated, getClientSettings } from "~/hooks/useSettings";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
-
 import { createRecordingCompositor } from "./recordingCompositor";
-
 import { acquireBrowserSurfaceActivity } from "./browserSurfaceStore";
 
 const isPreviewCaptureFailure = Schema.is(PreviewCaptureFailure);
@@ -144,7 +142,7 @@ interface ActiveRecording {
   releaseSurfaceActivity: (() => void) | null;
   stream: MediaStream | null;
   recorder: MediaRecorder | null;
-  compositor: Awaited<ReturnType<typeof createRecordingCompositor>>;
+  compositor: Awaited<ReturnType<typeof createRecordingCompositor>> | null;
   lifecycle: BrowserRecordingLifecycle;
 }
 
@@ -641,7 +639,7 @@ export async function startBrowserRecording(
             if (event.tabId === tabId) listener(event.input);
           }),
       );
-      recorder = createMediaRecorder(recording.compositor?.stream ?? stream);
+      recorder = createMediaRecorder(recording.compositor.stream);
       recording.recorder = recorder;
       recorder.addEventListener("dataavailable", (event) => {
         if (event.data.size > 0) chunks.push(event.data);

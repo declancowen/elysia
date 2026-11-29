@@ -5,6 +5,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { EnvironmentId } from "@elysiatools/contracts";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { DeviceStreamView } from "./DeviceStreamView";
 
 // Like the real atom, a refresh yields a new access object and re-renders subscribers.
 const accessStore = {
@@ -37,7 +38,6 @@ vi.mock("./DevicePhoneViewport", () => ({
     return null;
   },
 }));
-import { DeviceStreamView } from "./DeviceStreamView";
 
 class Image extends EventTarget {
   src = "";

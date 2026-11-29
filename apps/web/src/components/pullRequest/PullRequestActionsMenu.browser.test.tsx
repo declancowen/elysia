@@ -4,6 +4,8 @@ import { sourceControlClients } from "@elysiatools/client-runtime/source-control
 import { Cause } from "effect";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
+import { render } from "../../../test/render";
+import { PullRequestActionsMenu } from "./PullRequestActionsMenu";
 
 const mocks = vi.hoisted(() => ({
   update:
@@ -24,19 +26,18 @@ vi.mock(import("~/state/server"), async () => {
   const { Atom } = await import("effect/reactivity");
   return { primaryServerKeybindingsAtom: Atom.make([]) } as never;
 });
+vi.mock(import("~/browser/useOpenLink"), () => ({ useOpenLink: () => async () => {} }));
 vi.mock(import("./PullRequestThreadLinks"), () => ({ PullRequestThreadLinks: () => null }));
 vi.mock(
   import("./PullRequestDetailActions"),
   () => ({ ActOnEnvironmentPicker: () => null }) as never,
 );
 
-import { render } from "../../../test/render";
-import { PullRequestActionsMenu } from "./PullRequestActionsMenu";
-
 const reference = { projectId: ProjectId.make("project"), repository: "owner/repo", number: 7 };
 const environmentId = EnvironmentId.make("environment");
 
-type Detail = Parameters<typeof PullRequestActionsMenu>[0]["detail"];
+// Tests restamp the detail on each reading; the menu takes that stamp beside it.
+type Detail = Parameters<typeof PullRequestActionsMenu>[0]["detail"] & { observedAt?: number };
 
 const openDetail: Detail = {
   url: "https://github.com/owner/repo/pull/7",
@@ -74,7 +75,9 @@ function setup() {
       reference={reference}
       pullRequestKey="owner/repo/7"
       detail={detail}
+      observedAt={detail.observedAt}
       terminology={sourceControlClients.get("github").changeRequest}
+      threadRef={null}
       linkThreadRef={null}
       onThreadPickerOpenChange={() => {}}
       refreshing={false}

@@ -1,6 +1,5 @@
-import type { ModelTotals } from "@elysiatools/shared/usageMerge";
+import { type ModelTotals } from "@elysiatools/shared/usageMerge";
 import { describe, expect, it } from "vite-plus/test";
-
 import { cacheHitRate, costPerMillionTokens } from "./usageBreakdown";
 
 const model = (

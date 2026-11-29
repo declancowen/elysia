@@ -4,13 +4,16 @@ vi.mock("vite-plus/test/browser", () => ({
 }));
 import { render as renderUi } from "../../../test/render";
 import { act } from "../../../test/act";
-// @vitest-environment jsdom
 import { EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts";
 import { type ReactNode } from "react";
-
 import { expect, it, vi } from "vite-plus/test";
 import { makeThreadFixture } from "../../test-fixtures";
-import type { AgentRosterEntry } from "./useAgents";
+import { type AgentRosterEntry } from "./useAgents";
+import { AgentsSidebar } from "./AgentsSidebar";
+import { closeAgentDialog, useAgentDialogStore } from "./agentDialogStore";
+import { setAgentSidebarActive, useAgentSidebarStore } from "./agentSidebarStore";
+
+// @vitest-environment jsdom
 
 const state = vi.hoisted(() => ({
   agents: [] as AgentRosterEntry[],
@@ -79,9 +82,6 @@ vi.mock("./AgentGroupDialog", () => ({
     </div>
   ),
 }));
-import { AgentsSidebar } from "./AgentsSidebar";
-import { closeAgentDialog, useAgentDialogStore } from "./agentDialogStore";
-import { setAgentSidebarActive, useAgentSidebarStore } from "./agentSidebarStore";
 
 function agent(name: string): AgentRosterEntry {
   const environmentId = EnvironmentId.make("local");

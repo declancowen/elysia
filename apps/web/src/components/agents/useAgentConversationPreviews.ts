@@ -1,16 +1,16 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopedProjectKey } from "@elysiatools/client-runtime/environment";
-import type {
-  AgentConversationPreviewsResult,
-  EnvironmentId,
-  ProjectId,
+import {
+  type AgentConversationPreviewsResult,
+  type EnvironmentId,
+  type ProjectId,
 } from "@elysiatools/contracts";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { useEffect, useRef } from "react";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { projectEnvironment } from "../../state/projects";
-import type { AgentRosterEntry } from "./useAgents";
+import { type AgentRosterEntry } from "./useAgents";
 
 function previewBatches(agents: readonly AgentRosterEntry[]) {
   const groups = new Map<EnvironmentId, ProjectId[]>();

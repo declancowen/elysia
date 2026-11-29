@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-
 import { subscribeDocumentReturn } from "./documentActivity";
 
 describe("subscribeDocumentReturn", () => {

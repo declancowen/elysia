@@ -1,9 +1,8 @@
 import { scopeThreadRef, scopedThreadKey } from "@elysiatools/client-runtime/environment";
 import { effectiveSnoozed } from "@elysiatools/client-runtime/state/thread-settled";
 import { isListedThreadLineage } from "@elysiatools/contracts";
-import type { AnyRouter } from "@tanstack/react-router";
-import type { AtomRegistry } from "effect/reactivity";
-
+import { type AnyRouter } from "@tanstack/react-router";
+import { type AtomRegistry } from "effect/reactivity";
 import { useComposerDraftStore } from "../composerDraftStore";
 import { createLiveRegion } from "../hooks/useLiveRegion";
 import { liveShellEnvironmentIdsAtom } from "../state/shell";
@@ -14,6 +13,7 @@ import {
   type BackgroundThreadSnapshot,
   nextBackgroundThreadAnnouncement,
   resolveBackgroundThreadRequest,
+  resolveBackgroundThreadRunStatus,
 } from "./backgroundThreadAnnouncement";
 
 const backgroundThreadLiveRegion = createLiveRegion();
@@ -51,7 +51,7 @@ export function startBackgroundThreadAnnouncements(
         title: thread.title,
         ...resolveBackgroundThreadRequest(thread),
         runId: thread.latestRun?.runId ?? null,
-        runStatus: thread.latestRun?.status ?? null,
+        runStatus: resolveBackgroundThreadRunStatus(thread),
         activeRunId: thread.runtime?.activeRunId ?? null,
         snoozed: effectiveSnoozed(thread, { now }),
       });

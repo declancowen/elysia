@@ -1,7 +1,11 @@
-import { ComposerContextId } from "@elysiatools/contracts";
-import type { WorkTaskSummary, WorkTaskSaveInput, WorkTaskStatus } from "@elysiatools/contracts";
-import type { OrchestrationV2ConversationMessage, WorkTaskId } from "@elysiatools/contracts";
-
+import {
+  ComposerContextId,
+  type WorkTaskSummary,
+  type WorkTaskSaveInput,
+  type WorkTaskStatus,
+  type OrchestrationV2ConversationMessage,
+  type WorkTaskId,
+} from "@elysiatools/contracts";
 import { collectComposerContextReferences } from "@elysiatools/shared/composerContextReferences";
 
 export function isTaskRequest(text: string, id: WorkTaskId) {

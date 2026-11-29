@@ -15,10 +15,16 @@ export const ProviderSetupInput = Schema.Struct({
 export type ProviderSetupInput = typeof ProviderSetupInput.Type;
 
 const SetupOperationId = TrimmedNonEmptyString.check(Schema.isMaxLength(128));
+// Environments supply these and clients open them, so a `javascript:` URL would run as the client.
+export const SignInUrl = TrimmedNonEmptyString.check(
+  Schema.isMaxLength(16_384),
+  Schema.isPattern(/^https?:\/\//i),
+);
 
 export const ProviderAuthMethod = Schema.Struct({
   id: SetupOperationId,
   accountEmail: Schema.optional(TrimmedNonEmptyString),
+  canRemove: Schema.optionalKey(Schema.Boolean),
   name: TrimmedNonEmptyString,
   description: Schema.NullOr(Schema.String),
   type: Schema.Literals(["agent", "terminal", "credentials"]),
@@ -29,14 +35,14 @@ export const ProviderAuthInteraction = Schema.Union([
   Schema.Struct({
     type: Schema.Literal("browser"),
     id: SetupOperationId,
-    url: TrimmedNonEmptyString.check(Schema.isMaxLength(16_384)),
+    url: SignInUrl,
     requiresConsent: Schema.Boolean,
     acceptsCallback: Schema.optionalKey(Schema.Boolean),
   }),
   Schema.Struct({
     type: Schema.Literal("deviceCode"),
     id: SetupOperationId,
-    url: TrimmedNonEmptyString.check(Schema.isMaxLength(16_384)),
+    url: SignInUrl,
     userCode: TrimmedNonEmptyString.check(Schema.isMaxLength(256)),
   }),
   Schema.Struct({
@@ -76,6 +82,8 @@ export const ProviderAuthResponse = Schema.Union([
   Schema.Struct({
     type: Schema.Literal("terminal"),
     data: Schema.String.check(Schema.isMaxLength(4_096)),
+    // `data` holds one byte per UTF-16 code unit, as in `TerminalWriteInput`.
+    binary: Schema.optionalKey(Schema.Boolean),
     size: Schema.optionalKey(
       Schema.Struct({
         cols: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 500 })),
@@ -108,15 +116,18 @@ export function isElysiaCompressionMethod(methodId: string | undefined) {
 export function resolveElysiaCompressionControl(
   methods: readonly ProviderAuthMethod[],
   routingUsesProxy: boolean,
+  required = false,
 ) {
   const retry = methods.find(({ id }) => id === ELYSIA_RETRY_COMPRESSION_METHOD);
   const enable = methods.find(({ id }) => id === ELYSIA_ENABLE_COMPRESSION_METHOD) ?? retry;
   const disable = methods.find(({ id }) => id === ELYSIA_DISABLE_COMPRESSION_METHOD);
-  const enabled = !retry && Boolean(disable || (!enable && routingUsesProxy));
+  const enabled =
+    !retry && (required ? routingUsesProxy : Boolean(disable || (!enable && routingUsesProxy)));
   return {
+    required,
     enabled,
-    status: retry ? "Paused" : enabled ? "On" : "Off",
-    methodId: (enabled ? disable : enable)?.id,
+    status: retry ? "Paused" : enabled ? "On" : required ? "Needs repair" : "Off",
+    methodId: (required ? (retry ?? enable) : enabled ? disable : enable)?.id,
   };
 }
 
@@ -127,6 +138,11 @@ export const ProviderAuthStartInput = Schema.Struct({
   callbackMode: Schema.optionalKey(Schema.Literals(["server", "client"])),
 });
 export type ProviderAuthStartInput = typeof ProviderAuthStartInput.Type;
+
+export const ProviderAuthRemoveMethodInput = Schema.Struct({
+  instanceId: ProviderInstanceId,
+  methodId: SetupOperationId,
+});
 
 export const ProviderAuthRespondInput = Schema.Struct({
   instanceId: ProviderInstanceId,
@@ -149,7 +165,7 @@ export const ProviderAuthState = Schema.Struct({
   ]),
   flowId: Schema.NullOr(SetupOperationId),
   methodId: Schema.optionalKey(SetupOperationId),
-  authorizationUrl: Schema.NullOr(Schema.String),
+  authorizationUrl: Schema.NullOr(SignInUrl),
   expiresAt: Schema.NullOr(IsoDateTime),
   message: Schema.NullOr(Schema.String),
   // Drop unknown auth methods rather than rejecting the entire state.
@@ -157,7 +173,7 @@ export const ProviderAuthState = Schema.Struct({
     ForwardCompatibleArray(ProviderAuthMethod).check(Schema.isMaxLength(32)),
   ),
   interaction: ForwardCompatibleOptional(Schema.NullOr(ProviderAuthInteraction)),
-  credentialOwner: ForwardCompatibleOptional(Schema.Literals(["provider", "t3"])),
+  credentialOwner: ForwardCompatibleOptional(Schema.Literals(["provider", "elysia"])),
 });
 export type ProviderAuthState = typeof ProviderAuthState.Type;
 

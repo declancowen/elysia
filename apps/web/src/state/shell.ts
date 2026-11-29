@@ -13,11 +13,10 @@ import {
   type EnvironmentCatalogState,
   enabledEnvironmentIds,
 } from "@elysiatools/client-runtime/state/connections";
-import type { EnvironmentId } from "@elysiatools/contracts";
+import { type EnvironmentId } from "@elysiatools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
-
 import { environmentCatalog } from "../connection/catalog";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { isHostedStaticApp } from "../hostedPairing";

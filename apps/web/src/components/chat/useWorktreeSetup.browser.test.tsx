@@ -2,8 +2,8 @@ import { render as renderUi } from "../../../test/render";
 import { act } from "../../../test/act";
 import { EnvironmentId, ThreadId } from "@elysiatools/contracts";
 import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
-
 import { expect, it, vi } from "vite-plus/test";
+import { useWorktreeSetup } from "./useWorktreeSetup";
 
 vi.mock("../../state/query", () => ({ useEnvironmentQuery: () => ({ data: undefined }) }));
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => vi.fn() }));
@@ -11,8 +11,6 @@ vi.mock("../../terminalUiStateStore", () => ({
   useTerminalUiStateStore: (select: (state: { ensureTerminal: () => void }) => unknown) =>
     select({ ensureTerminal: () => {} }),
 }));
-
-import { useWorktreeSetup } from "./useWorktreeSetup";
 
 it("renders ordinary threads when the route reference is rebuilt on each render", async () => {
   const host = document.createElement("div");

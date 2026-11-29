@@ -1,11 +1,11 @@
 import { scopedProjectKey } from "@elysiatools/client-runtime/environment";
 import { useEffect, useRef } from "react";
-import type { ScopedProjectRef } from "@elysiatools/contracts";
+import { type ScopedProjectRef } from "@elysiatools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { useAllEnvironmentProjectSnapshotsReady } from "../../state/entities";
 import { useAgentActions } from "./useAgentActions";
 import { useAgentConversationPreviews } from "./useAgentConversationPreviews";
-import type { AgentRosterEntry } from "./useAgents";
+import { type AgentRosterEntry, useAgents } from "./useAgents";
 import { isElectron } from "../../env";
 import { useEscapeToGoBack } from "../../hooks/useNavigateBack";
 import { BubblesIcon, ChannelIcon } from "../../icons";
@@ -21,7 +21,6 @@ import {
   openChannelDialog,
   useAgentDialogStore,
 } from "./agentDialogStore";
-import { useAgents } from "./useAgents";
 
 export function AgentsPage({ editingGroupRef }: { editingGroupRef?: ScopedProjectRef }) {
   useEscapeToGoBack();

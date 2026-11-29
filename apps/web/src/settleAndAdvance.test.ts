@@ -1,7 +1,6 @@
 import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
 import { EnvironmentId, ThreadId } from "@elysiatools/contracts";
 import { describe, expect, it } from "vite-plus/test";
-
 import { registerSettleAndAdvance, settleAndAdvance } from "./settleAndAdvance";
 
 const threadRef = scopeThreadRef(

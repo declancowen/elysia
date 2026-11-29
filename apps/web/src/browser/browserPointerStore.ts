@@ -1,4 +1,4 @@
-import type { DesktopPreviewPointerEvent } from "@elysiatools/contracts";
+import { type DesktopPreviewPointerEvent } from "@elysiatools/contracts";
 import { create } from "zustand";
 
 interface BrowserPointerStoreState {

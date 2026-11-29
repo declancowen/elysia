@@ -3,11 +3,15 @@ import {
   BearerConnectionTarget,
   type ConnectionCatalogEntry,
   type ConnectionRoute,
+  mergeLearnedRoutes,
 } from "@elysiatools/client-runtime/connection";
 import { EnvironmentId } from "@elysiatools/contracts";
 import * as Option from "effect/Option";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
+import { render } from "../../../test/render";
+import { type EnvironmentPresentation } from "~/state/environments";
+import { EnvironmentRoutesList } from "./EnvironmentRoutesList";
 
 vi.mock(import("~/state/session"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -18,10 +22,6 @@ vi.mock(import("~/state/use-atom-command"), async (importOriginal) => ({
   ...(await importOriginal()),
   useAtomCommand: (() => async () => ({ _tag: "Success" })) as never,
 }));
-
-import { render } from "../../../test/render";
-import type { EnvironmentPresentation } from "~/state/environments";
-import { EnvironmentRoutesList } from "./EnvironmentRoutesList";
 
 const ENVIRONMENT_ID = EnvironmentId.make("environment-1");
 
@@ -64,6 +64,7 @@ function routesList(routes: ReadonlyArray<ConnectionRoute>) {
     entry,
     connection: { phase: "available", error: null, traceId: null },
     serverConfig: null,
+    refusedRouteIds: [],
   };
   return <EnvironmentRoutesList environment={environment} onAddRoute={() => undefined} />;
 }
@@ -75,7 +76,7 @@ it("shows a route added after a reorder was saved, once another route is removed
   await userEvent.keyboard("{ArrowDown}");
   await userEvent.keyboard(" ");
   await expect
-    .element(screen.getByRole("button", { name: "Reorder Tailscale, position 1" }))
+    .element(screen.getByRole("button", { name: "Reorder Tailscale HTTPS, position 1" }))
     .toBeVisible();
 
   await screen.rerender(routesList([TAILNET, LAN]));
@@ -89,4 +90,23 @@ it("shows a route added after a reorder was saved, once another route is removed
   await expect
     .element(screen.getByRole("button", { name: "Remove desk.example.com route" }))
     .toBeVisible();
+});
+
+it("does not offer to remove the only route a found-automatically route depends on", async () => {
+  const paired: ConnectionCatalogEntry = {
+    target: LAN.target,
+    profile: LAN.profile,
+    alternateRoutes: [],
+    enabled: true,
+  };
+  const learned = mergeLearnedRoutes({
+    entry: paired,
+    activeRoute: LAN,
+    reported: [{ httpBaseUrl: "https://desk.tail1234.ts.net/", kind: "tailnet" }],
+    allowInsecure: true,
+  })!;
+  await using screen = await render(routesList(learned));
+  await expect.element(screen.getByText(/found automatically/)).toBeVisible();
+
+  expect(screen.getByRole("button", { name: "Remove LAN route" }).elements()).toHaveLength(0);
 });

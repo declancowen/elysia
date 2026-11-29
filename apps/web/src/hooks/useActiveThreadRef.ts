@@ -1,5 +1,5 @@
 import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
-import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@elysiatools/contracts";
+import { type EnvironmentId, type ScopedThreadRef, type ThreadId } from "@elysiatools/contracts";
 import { useState } from "react";
 
 function toThreadRef(

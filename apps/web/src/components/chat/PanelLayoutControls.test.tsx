@@ -4,11 +4,10 @@ vi.mock("vite-plus/test/browser", () => ({
 }));
 import { render as renderUi } from "../../../test/render";
 import { act } from "../../../test/act";
-// @vitest-environment jsdom
-
 import { expect, it, vi } from "vite-plus/test";
-
 import { PanelLayoutControls } from "./PanelLayoutControls";
+
+// @vitest-environment jsdom
 
 it("hides terminal access in Work and restores its open state when returning to Code", async () => {
   const container = document.createElement("div");

@@ -1,6 +1,12 @@
-import type { AssetResource, ProjectReadFileError, ScopedThreadRef } from "@elysiatools/contracts";
+import {
+  type AssetResource,
+  type ProjectReadFileError,
+  type ScopedThreadRef,
+} from "@elysiatools/contracts";
 import { mediaFileReference } from "@elysiatools/client-runtime/media-reference";
 import { isHostPath, workspaceRelativeFilePath } from "@elysiatools/shared/path";
+import { msg } from "gt-react";
+import { m, type MessageResolver } from "~/i18n/messages";
 
 export function resolveFilePreviewPath(path: string | null, cwd: string): string | null {
   if (path === null) return null;
@@ -13,20 +19,25 @@ export const isMarkdownPreviewFile = (path: string): boolean =>
 export const isHtmlPreviewFile = (path: string): boolean =>
   /\.html?$/i.test(path.split(/[?#]/, 1)[0] ?? "");
 
-export function filePreviewReadErrorMessage(error: ProjectReadFileError): string {
+export function filePreviewReadErrorMessage(
+  error: ProjectReadFileError,
+  resolve: MessageResolver = m,
+): string {
   switch (error.failure) {
     case "path_not_file":
-      return "The path is a directory or special file, not a regular file.";
+      return resolve(msg("The path is a directory or special file, not a regular file."));
     case "binary_file":
-      return "The file is binary and cannot be displayed as text.";
+      return resolve(msg("The file is binary and cannot be displayed as text."));
     case "workspace_path_outside_root":
-      return "The requested path is outside the workspace.";
+      return resolve(msg("The requested path is outside the workspace."));
     case "resolved_path_outside_root":
-      return "The path resolves to a location outside the workspace.";
+      return resolve(msg("The path resolves to a location outside the workspace."));
     case "operation_failed":
       return error.operation === "realpath-workspace-root"
-        ? "The workspace folder could not be accessed."
-        : "The file could not be accessed or read. It may be missing or inaccessible.";
+        ? resolve(msg("The workspace folder could not be accessed."))
+        : resolve(
+            msg("The file could not be accessed or read. It may be missing or inaccessible."),
+          );
     default:
       return error.message;
   }
@@ -41,23 +52,6 @@ export function shouldShowFileExplorer(input: {
     return false;
   }
   return input.explorerOpen || input.relativePath === null;
-}
-
-export function setMarkdownTaskChecked(
-  markdown: string,
-  markerOffset: number,
-  checked: boolean,
-): string {
-  if (
-    markerOffset < 0 ||
-    markdown[markerOffset] !== "[" ||
-    !/[ xX]/.test(markdown[markerOffset + 1] ?? "") ||
-    markdown[markerOffset + 2] !== "]"
-  ) {
-    return markdown;
-  }
-
-  return `${markdown.slice(0, markerOffset + 1)}${checked ? "x" : " "}${markdown.slice(markerOffset + 2)}`;
 }
 
 /**

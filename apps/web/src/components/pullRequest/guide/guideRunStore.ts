@@ -1,8 +1,6 @@
-import type { EnvironmentId, PullRequestRef } from "@elysiatools/contracts";
+import { type EnvironmentId, type PullRequestRef } from "@elysiatools/contracts";
 import { create } from "zustand";
-
-import type { PullRequestDetailTab } from "~/rightPanelStore";
-
+import { type PullRequestDetailTab } from "~/rightPanelStore";
 import { pullRequestReviewKey } from "../pullRequestReviewStore";
 
 export interface GuideRunWatch {

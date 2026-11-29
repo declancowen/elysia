@@ -4,9 +4,10 @@ vi.mock("vite-plus/test/browser", () => ({
 }));
 import { render as renderUi } from "../../../test/render";
 import { act } from "../../../test/act";
-// @vitest-environment jsdom
-
 import { expect, it, vi } from "vite-plus/test";
+import { ComposerPrimaryActions } from "./ComposerPrimaryActions";
+
+// @vitest-environment jsdom
 
 vi.mock("~/hooks/useSettings", () => ({
   getEnvironmentIdentificationMode: () => "none",
@@ -14,8 +15,6 @@ vi.mock("~/hooks/useSettings", () => ({
     select({ redesignEnabled: false }),
 }));
 vi.mock("../SidebarStageBackdrop", () => ({ useSidebarStageBackdropVariant: () => null }));
-
-import { ComposerPrimaryActions } from "./ComposerPrimaryActions";
 
 it("implements an agent plan in its existing conversation and keeps the new-thread menu for regular projects", async () => {
   const container = document.createElement("div");

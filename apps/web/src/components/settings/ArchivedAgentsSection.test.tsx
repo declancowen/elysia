@@ -7,12 +7,13 @@ import {
   ThreadId,
   type AgentProfile,
 } from "@elysiatools/contracts";
-import type { AtomCommandResult } from "@elysiatools/client-runtime/state/runtime";
+import { type AtomCommandResult } from "@elysiatools/client-runtime/state/runtime";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { useSyncExternalStore } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
-import type { Project } from "../../types";
+import { type Project } from "../../types";
+import { ArchivedAgentsSection } from "./ArchivedAgentsSection";
 
 type RestoreInput = {
   environmentId: EnvironmentId;
@@ -60,8 +61,6 @@ vi.mock("./useScopedSettings", () => ({
   useClearProjectOverrides: () => vi.fn(),
   useClearScopedSettings: () => vi.fn(),
 }));
-
-import { ArchivedAgentsSection } from "./ArchivedAgentsSection";
 
 const local = EnvironmentId.make("local");
 const other = EnvironmentId.make("other");

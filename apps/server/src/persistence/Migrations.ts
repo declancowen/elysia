@@ -1,6 +1,14 @@
 import * as Migrator from "effect/sql/Migrator";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as Option from "effect/Option";
+import * as Ref from "effect/Ref";
+import * as DatabaseMigrationProgress from "./DatabaseMigrationProgress.ts";
+import {
+  DATABASE_MIGRATION_PROGRESS_MESSAGE,
+  DATABASE_MIGRATIONS_FINISHED_MESSAGE,
+  DATABASE_MIGRATIONS_STARTED_MESSAGE,
+} from "@elysiatools/shared/databaseMigrationLog";
 import { reconcileV2PreviewMigration } from "./reconcileV2PreviewMigration.ts";
 
 import Migration0001 from "./Migrations/001_OrchestrationEvents.ts";
@@ -89,6 +97,47 @@ import Migration0083 from "./Migrations/083_ProjectionProjectsPinArchive.ts";
 import Migration0084 from "./Migrations/084_RepairBooleanSettledOverride.ts";
 import Migration0085 from "./Migrations/085_DropOrchestrationEventCorrelationIndex.ts";
 import Migration0086 from "./Migrations/086_DelegatedRecoveryIndexes.ts";
+
+import Migration0087 from "./Migrations/087_ScheduledTaskThreadMode.ts";
+import Migration0088 from "./Migrations/088_ProjectionMessageSearchText.ts";
+import Migration0089 from "./Migrations/089_TurnItemConversationIndex.ts";
+import Migration0090 from "./Migrations/090_CommandReadIndexes.ts";
+import Migration0091 from "./Migrations/091_LastExecutedRunIndex.ts";
+import Migration0092 from "./Migrations/092_TurnItemCounts.ts";
+import Migration0093 from "./Migrations/093_QueuedTurnInputIndex.ts";
+import Migration0094 from "./Migrations/094_ProjectionProjectsCustomTitle.ts";
+import Migration0095 from "./Migrations/095_TurnItemTypeStatusIndex.ts";
+import Migration0096 from "./Migrations/096_ShellThreadReadIndexes.ts";
+import Migration0097 from "./Migrations/097_AuthConnectDevices.ts";
+import Migration0098 from "./Migrations/098_AuthConnectDeniedRequests.ts";
+import Migration0099 from "./Migrations/099_QueuedTurnInputIndexJsonValid.ts";
+import Migration0100 from "./Migrations/100_ProviderTurnAttemptIndex.ts";
+import Migration0101 from "./Migrations/101_TurnItemMessageOrdinalIndex.ts";
+import Migration0102 from "./Migrations/102_TurnItemInlineWorkOutput.ts";
+import Migration0103 from "./Migrations/103_RepairStaleTitleRegeneration.ts";
+import Migration0104 from "./Migrations/104_IssueTrackerBindings.ts";
+import Migration0105 from "./Migrations/105_ActiveShellIndexIndexes.ts";
+import Migration0106 from "./Migrations/106_BackgroundRecoveryIndexes.ts";
+import Migration0107 from "./Migrations/107_TurnStartReadIndexes.ts";
+import Migration0108 from "./Migrations/108_DelegatedTaskReadIndexes.ts";
+import Migration0109 from "./Migrations/109_ThreadItemCounts.ts";
+import Migration0110 from "./Migrations/110_IssueTrackerAdditionalScopes.ts";
+import Migration0111 from "./Migrations/111_ProjectionProjectsTrackedFolders.ts";
+import Migration0112 from "./Migrations/112_TaskFolders.ts";
+import Migration0113 from "./Migrations/113_WorktreePathKeyIndex.ts";
+import Migration0114 from "./Migrations/114_DeferredSlashCommandIndex.ts";
+import Migration0115 from "./Migrations/115_AgentFeedback.ts";
+import Migration0116 from "./Migrations/116_IssueTrackerAccounts.ts";
+import Migration0117 from "./Migrations/117_Workflows.ts";
+import Migration0118 from "./Migrations/118_SupersededRunAttemptIndex.ts";
+import Migration0119 from "./Migrations/119_LayoutCommandApprovals.ts";
+import Migration0120 from "./Migrations/120_WorkflowSkippedRuns.ts";
+import Migration0121 from "./Migrations/121_WorkflowRunIndexes.ts";
+import Migration0122 from "./Migrations/122_WorkflowRunTags.ts";
+import Migration0123 from "./Migrations/123_ForkHistoryMembership.ts";
+import Migration0124 from "./Migrations/124_WorkflowMailSender.ts";
+import Migration0125 from "./Migrations/125_WorkflowPools.ts";
+import Migration0126 from "./Migrations/126_WorkflowRunSubject.ts";
 
 const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -179,6 +228,46 @@ const migrationEntries = [
   [84, "RepairBooleanSettledOverride", Migration0084],
   [85, "DropOrchestrationEventCorrelationIndex", Migration0085],
   [86, "DelegatedRecoveryIndexes", Migration0086],
+  [87, "ScheduledTaskThreadMode", Migration0087],
+  [88, "ProjectionMessageSearchText", Migration0088],
+  [89, "TurnItemConversationIndex", Migration0089],
+  [90, "CommandReadIndexes", Migration0090],
+  [91, "LastExecutedRunIndex", Migration0091],
+  [92, "TurnItemCounts", Migration0092],
+  [93, "QueuedTurnInputIndex", Migration0093],
+  [94, "ProjectionProjectsCustomTitle", Migration0094],
+  [95, "TurnItemTypeStatusIndex", Migration0095],
+  [96, "ShellThreadReadIndexes", Migration0096],
+  [97, "AuthConnectDevices", Migration0097],
+  [98, "AuthConnectDeniedRequests", Migration0098],
+  [99, "QueuedTurnInputIndexJsonValid", Migration0099],
+  [100, "ProviderTurnAttemptIndex", Migration0100],
+  [101, "TurnItemMessageOrdinalIndex", Migration0101],
+  [102, "TurnItemInlineWorkOutput", Migration0102],
+  [103, "RepairStaleTitleRegeneration", Migration0103],
+  [104, "IssueTrackerBindings", Migration0104],
+  [105, "ActiveShellIndexIndexes", Migration0105],
+  [106, "BackgroundRecoveryIndexes", Migration0106],
+  [107, "TurnStartReadIndexes", Migration0107],
+  [108, "DelegatedTaskReadIndexes", Migration0108],
+  [109, "ThreadItemCounts", Migration0109],
+  [110, "IssueTrackerAdditionalScopes", Migration0110],
+  [111, "ProjectionProjectsTrackedFolders", Migration0111],
+  [112, "TaskFolders", Migration0112],
+  [113, "WorktreePathKeyIndex", Migration0113],
+  [114, "DeferredSlashCommandIndex", Migration0114],
+  [115, "AgentFeedback", Migration0115],
+  [116, "IssueTrackerAccounts", Migration0116],
+  [117, "Workflows", Migration0117],
+  [118, "SupersededRunAttemptIndex", Migration0118],
+  [119, "LayoutCommandApprovals", Migration0119],
+  [120, "WorkflowSkippedRuns", Migration0120],
+  [121, "WorkflowRunIndexes", Migration0121],
+  [122, "WorkflowRunTags", Migration0122],
+  [123, "ForkHistoryMembership", Migration0123],
+  [124, "WorkflowMailSender", Migration0124],
+  [125, "WorkflowPools", Migration0125],
+  [126, "WorkflowRunSubject", Migration0126],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
@@ -194,6 +283,24 @@ const makeMigrationLoader = (throughId?: number) =>
 
 const FIRST_V2_MIGRATION_ID = 55;
 
+export function skippedV2Migrations(
+  recorded: ReadonlyArray<{ readonly id: number; readonly name: string }>,
+  throughId?: number,
+): string[] {
+  const latestRecordedId = Math.max(0, ...recorded.map((row) => row.id));
+  const recordedNames = new Map(recorded.map((row) => [row.id, row.name]));
+  return migrationManifest.flatMap(([id, name]) => {
+    if (
+      id < FIRST_V2_MIGRATION_ID ||
+      id > latestRecordedId ||
+      (throughId !== undefined && id > throughId)
+    )
+      return [];
+    const recordedName = recordedNames.get(id);
+    return recordedName === name ? [] : [`${id}_${name} (recorded: ${recordedName ?? "nothing"})`];
+  });
+}
+
 // Migrators skip ids up to the highest recorded; reject collisions that would skip V2 schema.
 const assertV2MigrationsCanRun = Effect.fn("assertV2MigrationsCanRun")(function* (
   throughId?: number,
@@ -207,24 +314,35 @@ const assertV2MigrationsCanRun = Effect.fn("assertV2MigrationsCanRun")(function*
     readonly migration_id: number;
     readonly name: string;
   }>`SELECT migration_id, name FROM effect_sql_migrations`;
+  const skipped = skippedV2Migrations(
+    recorded.map((row) => ({ id: row.migration_id, name: row.name })),
+    throughId,
+  );
   const latestRecordedId = Math.max(0, ...recorded.map((row) => row.migration_id));
-  const recordedNames = new Map(recorded.map((row) => [row.migration_id, row.name]));
-  const skipped = migrationEntries.flatMap(([id, name]) => {
-    if (
-      id < FIRST_V2_MIGRATION_ID ||
-      id > latestRecordedId ||
-      (throughId !== undefined && id > throughId)
-    )
-      return [];
-    const recordedName = recordedNames.get(id);
-    if (recordedName === name) return [];
-    return [`${id}_${name} (recorded: ${recordedName ?? "nothing"})`];
-  });
   if (skipped.length === 0) return;
   return yield* new Migrator.MigrationError({
     kind: "BadState",
     message: `This database's migration history would skip required schema migrations: ${skipped.join(", ")}. The migrator skips every id up to the highest recorded id (${latestRecordedId}), regardless of name. It was probably written by a different build. Start the build that wrote it, or report this migration history so an upgrade path can be added.`,
   });
+});
+
+const latestMigrationId = Math.max(...migrationEntries.map(([id]) => id));
+
+// Mirrors the Migrator, which runs only ids above the highest recorded, plus the V2-preview reconciliation.
+export const hasPendingMigrations = Effect.fn("hasPendingMigrations")(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const tables = yield* sql`
+    SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'effect_sql_migrations'
+  `;
+  if (tables.length === 0) return true;
+  const rows = yield* sql<{ readonly latestId: number | null; readonly previewRows: number }>`
+    SELECT
+      MAX(migration_id) AS latestId,
+      SUM(name = 'OrchestrationV2' AND migration_id IN (53, 54)) AS previewRows
+    FROM effect_sql_migrations
+  `;
+  const row = rows[0];
+  return (row?.latestId ?? 0) < latestMigrationId || (row?.previewRows ?? 0) > 0;
 });
 
 const run = Migrator.make({});
@@ -236,22 +354,60 @@ export interface RunMigrationsOptions {
 export const runMigrations = Effect.fn("runMigrations")(function* ({
   toMigrationInclusive,
 }: RunMigrationsOptions = {}) {
+  const progress = yield* Effect.serviceOption(DatabaseMigrationProgress.DatabaseMigrationProgress);
+  // The desktop waits past its readiness budget until the finished line follows this one.
+  const hasPending = yield* hasPendingMigrations();
+  if (hasPending) yield* Effect.log(DATABASE_MIGRATIONS_STARTED_MESSAGE);
   const includesV2 =
     toMigrationInclusive === undefined || toMigrationInclusive >= FIRST_V2_MIGRATION_ID;
-  const previewMigrations = includesV2 ? yield* reconcileV2PreviewMigration() : [];
+  // The reconcile takes the write lock; CLI startup must not contend with the server for a no-op.
+  const previewMigrations = includesV2 && hasPending ? yield* reconcileV2PreviewMigration() : [];
   if (includesV2) {
     yield* assertV2MigrationsCanRun(toMigrationInclusive);
   }
-  const executedMigrations = [
-    ...previewMigrations,
-    ...(yield* run({ loader: makeMigrationLoader(toMigrationInclusive) })),
-  ];
+  const sql = yield* SqlClient.SqlClient;
+  const ledger = yield* sql`
+    SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'effect_sql_migrations'
+  `;
+  const [latest] =
+    ledger.length === 0
+      ? []
+      : yield* sql<{
+          readonly id: number | null;
+        }>`SELECT MAX(migration_id) AS id FROM effect_sql_migrations`;
+  const latestRecordedId = latest?.id ?? 0;
+  const pending = migrationEntries.filter(
+    ([id]) =>
+      id > latestRecordedId && (toMigrationInclusive === undefined || id <= toMigrationInclusive),
+  );
+  // One transaction per migration: an index build on a large database can take minutes, and a
+  // restart then resumes after the last finished migration instead of rolling all of them back.
+  const executedMigrations: Array<readonly [id: number, name: string]> = [...previewMigrations];
+  yield* Effect.gen(function* () {
+    for (const [index, [id, name]] of pending.entries()) {
+      if (Option.isSome(progress)) {
+        yield* Ref.set(progress.value.current, { current: index + 1, total: pending.length });
+      }
+      if (latestRecordedId > 0) {
+        yield* Effect.log(
+          `${DATABASE_MIGRATION_PROGRESS_MESSAGE} (${index + 1} of ${pending.length})`,
+        ).pipe(
+          Effect.annotateLogs({
+            migration: `${id}_${name}`,
+            progress: `${index + 1} of ${pending.length}`,
+          }),
+        );
+      }
+      executedMigrations.push(...(yield* run({ loader: makeMigrationLoader(id) })));
+    }
+  }).pipe(
+    Effect.ensuring(Option.isSome(progress) ? Ref.set(progress.value.current, null) : Effect.void),
+  );
   const migrations = executedMigrations.map(([id, name]) => `${id}_${name}`);
   yield* migrations.length === 0
     ? Effect.logDebug("Database schema is current")
-    : Effect.log("Migrations ran successfully").pipe(Effect.annotateLogs({ migrations }));
+    : Effect.log(DATABASE_MIGRATIONS_FINISHED_MESSAGE).pipe(Effect.annotateLogs({ migrations }));
 
-  const sql = yield* SqlClient.SqlClient;
   const recorded = yield* sql<{
     readonly migration_id: number;
     readonly name: string;

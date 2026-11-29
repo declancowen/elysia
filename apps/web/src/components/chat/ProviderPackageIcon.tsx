@@ -1,7 +1,5 @@
 import { useId, type CSSProperties, type SVGProps } from "react";
-
-import type { ProviderIcon } from "@elysiatools/provider-core/client";
-
+import { type ProviderIcon } from "@elysiatools/provider-core/client";
 import { cn } from "~/lib/utils";
 
 export function ProviderPackageIcon({

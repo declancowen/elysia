@@ -4,7 +4,6 @@ import {
   type ServerProvider,
 } from "@elysiatools/contracts";
 import { describe, expect, it } from "vite-plus/test";
-
 import {
   getProviderStatusBannerKey,
   getProviderStatusMessage,

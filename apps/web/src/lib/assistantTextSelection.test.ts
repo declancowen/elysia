@@ -9,7 +9,6 @@ import {
   formatAssistantCitationHref,
   parseAssistantCitationHref,
 } from "@elysiatools/shared/assistantCitations";
-
 import {
   type AssistantTextSelector,
   captureAssistantTextSelection,

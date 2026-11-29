@@ -12,6 +12,8 @@ import {
   type ServerProvider,
 } from "@elysiatools/contracts";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { ElysiaSetupSection } from "./ElysiaSetupSection";
+import { ElysiaCompressionSection } from "./ElysiaCompressionSection";
 
 const setup = vi.hoisted(() => ({
   auth: null as ProviderAuthState | null,
@@ -33,9 +35,6 @@ vi.mock("../../state/server", () => ({
 vi.mock("../../state/query", () => ({ useEnvironmentQuery: () => ({ data: setup.auth }) }));
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: (command: unknown) => command }));
 vi.mock("../ui/toast", () => ({ toastManager: { add: setup.toast } }));
-
-import { ElysiaSetupSection } from "./ElysiaSetupSection";
-import { ElysiaCompressionSection } from "./ElysiaCompressionSection";
 
 const instanceId = ProviderInstanceId.make("claudeAgent");
 const provider: ServerProvider = {

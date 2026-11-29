@@ -1,9 +1,8 @@
 import { EnvironmentId, ProjectId } from "@elysiatools/contracts";
 import { describe, expect, it } from "vite-plus/test";
-
-import type {
-  SidebarProjectGroupMember,
-  SidebarProjectSnapshot,
+import {
+  type SidebarProjectGroupMember,
+  type SidebarProjectSnapshot,
 } from "../../sidebarProjectGrouping";
 import { resolveSettingsScope, validateSettingsScopeSearch } from "./settingsScope";
 

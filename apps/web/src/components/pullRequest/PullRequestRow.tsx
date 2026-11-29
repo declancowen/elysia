@@ -1,24 +1,23 @@
 import { sourceControlClients } from "@elysiatools/client-runtime/source-control-clients";
-import type { PullRequestAction } from "@elysiatools/contracts";
-import { SINGLE_PROVIDER_UI } from "@elysiatools/contracts";
+import { type PullRequestAction, SINGLE_PROVIDER_UI } from "@elysiatools/contracts";
 import { memo, type RefCallback } from "react";
 import { SearchIcon } from "~/icons";
 import { useConversationTabsStore } from "../../conversationTabsStore";
 import { useConversationRowClick } from "../../hooks/useConversationRowClick";
+import { contextMenuSourceOf } from "../../contextMenuSource";
+import { T } from "gt-react";
 import { PullRequestChangeBreakdownStat } from "./PullRequestChangeBreakdownStat";
 import {
   PullRequestSpeedActions,
   type PullRequestSpeedActionResult,
 } from "./PullRequestSpeedActions";
 import { PullRequestStackPopover } from "./PullRequestStackPopover";
-
 import { cn } from "~/lib/utils";
 import { getSourceControlPresentationForKind } from "~/sourceControlPresentation";
-
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { PullRequestChecksPopover } from "./PullRequestChecksPopover";
+import { pullRequestPanelReference } from "./usePullRequestDetail";
+import { type EnvironmentPullRequestEntry } from "./pullRequestList.logic";
 import { openOnHostLabel, showPullRequestLinkContextMenu } from "./pullRequestLinkContextMenu";
-import type { EnvironmentPullRequestEntry } from "./pullRequestList.logic";
 import {
   PULL_REQUEST_ROW_CLASS,
   PULL_REQUEST_ROW_NUMBER_CLASS,
@@ -26,7 +25,9 @@ import {
   PullRequestRowGlyph,
   PullRequestRowLines,
 } from "./PullRequestListRow";
+import { PullRequestPrivateMark } from "./PullRequestDetailLayout";
 import { PullRequestLabelChip, PullRequestReviewDecisionGlyph } from "./pullRequestPresentation";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 const LABEL_SLOTS = [
   { overflow: "@xl/pr-row-meta:hidden" },
@@ -81,6 +82,7 @@ function PullRequestRowImpl({
   statsKey,
   statsRef,
   onSelect,
+  onIntent,
   hostActions,
   onActed,
   closing = false,
@@ -97,6 +99,8 @@ function PullRequestRowImpl({
   statsKey?: string;
   statsRef?: RefCallback<HTMLDivElement>;
   onSelect: (entry: PullRequestRowTarget, newTab?: boolean) => void;
+  /** The row the pointer or focus rests on, or null when it leaves. */
+  onIntent?: (entry: PullRequestRowTarget | null) => void;
   hostActions: ReadonlySet<PullRequestAction>;
   onActed: (result: PullRequestSpeedActionResult) => void;
   closing?: boolean;
@@ -132,6 +136,14 @@ function PullRequestRowImpl({
         type="button"
         aria-current={selected ? "true" : undefined}
         {...rowClick}
+        onPointerEnter={() => onIntent?.(entry)}
+        onPointerLeave={(event) => {
+          if (event.currentTarget !== document.activeElement) onIntent?.(null);
+        }}
+        onFocus={() => onIntent?.(entry)}
+        onBlur={(event) => {
+          if (!event.currentTarget.matches(":hover")) onIntent?.(null);
+        }}
         onContextMenu={(event) => {
           event.preventDefault();
           void showPullRequestLinkContextMenu({
@@ -139,6 +151,7 @@ function PullRequestRowImpl({
             ...(openInNewTab ? { onOpenInNewTab: openInNewTab } : {}),
             openLabel: openOnHostLabel(sourceControlClients.get(entry.provider)),
             position: { x: event.clientX, y: event.clientY },
+            source: "mouse",
           });
         }}
         className={cn(
@@ -167,6 +180,7 @@ function PullRequestRowImpl({
                   ...(openInNewTab ? { onOpenInNewTab: openInNewTab } : {}),
                   openLabel: openOnHostLabel(sourceControlClients.get(entry.provider)),
                   position: { x: event.clientX, y: event.clientY },
+                  source: contextMenuSourceOf(event),
                 });
               }}
             >
@@ -176,14 +190,16 @@ function PullRequestRowImpl({
           title={entry.title}
           signals={
             <>
+              {entry.visibility === "private" ? (
+                <PullRequestPrivateMark className="size-3 text-muted-foreground" />
+              ) : null}
               {entry.checksState === undefined ? null : (
                 <PullRequestChecksPopover
                   checksState={entry.checksState}
                   environmentId={entry.environmentId}
                   reference={{
-                    projectId: entry.projectId,
-                    repository: entry.repository,
-                    number: entry.number,
+                    ...pullRequestPanelReference({ ...entry, host: entry.host.toLowerCase() }),
+                    allowStale: false,
                   }}
                 />
               )}
@@ -227,28 +243,32 @@ function PullRequestRowImpl({
           meta={
             <>
               {matchedElsewhere ? (
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <span className="flex min-w-6 items-center gap-1 overflow-hidden rounded-full border border-border/60 px-1 text-3xs" />
-                    }
-                  >
-                    <span className="sr-only">matched in the description</span>
-                    <SearchIcon aria-hidden className="size-3 shrink-0" />
-                    <span aria-hidden className="hidden truncate @xs/pr-row-meta:block">
-                      matched in the description
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipPopup side="top">Matched in the description</TooltipPopup>
-                </Tooltip>
+                <SharedTooltipTrigger
+                  render={
+                    <span className="flex min-w-6 items-center gap-1 overflow-hidden rounded-full border border-border/60 px-1 text-3xs" />
+                  }
+                  label={
+                    <>
+                      <T>Matched in the description</T>
+                    </>
+                  }
+                >
+                  <span className="sr-only">
+                    <T>matched in the description</T>
+                  </span>
+                  <SearchIcon aria-hidden className="size-3 shrink-0" />
+                  <span aria-hidden className="hidden truncate @xs/pr-row-meta:block">
+                    <T>matched in the description</T>
+                  </span>
+                </SharedTooltipTrigger>
               ) : null}
               {showProvider ? (
-                <Tooltip>
-                  <TooltipTrigger render={<span className="inline-flex shrink-0" />}>
-                    <Icon aria-label={providerName} className="size-3" />
-                  </TooltipTrigger>
-                  <TooltipPopup>{providerName}</TooltipPopup>
-                </Tooltip>
+                <SharedTooltipTrigger
+                  render={<span className="inline-flex shrink-0" />}
+                  label={providerName}
+                >
+                  <Icon aria-label={providerName} className="size-3" />
+                </SharedTooltipTrigger>
               ) : null}
               <PullRequestRowAuthor
                 actor={entry.author}

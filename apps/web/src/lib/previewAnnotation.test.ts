@@ -1,6 +1,5 @@
-import type { PreviewAnnotationPayload } from "@elysiatools/contracts";
+import { type PreviewAnnotationPayload } from "@elysiatools/contracts";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-
 import { capturePreviewAnnotationScreenshot } from "./previewAnnotation";
 
 const annotation: PreviewAnnotationPayload = {

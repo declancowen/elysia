@@ -5,34 +5,33 @@ import {
   type ProviderInteractionMode,
   type RuntimeMode,
 } from "@elysiatools/contracts";
-import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
+import { scopeThreadRef, scopedThreadKey } from "@elysiatools/client-runtime/environment";
 import {
   isAtomCommandInterrupted,
   settlePromise,
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@elysiatools/client-runtime/state/runtime";
-import type {
-  EnvironmentProject,
-  EnvironmentThreadShell,
+import {
+  type EnvironmentProject,
+  type EnvironmentThreadShell,
 } from "@elysiatools/client-runtime/state/shell";
-import { scopedThreadKey } from "@elysiatools/client-runtime/environment";
 import { truncate } from "@elysiatools/shared/String";
 import { useNavigate } from "@tanstack/react-router";
-import type { Dispatch, SetStateAction } from "react";
+import { type Dispatch, type SetStateAction } from "react";
 import { newMessageId, newThreadId } from "~/lib/utils";
 import { useComposerDraftStore } from "../../composerDraftStore";
-import type { ComposerHandleRef } from "../../composerHandleContext";
-import type { buildMessageContext } from "../../lib/composerContextRecords";
+import { type ComposerHandleRef } from "../../composerHandleContext";
+import { type buildMessageContext } from "../../lib/composerContextRecords";
 import {
   buildPlanImplementationPrompt,
   buildPlanImplementationThreadTitle,
 } from "../../proposedPlan";
-import type { LatestProposedPlanState } from "../../session-logic";
+import { type LatestProposedPlanState } from "../../session-logic";
 import { readEnvironmentScope } from "../../state/session";
 import { threadEnvironment } from "../../state/threads";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
-import type { ChatMessage } from "../../types";
+import { type ChatMessage } from "../../types";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import {
   formatOutgoingPrompt,
@@ -40,8 +39,8 @@ import {
   waitForStartedServerThread,
 } from "../ChatView.logic";
 import { draftSendState } from "./chatViewSend";
-import type { useLocalDispatchState } from "./useLocalDispatchState";
-import type { useTimelineFollow } from "./useTimelineFollow";
+import { type useLocalDispatchState } from "./useLocalDispatchState";
+import { type useTimelineFollow } from "./useTimelineFollow";
 
 type LocalDispatchState = ReturnType<typeof useLocalDispatchState>;
 

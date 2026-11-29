@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   resolveServerBackedAppDisplayName,
   resolveServerBackedAppStageLabel,
+  resolveWebAppStageLabel,
 } from "./branding.logic";
 
 const originalWindow = globalThis.window;
@@ -18,7 +19,7 @@ afterEach(() => {
 });
 
 describe("branding", () => {
-  it("uses injected desktop branding when available", async () => {
+  it("keeps stable Elysia branding despite injected desktop stage labels", async () => {
     Object.defineProperty(globalThis, "window", {
       configurable: true,
       value: {
@@ -73,6 +74,10 @@ describe("branding", () => {
 
 describe("branding logic", () => {
   it("ignores nightly branding for primary server versions", () => {
+    for (const hostedAppChannel of ["latest", "nightly", "preview", null]) {
+      expect(resolveWebAppStageLabel({ hostedAppChannel, development: false })).toBe("");
+      expect(resolveWebAppStageLabel({ hostedAppChannel, development: true })).toBe("Dev");
+    }
     expect(
       resolveServerBackedAppStageLabel({
         primaryServerVersion: "0.0.28-nightly.20260616.12",

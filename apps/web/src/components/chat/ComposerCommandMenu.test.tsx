@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vite-plus/test";
-
 import { composerSuggestionOptionId } from "./ComposerCommandMenu";
 
 describe("composerSuggestionOptionId", () => {

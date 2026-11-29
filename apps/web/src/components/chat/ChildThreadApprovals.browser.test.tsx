@@ -1,10 +1,10 @@
-import type { ChildThreadApproval } from "@elysiatools/client-runtime/state/thread-requests";
+import { type ChildThreadApproval } from "@elysiatools/client-runtime/state/thread-requests";
 import { EnvironmentId, RuntimeRequestId, ThreadId } from "@elysiatools/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
-
 import { render } from "../../../test/render";
+import { ChildThreadApprovals } from "./ChildThreadApprovals";
 
 const state = vi.hoisted(() => ({ respond: vi.fn(), approvalsAtom: null as unknown }));
 
@@ -14,8 +14,6 @@ vi.mock("../../state/threads", () => ({
   childThreadApprovalsAtom: () => state.approvalsAtom,
   threadEnvironment: { respondToApproval: {} },
 }));
-
-import { ChildThreadApprovals } from "./ChildThreadApprovals";
 
 function setup() {
   state.respond.mockReset();

@@ -8,8 +8,8 @@ import {
 } from "@elysiatools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
-
-import type { NewProjectScriptInput } from "../projectScriptEditor";
+import { type NewProjectScriptInput } from "../projectScriptEditor";
+import { useProjectScriptSettings } from "./useProjectScriptSettings";
 
 const commands = vi.hoisted(() => ({
   updateSettings: vi.fn(),
@@ -41,8 +41,6 @@ vi.mock(import("../../state/use-atom-command"), async (original) => ({
   ...(await original()),
   useAtomCommand: ((command: keyof typeof commands) => commands[command]) as never,
 }));
-
-import { useProjectScriptSettings } from "./useProjectScriptSettings";
 
 const environmentId = EnvironmentId.make("remote");
 const lint: ProjectScript = {

@@ -37,10 +37,7 @@ Fix:
 
 ## Port 7844 is blocked on the host
 
-The tunnel on the host connects out to Cloudflare on port 7844, with TCP and
-UDP. Both tunnel protocols (QUIC and HTTP/2) use this port. When the host's
-network blocks it, the tunnel cannot start, but normal web traffic still works.
-The host looks online, so this problem is easy to miss.
+`cloudflared` connects outbound to Cloudflare on **TCP and UDP port 7844** (normal web traffic still works when 7844 is blocked).
 
 Common causes:
 
@@ -156,6 +153,6 @@ If none of this helps, open an issue on
 - The output of `elysia connect status` on the host.
 - The trace ID, if one is shown.
 - If the tunnel dropped earlier, the host's tunnel log, `relay-client.ndjson`
-  in the logs folder (`~/.t3/userdata/logs` by default). It records when the
+  in the logs folder (`~/.elysia/userdata/logs` by default). It records when the
   tunnel connected, warned, exited, and restarted, with the tunnel token
   removed.

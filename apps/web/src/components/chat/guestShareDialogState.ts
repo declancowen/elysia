@@ -1,6 +1,5 @@
-import type { ScopedThreadRef } from "@elysiatools/contracts";
+import { type ScopedThreadRef } from "@elysiatools/contracts";
 import { Atom } from "effect/reactivity";
-
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 
 /**

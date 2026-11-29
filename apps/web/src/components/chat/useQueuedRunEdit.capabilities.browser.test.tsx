@@ -1,9 +1,11 @@
+import { ProviderInstanceId } from "@elysiatools/contracts";
 import { createElement, useImperativeHandle } from "react";
 import { act, render } from "../../../test/render";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { EnvironmentId, MessageId, RunId, ThreadId } from "@elysiatools/contracts";
 import { AppAtomRegistryProvider, appAtomRegistry } from "../../rpc/atomRegistry";
 import { useComposerDraftStore, type ComposerFileAttachment } from "../../composerDraftStore";
+import { useQueuedRunEdit } from "./useQueuedRunEdit";
 
 const mocks = await vi.hoisted(async () => {
   const { Atom } = await import("effect/reactivity");
@@ -37,7 +39,6 @@ vi.mock("../../state/threads", async () => {
   };
 });
 
-import { useQueuedRunEdit } from "./useQueuedRunEdit";
 const environmentId = EnvironmentId.make("capability-test");
 const threadRef = { environmentId, threadId: ThreadId.make("capability-thread") };
 const hookRef = { current: null as ReturnType<typeof useQueuedRunEdit> | null };
@@ -106,6 +107,7 @@ async function begin() {
 function save() {
   return current().saveEdit(
     {
+      modelSelection: { instanceId: ProviderInstanceId.make("claudeAgent"), model: "model" },
       prompt: "Updated",
       images: [],
       files: [file],

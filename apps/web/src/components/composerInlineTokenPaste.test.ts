@@ -10,7 +10,6 @@ import {
 } from "@elysiatools/shared/composerContextClipboard";
 import { threadContextRecord } from "@elysiatools/shared/composerContextReferences";
 import { describe, expect, it } from "vite-plus/test";
-
 import { importPastedComposerText } from "./composerInlineTokenPaste";
 
 const thread = {
@@ -59,5 +58,11 @@ describe("importPastedComposerText", () => {
     expect(importPastedComposerText(clipboard({ "text/plain": pasted }), () => new Map())).toBe(
       pasted,
     );
+  });
+
+  it("imports CRLF and CR clipboard text with LF line breaks", () => {
+    expect(
+      importPastedComposerText(clipboard({ "text/plain": "x\r\n\r\ny\rz" }), () => new Map()),
+    ).toBe("x\n\ny\nz");
   });
 });

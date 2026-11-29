@@ -1,7 +1,17 @@
-import type { ProjectReadFileResult } from "@elysiatools/contracts";
-import { EnvironmentId } from "@elysiatools/contracts";
+import { type ProjectReadFileResult, EnvironmentId } from "@elysiatools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { appAtomRegistry } from "~/rpc/atomRegistry";
+import { projectEnvironment } from "~/state/projects";
+import { FileSaveCoordinator } from "./fileSaveCoordinator";
+import {
+  clearProjectFileQueryData,
+  confirmProjectFileQueryData,
+  getOptimisticProjectFileQueryData,
+  getUnsavedProjectFileQueryData,
+  resolveProjectFileQueryData,
+  setProjectFileQueryData,
+} from "./projectFilesQueryState";
 
 const registryTasks = vi.hoisted(() => new Set<() => void>());
 
@@ -18,18 +28,6 @@ vi.mock("~/rpc/atomRegistry", async () => {
     }),
   };
 });
-
-import { appAtomRegistry } from "~/rpc/atomRegistry";
-import { projectEnvironment } from "~/state/projects";
-import { FileSaveCoordinator } from "./fileSaveCoordinator";
-import {
-  clearProjectFileQueryData,
-  confirmProjectFileQueryData,
-  getOptimisticProjectFileQueryData,
-  getUnsavedProjectFileQueryData,
-  resolveProjectFileQueryData,
-  setProjectFileQueryData,
-} from "./projectFilesQueryState";
 
 const environmentId = EnvironmentId.make("environment-project-files-query-test");
 const optimisticFile = projectEnvironment.optimisticFile({

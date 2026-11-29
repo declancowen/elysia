@@ -1,4 +1,4 @@
-import type { PageSummary, ProjectId, PageId } from "@elysiatools/contracts";
+import { type PageSummary, type ProjectId, type PageId } from "@elysiatools/contracts";
 export type PageGroup = {
   key: string;
   title: string;

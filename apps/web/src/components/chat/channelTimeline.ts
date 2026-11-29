@@ -1,6 +1,6 @@
 import { readChannelReply, type ChannelRunReference } from "@elysiatools/shared/channelReplies";
-import type { MessageId } from "@elysiatools/contracts";
-import type { MessagesTimelineRow } from "./MessagesTimeline.logic";
+import { type MessageId } from "@elysiatools/contracts";
+import { type MessagesTimelineRow } from "./MessagesTimeline.logic";
 
 /** Flatten every reply under its root while keeping work and metadata with that reply. */
 export function groupChannelTimeline(

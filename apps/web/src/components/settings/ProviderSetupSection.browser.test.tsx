@@ -8,8 +8,8 @@ import {
 } from "@elysiatools/contracts";
 import { userEvent } from "vite-plus/test/browser";
 import { describe, expect, it, vi } from "vite-plus/test";
-
 import { act, render } from "../../../test/render";
+import { ProviderSetupSection } from "./ProviderSetupSection";
 
 const setup = vi.hoisted(() => ({
   auth: null as ProviderAuthState | null,
@@ -77,8 +77,6 @@ vi.mock(import("../../localApi"), async (original) => ({
   ...(await original()),
   ensureLocalApi: () => ({ dialogs: { confirm: setup.confirm } }) as never,
 }));
-
-import { ProviderSetupSection } from "./ProviderSetupSection";
 
 const environmentId = EnvironmentId.make("remote-google");
 const instanceId = ProviderInstanceId.make("antigravity_work");

@@ -1,6 +1,5 @@
 import { normalizeProjectPathForComparison } from "@elysiatools/shared/path";
-
-import type { ThreadShell } from "./types";
+import { type ThreadShell } from "./types";
 
 export function getOrphanedWorktreePathForThread(
   threads: ReadonlyArray<Pick<ThreadShell, "id" | "worktreePath">>,

@@ -1,7 +1,7 @@
 import { DownloadIcon } from "~/icons";
 import { ClaudeAI } from "./Icons";
 import { ProviderInstanceIcon } from "./chat/ProviderInstanceIcon";
-import type { ProviderUpdateSnapshot } from "./ProviderUpdateLaunchNotification.logic";
+import { type ProviderUpdateSnapshot } from "./ProviderUpdateLaunchNotification.logic";
 
 export function ProviderUpdateToastIcon({
   providers,

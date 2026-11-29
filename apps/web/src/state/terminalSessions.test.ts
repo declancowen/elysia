@@ -4,7 +4,6 @@ import { selectRunningSubprocessTerminalIds } from "@elysiatools/client-runtime/
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import { AsyncResult, AtomRegistry } from "effect/reactivity";
-
 import {
   attachedTerminalSessionAtom,
   knownTerminalSessionsAtom,

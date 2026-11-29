@@ -9,6 +9,7 @@ import {
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { KeybindingsConfigWarning } from "./KeybindingsConfigWarning";
 
 type SessionResult = AsyncResult.AsyncResult<AuthSessionState, Error>;
 const state = vi.hoisted(() => ({
@@ -41,8 +42,6 @@ vi.mock("./ui/toast", () => ({
   toastManager: { add: state.toast },
   stackedThreadToast: (value: unknown) => value,
 }));
-
-import { KeybindingsConfigWarning } from "./KeybindingsConfigWarning";
 
 const environmentId = EnvironmentId.make("warning-environment");
 let renderer: ReactTestRenderer | undefined;

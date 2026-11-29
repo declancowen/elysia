@@ -19,13 +19,14 @@ import {
   type RelayClientEnvironmentRecord,
   type RelayT3ChatLinkResponse,
 } from "@elysiatools/contracts/relay";
-import type { EnvironmentId } from "@elysiatools/contracts";
+import { type EnvironmentId } from "@elysiatools/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { runtime } from "../lib/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";
+
 const managedRelayAtomRuntime = Atom.runtime(
   Layer.effect(
     ManagedRelay.ManagedRelayClient,
@@ -180,10 +181,13 @@ export function useManagedTunnelUsage() {
           (environment) => environment.endpoint.providerKind === "cloudflare_tunnel",
         ).length ?? null);
   const cap = t3Chat.accountId !== null && t3Chat.data ? managedTunnelCap(t3Chat.data) : null;
+  const firstLoad = (query: { accountId: string | null; data: unknown; isPending: boolean }) =>
+    query.accountId !== null && query.data === null && query.isPending;
   return {
     used,
     limit: cap?.limit ?? null,
     upgrade: cap?.upgrade ?? null,
+    loading: firstLoad(environments) || firstLoad(t3Chat),
     refresh: refreshManagedTunnelUsage,
   };
 }

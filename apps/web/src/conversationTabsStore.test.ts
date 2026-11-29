@@ -7,7 +7,7 @@ import {
   currentConversationTabsStore,
   type ConversationTabTarget,
 } from "./conversationTabsStore";
-import type { ThreadRouteTarget } from "./threadRoutes";
+import { type ThreadRouteTarget } from "./threadRoutes";
 
 const conversation = (name: string, environment = "local"): ThreadRouteTarget => ({
   kind: "server",

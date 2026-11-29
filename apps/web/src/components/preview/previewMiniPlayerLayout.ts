@@ -1,13 +1,14 @@
-import type { DevicePlatform, PreviewViewportSetting } from "@elysiatools/contracts";
-
-import type { BrowserSurfaceContentPresentation } from "~/browser/browserSurfaceStore";
+import { type DevicePlatform, type PreviewViewportSetting } from "@elysiatools/contracts";
+import { type BrowserSurfaceContentPresentation } from "~/browser/browserSurfaceStore";
 import {
   resolveFittedBrowserViewport,
   type BrowserViewportResizeDirection,
 } from "~/browser/browserViewportLayout";
-import type { PreviewMiniPlayerPosition, PreviewMiniPlayerSize } from "~/previewMiniPlayerStore";
-
-import type { DeviceScreenSize } from "@elysiatools/client-runtime/device/stream";
+import {
+  type PreviewMiniPlayerPosition,
+  type PreviewMiniPlayerSize,
+} from "~/previewMiniPlayerStore";
+import { type DeviceScreenSize } from "@elysiatools/client-runtime/device/stream";
 
 export const PREVIEW_MINI_PLAYER_EDGE_GAP = 12;
 export const PREVIEW_MINI_PLAYER_CORNER_RADIUS = 12;

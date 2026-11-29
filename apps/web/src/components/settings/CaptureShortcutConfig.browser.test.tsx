@@ -5,8 +5,8 @@ import {
 } from "@elysiatools/contracts";
 import { userEvent } from "vite-plus/test/browser";
 import { expect, it, vi } from "vite-plus/test";
-
 import { act, render } from "../../../test/render";
+import { CaptureShortcutConfig } from "./CaptureShortcutConfig";
 
 const bridge = vi.hoisted(() => ({
   previewSnapShotConfig: vi.fn(),
@@ -22,8 +22,6 @@ vi.mock(import("../ui/toast"), async (original) => {
   const actual = await original();
   return { ...actual, toastManager: { ...actual.toastManager, add: toast } };
 });
-
-import { CaptureShortcutConfig } from "./CaptureShortcutConfig";
 
 const preview: DesktopCaptureConfigPreview = {
   id: "approved-snapshot",

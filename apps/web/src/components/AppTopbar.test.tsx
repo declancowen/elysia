@@ -4,11 +4,11 @@ vi.mock("vite-plus/test/browser", () => ({
 }));
 import { render as renderUi } from "../../test/render";
 import { act } from "../../test/act";
-// @vitest-environment jsdom
-
 import { expect, it, vi } from "vite-plus/test";
 import { AppTopbar, useAppTopbarHost } from "./AppTopbar";
 import { SidebarProvider, SidebarTrigger, useSidebar } from "./ui/sidebar";
+
+// @vitest-environment jsdom
 
 vi.mock("@tanstack/react-router", () => ({
   useCanGoBack: () => true,

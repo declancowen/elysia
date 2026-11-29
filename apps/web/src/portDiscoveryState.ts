@@ -6,7 +6,6 @@ import {
   type ThreadId,
 } from "@elysiatools/contracts";
 import { isLoopbackHost } from "@elysiatools/shared/preview";
-
 import { previewEnvironment } from "./state/preview";
 import { useEnvironmentQuery } from "./state/query";
 

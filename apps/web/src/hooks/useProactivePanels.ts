@@ -1,4 +1,8 @@
-import type { RunId, ScopedThreadRef, ThreadLinkedPullRequest } from "@elysiatools/contracts";
+import {
+  type RunId,
+  type ScopedThreadRef,
+  type ThreadLinkedPullRequest,
+} from "@elysiatools/contracts";
 import { scopedThreadKey } from "@elysiatools/client-runtime/environment";
 import { useEffect, useRef } from "react";
 import { useDiffPanelStore } from "../diffPanelStore";
@@ -7,7 +11,7 @@ import {
   pullRequestSurface,
   useRightPanelStore,
 } from "../rightPanelStore";
-import type { TurnDiffSummary } from "../types";
+import { type TurnDiffSummary } from "../types";
 import {
   observeProactivePanelUserChoice,
   resolveProactiveTurnDiffAction,

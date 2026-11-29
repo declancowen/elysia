@@ -1,3 +1,35 @@
+import AppWindowIconAsset from "@hugeicons/core-free-icons/AppWindowIcon";
+import AtSignIconAsset from "@hugeicons/core-free-icons/AtSignIcon";
+import AudioLinesIconAsset from "@hugeicons/core-free-icons/AudioLinesIcon";
+import CableIconAsset from "@hugeicons/core-free-icons/CableIcon";
+import CircleDotDashedIconAsset from "@hugeicons/core-free-icons/CircleDotDashedIcon";
+import CircleHelpIconAsset from "@hugeicons/core-free-icons/HelpCircleIcon";
+import ClipboardCopyIconAsset from "@hugeicons/core-free-icons/ClipboardCopyIcon";
+import ClockAlertIconAsset from "@hugeicons/core-free-icons/ClockAlertIcon";
+import EraserIconAsset from "@hugeicons/core-free-icons/EraserIcon";
+import FoldVerticalIconAsset from "@hugeicons/core-free-icons/FoldVerticalIcon";
+import HashIconAsset from "@hugeicons/core-free-icons/HashIcon";
+import HourglassIconAsset from "@hugeicons/core-free-icons/HourglassIcon";
+import LanguagesIconAsset from "@hugeicons/core-free-icons/LanguagesIcon";
+import Link2OffIconAsset from "@hugeicons/core-free-icons/Unlink02Icon";
+import UnlinkIconAsset from "@hugeicons/core-free-icons/Unlink02Icon";
+import Unlink02IconAsset from "@hugeicons/core-free-icons/Unlink02Icon";
+import Unlink2Asset from "@hugeicons/core-free-icons/Unlink02Icon";
+import ListTreeIconAsset from "@hugeicons/core-free-icons/ListTreeIcon";
+import MailOpenIconAsset from "@hugeicons/core-free-icons/MailOpenIcon";
+import MessageSquareDashedIconAsset from "@hugeicons/core-free-icons/MessageSquareDashedIcon";
+import MessageSquarePlusIconAsset from "@hugeicons/core-free-icons/MessageSquarePlusIcon";
+import MicIconAsset from "@hugeicons/core-free-icons/Mic01Icon";
+import MicOffIconAsset from "@hugeicons/core-free-icons/MicOff01Icon";
+import OctagonXIconAsset from "@hugeicons/core-free-icons/OctagonXIcon";
+import PlugIconAsset from "@hugeicons/core-free-icons/PlugIcon";
+import ReplyIconAsset from "@hugeicons/core-free-icons/ReplyIcon";
+import ScrollTextIconAsset from "@hugeicons/core-free-icons/ScrollTextIcon";
+import ShieldCheckIconAsset from "@hugeicons/core-free-icons/ShieldCheckIcon";
+import SquareMenuIconAsset from "@hugeicons/core-free-icons/MenuSquareIcon";
+import TimerIconAsset from "@hugeicons/core-free-icons/Timer01Icon";
+import UnfoldVerticalIconAsset from "@hugeicons/core-free-icons/UnfoldVerticalIcon";
+import UserIconAsset from "@hugeicons/core-free-icons/UserIcon";
 import ShieldOffIconAsset from "@hugeicons/core-free-icons/ShieldOffIcon";
 import BuildingIconAsset from "@hugeicons/core-free-icons/Building03Icon";
 import KeyRoundIconAsset from "@hugeicons/core-free-icons/Key01Icon";
@@ -9,10 +41,12 @@ import WorkflowIconAsset from "@hugeicons/core-free-icons/WorkflowIcon";
 import RouteIconAsset from "@hugeicons/core-free-icons/Route01Icon";
 import TargetIconAsset from "@hugeicons/core-free-icons/Target01Icon";
 import MinusSignIconAsset from "@hugeicons/core-free-icons/MinusSignIcon";
+import MinusAsset from "@hugeicons/core-free-icons/MinusSignIcon";
 import Heading02IconAsset from "@hugeicons/core-free-icons/Heading02Icon";
 import SourceCodeIconAsset from "@hugeicons/core-free-icons/SourceCodeIcon";
 import TaskEdit02IconAsset from "@hugeicons/core-free-icons/TaskEdit02Icon";
 import Files01IconAsset from "@hugeicons/core-free-icons/Files01Icon";
+import FilesAsset from "@hugeicons/core-free-icons/Files01Icon";
 import AlignBoxMiddleLeftIconAsset from "@hugeicons/core-free-icons/AlignBoxMiddleLeftIcon";
 import UnplugIconV2Asset from "@hugeicons/core-free-icons/UnplugIcon";
 import CalendarClockIconV2Asset from "@hugeicons/core-free-icons/CalendarClockIcon";
@@ -21,6 +55,7 @@ import GripVerticalIconV2Asset from "@hugeicons/core-free-icons/GripVerticalIcon
 import CornerUpRightIconV2Asset from "@hugeicons/core-free-icons/CornerUpRightIcon";
 import ListPlusIconV2Asset from "@hugeicons/core-free-icons/ListPlusIcon";
 import Clock3IconV2Asset from "@hugeicons/core-free-icons/Clock01Icon";
+import ClockIconAsset from "@hugeicons/core-free-icons/Clock01Icon";
 import ArrowUpLeftIconV2Asset from "@hugeicons/core-free-icons/ArrowUpLeft01Icon";
 import ArrowRightLeftIconV2Asset from "@hugeicons/core-free-icons/ArrowLeftRightIcon";
 import GitForkIconAsset from "@hugeicons/core-free-icons/GitForkIcon";
@@ -31,22 +66,29 @@ import ActivityIconAsset from "@hugeicons/core-free-icons/Activity01Icon";
 import AlarmClockIconAsset from "@hugeicons/core-free-icons/AlarmClockIcon";
 import AlarmClockOffIconAsset from "@hugeicons/core-free-icons/AlarmClockOffIcon";
 import AlertCircleIconAsset from "@hugeicons/core-free-icons/AlertCircleIcon";
+import CircleAlertAsset from "@hugeicons/core-free-icons/AlertCircleIcon";
 import ArchiveIconAsset from "@hugeicons/core-free-icons/ArchiveIcon";
 import ArchiveXAsset from "@hugeicons/core-free-icons/ArchiveOff03Icon";
 import ArrowDownIconAsset from "@hugeicons/core-free-icons/ArrowDown01Icon";
+import ChevronDownAsset from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import ArrowLeftAsset from "@hugeicons/core-free-icons/ArrowLeft01Icon";
 import ArrowLeftIconAsset from "@hugeicons/core-free-icons/ArrowLeft01Icon";
+import ChevronLeftAsset from "@hugeicons/core-free-icons/ArrowLeft01Icon";
 import ArrowRightAsset from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import ArrowRightIconAsset from "@hugeicons/core-free-icons/ArrowRight01Icon";
+import ChevronRightAsset from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import ArrowUpDownIconAsset from "@hugeicons/core-free-icons/ArrowUpDownIcon";
+import ChevronsUpDownAsset from "@hugeicons/core-free-icons/ArrowUpDownIcon";
 import ArrowUpIconAsset from "@hugeicons/core-free-icons/ArrowUp01Icon";
 import ArrowUpRightIconAsset from "@hugeicons/core-free-icons/ArrowUpRight01Icon";
+import ExternalLinkAsset from "@hugeicons/core-free-icons/ArrowUpRight01Icon";
 import BatteryIconAsset from "@hugeicons/core-free-icons/BatteryIcon";
 import BlocksIconAsset from "@hugeicons/core-free-icons/BlocksIcon";
 import BookOpenIconAsset from "@hugeicons/core-free-icons/BookOpen01Icon";
 import BookmarkIconAsset from "@hugeicons/core-free-icons/Bookmark01Icon";
 import BubblesIconAsset from "@hugeicons/core-free-icons/BubblesIcon";
 import BoxAsset from "@hugeicons/core-free-icons/PackageIcon";
+import PackageIconAsset from "@hugeicons/core-free-icons/PackageIcon";
 import BracesAsset from "@hugeicons/core-free-icons/FirstBracketIcon";
 import BrainIconAsset from "@hugeicons/core-free-icons/BrainIcon";
 import BriefcaseIconAsset from "@hugeicons/core-free-icons/Briefcase01Icon";
@@ -59,17 +101,12 @@ import ChartNoAxesColumnIncreasingIconAsset from "@hugeicons/core-free-icons/Cha
 import CheckAsset from "@hugeicons/core-free-icons/Tick01Icon";
 import CheckIconAsset from "@hugeicons/core-free-icons/CheckIcon";
 import ChefHatIconAsset from "@hugeicons/core-free-icons/ChefHatIcon";
-import ChevronDownAsset from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import ChevronDownIconAsset from "@hugeicons/core-free-icons/ChevronDownIcon";
-import ChevronLeftAsset from "@hugeicons/core-free-icons/ArrowLeft01Icon";
 import ChevronLeftIconAsset from "@hugeicons/core-free-icons/ChevronLeftIcon";
-import ChevronRightAsset from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import ChevronRightIconAsset from "@hugeicons/core-free-icons/ChevronRightIcon";
 import ChevronUpIconAsset from "@hugeicons/core-free-icons/ChevronUpIcon";
 import ChevronsDownUpIconAsset from "@hugeicons/core-free-icons/ChevronsDownUpIcon";
 import ChevronsLeftRightEllipsisIconAsset from "@hugeicons/core-free-icons/ChevronsLeftRightEllipsisIcon";
-import ChevronsUpDownAsset from "@hugeicons/core-free-icons/ArrowUpDownIcon";
-import CircleAlertAsset from "@hugeicons/core-free-icons/AlertCircleIcon";
 import CircleArrowUpIconAsset from "@hugeicons/core-free-icons/CircleArrowUp01Icon";
 import CircleCheckIconAsset from "@hugeicons/core-free-icons/CircleCheckIcon";
 import CircleDashedIconAsset from "@hugeicons/core-free-icons/CircleDashedIcon";
@@ -78,7 +115,6 @@ import CircleIconAsset from "@hugeicons/core-free-icons/CircleIcon";
 import CircleSlashIconAsset from "@hugeicons/core-free-icons/CircleSlashIcon";
 import CircleXIconAsset from "@hugeicons/core-free-icons/CircleXIcon";
 import ClipboardIconAsset from "@hugeicons/core-free-icons/ClipboardIcon";
-import ClockIconAsset from "@hugeicons/core-free-icons/Clock01Icon";
 import CloudDownloadIconAsset from "@hugeicons/core-free-icons/CloudDownloadIcon";
 import CloudIconAsset from "@hugeicons/core-free-icons/CloudIcon";
 import CloudUploadIconAsset from "@hugeicons/core-free-icons/CloudUploadIcon";
@@ -92,7 +128,6 @@ import DownloadIconAsset from "@hugeicons/core-free-icons/Download01Icon";
 import Edit03IconAsset from "@hugeicons/core-free-icons/Edit03Icon";
 import EllipsisIconAsset from "@hugeicons/core-free-icons/EllipsisIcon";
 import ExpandIconAsset from "@hugeicons/core-free-icons/ExpandIcon";
-import ExternalLinkAsset from "@hugeicons/core-free-icons/ArrowUpRight01Icon";
 import ExternalLinkIconAsset from "@hugeicons/core-free-icons/ExternalLinkIcon";
 import EyeAsset from "@hugeicons/core-free-icons/ViewIcon";
 import EyeIconAsset from "@hugeicons/core-free-icons/EyeIcon";
@@ -104,7 +139,6 @@ import FileIconAsset from "@hugeicons/core-free-icons/File01Icon";
 import FileSearchIconAsset from "@hugeicons/core-free-icons/FileSearchIcon";
 import FileSpreadsheetIconAsset from "@hugeicons/core-free-icons/FileSpreadsheetIcon";
 import FileTextIconAsset from "@hugeicons/core-free-icons/FileTextIcon";
-import FilesAsset from "@hugeicons/core-free-icons/Files01Icon";
 import FilmIconAsset from "@hugeicons/core-free-icons/Film01Icon";
 import FlaskConicalIconAsset from "@hugeicons/core-free-icons/FlaskConicalIcon";
 import FolderFileStorageIconAsset from "@hugeicons/core-free-icons/FolderFileStorageIcon";
@@ -126,8 +160,8 @@ import GitPullRequestArrowIconAsset from "@hugeicons/core-free-icons/GitPullRequ
 import GitPullRequestClosedIconAsset from "@hugeicons/core-free-icons/GitPullRequestClosedIcon";
 import GitPullRequestDraftIconAsset from "@hugeicons/core-free-icons/GitPullRequestDraftIcon";
 import GlobeAsset from "@hugeicons/core-free-icons/GlobeIcon";
-import Globe02IconAsset from "@hugeicons/core-free-icons/Globe02Icon";
 import GlobeIconAsset from "@hugeicons/core-free-icons/GlobeIcon";
+import Globe02IconAsset from "@hugeicons/core-free-icons/Globe02Icon";
 import HammerIconAsset from "@hugeicons/core-free-icons/HammerIcon";
 import HardDriveIconAsset from "@hugeicons/core-free-icons/HardDriveIcon";
 import HistoryAsset from "@hugeicons/core-free-icons/WorkHistoryIcon";
@@ -161,7 +195,6 @@ import MessageCircleQuestionMarkIconAsset from "@hugeicons/core-free-icons/Messa
 import MessageSquareIconAsset from "@hugeicons/core-free-icons/MessageSquareIcon";
 import MessageSquareOffIconAsset from "@hugeicons/core-free-icons/MessageSquareOffIcon";
 import MessageSquareWarningIconAsset from "@hugeicons/core-free-icons/MessageSquareWarningIcon";
-import MinusAsset from "@hugeicons/core-free-icons/MinusSignIcon";
 import MinusIconAsset from "@hugeicons/core-free-icons/MinusIcon";
 import MonitorIconAsset from "@hugeicons/core-free-icons/MonitorIcon";
 import MoonAsset from "@hugeicons/core-free-icons/MoonIcon";
@@ -175,7 +208,6 @@ import MousePointerClickAsset from "@hugeicons/core-free-icons/CursorPointer02Ic
 import MousePointerClickIconAsset from "@hugeicons/core-free-icons/MousePointerClickIcon";
 import MusicIconAsset from "@hugeicons/core-free-icons/MusicIcon";
 import OctagonAlertIconAsset from "@hugeicons/core-free-icons/OctagonAlertIcon";
-import PackageIconAsset from "@hugeicons/core-free-icons/PackageIcon";
 import PackagePlusIconAsset from "@hugeicons/core-free-icons/PackagePlusIcon";
 import PaintbrushIconAsset from "@hugeicons/core-free-icons/PaintbrushIcon";
 import PaletteIconAsset from "@hugeicons/core-free-icons/PaletteIcon";
@@ -221,8 +253,8 @@ import SmartphoneIconAsset from "@hugeicons/core-free-icons/SmartphoneIcon";
 import SmilePlusIconAsset from "@hugeicons/core-free-icons/SmilePlusIcon";
 import SparklesIconAsset from "@hugeicons/core-free-icons/SparklesIcon";
 import SquareAsset from "@hugeicons/core-free-icons/SquareIcon";
-import SquareArrowOutUpRightIconAsset from "@hugeicons/core-free-icons/SquareArrowOutUpRightIcon";
 import SquareIconAsset from "@hugeicons/core-free-icons/SquareIcon";
+import SquareArrowOutUpRightIconAsset from "@hugeicons/core-free-icons/SquareArrowOutUpRightIcon";
 import SquarePenIconAsset from "@hugeicons/core-free-icons/SquarePenIcon";
 import SquareSplitHorizontalIconAsset from "@hugeicons/core-free-icons/SquareSplitHorizontalIcon";
 import SquareSplitVerticalIconAsset from "@hugeicons/core-free-icons/SquareSplitVerticalIcon";
@@ -234,6 +266,7 @@ import Table2Asset from "@hugeicons/core-free-icons/TableIcon";
 import TagIconAsset from "@hugeicons/core-free-icons/Tag01Icon";
 import TerminalIconAsset from "@hugeicons/core-free-icons/TerminalIcon";
 import TextIconAsset from "@hugeicons/core-free-icons/TextIcon";
+import TypeAsset from "@hugeicons/core-free-icons/TextIcon";
 import TextSearchIconAsset from "@hugeicons/core-free-icons/TextSearchIcon";
 import TextWrapIconAsset from "@hugeicons/core-free-icons/TextWrapIcon";
 import TicketIconAsset from "@hugeicons/core-free-icons/Ticket01Icon";
@@ -242,10 +275,7 @@ import TrashIconAsset from "@hugeicons/core-free-icons/TrashIcon";
 import TrendingDownIconAsset from "@hugeicons/core-free-icons/TrendingDownIcon";
 import TrendingUpIconAsset from "@hugeicons/core-free-icons/TrendingUpIcon";
 import TriangleAlertIconAsset from "@hugeicons/core-free-icons/TriangleAlertIcon";
-import TypeAsset from "@hugeicons/core-free-icons/TextIcon";
 import Undo02IconAsset from "@hugeicons/core-free-icons/Undo02Icon";
-import Unlink02IconAsset from "@hugeicons/core-free-icons/Unlink02Icon";
-import Unlink2Asset from "@hugeicons/core-free-icons/Unlink02Icon";
 import UploadIconAsset from "@hugeicons/core-free-icons/Upload01Icon";
 import UserCheckIconAsset from "@hugeicons/core-free-icons/UserCheck01Icon";
 import UserLockIconAsset from "@hugeicons/core-free-icons/UserLock01Icon";
@@ -727,3 +757,55 @@ export const BuildingIcon = /* @__PURE__ */ createIcon(BuildingIconAsset, "build
 export const KeyRoundIcon = /* @__PURE__ */ createIcon(KeyRoundIconAsset, "key-round");
 
 export const ShieldOffIcon = /* @__PURE__ */ createIcon(ShieldOffIconAsset, "shield-off");
+
+export const AppWindowIcon = /* @__PURE__ */ createIcon(AppWindowIconAsset, "app-window");
+export const AtSignIcon = /* @__PURE__ */ createIcon(AtSignIconAsset, "at-sign");
+export const AudioLinesIcon = /* @__PURE__ */ createIcon(AudioLinesIconAsset, "audio-lines");
+export const CableIcon = /* @__PURE__ */ createIcon(CableIconAsset, "cable");
+export const CircleDotDashedIcon = /* @__PURE__ */ createIcon(
+  CircleDotDashedIconAsset,
+  "circle-dot-dashed",
+);
+export const CircleHelpIcon = /* @__PURE__ */ createIcon(CircleHelpIconAsset, "circle-help");
+export const ClipboardCopyIcon = /* @__PURE__ */ createIcon(
+  ClipboardCopyIconAsset,
+  "clipboard-copy",
+);
+export const ClockAlertIcon = /* @__PURE__ */ createIcon(ClockAlertIconAsset, "clock-alert");
+export const EraserIcon = /* @__PURE__ */ createIcon(EraserIconAsset, "eraser");
+export const FoldVerticalIcon = /* @__PURE__ */ createIcon(FoldVerticalIconAsset, "fold-vertical");
+export const HashIcon = /* @__PURE__ */ createIcon(HashIconAsset, "hash");
+export const HourglassIcon = /* @__PURE__ */ createIcon(HourglassIconAsset, "hourglass");
+export const LanguagesIcon = /* @__PURE__ */ createIcon(LanguagesIconAsset, "languages");
+export const Link2OffIcon = /* @__PURE__ */ createIcon(Link2OffIconAsset, "link2-off");
+export const ListTreeIcon = /* @__PURE__ */ createIcon(ListTreeIconAsset, "list-tree");
+export const MailOpenIcon = /* @__PURE__ */ createIcon(MailOpenIconAsset, "mail-open");
+export const MessageSquareDashedIcon = /* @__PURE__ */ createIcon(
+  MessageSquareDashedIconAsset,
+  "message-square-dashed",
+);
+export const MessageSquarePlusIcon = /* @__PURE__ */ createIcon(
+  MessageSquarePlusIconAsset,
+  "message-square-plus",
+);
+export const MicIcon = /* @__PURE__ */ createIcon(MicIconAsset, "mic");
+export const MicOffIcon = /* @__PURE__ */ createIcon(MicOffIconAsset, "mic-off");
+export const OctagonXIcon = /* @__PURE__ */ createIcon(OctagonXIconAsset, "octagon-x");
+export const PlugIcon = /* @__PURE__ */ createIcon(PlugIconAsset, "plug");
+export const ReplyIcon = /* @__PURE__ */ createIcon(ReplyIconAsset, "reply");
+export const ScrollTextIcon = /* @__PURE__ */ createIcon(ScrollTextIconAsset, "scroll-text");
+export const ShieldCheckIcon = /* @__PURE__ */ createIcon(ShieldCheckIconAsset, "shield-check");
+export const SquareMenuIcon = /* @__PURE__ */ createIcon(SquareMenuIconAsset, "square-menu");
+export const TimerIcon = /* @__PURE__ */ createIcon(TimerIconAsset, "timer");
+export const UnfoldVerticalIcon = /* @__PURE__ */ createIcon(
+  UnfoldVerticalIconAsset,
+  "unfold-vertical",
+);
+export const UnlinkIcon = /* @__PURE__ */ createIcon(UnlinkIconAsset, "unlink");
+export const UserIcon = /* @__PURE__ */ createIcon(UserIconAsset, "user");
+export const ArrowUpRight = ArrowUpRightIcon;
+export const Play = PlayIcon;
+export const Table2Icon = Table2;
+export const TypeIcon = Type;
+
+export const Bot = BubblesIcon;

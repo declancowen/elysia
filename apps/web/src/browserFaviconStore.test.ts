@@ -1,6 +1,16 @@
 import { scopedThreadKey, scopeProjectRef } from "@elysiatools/client-runtime/environment";
 import { EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { DraftId, useComposerDraftStore } from "./composerDraftStore";
+import {
+  lookupFavicon,
+  lookupFaviconForThread,
+  recordFaviconForProject,
+  recordFaviconForThread,
+  resetBrowserFaviconsForTests,
+  resolveBrowserFaviconStorage,
+  useBrowserFaviconStore,
+} from "./browserFaviconStore";
 
 const metadata = vi.hoisted(() => ({
   projectId: null as string | null,
@@ -16,17 +26,6 @@ vi.mock("~/state/session", () => ({
   readPreparedConnection: () =>
     metadata.httpBaseUrl ? { httpBaseUrl: metadata.httpBaseUrl } : null,
 }));
-
-import { DraftId, useComposerDraftStore } from "./composerDraftStore";
-import {
-  lookupFavicon,
-  lookupFaviconForThread,
-  recordFaviconForProject,
-  recordFaviconForThread,
-  resetBrowserFaviconsForTests,
-  resolveBrowserFaviconStorage,
-  useBrowserFaviconStore,
-} from "./browserFaviconStore";
 
 const environmentId = EnvironmentId.make("env-1");
 const projectRef = scopeProjectRef(environmentId, ProjectId.make("project-1"));

@@ -1,8 +1,8 @@
 import { act } from "../../../test/act";
 import { EnvironmentId, ThreadId, type ThreadPullRequestLink } from "@elysiatools/contracts";
-
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, expect, it, vi } from "vite-plus/test";
+import { ThreadDetailsPrRows } from "./ThreadDetailsPrRows";
 
 const watchCommand = vi.hoisted(() => vi.fn());
 
@@ -28,8 +28,6 @@ vi.mock("~/lib/openPullRequestLink", () => ({
   parseChangeRequestUrl: () => null,
   findProjectOnChangeRequestHost: () => undefined,
 }));
-
-import { ThreadDetailsPrRows } from "./ThreadDetailsPrRows";
 
 function link(
   number: number,
@@ -85,7 +83,6 @@ async function render(links: ReadonlyArray<ThreadPullRequestLink>, current: Thre
         status={null}
         project={null}
         label={`#${current.number}`}
-        openAriaLabel="Open pull request"
         onOpen={vi.fn()}
       />,
     );

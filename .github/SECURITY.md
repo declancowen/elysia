@@ -1,8 +1,5 @@
 # Security policy
 
-Report security vulnerabilities affecting Elysia or T3 Tools-operated infrastructure to
-[security@ping.gg](mailto:security@ping.gg). Please do not disclose them publicly until we have had
-a reasonable opportunity to investigate and remediate them.
+For vulnerabilities in Elysia, contact the [Elysia maintainer](https://github.com/declancowen) privately to arrange disclosure. Do not post credentials, company data or vulnerability details in public issues.
 
-See the [full security policy](https://t3.codes/security-policy) for reporting details, scope,
-and safe harbor terms for good-faith research.
+For vulnerabilities specifically affecting upstream T3 Code or T3 Tools-operated infrastructure, follow [their security policy](https://t3.codes/security-policy).

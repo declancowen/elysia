@@ -1,11 +1,9 @@
 import { AuthFilesystemWriteScope, type EnvironmentId } from "@elysiatools/contracts";
 import { type AtomCommandResult, runAtomCommand } from "@elysiatools/client-runtime/state/runtime";
 import { useEffect } from "react";
-
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { projectEnvironment } from "~/state/projects";
 import { environmentSession, readEnvironmentScope, sessionHasScope } from "~/state/session";
-
 import { FileSaveCoordinator } from "./fileSaveCoordinator";
 import {
   confirmProjectFileQueryData,

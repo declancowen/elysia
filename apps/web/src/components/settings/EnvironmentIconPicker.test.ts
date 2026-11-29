@@ -1,6 +1,5 @@
-import type { ServerConfig } from "@elysiatools/contracts";
+import { type ServerConfig } from "@elysiatools/contracts";
 import { describe, expect, it } from "vite-plus/test";
-
 import { resolveEnvironmentIconPickerLock } from "./EnvironmentIconPicker";
 
 const config = { environment: { capabilities: {} } } as unknown as ServerConfig;

@@ -1,10 +1,8 @@
 import { InfoIcon } from "~/icons";
-import type { ReactNode } from "react";
+import { type ReactNode } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
-
 import "~/index.css";
-
 import { render } from "../../../test/render";
 import { ComposerBanner } from "./ComposerBanner";
 import {

@@ -15,9 +15,11 @@
     "@elysiatools/source-control-azure-devops": "workspace:*",
     "@elysiatools/source-control-bitbucket": "workspace:*",
     "@elysiatools/source-control-core": "workspace:*",
+    "@elysiatools/source-control-cursor-origin": "workspace:*",
     "@elysiatools/source-control-forgejo": "workspace:*",
     "@elysiatools/source-control-gitcafe": "workspace:*",
     "@elysiatools/source-control-github": "workspace:*",
-    "@elysiatools/source-control-gitlab": "workspace:*"
+    "@elysiatools/source-control-gitlab": "workspace:*",
+    "@elysiatools/source-control-tanstack-source": "workspace:*"
   }
 }

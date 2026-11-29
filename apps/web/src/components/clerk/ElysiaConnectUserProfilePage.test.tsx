@@ -1,8 +1,7 @@
-import type { EnvironmentId } from "@elysiatools/contracts";
-import type { RelayClientEnvironmentRecord } from "@elysiatools/contracts/relay";
+import { type EnvironmentId } from "@elysiatools/contracts";
+import { type RelayClientEnvironmentRecord } from "@elysiatools/contracts/relay";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vite-plus/test";
-
 import { ElysiaConnectEnvironmentRow } from "./ElysiaConnectUserProfilePage";
 
 const environment: RelayClientEnvironmentRecord = {

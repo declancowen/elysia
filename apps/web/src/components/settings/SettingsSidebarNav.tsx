@@ -11,7 +11,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { isElectron, isSecretsFeatureEnabled } from "~/env";
+import { isElectron } from "~/env";
 import { useCodeWorkspace } from "~/hooks/useSettings";
 import {
   ArchiveIcon,
@@ -22,6 +22,10 @@ import {
   InfoIcon,
   KeyRoundIcon,
   ShieldIcon,
+  MicIcon,
+  PaletteIcon,
+  SearchIcon,
+  Settings2Icon,
   SmartphoneIcon,
   BubblesIcon,
   ClockIcon,
@@ -30,11 +34,8 @@ import {
   HardDriveIcon,
   KeyboardIcon,
   Link2Icon,
-  PaletteIcon,
   Plug2Icon,
   ScanIcon,
-  SearchIcon,
-  Settings2Icon,
   XIcon,
 } from "~/icons";
 import { useConversationTabsStore } from "../../conversationTabsStore";
@@ -42,7 +43,8 @@ import { useConversationRowClick } from "../../hooks/useConversationRowClick";
 import { useConversationTabNavigation } from "../../hooks/useConversationTabNavigation";
 import { readLocalApi } from "../../localApi";
 import { toastManager } from "../ui/toast";
-
+import { resolveEventKeys } from "@elysiatools/shared/keybindings";
+import { T, useGT, useMessages } from "gt-react";
 import { SidebarChromeHeader, SidebarUtilityMenu } from "../sidebar/SidebarChrome";
 import { Button } from "../ui/button";
 import { Kbd } from "../ui/kbd";
@@ -58,6 +60,7 @@ import {
 } from "../ui/sidebar";
 import { scrollToSettingsTarget } from "./settingsLayout";
 import { validateSettingsScopeSearch, type SettingsScopeSearch } from "./settingsScope";
+import { useSettingsSectionPrefetch } from "./useSettingsSectionPrefetch";
 import {
   isSettingsOverviewVisible,
   revealSettingsSearchTarget,
@@ -68,6 +71,8 @@ import {
 } from "./settingsSearch";
 import { isSettingsPathVisibleInWorkspace } from "./settingsWorkspace";
 import { useAvailableSettingsSearchItems } from "./useAvailableSettingsSearchItems";
+
+import { workspaceAreaProps } from "../../lib/workspaceFocus";
 
 const SnapShotIcon = ScanIcon;
 
@@ -87,6 +92,7 @@ const SETTINGS_SECTION_ICONS: Readonly<
 > = {
   "/settings/general": Settings2Icon,
   "/settings/diagnostics": ActivityIcon,
+  "/settings/voice": MicIcon,
   "/settings/appearance": PaletteIcon,
   "/settings/projects": FolderIcon,
   "/settings/keybindings": KeyboardIcon,
@@ -111,7 +117,7 @@ const SETTINGS_SECTION_ICONS: Readonly<
 };
 
 const SETTINGS_NAV_ITEMS: ReadonlyArray<{
-  label: string;
+  label: (typeof SETTINGS_SECTION_LABELS)[SettingsPath];
   to: SettingsPath;
   icon: ComponentType<{ className?: string }>;
 }> = (Object.keys(SETTINGS_SECTION_LABELS) as SettingsPath[])
@@ -187,7 +193,11 @@ export function SettingsSidebarNav({
   preview?: boolean;
 }) {
   const codeWorkspace = useCodeWorkspace();
+  const gt = useGT();
+  const m = useMessages();
+  const navArea = workspaceAreaProps("settings-nav", 0, gt("Settings sections"));
   const navigate = useNavigate();
+  const preloadSection = useSettingsSectionPrefetch();
   const currentHash = useLocation({ select: (location) => location.hash });
   const scopeSearch = useLocation({
     select: (location) => validateSettingsScopeSearch(location.search),
@@ -195,7 +205,6 @@ export function SettingsSidebarNav({
   const navItems = SETTINGS_NAV_ITEMS.filter(
     (item) =>
       (CONNECTIONS_ENABLED || !["/settings/connections", "/settings/access"].includes(item.to)) &&
-      (isSecretsFeatureEnabled || item.to !== "/settings/secrets") &&
       (!SINGLE_PROVIDER_UI || item.to !== "/settings/scheduled-tasks") &&
       isSettingsPathVisibleInWorkspace(item.to, codeWorkspace) &&
       (item.to !== "/settings/projects" || isSettingsOverviewVisible(scopeSearch)),
@@ -206,8 +215,8 @@ export function SettingsSidebarNav({
   const [query, setQuery] = useState("");
   const [searchVisible, setSearchVisible] = useState(false);
   const [activeResultIndex, setActiveResultIndex] = useState(0);
-  const searchableItems = useAvailableSettingsSearchItems(scopeSearch);
-  const results = searchSettings(query, searchableItems);
+  const searchableItems = useAvailableSettingsSearchItems();
+  const results = searchSettings(query, searchableItems, m);
   const isSearching = query.trim().length > 0;
   const hasResults = results.length > 0;
   const maxResultIndex = Math.max(results.length - 1, 0);
@@ -229,13 +238,17 @@ export function SettingsSidebarNav({
   useEffect(() => {
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing || (!preview && !sidebarVisible)) return;
+      const eventKeys = resolveEventKeys(event);
       const isFindShortcut =
-        event.key.toLowerCase() === "f" &&
-        (event.metaKey || event.ctrlKey) &&
-        !event.altKey &&
-        !event.shiftKey;
+        eventKeys.has("f") && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey;
+      // Shift is allowed only when the layout types "/" with it (German Shift+7); Shift on
+      // the physical Slash key types "?" or "," instead.
       const isSlashShortcut =
-        event.key === "/" && !event.metaKey && !event.ctrlKey && !event.altKey;
+        eventKeys.has("/") &&
+        (event.key === "/" || !event.shiftKey) &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !event.altKey;
       if (!isFindShortcut && !isSlashShortcut) return;
 
       const target = event.target;
@@ -295,7 +308,8 @@ export function SettingsSidebarNav({
   };
 
   const handleSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === "Escape" && isSearching) {
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+    if (event.key === "Escape" && (query || event.repeat)) {
       event.preventDefault();
       event.stopPropagation();
       clearSearch();
@@ -304,12 +318,18 @@ export function SettingsSidebarNav({
     if (results.length === 0) return;
     if (event.key === "ArrowDown") {
       event.preventDefault();
-      setActiveResultIndex((activeResultIndex + 1) % results.length);
+      const next = (activeResultIndex + 1) % results.length;
+      setActiveResultIndex(next);
+      const result = results[next];
+      if (result) preloadSection(result.to);
       return;
     }
     if (event.key === "ArrowUp") {
       event.preventDefault();
-      setActiveResultIndex((activeResultIndex - 1 + results.length) % results.length);
+      const next = (activeResultIndex - 1 + results.length) % results.length;
+      setActiveResultIndex(next);
+      const result = results[next];
+      if (result) preloadSection(result.to);
       return;
     }
     if (event.key === "Enter") {
@@ -339,7 +359,7 @@ export function SettingsSidebarNav({
           </Button>
         }
       />
-      <SidebarContent className="overflow-x-hidden">
+      <SidebarContent {...navArea} className="overflow-x-hidden">
         <SidebarGroup>
           <div className="flex flex-col gap-2">
             {searchVisible ? (
@@ -349,7 +369,7 @@ export function SettingsSidebarNav({
                   ref={searchInputRef}
                   autoFocus
                   nativeInput
-                  type="search"
+                  type="text"
                   value={query}
                   onChange={(event) => {
                     setQuery(event.currentTarget.value);
@@ -393,14 +413,14 @@ export function SettingsSidebarNav({
                 role="status"
                 className="px-2 py-6 text-center text-xs text-sidebar-muted-foreground"
               >
-                No settings found
+                <T>No settings found</T>
               </p>
             ) : null}
             {isSearching ? (
               <SidebarMenu
                 id={hasResults ? `${searchId}-results` : undefined}
                 role={hasResults ? "listbox" : undefined}
-                aria-label={hasResults ? "Settings search results" : undefined}
+                aria-label={hasResults ? gt("Settings search results") : undefined}
               >
                 {results.map((item, index) => (
                   <SidebarMenuItem
@@ -417,15 +437,16 @@ export function SettingsSidebarNav({
                       isActive={index === activeResultIndex}
                       className="h-auto min-h-10 items-start"
                       onMouseMove={() => setActiveResultIndex(index)}
+                      onPointerEnter={() => preloadSection(item.to)}
                       onClick={() => handleSearchResultClick(item)}
                     >
                       <SettingsSectionIcon to={item.to} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium text-sidebar-foreground">
-                          {item.title}
+                          {m(item.title)}
                         </span>
                         <span className="block truncate text-2xs text-sidebar-muted-foreground/75">
-                          {SETTINGS_SECTION_LABELS[item.to]}
+                          {m(SETTINGS_SECTION_LABELS[item.to])}
                         </span>
                       </span>
                     </SidebarMenuButton>
@@ -447,13 +468,13 @@ export function SettingsSidebarNav({
                     <SidebarMenuItem key={item.to}>
                       <SettingsTabButton
                         to={item.to}
-                        label={item.label}
+                        label={m(item.label)}
                         scopeSearch={scopeSearch}
                         isActive={isActive}
                         onClick={() => handleSectionClick(item.to)}
                       >
                         <Icon />
-                        <span className="truncate">{item.label}</span>
+                        <span className="truncate">{m(item.label)}</span>
                       </SettingsTabButton>
                     </SidebarMenuItem>
                   );

@@ -4,12 +4,17 @@ vi.mock("vite-plus/test/browser", () => ({
 }));
 import { render as renderUi } from "../../test/render";
 import { act } from "../../test/act";
-// @vitest-environment jsdom
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@elysiatools/shared/keybindings";
 import { type ReactNode } from "react";
-
 import { expect, it, vi } from "vite-plus/test";
 import { RightPanelTabs } from "./RightPanelTabs";
+
+// @vitest-environment jsdom
+
+
+
+
+
 
 vi.mock("~/hooks/useSettings", () => ({ useCodeWorkspace: () => true }));
 vi.mock("~/hooks/useTheme", () => ({ useTheme: () => ({ resolvedTheme: "dark" }) }));

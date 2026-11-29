@@ -1,10 +1,18 @@
 import { EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts";
 import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
-import type { EnvironmentProject } from "@elysiatools/client-runtime/state/shell";
+import { type EnvironmentProject } from "@elysiatools/client-runtime/state/shell";
 import { AsyncResult, type Atom } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
-
 import { act, render, stubGlobal } from "../../../test/render";
+import { AppAtomRegistryProvider, appAtomRegistry } from "../../rpc/atomRegistry";
+import { allReachableShellsLiveAtom } from "../../state/shell";
+import { selectThreadDiffPanelSelection, useDiffPanelStore } from "../../diffPanelStore";
+import {
+  selectActiveRightPanel,
+  selectActiveRightPanelSurface,
+  useRightPanelStore,
+} from "../../rightPanelStore";
+import { DesktopWebLinkCoordinator } from "./DesktopWebLinkCoordinator";
 
 const state = vi.hoisted(() => ({
   projects: [] as EnvironmentProject[],
@@ -97,16 +105,6 @@ vi.mock(import("../../state/use-atom-command"), async (original) => {
         : actual.useAtomCommand(command as never, options)) as never,
   };
 });
-
-import { AppAtomRegistryProvider, appAtomRegistry } from "../../rpc/atomRegistry";
-import { allReachableShellsLiveAtom } from "../../state/shell";
-import { selectThreadDiffPanelSelection, useDiffPanelStore } from "../../diffPanelStore";
-import {
-  selectActiveRightPanel,
-  selectActiveRightPanelSurface,
-  useRightPanelStore,
-} from "../../rightPanelStore";
-import { DesktopWebLinkCoordinator } from "./DesktopWebLinkCoordinator";
 
 const discoverySettled = allReachableShellsLiveAtom as Atom.Writable<boolean>;
 const environmentId = EnvironmentId.make("local");
@@ -271,7 +269,7 @@ it("opens a plain commit the workspace lacks like any other delivered link", asy
   const plainCommitUrl = `https://github.com/Effect-TS/effect/commit/${sha}`;
   await using _coordinator = await mount(plainCommitUrl);
   await vi.waitFor(() => expect(state.openScratchProject).toHaveBeenCalledOnce());
-  // Handing it to the OS browser would loop when T3 Code is the default browser.
+  // Handing it to the OS browser would loop when Elysia is the default browser.
   expect(state.openLink).not.toHaveBeenCalled();
   expect(useDiffPanelStore.getState().byThreadKey).toEqual({});
   expect(useRightPanelStore.getState().byThreadKey).toEqual({});

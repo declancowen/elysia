@@ -1,4 +1,4 @@
-import type { VcsRef } from "@elysiatools/contracts";
+import { type VcsRef } from "@elysiatools/contracts";
 
 export interface BaseRefChoice {
   readonly id: string;

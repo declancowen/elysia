@@ -1,11 +1,13 @@
+import { PullRequestCompactFilterMenu } from "./PullRequestCompactFilterMenu";
+
 import {
   SINGLE_PROVIDER_UI,
   type PullRequestInvolvement,
   type PullRequestListState,
 } from "@elysiatools/contracts";
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { T, useGT, useMessages } from "gt-react";
 import { Plug2Icon, SearchIcon } from "~/icons";
-
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { isElectron } from "~/env";
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
@@ -17,8 +19,8 @@ import {
 import { WorkspacePageContainer } from "../WorkspacePageContainer";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
-import type { PullRequestFilterOption } from "./PullRequestListFilters";
-import { INVOLVEMENT_TABS, STATE_TABS } from "./pullRequestListOptions";
+import { type PullRequestFilterOption } from "./PullRequestListFilters";
+import { INVOLVEMENT_TABS, STATE_TABS, resolveFilterOptions } from "./pullRequestListOptions";
 import { CompactFilterMenu, PullRequestRefreshControl } from "./PullRequestSidebarControls";
 
 function ExpandableSearch({
@@ -38,6 +40,7 @@ function ExpandableSearch({
    */
   onFocusWithin?: (focused: boolean) => void;
 }) {
+  const gt = useGT();
   const containerRef = useRef<HTMLDivElement | null>(null);
   // oxlint-disable-next-line elysia/no-unreasoned-state-sync -- focuses the search input DOM node when the topbar search opens
   useEffect(() => {
@@ -49,10 +52,14 @@ function ExpandableSearch({
       <div
         ref={containerRef}
         className="w-56 min-w-24 shrink"
-        onFocus={() => onFocusWithin?.(true)}
+        onFocus={() => {
+          onFocusWithin?.(true);
+          // Open while focused, so Escape clearing the query does not unmount the field.
+          onOpenChange(true);
+        }}
         onBlur={() => {
           onFocusWithin?.(false);
-          if (searchValue.length === 0) onOpenChange(false);
+          onOpenChange(false);
         }}
       >
         {searchInput}
@@ -63,7 +70,7 @@ function ExpandableSearch({
     <Button
       size="icon-sm"
       variant="ghost"
-      aria-label="Search pull requests"
+      aria-label={gt("Search pull requests")}
       onClick={() => onOpenChange(true)}
     >
       <SearchIcon className="size-4" />
@@ -85,6 +92,7 @@ export function PullRequestsColumn({
   searchInput,
   sortMenu,
   filtersMenu,
+  savedViewsMenu,
   rightPanelControl,
   titlebarControls,
   rightPanelOpen,
@@ -105,6 +113,7 @@ export function PullRequestsColumn({
   searchInput: ReactNode;
   sortMenu: ReactNode;
   filtersMenu: ReactNode;
+  savedViewsMenu: ReactNode;
   rightPanelControl: ReactNode;
   titlebarControls: ReactNode;
   rightPanelOpen: boolean;
@@ -112,7 +121,9 @@ export function PullRequestsColumn({
   listBody: ReactNode;
   scrollRef: RefObject<HTMLDivElement | null>;
 }) {
-  const contentArea = workspaceAreaProps("pull-requests", 1, "Pull requests");
+  const gt = useGT();
+  const resolve = useMessages();
+  const contentArea = workspaceAreaProps("pull-requests", 1, gt("Pull requests"));
   const markerRef = useRef<HTMLDivElement | null>(null);
   const [condensed, setCondensed] = useState(false);
   // oxlint-disable-next-line elysia/no-unreasoned-state-sync -- IntersectionObserver on the scroll marker condenses the topbar
@@ -135,6 +146,7 @@ export function PullRequestsColumn({
   const searchExpanded = searchOpen || searchValue.length > 0;
   // oxlint-disable-next-line elysia/no-unreasoned-state-sync -- window keydown listener focuses the visible search input on Cmd/Ctrl+F
   useEffect(() => {
+    if (maximizedAway) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
       if (event.key.toLowerCase() !== "f" || !(event.metaKey || event.ctrlKey)) return;
@@ -148,7 +160,7 @@ export function PullRequestsColumn({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [condensed]);
+  }, [condensed, maximizedAway]);
   if (!condensed && searchOpen) setSearchOpen(false);
   // oxlint-disable-next-line elysia/no-unreasoned-state-sync -- moves DOM focus to the in-flow search when the topbar search it was typed in unmounts
   useEffect(() => {
@@ -207,28 +219,30 @@ export function PullRequestsColumn({
       >
         {titlebarControls}
         {condensed ? (
-          <WorkspaceBreadcrumb ariaLabel="Pull request scope" className="overflow-hidden">
+          <WorkspaceBreadcrumb ariaLabel={gt("Pull request scope")} className="overflow-hidden">
             <WorkspaceBreadcrumbItem current className={cn(searchExpanded && "sr-only")}>
-              <h1 className="truncate">Pull requests</h1>
+              <h1 className="truncate">
+                <T>Pull requests</T>
+              </h1>
             </WorkspaceBreadcrumbItem>
             {searchExpanded ? null : <WorkspaceBreadcrumbSeparator />}
             <WorkspaceBreadcrumbItem className="shrink gap-1.5">
-              <CompactFilterMenu
-                label="Filter by state"
+              <PullRequestCompactFilterMenu
+                label={gt("Filter by state")}
                 value={state}
-                options={STATE_TABS}
+                options={resolveFilterOptions(STATE_TABS, resolve)}
                 onChange={onState}
                 className="shrink-0"
               />
-              <CompactFilterMenu
-                label="Filter by involvement"
+              <PullRequestCompactFilterMenu
+                label={gt("Filter by involvement")}
                 value={involvement}
-                options={INVOLVEMENT_TABS}
+                options={resolveFilterOptions(INVOLVEMENT_TABS, resolve)}
                 onChange={onInvolvement}
               />
               {hostMenuOptions.length > 2 ? (
-                <CompactFilterMenu
-                  label="Filter by host"
+                <PullRequestCompactFilterMenu
+                  label={gt("Filter by host")}
                   value={host ?? ""}
                   options={hostMenuOptions}
                   onChange={(next) => onHost(next === "" ? undefined : next)}
@@ -237,9 +251,11 @@ export function PullRequestsColumn({
             </WorkspaceBreadcrumbItem>
           </WorkspaceBreadcrumb>
         ) : (
-          <WorkspaceBreadcrumb ariaLabel="Pull requests breadcrumb">
+          <WorkspaceBreadcrumb ariaLabel={gt("Pull requests breadcrumb")}>
             <WorkspaceBreadcrumbItem current>
-              <h1 className="truncate">Pull requests</h1>
+              <h1 className="truncate">
+                <T>Pull requests</T>
+              </h1>
             </WorkspaceBreadcrumbItem>
           </WorkspaceBreadcrumb>
         )}
@@ -273,12 +289,13 @@ export function PullRequestsColumn({
               </div>
               {sortMenu}
               {filtersMenu}
-              <CompactFilterMenu
-                label="Filter by provider"
+              {savedViewsMenu}
+              <PullRequestCompactFilterMenu
+                label={gt("Filter by provider")}
                 outlined
                 iconOnly={host !== undefined}
                 triggerIcon={<Plug2Icon aria-hidden className="size-4" />}
-                triggerLabel="All"
+                triggerLabel={gt("All", { $context: "all providers" })}
                 value={host ?? ""}
                 options={hostMenuOptions}
                 onChange={(next) => onHost(next === "" ? undefined : next)}

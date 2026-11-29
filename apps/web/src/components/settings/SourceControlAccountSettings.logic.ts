@@ -1,5 +1,5 @@
-import type { SourceControlProviderAuth } from "@elysiatools/contracts";
-import type { HostCredentialSettings } from "@elysiatools/client-runtime/source-control-clients";
+import { type SourceControlProviderAuth } from "@elysiatools/contracts";
+import { type HostCredentialSettings } from "@elysiatools/client-runtime/source-control-clients";
 
 export type DiscoveredAccount = NonNullable<SourceControlProviderAuth["accounts"]>[number];
 

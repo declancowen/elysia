@@ -3,6 +3,7 @@ import { DEFAULT_SERVER_SETTINGS } from "@elysiatools/contracts";
 import { type ReactNode } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { TelemetryExportSettings } from "./TelemetryExportSettings";
 
 vi.mock("@elysiatools/contracts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@elysiatools/contracts")>()),
@@ -40,8 +41,6 @@ vi.mock("./useScopedSettings", () => ({
 vi.mock("./settingsLayout", () => ({
   SettingsSection: ({ children }: { children: ReactNode }) => <section>{children}</section>,
 }));
-
-import { TelemetryExportSettings } from "./TelemetryExportSettings";
 
 let renderer: ReactTestRenderer | null = null;
 afterEach(async () => {

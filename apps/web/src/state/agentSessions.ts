@@ -3,7 +3,6 @@ import {
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
 } from "@elysiatools/client-runtime/state/runtime";
-
 import { connectionAtomRuntime } from "../connection/runtime";
 
 export const agentSessionScan = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {

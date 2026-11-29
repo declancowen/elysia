@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vite-plus/test";
-
 import { render } from "../../../test/render";
 import { FileExplorerPane } from "./FileExplorerPane";
 

@@ -1,4 +1,4 @@
-import type { ServerConfigStreamEvent } from "@elysiatools/contracts";
+import { type ServerConfigStreamEvent } from "@elysiatools/contracts";
 
 const KEYBINDINGS_TOAST_COOLDOWN_MS = 2_000;
 

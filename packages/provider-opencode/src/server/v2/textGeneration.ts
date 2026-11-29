@@ -1,7 +1,6 @@
 // Generate endpoints return 403 on the free tier; use and remove a temporary prompt session.
 import { AbsolutePath, Location, Model, Provider, Session } from "@opencode/client/effect";
 import { TextGenerationError } from "@elysiatools/contracts";
-import { getModelSelectionStringOptionValue } from "@elysiatools/shared/model";
 import * as NodeURL from "node:url";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -41,7 +40,7 @@ const runOnServer = Effect.fn("Opencode2TextGeneration.runOnServer")(function* (
       detail: "OpenCode model selection must use the 'provider/model' format.",
     });
   }
-  const variant = getModelSelectionStringOptionValue(input.modelSelection, "variant");
+  const variant = OpenCodeRuntime.openCodeVariant(input.modelSelection);
   const outcome = yield* Deferred.make<Outcome>();
   let sessionId: string | undefined;
   const texts = new Map<string, string>();
@@ -136,7 +135,7 @@ const runOnServer = Effect.fn("Opencode2TextGeneration.runOnServer")(function* (
         .pipe(Effect.timeout("5 seconds"), Effect.ignore({ log: true })),
     );
     const images: Array<{ uri: string; name: string }> = [];
-    // As in the adapter: an external server may not share T3's attachment directory, and
+    // As in the adapter: an external server may not share Elysia's attachment directory, and
     // OpenCode rejects the whole prompt if an attached file is missing.
     for (const attachment of connection.external ? [] : (input.attachments ?? [])) {
       if (!isProviderNativeImageAttachment(attachment)) continue;

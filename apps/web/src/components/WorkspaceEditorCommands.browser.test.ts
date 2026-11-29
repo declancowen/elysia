@@ -10,6 +10,7 @@ import {
   runPageBlockCommand,
   movePageCommandSelection,
 } from "./WorkspaceEditorCommands";
+
 let editors: DisposableStack;
 function create(content: string) {
   const editor = new Editor({

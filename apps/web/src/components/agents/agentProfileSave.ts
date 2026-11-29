@@ -1,6 +1,6 @@
-import type { AgentProfile, ModelSelection, ThreadId } from "@elysiatools/contracts";
+import { type AgentProfile, type ModelSelection, type ThreadId } from "@elysiatools/contracts";
 import { agentThreadIsBusy, getAgentConversation } from "../../agentPresentation";
-import type { Project, SidebarThreadSummary } from "../../types";
+import { type Project, type SidebarThreadSummary } from "../../types";
 
 type AgentProject = Pick<
   Project,

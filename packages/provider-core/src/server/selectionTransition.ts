@@ -4,7 +4,7 @@ export interface ProviderSelectionTransitionInput {
   readonly current: ModelSelection;
   readonly target: ModelSelection;
   readonly persistentAgent?: boolean | undefined;
-  readonly sessionCapabilities: OrchestrationV2ProviderCapabilities;
+  readonly sessionCapabilities: OrchestrationV2ProviderCapabilities | undefined;
 }
 
 export type ProviderSelectionTransitionPlan =
@@ -22,6 +22,7 @@ export function acpSelectionTransition(
 ): ProviderSelectionTransitionPlan {
   if (
     input.current.model !== input.target.model &&
+    input.sessionCapabilities !== undefined &&
     !input.sessionCapabilities.sessions.supportsModelSwitchInSession
   ) {
     return {

@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@elysiatools/contracts";
+import { type EnvironmentId } from "@elysiatools/contracts";
 import { settlePromise, squashAtomCommandFailure } from "@elysiatools/client-runtime/state/runtime";
 import { RotateCcwIcon, ChannelIcon } from "~/icons";
 import { useRef, useState } from "react";
@@ -6,7 +6,7 @@ import { useEnvironments } from "../../state/environments";
 import { useProjects } from "../../state/entities";
 import { projectEnvironment } from "../../state/projects";
 import { useAtomCommand } from "../../state/use-atom-command";
-import type { Project } from "../../types";
+import { type Project } from "../../types";
 import { AgentAvatar } from "../agents/AgentAvatar";
 import { Button } from "../ui/button";
 import { SettingsRow, SettingsSection } from "./settingsLayout";

@@ -8,9 +8,7 @@ import { PullRequestDiffLoader } from "@elysiatools/client-runtime/state/pull-re
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { Atom } from "effect/reactivity";
-
 import { isGuestPage } from "../guestPage";
-
 import * as Runtime from "../lib/runtime";
 import * as BackgroundActivityReporter from "../lib/backgroundActivityReporter";
 import * as ConnectionPlatform from "./platform";

@@ -3,14 +3,18 @@ import {
   type EnvironmentId,
   type ScopedThreadRef,
 } from "@elysiatools/contracts";
-import { resolvePathLinkTarget, splitFilePathPosition } from "@elysiatools/shared/fileLinks";
+import {
+  parseFileUrlHref,
+  resolvePathLinkTarget,
+  splitFilePathPosition,
+} from "@elysiatools/shared/fileLinks";
 import {
   isAbsolutePath,
   isNetworkPath,
   normalizeProjectPathForComparison,
 } from "@elysiatools/shared/path";
+import { safeDecodeURIComponent } from "@elysiatools/shared/markdownLinks";
 import { useContext } from "react";
-
 import { useEnvironmentScope } from "../state/session";
 import { projectEnvironment } from "../state/projects";
 import { useEnvironmentQuery } from "../state/query";
@@ -22,9 +26,14 @@ export function getFileMetadataQueryAtom(
   cwd?: string,
   threadRef?: ScopedThreadRef | null,
 ) {
+  const uri = /^file:\/\//iu.test(path) ? parseFileUrlHref(path) : null;
   const hostPath = splitFilePathPosition(path).path;
   const targetPath = normalizeProjectPathForComparison(
-    hostPath.startsWith("~/") || !cwd ? hostPath : resolvePathLinkTarget(hostPath, cwd),
+    uri
+      ? safeDecodeURIComponent(uri.path)
+      : hostPath.startsWith("~/") || !cwd
+        ? hostPath
+        : resolvePathLinkTarget(hostPath, cwd),
   );
   const absolute = isAbsolutePath(targetPath) || targetPath.startsWith("~/");
   return (

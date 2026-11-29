@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from "react";
+import { type ComponentProps, type ReactNode } from "react";
 
 export function DiscoveryList({ children }: { readonly children: ReactNode }) {
   return (

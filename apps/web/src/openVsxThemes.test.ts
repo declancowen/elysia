@@ -1,7 +1,6 @@
 import { sha256 } from "@noble/hashes/sha2";
 import JSZip from "jszip";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-
 import {
   importOpenVsxThemeExtension,
   searchOpenVsxThemes,

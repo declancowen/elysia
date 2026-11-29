@@ -1,7 +1,10 @@
 import { EnvironmentId, ProviderInstanceId, RunId, ThreadId } from "@elysiatools/contracts";
-import type { AtomCommandResult } from "@elysiatools/client-runtime/state/runtime";
+import { type AtomCommandResult } from "@elysiatools/client-runtime/state/runtime";
 import { AsyncResult } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
+import { render } from "../../../test/render";
+import { type ComposerHandleRef } from "../../composerHandleContext";
+import { useComposerResume } from "./useComposerResume";
 
 const state = vi.hoisted(() => ({
   startedTurn: null as ReturnType<typeof deferred<unknown>> | null,
@@ -14,10 +17,6 @@ vi.mock(import("../../state/use-orchestration-command"), async (importOriginal) 
     return AsyncResult.success(undefined);
   }) as never,
 }));
-
-import { render } from "../../../test/render";
-import type { ComposerHandleRef } from "../../composerHandleContext";
-import { useComposerResume } from "./useComposerResume";
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -52,12 +51,12 @@ function ResumeButton(props: {
     activeThread: { id: threadA } as never,
     resumableRunId: RunId.make("run:interrupted"),
     hasHeldQueuedRuns: false,
+    canResume: true,
     isSendBusy: false,
     isRevertingCheckpoint: false,
     threadDetailLoading: false,
     activeEnvironmentUnavailable: false,
     runtimeMode: "full-access",
-    interactionMode: "default",
     localCheckoutBranchMismatch: null,
     composerRef: props.composerRef,
     persistThreadSettingsForNextTurn: props.persistSettings,

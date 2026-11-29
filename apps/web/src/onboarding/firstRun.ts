@@ -3,7 +3,6 @@ import {
   squashAtomCommandFailure,
 } from "@elysiatools/client-runtime/state/runtime";
 import { CONNECTIONS_ENABLED, type EnvironmentId } from "@elysiatools/contracts";
-
 import {
   ensureClientSettingsHydrated,
   getClientSettings,

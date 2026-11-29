@@ -4,9 +4,7 @@ vi.mock("vite-plus/test/browser", () => ({
 }));
 import { render as renderUi, type Screen } from "../../../test/render";
 import { act } from "../../../test/act";
-// @vitest-environment jsdom
 import { useState } from "react";
-
 import { expect, it, vi } from "vite-plus/test";
 import {
   AGENT_AVATAR_COLORS,
@@ -15,6 +13,8 @@ import {
   type AgentAvatarValue,
 } from "./AgentAvatar";
 import { AgentAvatarPicker } from "./AgentAvatarPicker";
+
+// @vitest-environment jsdom
 
 let root: Screen;
 let host: HTMLDivElement;

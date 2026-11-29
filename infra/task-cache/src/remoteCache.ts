@@ -1,9 +1,11 @@
+import { UPSTREAM_ANALYTICS_ENABLED } from "../../../packages/contracts/src/forkPolicy.ts";
 // @effect-diagnostics nodeBuiltinImport:off - Vite configuration also loads before dependency installation.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
 export function remoteCacheUrl(root: string, env = process.env, home = NodeOS.homedir()) {
+  if (!UPSTREAM_ANALYTICS_ENABLED) return;
   if (env.VP_REMOTE_CACHE_URL) return env.VP_REMOTE_CACHE_URL;
   try {
     const { endpoint } = JSON.parse(

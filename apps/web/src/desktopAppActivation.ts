@@ -1,12 +1,12 @@
-import type {
-  DesktopAppActivationFailure,
-  DesktopAppActivationRequest,
-  DesktopAppActivationResponse,
-  EnvironmentId,
-  ExecutionEnvironmentPlatformOs,
-  ProjectId,
-  ScopedProjectRef,
-  ThreadId,
+import {
+  type DesktopAppActivationFailure,
+  type DesktopAppActivationRequest,
+  type DesktopAppActivationResponse,
+  type EnvironmentId,
+  type ExecutionEnvironmentPlatformOs,
+  type ProjectId,
+  type ScopedProjectRef,
+  type ThreadId,
 } from "@elysiatools/contracts";
 
 export interface DesktopAppActivationProject {

@@ -1,7 +1,8 @@
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { EnvironmentId, type AuthEnvironmentScope } from "@elysiatools/contracts";
-import type { AnyRouter } from "@tanstack/react-router";
+import { type AnyRouter } from "@tanstack/react-router";
+import { startPermissionUpdateNotices } from "./PermissionUpdateNotice";
 
 type Session = {
   _tag: "Success" | "Failure";
@@ -46,7 +47,6 @@ vi.mock("../hooks/useLocalStorage", () => ({
   setLocalStorageItem: (key: string, value: boolean) => state.storage.set(key, value),
 }));
 vi.mock("./ui/toast", () => ({ toastManager: { add: state.add, close: state.close } }));
-import { startPermissionUpdateNotices } from "./PermissionUpdateNotice";
 
 const id = EnvironmentId.make("work");
 const router = { navigate: state.navigate } as unknown as AnyRouter;

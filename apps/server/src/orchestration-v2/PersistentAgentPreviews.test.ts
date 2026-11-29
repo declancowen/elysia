@@ -1,3 +1,4 @@
+import * as ThreadViewers from "./ThreadViewers.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
@@ -56,7 +57,7 @@ const dependencies = Layer.mergeAll(
   Layer.mock(Threads.ThreadManagementService)({}),
   Layer.mock(ProviderSessions.ProviderSessionManagerV2)({}),
 );
-const testLayer = layer.pipe(Layer.provideMerge(dependencies));
+const testLayer = layer.pipe(Layer.provideMerge(dependencies), Layer.provide(ThreadViewers.layer));
 
 it.effect(
   "returns bounded canonical agent and group previews without ordinary shell message bodies",

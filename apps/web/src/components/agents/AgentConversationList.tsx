@@ -7,7 +7,7 @@ import {
   scopeProjectRef,
   scopeThreadRef,
 } from "@elysiatools/client-runtime/environment";
-import type { AgentConversationPreviewsResult } from "@elysiatools/contracts";
+import { type AgentConversationPreviewsResult } from "@elysiatools/contracts";
 import { useParams } from "@tanstack/react-router";
 import { agentTaskHandoff } from "@elysiatools/shared/agentMentions";
 import {
@@ -29,7 +29,7 @@ import { AgentAvatar } from "./AgentAvatar";
 import { openAgentDialog } from "./agentDialogStore";
 import { setAgentSidebarActive } from "./agentSidebarStore";
 import { useAgentActions } from "./useAgentActions";
-import type { AgentRosterEntry } from "./useAgents";
+import { type AgentRosterEntry } from "./useAgents";
 import { useAgentConversationPreviews } from "./useAgentConversationPreviews";
 
 export function AgentConversationList({

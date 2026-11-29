@@ -4,12 +4,10 @@ vi.mock("vite-plus/test/browser", () => ({
 }));
 import { render as renderUi } from "../../../test/render";
 import { act } from "../../../test/act";
-// @vitest-environment jsdom
 import { EnvironmentId } from "@elysiatools/contracts";
+import { GTProvider, initializeGT } from "gt-react";
 import { useRef, useState, useSyncExternalStore } from "react";
-
 import { expect, it, vi } from "vite-plus/test";
-
 import { SidebarProvider, useSidebar } from "../ui/sidebar";
 import { RECENT_THREADS_EXPANSION_KEY, RecentThreadsHeader } from "./RecentThreadsHeader";
 import {
@@ -24,6 +22,8 @@ import { useUiStateStore } from "~/uiStateStore";
 import { useAgentSidebarStore } from "../agents/agentSidebarStore";
 import { CommandDialog } from "../ui/command";
 import { SidebarThreadSearch } from "./SidebarThreadHeader";
+
+// @vitest-environment jsdom
 
 const state = vi.hoisted(() => ({
   pathname: "/",
@@ -61,6 +61,7 @@ vi.mock("@tanstack/react-router", () => ({
 
 vi.mock("~/state/environments", () => ({
   usePrimaryEnvironmentId: () => EnvironmentId.make("local"),
+  useIssuesSupported: () => false,
   useEnvironments: () => {
     const pullRequests = useSyncExternalStore(subscribe, () => state.pullRequestsSupported);
     return {
@@ -75,6 +76,7 @@ function SidebarVisibility() {
 }
 
 it("navigates rail pages and keeps the thread switcher in Workspace", async () => {
+  initializeGT({ defaultLocale: "en", locales: ["en"] });
   vi.stubGlobal("cookieStore", { set: vi.fn(async () => {}) });
 
   vi.stubGlobal("matchMedia", () => ({
@@ -96,12 +98,14 @@ it("navigates rail pages and keeps the thread switcher in Workspace", async () =
   const render = () => {
     for (const listener of state.listeners) listener();
     root.rerender(
-      <SidebarProvider defaultOpen={false}>
-        <SidebarVisibility />
-        <AppNavigationRail />
-        <SidebarChromeHeader isElectron={false} />
-        <SidebarChromeFooter />
-      </SidebarProvider>,
+      <GTProvider locale="en" translations={{}}>
+        <SidebarProvider defaultOpen={false}>
+          <SidebarVisibility />
+          <AppNavigationRail />
+          <SidebarChromeHeader isElectron={false} />
+          <SidebarChromeFooter />
+        </SidebarProvider>
+      </GTProvider>,
     );
   };
   const button = (label: string) =>
@@ -210,6 +214,7 @@ vi.mock("./SidebarUpdatePill", () => ({
 vi.mock("./SidebarThreadUndoNotice", () => ({ SidebarThreadUndoNotice: () => null }));
 
 it("keeps Work/Code beside Settings, preserves sidebar layout, and hides both switches in Settings and Stats", async () => {
+  initializeGT({ defaultLocale: "en", locales: ["en"] });
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
     addEventListener: vi.fn(),
@@ -231,10 +236,12 @@ it("keeps Work/Code beside Settings, preserves sidebar layout, and hides both sw
   const render = () => {
     for (const listener of state.listeners) listener();
     root.rerender(
-      <SidebarProvider>
-        <SidebarUtilityMenu />
-        <RecentThreadsHeader environmentId={environmentId} />
-      </SidebarProvider>,
+      <GTProvider locale="en" translations={{}}>
+        <SidebarProvider>
+          <SidebarUtilityMenu />
+          <RecentThreadsHeader environmentId={environmentId} />
+        </SidebarProvider>
+      </GTProvider>,
     );
   };
   const button = (label: string) =>

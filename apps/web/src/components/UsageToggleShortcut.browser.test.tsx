@@ -1,8 +1,10 @@
 import { compileResolvedKeybindingsConfig } from "@elysiatools/shared/keybindings";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
-
 import { render } from "../../test/render";
+import { useCommandPaletteMount } from "../commandPaletteStore";
+import { installCommandPaletteCommands } from "../shortcuts/commandPaletteCommands";
+import { registerNavigationHistoryCommands } from "./AppSidebarLayout";
 
 const state = vi.hoisted(() => ({ navigate: vi.fn() }));
 
@@ -32,10 +34,6 @@ vi.mock(import("@tanstack/react-router"), async (original) => ({
   ...(await original()),
   useNavigate: (() => state.navigate) as never,
 }));
-
-import { useCommandPaletteMount } from "../commandPaletteStore";
-import { installCommandPaletteCommands } from "../shortcuts/commandPaletteCommands";
-import { registerNavigationHistoryCommands } from "./AppSidebarLayout";
 
 function MountedPalette() {
   useCommandPaletteMount();

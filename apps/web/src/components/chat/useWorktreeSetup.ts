@@ -1,10 +1,10 @@
-import type { ThreadStructure } from "@elysiatools/client-runtime/state/shell";
-import type {
-  EnvironmentId,
-  RunId,
-  ScopedThreadRef,
-  ThreadId,
-  WorktreeSetupSnapshot,
+import { type ThreadStructure } from "@elysiatools/client-runtime/state/shell";
+import {
+  type EnvironmentId,
+  type RunId,
+  type ScopedThreadRef,
+  type ThreadId,
+  type WorktreeSetupSnapshot,
 } from "@elysiatools/contracts";
 import { workspacePreparationRetryRunIds } from "@elysiatools/client-runtime/state/turn-item-presentation";
 import { scopedThreadKey } from "@elysiatools/client-runtime/environment";
@@ -15,7 +15,7 @@ import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { vcsEnvironment } from "../../state/vcs";
 import { useTerminalUiStateStore } from "../../terminalUiStateStore";
-import type { Thread } from "../../types";
+import { type Thread } from "../../types";
 import { focusTerminal } from "../../lib/terminalFocus";
 import { resolveVisibleWorktreeSetup, resolveWorktreeSetupProgress } from "../ChatView.logic";
 import { worktreeSetupAgentStarted } from "@elysiatools/client-runtime/worktree-setup";
@@ -104,7 +104,7 @@ export function useWorktreeSetup(input: {
   const worktreeSetup = resolveVisibleWorktreeSetup({
     live: liveSnapshot,
     recorded: null,
-    turnStarted: activityRun?.startedAt != null,
+    runs: serverProjection?.runs ?? [],
     followUpSent,
   });
   // After agent handoff, sends queue behind setup without awaiting its scripts.

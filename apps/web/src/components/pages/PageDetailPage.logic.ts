@@ -1,4 +1,4 @@
-import type { Page } from "@elysiatools/contracts";
+import { type Page } from "@elysiatools/contracts";
 
 export function canAdoptPageSnapshot(
   source: Page | undefined,

@@ -4,7 +4,6 @@ import { useNavigate } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 import { SmartphoneIcon } from "~/icons";
 import { useEffect } from "react";
-
 import { APP_VERSION, HOSTED_APP_CHANNEL } from "../branding";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { getLocalStorageItem, setLocalStorageItem } from "../hooks/useLocalStorage";

@@ -1,9 +1,10 @@
 import { expect, it } from "vite-plus/test";
 import { MessageId, RunId } from "@elysiatools/contracts";
 import { withChannelReply } from "@elysiatools/shared/channelReplies";
-import type { ChatMessage } from "~/types";
-import type { MessagesTimelineRow } from "./MessagesTimeline.logic";
+import { type ChatMessage } from "~/types";
+import { type MessagesTimelineRow } from "./MessagesTimeline.logic";
 import { groupChannelTimeline } from "./channelTimeline";
+
 const row = (
   id: string,
   role: "user" | "assistant",

@@ -1,5 +1,4 @@
-import type { CodeViewItem } from "@pierre/diffs";
-import { parsePatchFiles } from "@pierre/diffs";
+import { type CodeViewItem, parsePatchFiles } from "@pierre/diffs";
 import { describe, expect, it } from "vite-plus/test";
 
 // Find-in-diff lives in our @pierre/diffs patch and is not a package export.

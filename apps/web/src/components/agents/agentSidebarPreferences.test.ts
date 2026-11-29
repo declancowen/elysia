@@ -7,6 +7,7 @@ import {
   toggleAgentPinned,
   useAgentSidebarPreferences,
 } from "./agentSidebarPreferences";
+
 beforeEach(() => useAgentSidebarPreferences.setState(parseAgentSidebarPreferences(null)));
 it("restores valid sections and drops stale assignments without dropping pins", () => {
   const result = parseAgentSidebarPreferences({

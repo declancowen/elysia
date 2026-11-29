@@ -1,6 +1,5 @@
 import { UsageProviderKind } from "@elysiatools/contracts";
 import * as Schema from "effect/Schema";
-
 import { getLocalStorageItem, setLocalStorageItem } from "../../hooks/useLocalStorage";
 
 const STORAGE_KEY = "elysia:usage-page-preferences:v1";

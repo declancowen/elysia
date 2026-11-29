@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vite-plus/test";
-
 import { keepOrder, withArrivedKeys } from "./useOrderWhileOpen";
 
 describe("keepOrder", () => {

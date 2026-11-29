@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
 import { ProviderDriverKind, type ModelCapabilities } from "@elysiatools/contracts";
-
 import {
   DESCRIPTOR_PRESETS_BY_KIND,
   descriptorFromPreset,

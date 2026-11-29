@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentThreadShell } from "@elysiatools/client-runtime/state/models";
+import { type EnvironmentThreadShell } from "@elysiatools/client-runtime/state/models";
 import {
   isListedSettledThread,
   settledShelfFrontier,
@@ -8,9 +8,8 @@ import {
   wantedOlderSettledPages,
   type OlderSettledScope,
 } from "@elysiatools/client-runtime/state/threads";
-import type { EnvironmentId, ProjectId } from "@elysiatools/contracts";
+import { type EnvironmentId, type ProjectId } from "@elysiatools/contracts";
 import { useEffect, useState } from "react";
-
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { olderSettledThreads, threadFamilies } from "./threads";
 

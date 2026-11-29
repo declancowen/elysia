@@ -1,6 +1,5 @@
-import type { PickedElementPayload } from "@elysiatools/contracts";
+import { type PickedElementPayload } from "@elysiatools/contracts";
 import { describe, expect, it } from "vite-plus/test";
-
 import { normalizeElementContextSelection } from "./elementContext";
 
 function makePayload(overrides?: Partial<PickedElementPayload>): PickedElementPayload {
@@ -42,5 +41,16 @@ describe("normalizeElementContextSelection", () => {
     expect(result!.styles.length).toBeLessThanOrEqual(4000);
     expect(result!.htmlPreview.endsWith("…")).toBe(true);
     expect(result!.styles.endsWith("…")).toBe(true);
+  });
+
+  it("drops a straddling surrogate pair instead of leaving a lone high surrogate", () => {
+    const prefix = `${"a".repeat(3997)}b`;
+    const straddling = `${prefix}🚀tail`;
+    const result = normalizeElementContextSelection(
+      makePayload({ htmlPreview: straddling, styles: straddling }),
+    );
+    expect(result).not.toBeNull();
+    expect(result!.htmlPreview).toBe(`${prefix}…`);
+    expect(result!.styles).toBe(`${prefix}…`);
   });
 });

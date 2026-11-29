@@ -4,9 +4,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { htmlRenderTheme, HTML_RENDER_DEFAULT_FONTS } from "@elysiatools/shared/htmlRender";
 import { ELYSIA_DARK_THEME_COLORS } from "@elysiatools/shared/themePalettes";
 import { EnvironmentId, ThreadId } from "@elysiatools/contracts";
-
 import "~/index.css";
-
 import { HtmlRenderDialog } from "./HtmlRenderDialog";
 import { HtmlRenderFrame } from "./HtmlRenderFrame";
 
@@ -65,7 +63,7 @@ async function setup() {
     root.rerender(
       <HtmlRenderDialog
         src="https://environment.test/page.html"
-        title="Diagram"
+        htmlRender={{ attachmentId: "html", title: "Diagram", height: 400 }}
         onClose={onClose}
       />,
     ),

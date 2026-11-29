@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vite-plus/test";
-
 import { groupHostAccounts, nextHostAccountChoices } from "./SourceControlAccountSettings.logic";
 
 describe("groupHostAccounts", () => {

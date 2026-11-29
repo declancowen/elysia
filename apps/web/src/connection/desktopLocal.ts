@@ -1,4 +1,4 @@
-import type { ConnectionTarget } from "@elysiatools/client-runtime/connection";
+import { type ConnectionTarget } from "@elysiatools/client-runtime/connection";
 import {
   PRIMARY_LOCAL_ENVIRONMENT_ID,
   type DesktopBridge,

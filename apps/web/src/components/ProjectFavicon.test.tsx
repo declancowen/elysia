@@ -1,8 +1,9 @@
 import { act, render as renderUi, type Screen } from "../../test/render";
-// @vitest-environment jsdom
-import type { EnvironmentId } from "@elysiatools/contracts";
+import { type EnvironmentId } from "@elysiatools/contracts";
 import { PROJECT_FAVICON_FALLBACK_MARKER } from "@elysiatools/shared/projectFavicon";
 import { describe, expect, it, vi } from "vite-plus/test";
+import { ProjectFavicon, type ProjectFaviconProject } from "./ProjectFavicon";
+// @vitest-environment jsdom
 
 vi.mock("vite-plus/test/browser", () => ({
   page: { elementLocator: () => ({}) },
@@ -29,8 +30,6 @@ vi.mock("../projectIcons", async () => {
       createElement("svg", { "data-icon": props.name, className: props.className }),
   };
 });
-
-import { ProjectFavicon, type ProjectFaviconProject } from "./ProjectFavicon";
 
 function makeProject(overrides: Partial<ProjectFaviconProject> = {}): ProjectFaviconProject {
   return {

@@ -4,6 +4,7 @@ import { AsyncResult } from "effect/reactivity";
 import { type ComponentProps, type ReactNode } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { expect, it, vi } from "vite-plus/test";
+import ChatMarkdown from "./ChatMarkdown";
 
 const mint = vi.hoisted(() => vi.fn());
 vi.mock("../hooks/useTheme", () => ({
@@ -61,8 +62,6 @@ vi.mock("~/lib/openPullRequestLink", () => ({
   parseChangeRequestUrl: () => null,
   useOpenChangeRequestLink: () => vi.fn(),
 }));
-
-import ChatMarkdown from "./ChatMarkdown";
 
 it("opens host media through server authorization before the client grant loads", async () => {
   mint.mockResolvedValue(

@@ -4,10 +4,10 @@ vi.mock("vite-plus/test/browser", () => ({
 }));
 import { render as renderUi, type Screen } from "../../../test/render";
 import { act } from "../../../test/act";
-// @vitest-environment jsdom
-
 import { expect, it, vi } from "vite-plus/test";
 import { PagesPageItemRow } from "./PagesPageItemRow";
+
+// @vitest-environment jsdom
 
 vi.mock("@elysiatools/contracts", async (original) => ({
   ...(await original<typeof import("@elysiatools/contracts")>()),

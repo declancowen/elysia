@@ -1,8 +1,9 @@
-import { vi } from "vite-plus/test";
-import { showExternalLinkContextMenu, resolveExternalWebLinkHost } from "./externalLinkContextMenu";
-import { describe, expect, it } from "vite-plus/test";
-
-import { resolveExternalWebLinkHref } from "./externalLinkContextMenu";
+import { vi, describe, expect, it } from "vite-plus/test";
+import {
+  showExternalLinkContextMenu,
+  resolveExternalWebLinkHost,
+  resolveExternalWebLinkHref,
+} from "./externalLinkContextMenu";
 
 describe("external chat link context menu", () => {
   it("offers both open actions and Copy Link", async () => {

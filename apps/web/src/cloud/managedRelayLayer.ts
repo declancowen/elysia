@@ -1,7 +1,6 @@
 import { DpopProof, ManagedRelay } from "@elysiatools/client-runtime/relay";
 import { RelayWebClientId } from "@elysiatools/contracts/relay";
 import * as Layer from "effect/Layer";
-
 import { loadOrCreateProofKey } from "./dpop";
 
 const layerRelayDpopSigner = DpopProof.layerSigner({

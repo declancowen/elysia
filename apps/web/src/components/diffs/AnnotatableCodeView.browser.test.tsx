@@ -1,12 +1,16 @@
-import type { CodeViewDiffItem, FileDiffMetadata, SelectedLineRange } from "@pierre/diffs";
-import { parsePatchFiles } from "@pierre/diffs";
+import {
+  type CodeViewDiffItem,
+  type FileDiffMetadata,
+  type SelectedLineRange,
+  parsePatchFiles,
+} from "@pierre/diffs";
 import { StrictMode, type ComponentProps } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
-
 import { act, render } from "../../../test/render";
-
 import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { buildFileDiffIdentityKey } from "~/lib/diffRendering";
+import { AnnotatableCodeView } from "./AnnotatableCodeView";
+import { type StyledDiffCodeView } from "./StyledDiffCodeView";
 
 type ViewerProps = Omit<ComponentProps<typeof StyledDiffCodeView<unknown>>, "options"> & {
   options: {
@@ -47,9 +51,6 @@ vi.mock("./StyledDiffCodeView", () => ({
       )),
 }));
 
-import { AnnotatableCodeView } from "./AnnotatableCodeView";
-import type { StyledDiffCodeView } from "./StyledDiffCodeView";
-
 const target = DraftId.make("diff-draft-test");
 const range: SelectedLineRange = { start: 1, end: 1, side: "additions" };
 let container: HTMLDivElement;
@@ -62,7 +63,7 @@ function file(
 ) {
   const fileDiff = parsePatchFiles(
     `diff --git a/${name} b/${name}\n--- a/${name}\n+++ b/${name}\n@@ -1 +1 @@\n-old\n+new\n`,
-    name,
+    { cacheKeyPrefix: name },
   )[0]!.files[0]!;
   fileDiff.type = type;
   if (prevName) fileDiff.prevName = prevName;
@@ -92,7 +93,7 @@ function view(
         options={{}}
         renderHeaderFilenameSuffix={() => null}
         renderHeaderPrefix={() => null}
-        onRevealSearchMatch={() => {}}
+        onFileCollapsedChange={() => {}}
       />
     </StrictMode>
   );

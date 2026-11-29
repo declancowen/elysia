@@ -10,6 +10,7 @@ import * as Schema from "effect/Schema";
 import { Files01Icon, TaskEdit02Icon, FolderIcon, ClockIcon } from "../icons";
 import { usePrimaryEnvironmentId } from "../state/environments";
 import { ContextChip, ContextChipLabel } from "./ContextChip";
+
 const isTaskId = Schema.is(WorkTaskId);
 const isPageId = Schema.is(PageId);
 const isProjectId = Schema.is(ProjectId);

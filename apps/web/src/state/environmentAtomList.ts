@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@elysiatools/contracts";
+import { type EnvironmentId } from "@elysiatools/contracts";
 import { Atom } from "effect/reactivity";
 
 export const environmentIdsKey = (environmentIds: ReadonlyArray<EnvironmentId>) =>

@@ -1,10 +1,9 @@
 import { scopedThreadKey, scopeThreadRef } from "@elysiatools/client-runtime/environment";
 import { EnvironmentId, ProjectId, ProviderInstanceId, ThreadId } from "@elysiatools/contracts";
 import { describe, expect, it } from "vite-plus/test";
-
 import { buildSidebarProjectSnapshots } from "../sidebarProjectGrouping";
 import { makeThreadFixture } from "../test-fixtures";
-import type { Project } from "../types";
+import { type Project } from "../types";
 import { buildProjectsPageRows, projectThreadUpdatedAt } from "./ProjectsPage.logic";
 
 const local = EnvironmentId.make("local");

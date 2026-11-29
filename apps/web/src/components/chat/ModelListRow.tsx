@@ -1,4 +1,8 @@
+import { Tooltip } from "../ui/tooltip";
+import { TooltipTrigger } from "../ui/tooltip";
+import { TooltipPopup } from "../ui/tooltip";
 import { type ProviderDriverKind, type ProviderInstanceId } from "@elysiatools/contracts";
+
 import { memo } from "react";
 import { CheckIcon, StarIcon } from "~/icons";
 import {
@@ -10,10 +14,11 @@ import { ComboboxItem } from "../ui/combobox";
 import { Button } from "../ui/button";
 import { Badge } from "../ui/badge";
 import { Kbd } from "../ui/kbd";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { cn } from "~/lib/utils";
 import { modelPickerModelKey } from "./modelPickerKeys";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+
 export const ModelListRow = memo(function ModelListRow(props: {
   index: number;
   slug: string;
@@ -154,11 +159,6 @@ export const ModelListRow = memo(function ModelListRow(props: {
     return row;
   }
   return (
-    <Tooltip>
-      <TooltipTrigger render={row} />
-      <TooltipPopup side="left" align="center">
-        {props.disabledReason}
-      </TooltipPopup>
-    </Tooltip>
+    <SharedTooltipTrigger render={row} label={props.disabledReason} side="left" align="center" />
   );
 });

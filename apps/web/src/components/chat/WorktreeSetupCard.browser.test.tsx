@@ -1,6 +1,5 @@
 import { ThreadId, type WorktreeSetupSnapshot } from "@elysiatools/contracts";
 import { expect, it, vi } from "vite-plus/test";
-
 import { act, fakeTimers, render } from "../../../test/render";
 import { WorktreeSetupCard } from "./WorktreeSetupCard";
 

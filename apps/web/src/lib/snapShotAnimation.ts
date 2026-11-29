@@ -1,7 +1,6 @@
 import { scopedThreadKey } from "@elysiatools/client-runtime/environment";
-import type { ScopedThreadRef, SnapShotSource } from "@elysiatools/contracts";
-
-import type { DraftId } from "../composerDraftStore";
+import { type ScopedThreadRef, type SnapShotSource } from "@elysiatools/contracts";
+import { type DraftId } from "../composerDraftStore";
 import { getDesktopSnapShotBridge } from "./desktopSnapShot";
 
 type SnapShotTarget = DraftId | ScopedThreadRef;

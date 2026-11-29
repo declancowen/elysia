@@ -15,7 +15,6 @@ import {
   ConnectionBlockedError,
   ConnectionTransientError,
 } from "@elysiatools/client-runtime/connection";
-
 import {
   canRetainCachedPlatformRegistrationAfterRefreshFailure,
   canReuseCachedPlatformRegistration,

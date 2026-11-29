@@ -1,3 +1,4 @@
+import type { AgentFeedbackMode } from "@elysiatools/contracts";
 import type { V2TurnStartParams__AdditionalContextEntry } from "effect-codex-app-server/schema";
 import { buildRuntimeInstructions } from "@elysiatools/provider-core/server/runtimeInstructions";
 
@@ -32,6 +33,7 @@ const toolInstructions = (availability: boolean | ElysiaToolAvailability): strin
 };
 
 export interface CodexRuntimeInfo {
+  readonly agentFeedback?: AgentFeedbackMode;
   readonly model: string;
   readonly modelName?: string | undefined;
   readonly reasoningEffort?: string | undefined;

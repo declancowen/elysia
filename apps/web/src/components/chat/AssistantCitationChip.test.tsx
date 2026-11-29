@@ -8,8 +8,9 @@ import {
 import { useState, type ReactNode } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-
-import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
+import { type AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
+import { PopoverPopup } from "../ui/popover";
+import { AssistantCitationChip } from "./AssistantCitationChip";
 
 const mocks = vi.hoisted(() => ({ observeSource: vi.fn(), dispose: vi.fn() }));
 vi.mock("./AssistantCitationSource", () => ({
@@ -28,9 +29,6 @@ vi.mock("../ui/popover", () => ({
 vi.mock("../ui/button", () => ({
   Button: (props: React.ComponentProps<"button">) => <button {...props} />,
 }));
-
-import { PopoverPopup } from "../ui/popover";
-import { AssistantCitationChip } from "./AssistantCitationChip";
 
 const citation = {
   version: 1 as const,
@@ -58,7 +56,6 @@ async function mount(onSave = vi.fn(() => true)) {
     return (
       <AssistantCitationChip
         citation={citation}
-        composer
         commentEditor={{ open, sourceAnchor, onOpenChange: setOpen, onSave }}
       />
     );

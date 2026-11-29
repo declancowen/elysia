@@ -1,6 +1,10 @@
 import { useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react";
-import type { DeviceHubAccess } from "@elysiatools/client-runtime/state/deviceHubAccess";
-import type { DeviceActionInput, DeviceSummary, EnvironmentId } from "@elysiatools/contracts";
+import { type DeviceHubAccess } from "@elysiatools/client-runtime/state/deviceHubAccess";
+import {
+  type DeviceActionInput,
+  type DeviceSummary,
+  type EnvironmentId,
+} from "@elysiatools/contracts";
 import { useRef, useState } from "react";
 import { deviceDetailAtom, deviceDetailReadAtom, deviceEnvironment } from "~/state/device";
 import { formatEnvironmentQueryError } from "~/state/query";

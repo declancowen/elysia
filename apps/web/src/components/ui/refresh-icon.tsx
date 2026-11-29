@@ -1,6 +1,5 @@
 import { RefreshCwIcon } from "~/icons";
 import { cva, type VariantProps } from "class-variance-authority";
-
 import { cn } from "~/lib/utils";
 import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 

@@ -4,7 +4,6 @@ import {
   type ServerProvider,
 } from "@elysiatools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
-
 import { act, fakeTimers, render } from "../../../test/render";
 import { SidebarProviderUpdatePill } from "./SidebarProviderUpdatePill";
 

@@ -1,9 +1,10 @@
-import type { DesktopBridge, DesktopCliCommandState } from "@elysiatools/contracts";
+import { type DesktopBridge, type DesktopCliCommandState } from "@elysiatools/contracts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { Atom } from "effect/reactivity";
-
 import { appAtomRegistry } from "~/rpc/atomRegistry";
+import { msg } from "gt-react";
+import { m } from "../i18n/messages";
 
 type DesktopCliCommandBridge = DesktopBridge["cliCommand"];
 
@@ -12,7 +13,7 @@ class DesktopCliCommandUnavailableError extends Schema.TaggedError<DesktopCliCom
   {},
 ) {
   override get message(): string {
-    return "The t3 command is unavailable.";
+    return m(msg("The t3 command is unavailable."));
   }
 }
 
@@ -21,7 +22,7 @@ class DesktopCliCommandLoadError extends Schema.TaggedError<DesktopCliCommandLoa
   { cause: Schema.Defect() },
 ) {
   override get message(): string {
-    return "Failed to load the t3 command state.";
+    return m(msg("Failed to load the t3 command state."));
   }
 }
 

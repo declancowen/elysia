@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import type { AssistantCitationRequest, AssistantCitationTarget } from "./AssistantCitationSource";
-import type { CitationPhase } from "./citationProcedure";
+import {
+  type AssistantCitationRequest,
+  type AssistantCitationTarget,
+} from "./AssistantCitationSource";
+import { type CitationPhase } from "./citationProcedure";
 
 const CITATION_SCROLL_KEYS = new Set([
   "ArrowUp",
@@ -89,6 +92,7 @@ export function useAssistantCitationTarget({
         setSettlement({ target, dismissed: true });
       };
       const onKeyDown = (event: KeyboardEvent) => {
+        if (event.isComposing || event.keyCode === 229) return;
         if (event.key === "Escape") {
           dismiss(false);
         } else if (

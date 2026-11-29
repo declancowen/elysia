@@ -3,8 +3,14 @@ import { scopeThreadRef, scopedThreadKey } from "@elysiatools/client-runtime/env
 import { AsyncResult } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
-
 import { act, render, stubGlobal } from "../../test/render";
+import { DEFAULT_CLIENT_SETTINGS } from "@elysiatools/contracts/settings";
+import { __setClientSettingsForTests } from "../hooks/useSettings";
+import { ToastProvider } from "../components/ui/toast";
+import { AppAtomRegistryProvider } from "../rpc/atomRegistry";
+import { ISSUES_PANEL_REF, useRightPanelStore } from "../rightPanelStore";
+import { useDiffPanelStore } from "../diffPanelStore";
+import { useOpenChangeRequestLink } from "./openPullRequestLink";
 
 const state = vi.hoisted(() => ({ preview: vi.fn(), openLink: vi.fn() }));
 vi.mock("../state/use-atom-query-runner", () => ({ useAtomQueryRunner: () => state.preview }));
@@ -28,14 +34,6 @@ vi.mock("../state/server", async (original) => {
   };
 });
 
-import { DEFAULT_CLIENT_SETTINGS } from "@elysiatools/contracts/settings";
-import { __setClientSettingsForTests } from "../hooks/useSettings";
-import { ToastProvider } from "../components/ui/toast";
-import { AppAtomRegistryProvider } from "../rpc/atomRegistry";
-import { useRightPanelStore } from "../rightPanelStore";
-import { useDiffPanelStore } from "../diffPanelStore";
-import { useOpenChangeRequestLink } from "./openPullRequestLink";
-
 const environmentId = EnvironmentId.make("local");
 const threadRef = scopeThreadRef(environmentId, ThreadId.make("thread"));
 const project = {
@@ -54,6 +52,7 @@ const project = {
   },
 };
 const commitUrl = `https://github.com/Effect-TS/effect/commit/${"a".repeat(40)}?plain=1#diff-original`;
+const pullRequestUrl = "https://github.com/Effect-TS/effect/pull/86";
 const pullRequestCommitUrl = `https://github.com/Effect-TS/effect/pull/1/commits/${"a".repeat(40)}`;
 
 function CommitLink({ url = commitUrl }: { url?: string }) {
@@ -61,6 +60,18 @@ function CommitLink({ url = commitUrl }: { url?: string }) {
   return (
     <a href={url} onClick={(event) => open(event, url)}>
       Commit
+    </a>
+  );
+}
+
+function IssuesPagePullRequestLink() {
+  const open = useOpenChangeRequestLink(undefined, ISSUES_PANEL_REF);
+  return (
+    <a
+      href={pullRequestUrl}
+      onClick={(event) => open(event, pullRequestUrl, undefined, environmentId)}
+    >
+      Pull request
     </a>
   );
 }
@@ -76,7 +87,6 @@ function setup() {
   useDiffPanelStore.setState({
     byThreadKey: {},
     branchBaseRefByThreadKey: {},
-    keepSelectionOnOpenThreadKey: null,
   });
   useRightPanelStore.setState({ byThreadKey: {}, userActionRevisionByThreadKey: {} });
 }
@@ -85,6 +95,8 @@ it.each([
   ["shiftKey", commitUrl],
   ["altKey", commitUrl],
   ["shiftKey", pullRequestCommitUrl],
+  ["shiftKey", `${pullRequestCommitUrl}#diff-abcR5`],
+  ["altKey", `${pullRequestCommitUrl}#diff-abcR5`],
 ] as const)("keeps %s clicks on %s native", async (modifier, url) => {
   setup();
   await using screen = await render(
@@ -155,6 +167,19 @@ it("opens an available commit in the closed Diff pane without the pane resetting
       [scopedThreadKey(threadRef)]: { kind: "commit", sha, baseRef: null },
     }),
   );
-  // ChatView resets a pane opened without an explicit request to Changes unless this is set.
-  expect(useDiffPanelStore.getState().consumeKeepSelectionOnOpen(threadRef)).toBe(true);
+});
+
+it("opens a pull request linked on the Issues page beside its issues", async () => {
+  setup();
+  await using screen = await render(
+    <AppAtomRegistryProvider>
+      <IssuesPagePullRequestLink />
+    </AppAtomRegistryProvider>,
+    { router: "/issues" },
+  );
+  await screen.getByRole("link", { name: "Pull request" }).click();
+  expect(
+    useRightPanelStore.getState().byThreadKey[scopedThreadKey(ISSUES_PANEL_REF)],
+  ).toMatchObject({ isOpen: true, surfaces: [{ kind: "pull-request", number: 86 }] });
+  expect(screen.router?.state.location.pathname).toBe("/issues");
 });

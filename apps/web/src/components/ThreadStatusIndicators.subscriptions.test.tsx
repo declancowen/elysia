@@ -3,9 +3,9 @@ import { ProjectId, ThreadId, type VcsStatusResult } from "@elysiatools/contract
 import { type ComponentProps, type ReactNode } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, expect, it, vi } from "vite-plus/test";
-
 import { AppAtomRegistryProvider } from "../rpc/atomRegistry";
 import { makeThreadFixture } from "../test-fixtures";
+import { ThreadRowLeadingStatus } from "./ThreadStatusIndicators";
 
 const state = vi.hoisted(() => ({ queries: [] as string[] }));
 
@@ -89,8 +89,6 @@ vi.mock("./ui/tooltip", async () => {
     TooltipPopup: () => null,
   };
 });
-
-import { ThreadRowLeadingStatus } from "./ThreadStatusIndicators";
 
 afterEach(() => {
   vi.unstubAllGlobals();

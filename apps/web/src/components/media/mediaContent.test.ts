@@ -1,5 +1,4 @@
 import { expect, it, vi } from "vite-plus/test";
-
 import { readMediaPng } from "./mediaContent";
 
 const PNG_BYTES = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];

@@ -6,7 +6,6 @@ import {
   resolveOfficialAcpRegistryIconUrl,
   officialAcpRegistryIconUrlForAgentId,
 } from "@elysiatools/contracts";
-
 import { cn } from "../../lib/utils";
 import { ACPRegistryIcon } from "../Icons";
 

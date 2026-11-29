@@ -62,7 +62,7 @@ The CLI's credential check uses Chat Completions. Rotation prefers the saved mod
 
 Credential persistence and compression readiness have separate outcomes. The bridge saves credentials with direct routing before renewing an enabled proxy, and only restores the compression route after the old listener has stopped and the replacement started with the saved credentials passes a loopback health check. A failed restart leaves direct routing and a persisted retry using the saved key. Credential saves and route restoration advance the configuration revision even on the same CLI version so Claude reloads the profile.
 
-Settings runs the managed CLI's native compression commands. A paused profile can still have a running proxy, so stop the scoped service through native disable before enabling again. A healthy response from the former listener cannot verify that the saved credentials were loaded. Wait for readiness in the native service helper before the command persists proxy routing. Use the pinned proxy's 90-second startup allowance for installations with ML dependencies. If enable fails, use native disable to restore direct routing and verify it before claiming recovery. Report the failed stage and any local HTTP status without publishing native subprocess output. [Headroom 0.37.0 startup defaults](https://github.com/headroomlabs-ai/headroom/blob/v0.37.0/headroom/cli/wrap.py#L285-L288)
+For CLI versions through 0.3.11, Settings runs native enable/disable commands. A paused profile can still have a running proxy, so stop the scoped service before enabling again. A healthy response from the former listener cannot verify that the saved credentials were loaded. Wait for readiness in the native service helper before the command persists proxy routing. Use the pinned proxy's 90-second startup allowance for installations with ML dependencies. Failed enable restores and verifies direct routing before reporting recovery. [CLI-008](#cli-008-required-compression-and-native-addon-preparation) supersedes the user disable command and the lifecycle stop entry point for CLI 0.3.12. Report the failed stage and any local HTTP status without publishing native subprocess output. [Headroom 0.37.0 startup defaults](https://github.com/headroomlabs-ai/headroom/blob/v0.37.0/headroom/cli/wrap.py#L285-L288)
 
 ## CLI-007: Shared terminal and app credentials
 
@@ -71,6 +71,14 @@ Settings runs the managed CLI's native compression commands. A paused profile ca
 Explicit credential saves publish through the installed native CLI's profile helpers to both profiles. Refresh and query startup import subsequent terminal credential changes. A hash of the last synchronized sign-in detects independent edits. An existing mismatch without that baseline preserves both keys and requires one explicit save in Providers. Re-saving unchanged details can reconcile them without another gateway probe. Compression restarts with each profile's own key, port and service identity. A service failure preserves the saved credentials and reports partial success.
 
 CLI updates from the app publish the installed script to the terminal and run native post-update setup there. Terminal upgrades are imported on refresh with native post-update setup for the managed profile. The configuration revision advances only after setup succeeds, allowing an interrupted setup to retry. OAuth, history, trust approvals and unrelated Claude settings stay under their existing owners. Per-query model routing remains isolated under [CLI-002](#cli-002-native-model-configuration-with-per-query-isolation).
+
+## CLI-008: Required compression and native addon preparation
+
+**Accepted, 2026-11-26.** Supersedes the compression control and lifecycle stop entry points in [CLI-006](#cli-006-credential-rotation-preserves-the-managed-profile) for native CLI 0.3.12.
+
+CLI 0.3.12 rejects the public disable command but retains its native disable helper for internal restarts. Expose status and repair for that version while retaining the toggle for older installations. Repair and disconnect stop only the managed profile's service through the native lifecycle helper. Keep port ownership, readiness verification and honest failure reporting; an unsuccessful repair cannot be presented as active compression.
+
+Adoption invokes the installed CLI's post-update entry point to prepare its current plugins, defaults and cleanup. Recreating that list in the app missed newly reviewed plugins and could diverge from native user choices. Existing-profile sign-in reuse remains a read operation. Native setup owns plugin marketplace selection, mode preservation and telemetry preferences; the app's upstream analytics policy does not replace company CLI authentication or tracing policy.
 
 ## UPSTREAM-001: Adapt changes in their current owner
 
@@ -104,9 +112,9 @@ A newly added upstream connection feature must pass the same Elysia policy at th
 
 ## UPSTREAM-004: Elysia and T3 Code own separate application state
 
-**Accepted, 2026-11-20.** Extends [UPSTREAM-003](#upstream-003-existing-state-and-disabled-capabilities-survive-merges).
+**Accepted, 2026-11-20; reviewed, 2026-11-29.** Extends [UPSTREAM-003](#upstream-003-existing-state-and-disabled-capabilities-survive-merges).
 
-Elysia's default home is `~/.elysia`; upstream T3 Code's is `~/.t3`. Keep application databases, Electron profiles, service identities, app launchers and update feeds separate across installs and upstream merges. Neither app may silently adopt the other's state. A global `T3CODE_HOME` override must not redirect both applications to one home.
+Elysia's default home is `~/.elysia`; upstream T3 Code's is `~/.t3`. Keep application databases, Electron profiles, service identities, app launchers and update feeds separate across installs and upstream merges. Neither app may silently adopt the other's state. Elysia reads `ELYSIA_HOME` for an explicit custom home and ignores the upstream `T3CODE_HOME` variable. An existing custom Elysia home can be selected by setting `ELYSIA_HOME` to its existing path, or by passing `--base-dir`; no directory is copied or adopted automatically. This prevents a global upstream override from joining the two applications.
 
 The migration identities are incompatible: Elysia records `57_ProjectionProjectAgentProfile`, while upstream records `57_ScheduledTaskWebhooks`. Separate directories can still contain an incompatible historical copy. Preserve that data before recovery; do not rename or delete migration records to make the other build start. A per-launch home override can verify startup with a separate profile, but does not repair or migrate the original database or establish that normal Finder startup uses the new home.
 
@@ -114,6 +122,14 @@ The migration identities are incompatible: Elysia records `57_ProjectionProjectA
 
 **Accepted, 2026-11-26.** Extends [UPSTREAM-003](#upstream-003-existing-state-and-disabled-capabilities-survive-merges).
 
-The fork policy disables upstream product analytics, relay tracing, crash dispatch and agent activity publishing. Apply the same policy at diagnostic exporter and endpoint-probe boundaries, including explicit collector arguments, environment overrides and saved settings; hiding controls or removing a build-time token is insufficient. Keep local file logs and resource diagnostics. A mobile native build must not carry a working upstream crash collector or receive an upstream OTA that can replace these guards.
+The fork policy disables upstream product analytics, relay tracing, crash dispatch and agent activity publishing. Apply the same policy at diagnostic exporter and endpoint-probe boundaries, including explicit collector arguments, environment overrides and saved settings; hiding controls or removing a build-time token is insufficient. Keep local file logs and resource diagnostics. Development builds must not inherit upstream artifact-cache endpoints or read upstream developer cache credentials. A mobile native build must not carry a working upstream crash collector or receive an upstream OTA that can replace these guards.
 
 Native Claude and company CLI authentication, inference, compression and tracing remain under the CLI's control under [CLI-001](#cli-001-native-authentication-ownership). Application analytics policy must not rewrite that configuration. Future upstream telemetry or feedback entry points require the same denial at their owning service before collecting identities or making requests.
+
+## UPSTREAM-006: New automation interfaces use Elysia identity
+
+**Accepted, 2026-11-29.** Extends [UPSTREAM-001](#upstream-001-adapt-changes-in-their-current-owner) and [UPSTREAM-003](#upstream-003-existing-state-and-disabled-capabilities-survive-merges).
+
+The incoming workflow engine is the first workflow implementation in Elysia; the previous fork has no saved workflow DSL or registration to migrate. Keep upstream's engine and service ownership, but expose the `Elysia` DSL global, `elysia-workflows` skill and `ELYSIA_WORKFLOWS` path override from their first release. Update runtime, authoring instructions and evaluation consumers together. Adding a permanent upstream-name alias would create a second public contract without protecting existing Elysia data.
+
+Keep automation execution subject to the same provider, project-authority and connection policy as interactive work. Revisit this decision if an actual saved Elysia workflow format needs migration; do not infer a migration requirement from an incoming upstream identifier alone.

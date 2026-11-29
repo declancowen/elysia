@@ -1,6 +1,5 @@
-import type { EnvironmentId } from "@elysiatools/contracts";
+import { type EnvironmentId } from "@elysiatools/contracts";
 import { PlusIcon } from "~/icons";
-
 import { useScratchProject } from "~/hooks/useScratchProject";
 import { Button } from "../ui/button";
 import { useSidebar } from "../ui/sidebar";

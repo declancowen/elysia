@@ -1,5 +1,5 @@
-import type { AgentProfile, EnvironmentId, ProjectId } from "@elysiatools/contracts";
-import type { AgentRosterEntry } from "./useAgents";
+import { type AgentProfile, type EnvironmentId, type ProjectId } from "@elysiatools/contracts";
+import { type AgentRosterEntry } from "./useAgents";
 
 export function agentGroupCandidates(
   agents: readonly AgentRosterEntry[],

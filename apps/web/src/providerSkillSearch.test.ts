@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-
-import type { ServerProviderSkill } from "@elysiatools/contracts";
-
+import { type ServerProviderSkill } from "@elysiatools/contracts";
 import { searchProviderSkills } from "./providerSkillSearch";
 
 function makeSkill(input: Partial<ServerProviderSkill> & Pick<ServerProviderSkill, "name">) {

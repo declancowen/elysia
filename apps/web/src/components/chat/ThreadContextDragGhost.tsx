@@ -1,6 +1,5 @@
 import { MessagesSquareIcon } from "~/icons";
 import { createPortal } from "react-dom";
-
 import { useThreadContextDragGhost } from "./threadContextDrag";
 
 export function ThreadContextDragGhost() {

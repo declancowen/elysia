@@ -4,11 +4,9 @@ vi.mock("vite-plus/test/browser", () => ({
 }));
 import { render as renderUi, type Screen } from "../../test/render";
 import { act } from "../../test/act";
-// @vitest-environment jsdom
 import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
 import { EnvironmentId, ProjectId, ThreadId, PageId, WorkTaskId } from "@elysiatools/contracts";
 import { useLayoutEffect } from "react";
-
 import { expect, it, vi } from "vite-plus/test";
 import { DraftId } from "../composerDraftStore";
 import { useConversationTabsStore, type ConversationTabTarget } from "../conversationTabsStore";
@@ -17,6 +15,8 @@ import {
   useConversationTabNavigation,
   useConversationSectionNavigation,
 } from "./useConversationTabNavigation";
+
+// @vitest-environment jsdom
 
 const state = vi.hoisted(() => ({ navigate: vi.fn(), agent: false }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => state.navigate }));

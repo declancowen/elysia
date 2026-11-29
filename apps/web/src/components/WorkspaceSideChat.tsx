@@ -15,11 +15,10 @@ import { settlePromise, squashAtomCommandFailure } from "@elysiatools/client-run
 import { resolveProjectSettings } from "@elysiatools/shared/projectSettings";
 import { formatComposerContextReference } from "@elysiatools/shared/composerContextReferences";
 import { usePanelAnimationSettings, usePanelPresence } from "../panelAnimations";
-import { cn } from "../lib/utils";
+import { cn, newDraftId, newThreadId } from "../lib/utils";
 import { getDefaultServerModel } from "../providerModels";
 import { ElysiaIcon } from "./Icons";
 import { useRegularProjects } from "../hooks/useRegularProjects";
-import { newDraftId, newThreadId } from "../lib/utils";
 import {
   finalizePromotedDraftThreadByRef,
   useComposerDraftStore,
@@ -33,6 +32,7 @@ import { useAtomCommand } from "../state/use-atom-command";
 import { Maximize2Icon, Minimize2Icon, MinusIcon, PlusIcon, MessageCircleIcon } from "../icons";
 import { Button } from "./ui/button";
 import { Menu, MenuTrigger, MenuPopup, MenuItem, MenuSeparator } from "./ui/menu";
+
 const ChatView = lazy(() => import("./ChatView"));
 
 /** Both document surfaces embed the ordinary conversation, never an agent/channel chat. */

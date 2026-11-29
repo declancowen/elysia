@@ -1,4 +1,4 @@
-import type { EnvironmentConnectionPhase } from "@elysiatools/client-runtime/connection";
+import { type EnvironmentConnectionPhase } from "@elysiatools/client-runtime/connection";
 import {
   AuthProvidersManageScope,
   type EnvironmentId,

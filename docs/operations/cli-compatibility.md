@@ -2,6 +2,12 @@
 
 Elysia installs and updates the company CLI separately from the app. An app release does not pin every user to one CLI version. The provider snapshot reports the managed CLI version; record that version when testing a release.
 
+## CLI 0.3.12 compatibility review — 2026-11-26
+
+The supplied `elysia-code-latest (2).zip` declares CLI 0.3.12. ZIP SHA-256: `206328e47827e119120d309e975ea77c3529508421c3837183a55b40342e725a`. Compared with the supplied 0.3.11 source, the model roster, context limits, prices, model transformation and Responses API header handling are unchanged. Native plugin installation now refreshes its marketplace cache and installs the reviewed Caveman and Ponytail packages. Initial setup and update retain their native owners; adoption uses native post-update preparation. See [CLI-008](../internals/elysia-integration-decisions.md#cli-008-required-compression-and-native-addon-preparation) for the required-compression boundary.
+
+The actual 0.3.12 source passed a controlled macOS-profile run covering adoption, reviewed plugin IDs and upstream cleanup, preserved mode choices and `DO_NOT_TRACK`, scoped repair and disconnect. Gateway requests were forbidden; package installation, marketplace commands and OS services used controlled substitutes. Focused regression fixtures cover optional compression on older versions, required compression, paused repair, failed health checks and native credential preservation. Live company authentication, private marketplace installation, production proxy startup and execution on Windows are **Not verified**.
+
 The historical entries below come from published GitHub release commits. The CLI baseline is the version declared by the regression fixture, not a captured native installation. Native package versions and checksums were not recorded for these releases, so native compatibility must not be inferred from the fixture version alone.
 
 | App release                                                           | Published (UTC) | Source commit                                                                                       | CLI fixture baseline | Claude Agent SDK (lockfile) |

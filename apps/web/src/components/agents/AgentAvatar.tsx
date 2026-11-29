@@ -4,8 +4,8 @@ import {
   agentAvatarEyeColor,
   resolveAgentAvatar,
 } from "@elysiatools/shared/agentAvatar";
-import type { CSSProperties } from "react";
-import type { Project } from "../../types";
+import { type CSSProperties } from "react";
+import { type Project } from "../../types";
 import { cn } from "../../lib/utils";
 import { observeVisibleAnimation } from "../../lib/visibleAnimation";
 

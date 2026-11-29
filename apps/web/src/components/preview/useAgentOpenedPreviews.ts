@@ -1,4 +1,4 @@
-import type { DeviceServiceState, ScopedThreadRef } from "@elysiatools/contracts";
+import { type DeviceServiceState, type ScopedThreadRef } from "@elysiatools/contracts";
 import { scopedThreadKey } from "@elysiatools/client-runtime/environment";
 import { useEffect, useRef } from "react";
 import { useClientSettings } from "../../hooks/useSettings";

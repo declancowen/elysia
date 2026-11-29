@@ -5,10 +5,9 @@ import {
   v2ItemSupportEqual,
   type V2ItemSupport,
 } from "@elysiatools/client-runtime/state/item-support";
-import type { EnvironmentId, ThreadId, TurnItemId } from "@elysiatools/contracts";
+import { type EnvironmentId, type ThreadId, type TurnItemId } from "@elysiatools/contracts";
 import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
 import { Atom } from "effect/reactivity";
-
 import { environmentThreadDetails } from "./threads";
 
 function supportKey(input: {

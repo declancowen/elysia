@@ -5,6 +5,16 @@ import {
   type DesktopPreviewBridge,
 } from "@elysiatools/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import {
+  BrowserRecordingConflictError,
+  findActiveBrowserRecordingRuntimeTabId,
+  readActiveBrowserRecordingTabIds,
+  readActiveBrowserRecordingTargets,
+  startBrowserRecording,
+  stopBrowserRecording,
+} from "./browserRecording";
+import { useBrowserSurfaceStore } from "./browserSurfaceStore";
+import { previewRuntimeTabId } from "./previewRuntimeTabId";
 
 const {
   captureScreenshot,
@@ -69,6 +79,10 @@ vi.mock(import("~/components/preview/previewBridge"), async (original) => {
   }
 });
 
+vi.mock("./recordingCompositor", () => ({
+  createRecordingCompositor: async (stream: MediaStream) => ({ stream, dispose: () => {} }),
+}));
+
 vi.mock("~/rpc/atomRegistry", () => ({
   appAtomRegistry: { set: registrySet },
 }));
@@ -77,17 +91,6 @@ vi.mock("~/hooks/useSettings", () => ({
   ensureClientSettingsHydrated: vi.fn(async () => undefined),
   getClientSettings: () => clientSettings,
 }));
-
-import {
-  BrowserRecordingConflictError,
-  findActiveBrowserRecordingRuntimeTabId,
-  readActiveBrowserRecordingTabIds,
-  readActiveBrowserRecordingTargets,
-  startBrowserRecording,
-  stopBrowserRecording,
-} from "./browserRecording";
-import { useBrowserSurfaceStore } from "./browserSurfaceStore";
-import { previewRuntimeTabId } from "./previewRuntimeTabId";
 
 class FakeMediaRecorder {
   static readonly instances: FakeMediaRecorder[] = [];

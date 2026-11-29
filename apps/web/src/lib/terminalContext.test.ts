@@ -2,7 +2,6 @@ import { ThreadId } from "@elysiatools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 import { collectComposerContextReferences } from "@elysiatools/shared/composerContextReferences";
 import { terminalContextRecord } from "./composerContextRecords";
-
 import {
   formatTerminalContextReference,
   INLINE_TERMINAL_CONTEXT_PLACEHOLDER,

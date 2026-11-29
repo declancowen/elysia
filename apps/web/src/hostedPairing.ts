@@ -1,5 +1,4 @@
 import { DEFAULT_HOSTED_APP_URL } from "@elysiatools/shared/connectAuth";
-
 import { getPairingTokenFromUrl, setPairingTokenOnUrl } from "@elysiatools/shared/remote";
 
 export interface HostedPairingRequest {

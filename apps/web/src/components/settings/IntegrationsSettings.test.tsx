@@ -14,6 +14,8 @@ import {
 import { StrictMode, type ReactNode } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { BrowserSettingsPanel } from "./IntegrationsSettings";
+import { platformSetupStatus } from "../device/DeviceSetup";
 
 const { listBrowserImportSources } = vi.hoisted(() => ({
   listBrowserImportSources: vi.fn().mockResolvedValue([]),
@@ -68,9 +70,6 @@ vi.mock("./SettingsScopeContext", () => ({
   }),
   useOptionalSettingsScope: () => null,
 }));
-
-import { BrowserSettingsPanel } from "./IntegrationsSettings";
-import { platformSetupStatus } from "../device/DeviceSetup";
 
 let renderer: ReactTestRenderer | undefined;
 

@@ -7,6 +7,7 @@ import {
   readPageCanvasWidth,
   writePageCanvasWidth,
 } from "./PageDetailPage.logic";
+
 const baseline: Page = {
   id: PageId.make("page-00000000-0000-4000-8000-000000000001"),
   title: "Original",

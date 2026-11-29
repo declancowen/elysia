@@ -15,7 +15,11 @@ import {
   MenuSubTrigger,
   MenuSubPopup,
 } from "./components/ui/menu";
-import type { ContextMenuItem, AgentProfile } from "@elysiatools/contracts";
+import {
+  type ContextMenuItem,
+  type ContextMenuSource,
+  type AgentProfile,
+} from "@elysiatools/contracts";
 import {
   AGENT_AVATAR_COLORS,
   AGENT_AVATAR_SHAPES,
@@ -49,6 +53,7 @@ import {
   Link2Icon,
   MailIcon,
   MessageSquareIcon,
+  TextSearchIcon,
   PinIcon,
   PinOffIcon,
   PlusIcon,
@@ -83,6 +88,8 @@ const MENU_ICONS: Record<string, LucideIcon> = {
   hash: ChannelIcon,
   "mail-open": MailIcon,
   "message-square-plus": MessageSquareIcon,
+  "message-square": MessageSquareIcon,
+  "text-search": TextSearchIcon,
   pin: PinIcon,
   "pin-off": PinOffIcon,
   "refresh-cw": RefreshCwIcon,
@@ -221,6 +228,7 @@ function deepestFocusedElement(): Element | null {
 export function showContextMenuFallback<T extends string>(
   items: readonly ContextMenuItem<T>[],
   position = { x: 0, y: 0 },
+  _source?: ContextMenuSource,
 ): Promise<T | null> {
   const focusedElement = deepestFocusedElement();
   const previousFocus =
@@ -300,7 +308,7 @@ export function ContextMenuButton({
   onOpen,
   ...props
 }: Omit<ComponentProps<typeof Button>, "onClick" | "onKeyDown"> & {
-  onOpen: (position: { x: number; y: number }) => Promise<unknown>;
+  onOpen: (position: { x: number; y: number }) => unknown;
 }) {
   const [invokedMenu, setInvokedMenu] = useState<typeof activeContextMenu>(null);
   const open = useSyncExternalStore(
@@ -327,7 +335,7 @@ export function ContextMenuButton({
         const nextMenu = getActiveContextMenu();
         const invoked = nextMenu !== previousMenu ? nextMenu : null;
         setInvokedMenu(invoked);
-        void action.finally(() =>
+        void Promise.resolve(action).finally(() =>
           setInvokedMenu((current) => (current === invoked ? null : current)),
         );
       }}

@@ -1,5 +1,4 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-
 import { ProjectsPage } from "../components/ProjectsPage";
 
 export const Route = createFileRoute("/projects")({

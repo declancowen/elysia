@@ -1,8 +1,9 @@
 import { useDraggable, useDroppable } from "@dnd-kit/core";
-import type { ReactNode, MouseEventHandler, CSSProperties } from "react";
-import type { WorkTaskSummary } from "@elysiatools/contracts";
-import type { TaskGroup } from "./taskViews";
+import { type ReactNode, type MouseEventHandler, type CSSProperties } from "react";
+import { type WorkTaskSummary } from "@elysiatools/contracts";
+import { type TaskGroup } from "./taskViews";
 import { cn } from "../../lib/utils";
+
 export function TaskDragRow({
   task,
   depth = 0,

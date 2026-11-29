@@ -4,9 +4,7 @@ vi.mock("vite-plus/test/browser", () => ({
 }));
 import { render as renderUi } from "../../../test/render";
 import { act } from "../../../test/act";
-// @vitest-environment jsdom
 import { useState } from "react";
-
 import { expect, it, vi } from "vite-plus/test";
 import {
   Menu,
@@ -16,6 +14,8 @@ import {
   MenuRadioItem,
   MenuCheckboxItem,
 } from "./menu";
+
+// @vitest-environment jsdom
 
 it("shows the current choice and moves its tick when a menu option changes", async () => {
   function Options() {

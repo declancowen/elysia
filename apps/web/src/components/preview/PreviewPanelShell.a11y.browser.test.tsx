@@ -2,7 +2,6 @@ import { Dialog } from "@base-ui/react/dialog";
 import { act, render } from "../../../test/render";
 import { describe, expect, it } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
-
 import { PanelLayoutControls } from "../chat/PanelLayoutControls";
 import { PreviewPanelShell, type PreviewPanelMode } from "./PreviewPanelShell";
 

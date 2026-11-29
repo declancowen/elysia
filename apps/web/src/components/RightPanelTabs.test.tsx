@@ -1,9 +1,12 @@
-import { EnvironmentId, type ThreadPullRequestLink } from "@elysiatools/contracts";
-import type { DesktopPreviewFavicon, PreviewSessionSnapshot } from "@elysiatools/contracts";
+import {
+  EnvironmentId,
+  type ThreadPullRequestLink,
+  type DesktopPreviewFavicon,
+  type PreviewSessionSnapshot,
+} from "@elysiatools/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@elysiatools/shared/keybindings";
 import { describe, expect, it } from "vite-plus/test";
-
 import {
   RightPanelTabs,
   resolvePullRequestTabLink,
@@ -67,6 +70,7 @@ function overlay(
 ) {
   return {
     hasWebContents: true,
+    navStatus: sessions["tab-1"]!.navStatus,
     canGoBack: false,
     canGoForward: false,
     loading: false,

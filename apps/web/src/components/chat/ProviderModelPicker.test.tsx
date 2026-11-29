@@ -6,10 +6,9 @@ import {
 } from "@elysiatools/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vite-plus/test";
-
 import { deriveProviderInstanceEntries } from "../../providerInstances";
 import { ProviderModelPicker } from "./ProviderModelPicker";
-import type { ModelEsque } from "./providerIconUtils";
+import { type ModelEsque } from "./providerIconUtils";
 
 function providerEntry(instanceId: string, driver: string) {
   const provider: ServerProvider = {

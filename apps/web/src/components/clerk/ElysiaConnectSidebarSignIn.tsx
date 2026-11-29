@@ -1,9 +1,10 @@
 import { UserButton, useAuth } from "@clerk/react";
-import { LogInIcon } from "~/icons";
-
+import { T, useMessages } from "gt-react";
+import { LogInIcon, RotateCwIcon } from "~/icons";
 import { hasCloudPublicConfig } from "../../cloud/publicConfig";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "../ui/sidebar";
-import { T3_CONNECT_ACCOUNT_PAGES } from "./ElysiaConnectAccountPages";
+import { retryClerkLoad, useClerkLoadFailed } from "./clerkLoadFailure";
+import { ELYSIA_CONNECT_ACCOUNT_PAGES } from "./ElysiaConnectAccountPages";
 import { useElysiaConnectAuthPrompt } from "./useElysiaConnectAuthPrompt";
 
 export function ElysiaConnectSidebarSignIn() {
@@ -20,6 +21,7 @@ export function ElysiaConnectSidebarAvatar() {
 
 function ConfiguredElysiaConnectSidebarAvatar() {
   const { isLoaded, isSignedIn } = useAuth();
+  const m = useMessages();
 
   if (!isLoaded || !isSignedIn) return null;
 
@@ -33,10 +35,10 @@ function ConfiguredElysiaConnectSidebarAvatar() {
         },
       }}
     >
-      {T3_CONNECT_ACCOUNT_PAGES.map((page) => (
+      {ELYSIA_CONNECT_ACCOUNT_PAGES.map((page) => (
         <UserButton.UserProfilePage
           key={page.url}
-          label={page.label}
+          label={m(page.label)}
           labelIcon={page.icon}
           url={page.url}
         >
@@ -49,20 +51,35 @@ function ConfiguredElysiaConnectSidebarAvatar() {
 
 function ConfiguredElysiaConnectSidebarSignIn() {
   const { isLoaded, isSignedIn } = useAuth();
+  const loadFailed = useClerkLoadFailed();
   const { openAuthPrompt } = useElysiaConnectAuthPrompt();
 
-  if (!isLoaded || isSignedIn) return null;
-
-  return (
-    <>
+  if (loadFailed) {
+    return (
       <SidebarMenu>
         <SidebarMenuItem>
-          <SidebarMenuButton onClick={openAuthPrompt}>
-            <LogInIcon />
-            <span>Sign in to Connections</span>
+          <SidebarMenuButton onClick={retryClerkLoad}>
+            <RotateCwIcon />
+            <span>
+              <T>Retry Connections</T>
+            </span>
           </SidebarMenuButton>
         </SidebarMenuItem>
       </SidebarMenu>
-    </>
+    );
+  }
+  if (!isLoaded || isSignedIn) return null;
+
+  return (
+    <SidebarMenu>
+      <SidebarMenuItem>
+        <SidebarMenuButton onClick={openAuthPrompt}>
+          <LogInIcon />
+          <span>
+            <T>Sign in to Connections</T>
+          </span>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+    </SidebarMenu>
   );
 }

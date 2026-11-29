@@ -4,10 +4,7 @@ import {
   buildThreadActionMenuItems,
 } from "./components/threadActionMenu.logic";
 import { buildMultiSelectThreadContextMenuItems } from "./components/Sidebar.logic";
-// eslint-disable-next-line elysia/require-disposable-render -- This jsdom suite cannot load the browser-only harness; each owned root unmounts in finally.
-import { act } from "react";
-// eslint-disable-next-line elysia/require-disposable-render -- Imperative menu disposal is exercised in jsdom; button hosts unmount in finally.
-import { createRoot, type Root } from "react-dom/client";
+import { act, render } from "../test/render";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   ContextMenuButton,
@@ -18,8 +15,6 @@ import {
 } from "./contextMenuFallback";
 
 beforeEach(() => {
-  // eslint-disable-next-line elysia/require-disposable-render -- Unit-only act state is restored by afterEach, including when an assertion fails.
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
     callback(0);
     return 0;
@@ -87,6 +82,7 @@ describe("shared row menus", () => {
       canSnoozeNow: true,
       isRegeneratingTitle: false,
       isRunning: false,
+      hasCompletedRun: false,
       canShareWithGuest: true,
       supports: {
         settlement: true,
@@ -125,6 +121,7 @@ describe("shared row menus", () => {
       canSnoozeNow: true,
       isRegeneratingTitle: false,
       isRunning: false,
+      hasCompletedRun: false,
       supports: {
         settlement: true,
         autoSettleOptOut: true,
@@ -348,10 +345,11 @@ describe("shared row menus", () => {
     });
     const host = document.createElement("div");
     document.body.append(host);
-    const root = createRoot(host);
+    // Menu fixtures do not navigate.
+    await using root = await render(null, { container: host, router: false });
     try {
       await act(async () =>
-        root.render(
+        root.rerender(
           <ContextMenuButton
             onOpen={async (position) => {
               await showContextMenuFallback(
@@ -392,10 +390,11 @@ describe("shared row menus", () => {
     };
     const host = document.createElement("div");
     document.body.append(host);
-    const root: Root = createRoot(host);
+    // Menu fixtures do not navigate.
+    await using root = await render(null, { container: host, router: false });
     try {
       await act(async () =>
-        root.render(
+        root.rerender(
           <div
             onContextMenu={(event) => {
               event.preventDefault();
@@ -438,3 +437,9 @@ describe("shared row menus", () => {
     }
   });
 });
+
+// Unit fixtures use DOM queries; browser locator interactions are covered separately.
+vi.mock("vite-plus/test/browser", () => ({
+  page: { elementLocator: () => ({}) },
+  utils: { getElementLocatorSelectors: () => ({}) },
+}));

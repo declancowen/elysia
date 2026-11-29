@@ -1,8 +1,8 @@
-import type {
-  AgentProfile,
-  ModelSelection,
-  ProjectId,
-  ScopedProjectRef,
+import {
+  type AgentProfile,
+  type ModelSelection,
+  type ProjectId,
+  type ScopedProjectRef,
 } from "@elysiatools/contracts";
 import { create } from "zustand";
 

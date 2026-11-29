@@ -42,10 +42,14 @@ describe("readFilePreviewResponse", () => {
   });
 });
 
-it("preserves binary bytes and retains the extra byte that detects oversize files", async () => {
-  const signal = new AbortController().signal;
-  const bytes = new Uint8Array([0, 255, 128, 1, 2, 3]);
-  await expect(readFilePreviewBytes(new Response(bytes), signal, 4)).resolves.toEqual(
-    bytes.slice(0, 5),
-  );
-});
+it.each([4, FILE_TEXT_PREVIEW_MAX_BYTES + 16])(
+  "preserves binary bytes and the oversize sentinel with a %i-byte limit",
+  async (maxBytes) => {
+    const signal = new AbortController().signal;
+    const bytes = new Uint8Array(maxBytes + 2);
+    bytes.set([0, 255, 128, 1, 2, 3]);
+    await expect(readFilePreviewBytes(new Response(bytes), signal, maxBytes)).resolves.toEqual(
+      bytes.slice(0, maxBytes + 1),
+    );
+  },
+);

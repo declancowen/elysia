@@ -1,4 +1,4 @@
-import type { ResolvedKeybindingsConfig } from "@elysiatools/contracts";
+import { type ResolvedKeybindingsConfig } from "@elysiatools/contracts";
 import {
   parseScopedThreadKey,
   scopedThreadKey,
@@ -7,7 +7,7 @@ import {
 import { useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useComposerDraftStore } from "../../composerDraftStore";
-import type { TerminalContextSelection } from "../../lib/terminalContext";
+import { type TerminalContextSelection } from "../../lib/terminalContext";
 import { usePanelAnimationSettings, usePanelPresence } from "../../panelAnimations";
 import { useThreadRefs } from "../../state/entities";
 import { useTerminalUiStateStore } from "../../terminalUiStateStore";

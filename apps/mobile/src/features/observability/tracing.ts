@@ -7,6 +7,7 @@ import {
 import Constants from "expo-constants";
 
 import { hasTracingPublicConfig, resolveCloudPublicConfig } from "../cloud/publicConfig";
+import { connectionTracesEnabled } from "./diagnosticsSetting";
 
 export interface TracingConfig {
   readonly tracesUrl: string;
@@ -41,14 +42,18 @@ export function layerFromConfig(config: TracingConfig | null, resource: TracingR
     typeof __DEV__ !== "undefined" && __DEV__
       ? "dev"
       : RELEASE_CHANNEL_BY_VARIANT[resource.appVariant];
-  return RelayTracing.layer(UPSTREAM_ANALYTICS_ENABLED ? config : null, {
-    serviceName: "elysia-mobile",
-    serviceVersion: resource.serviceVersion,
-    runtime: "react-native",
-    serviceInstanceId: resource.serviceInstanceId,
-    client: `mobile-${resource.appVariant}`,
-    attributes: channel && releaseResourceAttributes(channel),
-  });
+  return RelayTracing.layer(
+    UPSTREAM_ANALYTICS_ENABLED ? config : null,
+    {
+      serviceName: "elysia-mobile",
+      serviceVersion: resource.serviceVersion,
+      runtime: "react-native",
+      serviceInstanceId: resource.serviceInstanceId,
+      client: `mobile-${resource.appVariant}`,
+      attributes: channel && releaseResourceAttributes(channel),
+    },
+    { isEnabled: connectionTracesEnabled },
+  );
 }
 
 export const layer = layerFromConfig(resolveTracingConfig(), {

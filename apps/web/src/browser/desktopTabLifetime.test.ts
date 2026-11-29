@@ -6,6 +6,9 @@ import {
   ThreadId,
 } from "@elysiatools/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { acquireDesktopTab } from "./desktopTabLifetime";
+import { __setClientSettingsForTests } from "~/hooks/useSettings";
+import { previewRuntimeTabId } from "./previewRuntimeTabId";
 
 const { closeTab, createTab, stopBrowserRecording } = vi.hoisted(() => ({
   closeTab: vi.fn<(tabId: string) => Promise<void>>(async () => undefined),
@@ -21,14 +24,10 @@ vi.mock("./browserRecording", () => ({
   stopBrowserRecording,
 }));
 
-import { acquireDesktopTab } from "./desktopTabLifetime";
-import { __setClientSettingsForTests } from "~/hooks/useSettings";
-
 const DEFAULT_TAB_STATE = {
   zoomFactor: DEFAULT_PREVIEW_ZOOM_FACTOR,
   colorScheme: DEFAULT_PREVIEW_APPEARANCE,
 };
-import { previewRuntimeTabId } from "./previewRuntimeTabId";
 
 describe("desktopTabLifetime", () => {
   beforeEach(() => {

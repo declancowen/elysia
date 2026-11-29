@@ -1,8 +1,8 @@
 import "~/index.css";
-
 import { render } from "../../../test/render";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
+import { ComposerPrimaryActions } from "./ComposerPrimaryActions";
 
 vi.mock("~/hooks/useSettings", () => ({
   getEnvironmentIdentificationMode: () => "none",
@@ -11,8 +11,6 @@ vi.mock("../SidebarStageBackdrop", () => ({
   StageBackdropButtonArt: () => null,
   useSidebarStageBackdropVariant: () => null,
 }));
-
-import { ComposerPrimaryActions } from "./ComposerPrimaryActions";
 
 it("opens implementation actions with a mouse while the composer is resting", async () => {
   const onImplementPlanInNewThread = vi.fn();

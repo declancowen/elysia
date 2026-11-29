@@ -2,7 +2,6 @@
 import { act, render } from "../../../test/render";
 import { ProviderDriverKind, ProviderInstanceId } from "@elysiatools/contracts";
 import { expect, it, vi } from "vite-plus/test";
-
 import { ProviderInstanceCard } from "./ProviderInstanceCard";
 
 it("allows either native package to be checked and blocks duplicate checks while pending", async () => {
@@ -14,7 +13,7 @@ it("allows either native package to be checked and blocks duplicate checks while
     driverOption: undefined,
     liveProvider: undefined,
     mode: "editor" as const,
-    onUpdate: () => undefined,
+    onUpdate: async () => true,
     onToggleFavorite: () => undefined,
     hiddenModels: [],
     favoriteModels: [],

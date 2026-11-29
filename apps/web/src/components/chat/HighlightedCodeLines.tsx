@@ -2,8 +2,7 @@ import { toHtml } from "hast-util-to-html";
 import { toJsxRuntime } from "hast-util-to-jsx-runtime";
 import { cloneElement, isValidElement, memo, type DOMAttributes } from "react";
 import { Fragment, jsx, jsxs } from "react/jsx-runtime";
-
-import type { highlightCodeToHast } from "../../lib/incrementalHighlighting";
+import { type highlightCodeToHast } from "../../lib/incrementalHighlighting";
 
 type HighlightedRoot = ReturnType<typeof highlightCodeToHast>;
 type HighlightedNode = HighlightedRoot["children"][number];

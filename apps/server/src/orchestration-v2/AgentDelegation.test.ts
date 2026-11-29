@@ -1,3 +1,4 @@
+import * as ThreadViewers from "./ThreadViewers.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -154,7 +155,10 @@ const dependencies = Layer.mergeAll(
   ServerConfig.layerTest(process.cwd(), { prefix: "elysia-agent-delegation-v2-" }),
 ).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));
 
-const testLayer = delegationLayer.pipe(Layer.provideMerge(dependencies));
+const testLayer = delegationLayer.pipe(
+  Layer.provideMerge(dependencies),
+  Layer.provide(ThreadViewers.layer),
+);
 
 describe("V2 persistent delegation", () => {
   it.effect.each([

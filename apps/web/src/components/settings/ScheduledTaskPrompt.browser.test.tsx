@@ -3,8 +3,9 @@ import { act, render } from "../../../test/render";
 import { userEvent } from "vite-plus/test/browser";
 import { expect, it, vi } from "vite-plus/test";
 import { EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts";
-import type { EnvironmentProject } from "@elysiatools/client-runtime/state/shell";
+import { type EnvironmentProject } from "@elysiatools/client-runtime/state/shell";
 import { mentionedAgentProjectIds } from "@elysiatools/shared/agentMentions";
+import { ScheduledTaskPrompt } from "./ScheduledTaskPrompt";
 
 const state = vi.hoisted(() => ({ projects: [] as EnvironmentProject[], changed: vi.fn() }));
 vi.mock(import("../../hooks/useTheme"), async (original) => ({
@@ -17,7 +18,6 @@ vi.mock(import("../../state/entities"), async (original) => ({
   useProject: (ref: { projectId: string } | null) =>
     state.projects.find((project) => project.id === ref?.projectId) ?? null,
 }));
-import { ScheduledTaskPrompt } from "./ScheduledTaskPrompt";
 
 const environmentId = EnvironmentId.make("local");
 const agent: EnvironmentProject = {

@@ -4,7 +4,6 @@ vi.mock("vite-plus/test/browser", () => ({
 }));
 import { render as renderUi, type Screen } from "../../../test/render";
 import { act } from "../../../test/act";
-// @vitest-environment jsdom
 import { makeThreadFixture } from "../../test-fixtures";
 import {
   EnvironmentId,
@@ -15,17 +14,24 @@ import {
 } from "@elysiatools/contracts";
 import { useConversationTabsStore } from "../../conversationTabsStore";
 import { scopeThreadRef, scopeProjectRef } from "@elysiatools/client-runtime/environment";
-import type { AtomCommandResult } from "@elysiatools/client-runtime/state/runtime";
+import { type AtomCommandResult } from "@elysiatools/client-runtime/state/runtime";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
-
 import { expect, it, vi } from "vite-plus/test";
 import Edit03Icon from "@hugeicons/core-free-icons/Edit03Icon";
 import ArchiveOff03Icon from "@hugeicons/core-free-icons/ArchiveOff03Icon";
 import { derivePhysicalProjectKey } from "../../logicalProject";
-import type { Project, SidebarThreadSummary } from "../../types";
+import { type Project, type SidebarThreadSummary } from "../../types";
 import { useUiStateStore } from "../../uiStateStore";
 import { dismissContextMenu } from "../../contextMenuFallback";
+import { AgentDetailsPopover } from "./AgentDetailsPopover";
+import { AgentRoster } from "./AgentRoster";
+import { AgentConversationList } from "./AgentConversationList";
+import { AgentSidebarSections } from "./AgentSidebarOrganization";
+import { useAgentSidebarPreferences } from "./agentSidebarPreferences";
+import { closeAgentDialog, useAgentDialogStore } from "./agentDialogStore";
+
+// @vitest-environment jsdom
 
 type UpdateInput = {
   environmentId: EnvironmentId;
@@ -73,15 +79,9 @@ vi.mock("../ui/sidebar", () => ({
 }));
 vi.mock("../ui/toast", () => ({ toastManager: { add: state.toast } }));
 
-import { AgentDetailsPopover } from "./AgentDetailsPopover";
-import { AgentRoster } from "./AgentRoster";
-import { AgentConversationList } from "./AgentConversationList";
-import { AgentSidebarSections } from "./AgentSidebarOrganization";
-import { useAgentSidebarPreferences } from "./agentSidebarPreferences";
 vi.mock("./useAgentConversationPreviews", () => ({
   useAgentConversationPreviews: () => ({ previews: new Map(), loading: false, failed: false }),
 }));
-import { closeAgentDialog, useAgentDialogStore } from "./agentDialogStore";
 
 const environmentId = EnvironmentId.make("local");
 const projectId = ProjectId.make("agent-workspace");

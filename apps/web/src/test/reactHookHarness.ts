@@ -1,4 +1,4 @@
-import type { Dispatch, SetStateAction } from "react";
+import { type Dispatch, type SetStateAction } from "react";
 
 // Keep runtime React imports out: this shim is loaded inside vi.mock("react") and would recurse.
 // beginRender resets the call-order cursor; reset also discards the prior render's slots.

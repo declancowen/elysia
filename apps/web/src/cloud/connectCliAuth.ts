@@ -5,7 +5,6 @@ import {
   type ConnectAuthorizeRequest,
 } from "@elysiatools/shared/connectAuth";
 import { clerkFrontendApiUrlFromPublishableKey } from "@elysiatools/shared/relayAuth";
-
 import { isHostedStaticApp } from "../hostedPairing";
 import { hasCloudPublicConfig, resolveCloudPublicConfig, trimNonEmpty } from "./publicConfig";
 

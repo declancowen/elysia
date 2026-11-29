@@ -1,11 +1,13 @@
-import type { DiscoveredLocalServer, ScopedThreadRef } from "@elysiatools/contracts";
+import { type DiscoveredLocalServer, type ScopedThreadRef } from "@elysiatools/contracts";
 import {
   mapAtomCommandResult,
   type AtomCommandResult,
 } from "@elysiatools/client-runtime/state/runtime";
-
 import { resolveDiscoveredServerUrl } from "~/browser/browserTargetResolver";
-import type { BrowserSettingsReadError, OpenPreviewMutation } from "~/browser/openFileInPreview";
+import {
+  type BrowserSettingsReadError,
+  type OpenPreviewMutation,
+} from "~/browser/openFileInPreview";
 import { recordVisitForThread } from "~/browserHistoryStore";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { openPreviewSession } from "./openPreviewSession";

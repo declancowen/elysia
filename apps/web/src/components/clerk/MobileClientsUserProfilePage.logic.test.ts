@@ -1,6 +1,5 @@
-import type { RelayClientDeviceRecord } from "@elysiatools/contracts/relay";
+import { type RelayClientDeviceRecord } from "@elysiatools/contracts/relay";
 import { describe, expect, it } from "vite-plus/test";
-
 import {
   mobileClientNotificationDetail,
   mobileClientPlatformLabel,

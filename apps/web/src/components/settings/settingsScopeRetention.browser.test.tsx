@@ -1,7 +1,8 @@
 import { act, render as renderUi } from "../../../test/render";
 import { useState, type ReactNode } from "react";
 import { expect, it, vi } from "vite-plus/test";
-import type { SettingsScopeSearch } from "./settingsScope";
+import { type SettingsScopeSearch } from "./settingsScope";
+import { Route } from "../../routes/_chat.settings";
 
 interface ScopeState {
   readonly search: SettingsScopeSearch;
@@ -77,8 +78,6 @@ vi.mock(import("./SettingsPanels"), async (original) => ({
   ...(await original()),
   useSettingsRestore: (() => ({ changedSettingLabels: [] })) as never,
 }));
-
-import { Route } from "../../routes/_chat.settings";
 
 function StatefulContent() {
   const [value, setValue] = useState(0);

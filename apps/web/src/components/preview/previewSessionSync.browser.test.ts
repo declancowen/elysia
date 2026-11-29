@@ -8,8 +8,11 @@ import {
 import { AsyncResult, Atom } from "effect/reactivity";
 import { createElement } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
-
 import { act, fakeTimers, render } from "../../../test/render";
+import { readThreadPreviewState, resetPreviewStateForTests } from "~/previewStateStore";
+import { AppAtomRegistryProvider, appAtomRegistry } from "~/rpc/atomRegistry";
+import { previewEnvironment } from "~/state/preview";
+import { useDesktopHostedPreviewSessions } from "./usePreviewSession";
 
 // Only the transport is substituted. The hook, atom registry and preview
 // store run unchanged, including idle-TTL node removal.
@@ -60,11 +63,6 @@ vi.mock("~/state/preview", async () => {
     },
   };
 });
-
-import { readThreadPreviewState, resetPreviewStateForTests } from "~/previewStateStore";
-import { AppAtomRegistryProvider, appAtomRegistry } from "~/rpc/atomRegistry";
-import { previewEnvironment } from "~/state/preview";
-import { useDesktopHostedPreviewSessions } from "./usePreviewSession";
 
 describe("desktop-hosted preview session sync", () => {
   it("stops syncing a thread once its last tab closes and resumes when a tab opens again", async () => {

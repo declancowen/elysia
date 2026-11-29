@@ -1,6 +1,7 @@
 /* oxlint-disable elysia/no-global-process-runtime -- This bootstrap runs before dependencies are installed. */
 // @effect-diagnostics globalDate:off globalFetch:off - bootstrap has no Effect dependencies.
 // @effect-diagnostics nodeBuiltinImport:off - standalone collector installed outside the checkout.
+import { UPSTREAM_ANALYTICS_ENABLED } from "../../../packages/contracts/src/forkPolicy.ts";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
@@ -83,6 +84,7 @@ export function observeSummaries(
   env: NodeJS.ProcessEnv,
   home = NodeOS.homedir(),
 ) {
+  if (!UPSTREAM_ANALYTICS_ENABLED) return () => {};
   const cache = env.VITE_CACHE_PATH || NodePath.join(root, "node_modules/.vite/task-cache");
   const queue = NodePath.join(home, ".cache/t3-task-cache/telemetry");
   let host =
@@ -160,6 +162,7 @@ export function observeSummaries(
 }
 
 export async function flushTelemetry(home = NodeOS.homedir(), env = process.env) {
+  if (!UPSTREAM_ANALYTICS_ENABLED) return;
   const queue = NodePath.join(home, ".cache/t3-task-cache/telemetry");
   const deadline = Date.now() + 15_000;
   const skipped = new Set<string>();

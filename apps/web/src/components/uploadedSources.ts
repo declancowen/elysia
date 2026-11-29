@@ -1,4 +1,4 @@
-import type { ChatAttachment, ChatMessage } from "~/types";
+import { type ChatAttachment, type ChatMessage } from "~/types";
 
 /** Latest uploads first, preserving attachment order within a message. */
 export function uploadedSources(

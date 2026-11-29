@@ -1,3 +1,4 @@
+import "../testUtils/upstreamForkPolicy.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { ServerNpmReleaseError } from "@elysiatools/contracts";

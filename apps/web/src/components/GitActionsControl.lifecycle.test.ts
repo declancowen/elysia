@@ -2,6 +2,9 @@ import { act } from "../../test/act";
 import { AuthSourceControlWriteScope, EnvironmentId, ThreadId } from "@elysiatools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import GitActionsControl from "./GitActionsControl";
+import { createElement, memo } from "react";
+import { create } from "react-test-renderer";
 
 const state = vi.hoisted(() => ({
   actions: [] as {
@@ -153,15 +156,11 @@ vi.mock("~/components/ui/textarea", () => ({ Textarea: "Textarea" }));
 vi.mock("~/components/ui/toggle", () => ({ toggleVariants: () => "" }));
 vi.mock("./AnimatedHeight", () => ({ AnimatedHeight: "AnimatedHeight" }));
 
-import GitActionsControl from "./GitActionsControl";
-
-import { createElement, memo } from "react";
-import { create } from "react-test-renderer";
-
 const renderers: ReturnType<typeof create>[] = [];
 // ThreadDetailsPanel keeps this component mounted behind React.memo when threads change.
 const MemoGitActionsControl = memo(GitActionsControl);
 const props = (thread: string, cwd: string) => ({
+  name: "Project",
   gitCwd: cwd,
   activeThreadRef: {
     environmentId: EnvironmentId.make("environment"),

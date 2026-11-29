@@ -11,8 +11,8 @@ import {
 } from "@elysiatools/contracts";
 import * as DateTime from "effect/DateTime";
 import { expect, it, vi } from "vite-plus/test";
-
 import "~/index.css";
+import { ThreadRelationshipsPanel } from "./ThreadRelationshipsControl";
 
 const state = vi.hoisted(() => ({
   stopWorkflowLabel: "environment-data:orchestration:stop-workflow",
@@ -95,8 +95,6 @@ vi.mock(import("../ui/tooltip"), async () => {
       state.showTooltips ? <div role="tooltip">{children}</div> : null) as never,
   };
 });
-
-import { ThreadRelationshipsPanel } from "./ThreadRelationshipsControl";
 
 let root: Screen;
 let container: HTMLElement;

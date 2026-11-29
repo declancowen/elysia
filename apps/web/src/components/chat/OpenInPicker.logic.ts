@@ -1,6 +1,5 @@
-import type { EnvironmentId } from "@elysiatools/contracts";
-
-import type { RemoteOpenMode } from "../../remoteOpen";
+import { type EnvironmentId } from "@elysiatools/contracts";
+import { type RemoteOpenMode } from "../../remoteOpen";
 
 /** Marks the visible picker button for the global open-favorite shortcut. */
 export const OPEN_FAVORITE_EDITOR_ATTRIBUTE = "data-open-favorite-editor";
@@ -9,14 +8,30 @@ export function shouldShowOpenInPicker(input: {
   readonly activeProjectName: string | undefined;
   readonly activeThreadEnvironmentId: EnvironmentId;
   readonly primaryEnvironmentId: EnvironmentId | null;
+  readonly hostEnvironmentId: string | null;
   readonly remoteOpenMode: RemoteOpenMode;
 }): boolean {
   if (!input.activeProjectName) return false;
   if (
-    input.primaryEnvironmentId !== null &&
-    input.activeThreadEnvironmentId === input.primaryEnvironmentId
+    input.activeThreadEnvironmentId === input.primaryEnvironmentId ||
+    input.activeThreadEnvironmentId === input.hostEnvironmentId
   ) {
     return true;
   }
   return input.remoteOpenMode !== "local-exec";
+}
+
+export type FileManagerAction = "open" | "reveal" | "unavailable";
+
+/**
+ * The file manager opens folders and shows files in their folder. A path whose read has not
+ * settled may be either, and a file needs the server's reveal support, so both wait.
+ */
+export function fileManagerActionForPath(input: {
+  readonly isFolder: boolean;
+  readonly isSettled: boolean;
+  readonly canReveal: boolean;
+}): FileManagerAction {
+  if (input.isFolder) return "open";
+  return input.isSettled && input.canReveal ? "reveal" : "unavailable";
 }

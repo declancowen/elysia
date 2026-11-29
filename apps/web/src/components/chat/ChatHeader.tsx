@@ -1,3 +1,4 @@
+import { hostEnvironmentIdAtom } from "../../state/primaryEnvironment";
 import { useAtomValue } from "@effect/atom-react";
 import { scopeProjectRef, scopeThreadRef } from "@elysiatools/client-runtime/environment";
 import { isScratchProject } from "@elysiatools/client-runtime/state/projects";
@@ -5,7 +6,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@elysiatools/client-runtime/state/runtime";
-import type { EnvironmentProject } from "@elysiatools/client-runtime/state/shell";
+import { type EnvironmentProject } from "@elysiatools/client-runtime/state/shell";
 import {
   AuthOrchestrationOperateScope,
   SINGLE_PROVIDER_UI,
@@ -15,6 +16,9 @@ import {
   type ResolvedKeybindingsConfig,
   type ThreadId,
 } from "@elysiatools/contracts";
+import { contextMenuSourceOf } from "~/contextMenuSource";
+import { useGT } from "gt-react";
+import { ChevronDownIcon, ChannelIcon, FolderClosedIcon, MessageCircleIcon } from "~/icons";
 import {
   memo,
   useEffect,
@@ -28,8 +32,10 @@ import { type DraftId } from "~/composerDraftStore";
 import { useElysiaProjectFileScripts } from "~/hooks/useElysiaProjectFileScripts";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { useCodeWorkspace } from "~/hooks/useSettings";
+import { isTrailingDoubleClick } from "../Sidebar.logic";
+
+import { toastManager } from "../ui/toast";
 import { useThreadActionMenu } from "~/hooks/useThreadActionMenu";
-import { ChannelIcon, ChevronDownIcon, FolderClosedIcon, MessageCircleIcon } from "~/icons";
 import { cn } from "~/lib/utils";
 import { readLocalApi } from "~/localApi";
 import { textDirection } from "~/textDirection";
@@ -42,11 +48,11 @@ import { threadEnvironment } from "../../state/threads";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import GitActionsControl from "../GitActionsControl";
 import { ProjectFavicon } from "../ProjectFavicon";
-import ProjectScriptsControl, {
+import ProjectScriptsControl from "../ProjectScriptsControl";
+import {
   type NewProjectScriptInput,
   type ProjectScriptActionResult,
 } from "../ProjectScriptsControl";
-import { isTrailingDoubleClick } from "../Sidebar.logic";
 import {
   WorkspaceBreadcrumb,
   WorkspaceBreadcrumbItem,
@@ -57,7 +63,6 @@ import { AgentAvatar } from "../agents/AgentAvatar";
 import { AgentDetailsPopover } from "../agents/AgentDetailsPopover";
 import { showAgentContextMenu } from "../agents/agentContextMenu";
 import { openAgentDialog } from "../agents/agentDialogStore";
-import { toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { ConversationTabs } from "./ConversationTabs";
 import { OpenInPicker } from "./OpenInPicker";
@@ -146,6 +151,7 @@ export const ChatHeader = memo(function ChatHeader({
   onUpdateProjectScript,
   onDeleteProjectScript,
 }: ChatHeaderProps) {
+  const gt = useGT();
   const { headerRef, mainColumnWidth, mainColumnHidden } = useChatHeaderColumn(
     inlinePanel,
     overview?.threadBoundaryRef,
@@ -171,6 +177,7 @@ export const ChatHeader = memo(function ChatHeader({
     activeProjectName,
     activeThreadEnvironmentId,
     primaryEnvironmentId,
+    hostEnvironmentId: useAtomValue(hostEnvironmentIdAtom),
     remoteOpenMode: remoteOpenState.mode,
   });
   const activeThreadRef = scopeThreadRef(activeThreadEnvironmentId, activeThreadId);
@@ -204,6 +211,7 @@ export const ChatHeader = memo(function ChatHeader({
     renaming.environmentId === activeThreadEnvironmentId
       ? renaming.title
       : null;
+
   const renameCommittedRef = useRef(false);
   const startRename = () => {
     if (
@@ -223,7 +231,7 @@ export const ChatHeader = memo(function ChatHeader({
     if (!readEnvironmentScope(activeThreadEnvironmentId, AuthOrchestrationOperateScope)) return;
     const resolution = resolveRenameCommit({ title, originalTitle: activeThreadTitle });
     if (resolution.action === "reject-empty") {
-      toastManager.add({ type: "warning", title: "Thread title cannot be empty" });
+      toastManager.add({ type: "warning", title: gt("Thread title cannot be empty") });
       return;
     }
     if (resolution.action === "noop") return;
@@ -235,8 +243,8 @@ export const ChatHeader = memo(function ChatHeader({
         const error = squashAtomCommandFailure(result);
         toastManager.add({
           type: "error",
-          title: "Failed to rename thread",
-          description: error instanceof Error ? error.message : "An error occurred.",
+          title: gt("Failed to rename thread"),
+          description: error instanceof Error ? error.message : gt("An error occurred."),
         });
       }
     });
@@ -264,7 +272,6 @@ export const ChatHeader = memo(function ChatHeader({
       clearTimeout(titleMenuTimerRef.current);
       titleMenuTimerRef.current = null;
     },
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Pending title menus belong to their environment and thread.
     [activeThreadEnvironmentId, activeThreadId],
   );
   const openTitleMenuNow = () => {
@@ -292,11 +299,11 @@ export const ChatHeader = memo(function ChatHeader({
       openTitleMenuNow();
     }, TITLE_MENU_OPEN_DELAY_MS);
   };
+  // A native menu takes the second click, so only the in-page menu lets a double-click reach here.
   const handleTitleDoubleClick = (event: ReactMouseEvent) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     // The chevron is the explicit menu affordance; only the title text renames.
     if ((event.target as HTMLElement).closest("[data-thread-title-chevron]") !== null) return;
-    cancelPendingTitleMenu();
     closeMenu();
     startRename();
   };
@@ -318,7 +325,6 @@ export const ChatHeader = memo(function ChatHeader({
       return;
     }
     if (!isServerThread && onOpenProjectSettings === undefined) return;
-    cancelPendingTitleMenu();
     event.preventDefault();
     if (!isServerThread) {
       const api = readLocalApi();
@@ -340,7 +346,7 @@ export const ChatHeader = memo(function ChatHeader({
       });
       return;
     }
-    openMenu({ x: event.clientX, y: event.clientY });
+    openMenu({ x: event.clientX, y: event.clientY }, contextMenuSourceOf(event));
   };
   const handleRenameKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
@@ -348,6 +354,7 @@ export const ChatHeader = memo(function ChatHeader({
       renameCommittedRef.current = true;
       commitRename(event.currentTarget.value);
     } else if (event.key === "Escape") {
+      event.preventDefault();
       renameCommittedRef.current = true;
       setRenaming(null);
     }
@@ -421,6 +428,7 @@ export const ChatHeader = memo(function ChatHeader({
       <div className="flex min-w-0 flex-col gap-1">
         {workspaceBranchControls}
         <GitActionsControl
+          name={activeProject.title}
           gitCwd={gitCwd}
           activeThreadRef={activeThreadRef}
           {...(overview ? { onOpenChanges: overview.onToggleChanges } : {})}

@@ -1,8 +1,7 @@
-import type { DesktopCliCommandState } from "@elysiatools/contracts";
+import { type DesktopCliCommandState } from "@elysiatools/contracts";
 import { AtomRegistry } from "effect/reactivity";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { afterAll, describe, expect, it, vi } from "vite-plus/test";
-
 import { desktopCliCommandStateAtom } from "./desktopCliCommand";
 
 const getState = vi.fn<() => Promise<DesktopCliCommandState>>();

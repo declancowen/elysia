@@ -1,8 +1,7 @@
-import type { OlderSettledScope } from "@elysiatools/client-runtime/state/threads";
+import { type OlderSettledScope } from "@elysiatools/client-runtime/state/threads";
 import { EnvironmentId, ProjectId } from "@elysiatools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
-
 import { render } from "../../test/render";
 import { useOlderSettledShelf } from "./olderSettledShelf";
 

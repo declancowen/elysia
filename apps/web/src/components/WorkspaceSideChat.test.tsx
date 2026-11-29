@@ -4,8 +4,6 @@ vi.mock("vite-plus/test/browser", () => ({
 }));
 import { render as renderUi } from "../../test/render";
 import { act } from "../../test/act";
-// @vitest-environment jsdom
-
 import { beforeEach, expect, it, vi } from "vite-plus/test";
 import {
   EnvironmentId,
@@ -16,6 +14,8 @@ import {
 } from "@elysiatools/contracts";
 import { useWorkspaceSideChat } from "./WorkspaceSideChat";
 import { useComposerDraftStore } from "../composerDraftStore";
+
+// @vitest-environment jsdom
 
 const state = vi.hoisted(() => ({
   linked: [] as string[],

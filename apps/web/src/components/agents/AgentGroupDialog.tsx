@@ -1,10 +1,9 @@
 import { ChannelFolderPicker } from "./ChannelFolderPicker";
 import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
 import { settlePromise, squashAtomCommandFailure } from "@elysiatools/client-runtime/state/runtime";
-import type { ProjectId } from "@elysiatools/contracts";
+import { type ProjectId } from "@elysiatools/contracts";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-
 import { usePrimaryEnvironmentId } from "../../state/environments";
 import { projectEnvironment } from "../../state/projects";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -32,7 +31,7 @@ import {
   makeAgentGroupProfile,
   resolveAgentGroupSelection,
 } from "./AgentGroupDialog.logic";
-import type { AgentRosterEntry } from "./useAgents";
+import { type AgentRosterEntry } from "./useAgents";
 
 export function AgentGroupDialog({
   agents,

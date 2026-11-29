@@ -1,5 +1,4 @@
-import type { ThreadPullRequestLink } from "@elysiatools/contracts";
-import { ProjectId } from "@elysiatools/contracts";
+import { type ThreadPullRequestLink, ProjectId } from "@elysiatools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 import { savedPullRequestStack, pullRequestStackView } from "./pullRequestStackSnapshot";
 
@@ -88,10 +87,11 @@ describe("saved stack navigation", () => {
       isFresh: true,
       notice: null,
     });
-    expect(pullRequestStackView({ ...query, isPending: true }, saved).isFresh).toBe(true);
+    // A shown answer being read again may be one restored from the device, so it cannot clear a merge.
+    expect(pullRequestStackView({ ...query, isPending: true }, saved).isFresh).toBe(false);
     expect(pullRequestStackView({ ...query, data: null, isPending: true }, saved)).toMatchObject({
       data: null,
-      isFresh: true,
+      isFresh: false,
     });
   });
 });

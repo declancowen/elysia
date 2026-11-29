@@ -1,4 +1,4 @@
-import type { BrowserSurfaceRect } from "./browserSurfaceStore";
+import { type BrowserSurfaceRect } from "./browserSurfaceStore";
 
 export interface HostedBrowserWebviewSize {
   readonly width: number;

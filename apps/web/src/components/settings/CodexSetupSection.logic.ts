@@ -1,7 +1,7 @@
-import type {
-  ChatGptHandoffState,
-  ProviderAuthState,
-  ProviderInstallState,
+import {
+  type ChatGptHandoffState,
+  type ProviderAuthState,
+  type ProviderInstallState,
 } from "@elysiatools/contracts";
 
 export function readCodexSetupMode(config: unknown): "managed" | "existing" {

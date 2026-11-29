@@ -1,9 +1,8 @@
 import { mergeProps } from "@base-ui/react/merge-props";
 import { Select as SelectPrimitive } from "@base-ui/react/select";
 import { useRender } from "@base-ui/react/use-render";
-import type { ComponentProps, ComponentType } from "react";
+import { type ComponentProps, type ComponentType } from "react";
 import { ChevronDownIcon } from "~/icons";
-
 import { cn } from "~/lib/utils";
 import { Separator } from "../ui/separator";
 

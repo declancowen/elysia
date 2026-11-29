@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-
 import migrationScript from "../../public/browser-storage-migration.js?raw";
 
 function makeStorage(initial: Record<string, string> = {}): Storage {

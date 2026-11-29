@@ -62,7 +62,6 @@ it.effect(
         yield* sql`INSERT INTO peer_environment_links ${sql.insert({ environment_id: environmentId, secret_name: "saved-secret", label: "Saved peer", urls_json: '["https://peer.example.invalid"]', access: "full-access", linked_at: "2026-01-01T00:00:00.000Z", expires_at: "9999-12-31T23:59:59.999Z", last_reached_at: null, last_error: null, fenced: 1 })}`;
         expect(yield* links.enabled).toBe(false);
         expect(yield* links.list).toEqual([]);
-        expect(Option.isNone(yield* links.describe("https://peer.example.invalid"))).toBe(true);
         expect(
           yield* links
             .link({

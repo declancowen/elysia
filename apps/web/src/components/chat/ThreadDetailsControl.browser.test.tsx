@@ -1,6 +1,5 @@
 import { act, render } from "../../../test/render";
 import { expect, it } from "vite-plus/test";
-
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 

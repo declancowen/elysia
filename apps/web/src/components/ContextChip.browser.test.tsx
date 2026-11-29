@@ -1,6 +1,5 @@
 import { FileIcon } from "~/icons";
 import { describe, expect, it } from "vite-plus/test";
-
 import "~/index.css";
 import { render } from "../../test/render";
 import { ContextChip, ContextChipLabel } from "./ContextChip";

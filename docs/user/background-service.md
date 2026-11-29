@@ -43,24 +43,11 @@ under Elysia home. Pass `--yes` from a script.
 
 ## Local network access
 
-A new service answers only on this machine. Other devices reach it through
-T3 Connect, or directly once you choose the local network in `t3 up` (or run
-`t3 up --lan`, which sets `T3CODE_LAN=true` in `service.env`). It then listens on
-your local network and Tailscale addresses, so the desktop and mobile apps on
-the same network connect directly instead of through T3 Connect. It still does
-not answer on public addresses. Anyone on the same network can reach the port,
-so a pairing code is all that keeps them out. The hosted web app at app.t3.codes
-stays on T3 Connect, because browsers block plain HTTP from an HTTPS page.
-
-A service installed before `T3CODE_LAN` existed keeps listening on the local
-network. `t3 status` says so, and `t3 up --no-lan` turns it off. Any
-`T3CODE_HOST` value replaces this setting.
+New services bind to localhost only. Run `elysia up --lan` (sets `T3CODE_LAN=true` in `service.env`) to listen on LAN and Tailscale addresses for direct desktop/mobile connections, or `elysia up --no-lan` to disable it. Anyone on that network can reach the port (gated by pairing). `T3CODE_HOST` overrides `T3CODE_LAN`. Hosted `app.t3.codes` always uses T3 Connect.
 
 ## Configure the service environment
 
-Put custom environment variables in `service.env` under the service's Elysia home
-directory, normally `~/.elysia/service.env`. This file survives service installation
-and updates. For example:
+Add `KEY=VALUE` entries to `service.env` in your Elysia home directory (`~/.elysia/service.env` by default). Values are literal (quote spaces or `#`; no shell expansion) and survive installs and updates.
 
 ```dotenv
 T3CODE_PORT=3773
@@ -86,46 +73,29 @@ Linux needs systemd user services. Setup enables lingering so Elysia starts at
 boot and keeps running after logout. If this needs administrator permission,
 setup prints a recovery command before changing the service.
 
-macOS starts the service when you log in and stops it when you log out. Keep the
-Mac logged in and awake for unattended remote access. Installing over SSH while
-nobody is logged in at the Mac's screen can fail at the final start step; the
-service is still installed and will start at the next login.
+> Note: Signing out of T3 Connect does not stop or uninstall the background service.
 
-Windows background services are not supported. To keep a Windows host available
-through T3 Connect, leave the desktop app running with its local environment
-enabled, or keep `t3 serve` running in a terminal. Minimize the desktop app rather
-than closing its last window, which stops its local server. Linking T3 Connect
-does not configure automatic startup at Windows sign-in.
+## Keep the server responsive under memory pressure (Linux)
 
-Elysia Connect can offer service installation during setup, but the two are managed
-separately. Signing out of Elysia Connect does not stop or uninstall the service.
-
-## Keep the server responsive when agents use all memory
-
-On Linux, agents already run with lower priority than the server. When they
-fill the machine's memory, though, the kernel may still slow down or stop the
-server, because only an administrator can reserve memory for it. Run, as your
-normal user:
+On Linux, agents run at lower priority than the server, but heavy memory use can still trigger the OOM killer. Run as your normal user:
 
 ```sh
-t3 service protect
+elysia service protect
 ```
 
-It shows the system settings it will change, asks before applying them, and
-then asks for your sudo password. If the machine runs Tailscale or SSH, it
-also offers to protect them, so you can still reach the machine. Memory
-protection takes effect at once. The server's protection from the kernel's
-out-of-memory killer takes effect after `t3 service restart`. `t3 service status` reports whether
-the protection is in place, and `t3 service protect --undo` removes it.
+It previews system changes, asks for confirmation and `sudo`, and optionally protects Tailscale and SSH too. Run `elysia service restart` for OOM-killer protection to take effect, or `elysia service protect --undo` to remove it.
 
 ## Troubleshooting
 
-Start with `elysia service status` on the host. It prints the log path and, on Linux,
-checks whether the installed service is running, enabled, and allowed to survive
-logout.
+Run `elysia service status` on the host to see the log path and health checks:
 
-If it stops when your SSH session closes, check for `linger-disabled`. An
-administrator can enable lingering with:
+| Status                                 | Fix                                                                                                                                             |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `linger-disabled`                      | Run `sudo loginctl enable-linger "$(id -un)"` (or `ssh -t your-server '...'`), then retry setup as your normal user. Never run Elysia as root. |
+| `linger-unavailable`                   | Check `loginctl show-user "$(id -un)" --property=Linger` and verify `systemd-logind`.                                                           |
+| `user-manager-unavailable`             | Run `systemctl --user status` in a login session to verify systemd user support.                                                                |
+| `service-disabled` / `service-stopped` | Check the log and `systemctl --user status t3code.service`, then run `elysia service install`.                                                      |
+| `restart-pending`                      | Run `elysia service restart` to switch to the newly installed version.                                                                              |
 
 ```sh
 sudo loginctl enable-linger "$(id -un)"
@@ -176,11 +146,11 @@ the repair fails. Quit a server you started by hand, or the desktop app, first:
 the repair refuses to touch a database that is in use. Use `--base-dir` for a
 different data directory.
 
-The repair can take several minutes on a large database. It rebuilds the
-database through a temporary copy, so it needs free space of about the
-database's size twice over: once in the system temporary directory (`TMPDIR`
-or `/tmp` on Linux and macOS) and once next to the database for its
-write-ahead log.
+```sh
+elysia doctor          # Interactive repair (auto-stops/restarts a background service)
+elysia doctor --dry-run
+elysia doctor --fix    # Non-interactive recommended repairs
+```
 
 If you upgraded from a version before 0.1.0, its database (`state.sqlite`) is
 still kept next to the current one so you can roll back. `elysia doctor` offers to

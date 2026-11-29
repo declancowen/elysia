@@ -4,9 +4,9 @@ import {
   type AcpRegistrySearchAgent,
 } from "@elysiatools/contracts";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-
 import { visitElements } from "../../test/reactElementTree";
 import { reactHookHarness as hooks } from "../../test/reactHookHarness";
+import { AddProviderInstanceDialog } from "./AddProviderInstanceDialog";
 
 const actions = vi.hoisted(() => ({
   update: vi.fn(),
@@ -72,8 +72,6 @@ vi.mock("../../state/managedPolicy", () => ({
   useManagedPolicy: () => undefined,
   managedInstanceLocks: () => undefined,
 }));
-
-import { AddProviderInstanceDialog } from "./AddProviderInstanceDialog";
 
 const remoteEnvironmentId = EnvironmentId.make("remote-device");
 const preparedAgent: AcpRegistrySearchAgent = {

@@ -1,10 +1,11 @@
 import { beforeEach, expect, it, vi } from "vite-plus/test";
-const state = vi.hoisted(() => ({ add: vi.fn() }));
-vi.mock("./ui/toast", () => ({ toastManager: { add: state.add } }));
 import {
   showDesktopUpdateDownloadedToast,
   openDesktopUpdateReleaseNotes,
 } from "./desktopUpdate.toast";
+const state = vi.hoisted(() => ({ add: vi.fn() }));
+vi.mock("./ui/toast", () => ({ toastManager: { add: state.add } }));
+
 beforeEach(() => state.add.mockClear());
 it("shows a simple update-ready message at the bottom right", () => {
   showDesktopUpdateDownloadedToast();

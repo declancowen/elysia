@@ -9,7 +9,6 @@ import {
   isMissingProjectFileError,
   parseElysiaProjectFile,
 } from "@elysiatools/shared/elysiaProjectFile";
-
 import { useProjectFileQuery } from "~/components/files/projectFilesQueryState";
 
 const NO_SCRIPTS: ReadonlyArray<ElysiaProjectFileScript> = [];
@@ -18,6 +17,7 @@ export interface ElysiaProjectFileState {
   status: "loading" | "missing" | "invalid" | "valid";
   file: ElysiaProjectFile | null;
   scripts: ReadonlyArray<ElysiaProjectFileScript>;
+  refresh: () => void;
 }
 
 export function useElysiaProjectFileState(
@@ -49,13 +49,19 @@ export function useElysiaProjectFileState(
       status: isPending ? "loading" : "missing",
       file: null,
       scripts: NO_SCRIPTS,
+      refresh: query.refresh,
     } as const;
   }
   const file = parseElysiaProjectFile(contents);
   if (file === null) {
-    return { status: "invalid", file: null, scripts: NO_SCRIPTS } as const;
+    return { status: "invalid", file: null, scripts: NO_SCRIPTS, refresh: query.refresh } as const;
   }
-  return { status: "valid", file, scripts: file.scripts ?? NO_SCRIPTS } as const;
+  return {
+    status: "valid",
+    file,
+    scripts: file.scripts ?? NO_SCRIPTS,
+    refresh: query.refresh,
+  } as const;
 }
 
 export function useElysiaProjectFileScripts(

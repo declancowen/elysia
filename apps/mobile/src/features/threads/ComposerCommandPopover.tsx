@@ -13,6 +13,8 @@ import type {
   ProjectId,
 } from "@elysiatools/contracts";
 import type { ComposerTriggerKind } from "@elysiatools/shared/composerTrigger";
+import { formatProviderSkillDisplayName } from "@elysiatools/shared/inlineSkills";
+import { msg, useMessages } from "gt-react-native";
 import { memo, Fragment } from "react";
 import { Pressable, ScrollView, StyleSheet, View, type ViewStyle } from "react-native";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
@@ -20,6 +22,10 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/EnvironmentMachineSymbol";
 import { GlassSurface } from "../../components/ui/GlassSurface";
 import { PierreEntryIcon } from "../../components/PierreEntryIcon";
+import { ProviderIcon } from "../../components/ProviderIcon";
+import type { MessageResolver } from "../../i18n/messages";
+import { cn } from "../../lib/cn";
+import type { ModelOption } from "../../lib/modelOptions";
 import { pullRequestStatus } from "../pull-requests/pullRequestStatus";
 import { AgentAvatar } from "../agents/AgentAvatar";
 
@@ -83,6 +89,13 @@ export type ComposerCommandItem =
       readonly skill: ServerProviderSkill;
       readonly label: string;
       readonly description: string;
+    }
+  | {
+      readonly id: string;
+      readonly type: "model";
+      readonly option: ModelOption;
+      readonly label: string;
+      readonly description: string;
     };
 
 interface ComposerCommandPopoverProps {
@@ -131,6 +144,7 @@ function itemIcon(item: ComposerCommandItem): AppSymbolName | null {
       return SKILL_SOURCE_SYMBOL_BY_KIND[resolveProviderSkillSourceKind(item.skill)];
     case "path":
     case "agent":
+    case "model":
       return null;
     case "thread":
       return "text.bubble";
@@ -139,36 +153,46 @@ function itemIcon(item: ComposerCommandItem): AppSymbolName | null {
   }
 }
 
-function groupLabel(triggerKind: ComposerTriggerKind | null): string | null {
+function groupLabel(
+  triggerKind: ComposerTriggerKind | null,
+  items: ReadonlyArray<ComposerCommandItem>,
+  resolve: MessageResolver,
+): string | null {
   switch (triggerKind) {
     case "pull-request":
-      return "Pull requests";
+      return resolve(msg("Pull requests"));
     case "slash-command":
-      return "Commands";
+      return resolve(msg("Commands"));
     case "skill":
-      return "Skills";
+      return resolve(msg("Skills"));
     case "path":
-      return null;
+      return items.every((item) => item.type === "path")
+        ? resolve(msg("Files"))
+        : resolve(msg("Mentions"));
     default:
       return null;
   }
 }
 
-function emptyText(triggerKind: ComposerTriggerKind | null, isLoading: boolean): string {
+function emptyText(
+  triggerKind: ComposerTriggerKind | null,
+  isLoading: boolean,
+  resolve: MessageResolver,
+): string {
   if (isLoading) {
-    return triggerKind === "path" ? "Searching files…" : "Loading…";
+    return triggerKind === "path" ? resolve(msg("Searching files…")) : resolve(msg("Loading…"));
   }
   switch (triggerKind) {
     case "pull-request":
-      return "No matching pull requests.";
+      return resolve(msg("No matching pull requests."));
     case "path":
-      return "No matching agents, files or folders.";
+      return resolve(msg("No matching mentions."));
     case "skill":
-      return "No skills found.";
+      return resolve(msg("No skills found."));
     case "slash-command":
-      return "No matching commands.";
+      return resolve(msg("No matching commands."));
     default:
-      return "No results.";
+      return resolve(msg("No results."));
   }
 }
 
@@ -176,6 +200,7 @@ const CommandRow = memo(function CommandRow(props: {
   readonly item: ComposerCommandItem;
   readonly onPress: () => void;
   readonly isLast: boolean;
+  readonly isSlashSkill: boolean;
 }) {
   const iconName = itemIcon(props.item);
 
@@ -194,6 +219,12 @@ const CommandRow = memo(function CommandRow(props: {
         )
       ) : props.item.type === "path" ? (
         <PierreEntryIcon path={props.item.path} kind={props.item.kind} size={16} />
+      ) : props.item.type === "model" ? (
+        <ProviderIcon
+          iconUrl={props.item.option.providerIconUrl}
+          provider={props.item.option.providerDriver}
+          size={16}
+        />
       ) : iconName ? (
         <SymbolView
           name={iconName}
@@ -206,8 +237,21 @@ const CommandRow = memo(function CommandRow(props: {
           type="monochrome"
         />
       ) : null}
-      <Text className="shrink-0 text-base font-t3-medium text-foreground" numberOfLines={1}>
-        {props.item.type === "skill" ? `$${props.item.skill.name}` : props.item.label}
+      <Text
+        className={cn(
+          "shrink-0 text-base font-t3-medium text-foreground",
+          props.item.type === "thread" && "max-w-[45%]",
+        )}
+        numberOfLines={1}
+      >
+        {props.isSlashSkill && props.item.type === "skill" ? (
+          <>
+            <Text className="text-foreground-muted">skill:</Text>
+            {formatProviderSkillDisplayName(props.item.skill)}
+          </>
+        ) : (
+          props.item.label
+        )}
       </Text>
       {props.item.description ? (
         <Text className="min-w-0 flex-1 text-xs text-foreground-muted" numberOfLines={1}>
@@ -221,7 +265,8 @@ const CommandRow = memo(function CommandRow(props: {
 export const ComposerCommandPopover = memo(function ComposerCommandPopover(
   props: ComposerCommandPopoverProps,
 ) {
-  const label = groupLabel(props.triggerKind);
+  const m = useMessages();
+  const label = groupLabel(props.triggerKind, props.items, m);
 
   return (
     <PopoverSurface>
@@ -243,7 +288,7 @@ export const ComposerCommandPopover = memo(function ComposerCommandPopover(
               {props.triggerKind === "path" && props.items[index - 1]?.type !== item.type ? (
                 <View className="px-3.5 pt-2.5 pb-1">
                   <Text className="text-3xs font-t3-bold tracking-[0.8px] uppercase text-foreground-muted">
-                    {item.type === "agent" ? "Agents" : "Files"}
+                    {item.type === "agent" ? m(msg("Agents")) : m(msg("Files"))}
                   </Text>
                 </View>
               ) : null}
@@ -251,6 +296,7 @@ export const ComposerCommandPopover = memo(function ComposerCommandPopover(
                 item={item}
                 onPress={() => props.onSelect(item)}
                 isLast={index === props.items.length - 1}
+                isSlashSkill={props.triggerKind === "slash-command"}
               />
             </Fragment>
           ))}
@@ -258,7 +304,7 @@ export const ComposerCommandPopover = memo(function ComposerCommandPopover(
       ) : (
         <View className="px-3.5 py-2.5">
           <Text className="text-xs text-foreground-tertiary">
-            {props.error ?? emptyText(props.triggerKind, props.isLoading)}
+            {props.error ?? emptyText(props.triggerKind, props.isLoading, m)}
           </Text>
         </View>
       )}

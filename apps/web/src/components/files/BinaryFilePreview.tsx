@@ -1,5 +1,4 @@
 import { lazy, Suspense } from "react";
-
 import { FileSurfaceLoading } from "./fileSurfaceChrome";
 
 const BinaryViewer = lazy(() => import("./BinaryViewer"));

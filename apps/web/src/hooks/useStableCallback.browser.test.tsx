@@ -1,6 +1,5 @@
 import { useLayoutEffect } from "react";
 import { describe, expect, it } from "vite-plus/test";
-
 import { render } from "../../test/render";
 import { useStableCallback } from "./useStableCallback";
 

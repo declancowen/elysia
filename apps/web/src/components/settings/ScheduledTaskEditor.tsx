@@ -3,25 +3,20 @@ import { DEFAULT_WEBHOOK_PROMPT } from "@elysiatools/client-runtime/scheduled-ta
 import {
   AuthOrchestrationOperateScope,
   MAX_WEBHOOK_DELIVERY_AGE_MINUTES,
-} from "@elysiatools/contracts";
-import { readEnvironmentScope } from "../../state/session";
-import { useAtomValue } from "@effect/atom-react";
-import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
-import { type ReactNode, useRef, useState, useId } from "react";
-import type {
-  EnvironmentId,
-  ModelSelection,
-  ProjectId,
-  ScheduledTask,
-  ScheduledTaskId,
-  ScheduledTaskUpsertInput,
-} from "@elysiatools/contracts";
-import {
+  type EnvironmentId,
+  type ProjectId,
+  type ScheduledTask,
+  type ScheduledTaskId,
+  type ScheduledTaskUpsertInput,
   MIN_SCHEDULED_TASK_INTERVAL_MS,
   CONNECTIONS_ENABLED,
   ProviderInstanceId,
   resolveEnvironmentMachineKind,
 } from "@elysiatools/contracts";
+import { readEnvironmentScope } from "../../state/session";
+import { useAtomValue } from "@effect/atom-react";
+import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
+import { type ReactNode, useRef, useState, useId } from "react";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -40,7 +35,6 @@ import { ScheduledTaskSpace } from "./ScheduledTaskSpace";
 import { ScheduledTaskPrompt } from "./ScheduledTaskPrompt";
 import { useSettingsScope } from "./SettingsScopeContext";
 import {
-  WEEKDAY_LABELS,
   WEBHOOK_SIGNATURE_DEFAULTS,
   scheduleFromDraft,
   scheduleDraftErrors,
@@ -101,14 +95,15 @@ const EMPTY_DRAFT: DraftState = {
   weekdays: new Set([1, 2, 3, 4, 5]),
   projectId: "",
   threadId: "",
+  savedThreadId: "",
+  threadMode: "new_thread",
   workspaceMode: "worktree",
   baseRef: "main",
   startFromOrigin: true,
   existingWorktreePath: "",
-  modelKey: "",
+  modelSelection: null,
   runtimeMode: "full-access",
   interactionMode: "default",
-  baseModelSelection: null,
   signatureEnabled: false,
   ...WEBHOOK_SIGNATURE_DEFAULTS,
   signatureSecret: "",
@@ -143,15 +138,6 @@ function Field({
       {children}
     </div>
   );
-}
-
-function splitModelKey(value: string): ModelSelection | null {
-  const index = value.indexOf(":");
-  if (index <= 0 || index === value.length - 1) return null;
-  return {
-    instanceId: ProviderInstanceId.make(value.slice(0, index)),
-    model: value.slice(index + 1),
-  };
 }
 
 export function ScheduledTaskEditor({
@@ -245,8 +231,7 @@ export function ScheduledTaskEditor({
   // The real model picker is keyed by a `${instanceId}:${model}` string, which
   // is exactly how the draft stores its selection.
   const firstInstance = instanceEntries[0];
-  const preferredSelection =
-    (draft.modelKey ? splitModelKey(draft.modelKey) : null) ?? agentThread?.modelSelection;
+  const preferredSelection = draft.modelSelection ?? agentThread?.modelSelection;
   const unavailableSelection = Boolean(
     preferredSelection && !isScheduledTaskModelAvailable(preferredSelection, instanceEntries),
   );
@@ -345,10 +330,10 @@ export function ScheduledTaskEditor({
     // Keep the original selection object (with provider options) when the
     // picker still points at the same instance+model.
     const modelSelection =
-      draft.baseModelSelection !== null &&
-      draft.baseModelSelection.instanceId === selection.instanceId &&
-      draft.baseModelSelection.model === selection.model
-        ? draft.baseModelSelection
+      draft.modelSelection !== null &&
+      draft.modelSelection.instanceId === selection.instanceId &&
+      draft.modelSelection.model === selection.model
+        ? draft.modelSelection
         : selection;
     const workspaceStrategy = scheduledTaskWorkspaceStrategy(draft, showWorkspaceControls);
     const input: ScheduledTaskUpsertInput = {
@@ -403,8 +388,7 @@ export function ScheduledTaskEditor({
               setDraft((current) => ({
                 ...current,
                 projectId: "",
-                modelKey: "",
-                baseModelSelection: null,
+                modelSelection: null,
                 baseRef: "main",
                 startFromOrigin: true,
                 existingWorktreePath: "",
@@ -464,8 +448,7 @@ export function ScheduledTaskEditor({
                 ...current,
                 projectId: projectId ?? "",
                 threadId: "",
-                modelKey: "",
-                baseModelSelection: null,
+                modelSelection: null,
               }))
             }
           >
@@ -582,7 +565,7 @@ export function ScheduledTaskEditor({
             triggerAriaLabel="Scheduled task model"
             {...(needsReplacementModel ? { triggerLabel: "Choose model" } : {})}
             onInstanceModelChange={(instanceId, model) =>
-              setDraft((current) => ({ ...current, modelKey: `${instanceId}:${model}` }))
+              setDraft((current) => ({ ...current, modelSelection: { instanceId, model } }))
             }
           />
         </div>
@@ -789,7 +772,7 @@ export function ScheduledTaskEditor({
                 }}
               >
                 {WEEKDAY_ORDER.map((day) => (
-                  <Toggle key={day} value={String(day)} aria-label={WEEKDAY_LABELS[day]}>
+                  <Toggle key={day} value={String(day)} aria-label={WEEKDAY_SHORT[day]}>
                     {WEEKDAY_SHORT[day]}
                   </Toggle>
                 ))}

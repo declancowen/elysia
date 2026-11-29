@@ -1,7 +1,6 @@
 import { makeThreadFixture } from "../test-fixtures";
 import { act, render as renderUi, type Screen } from "../../test/render";
 import "~/index.css";
-
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
 import {
@@ -16,6 +15,8 @@ import * as DateTime from "effect/DateTime";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
+import DiffPanel from "./DiffPanel";
+import { useDiffPanelStore } from "../diffPanelStore";
 
 vi.mock("../hooks/useThreadRouteTarget", () => ({
   useThreadRouteRef: () => threadRef,
@@ -62,9 +63,6 @@ vi.mock("../state/queries", () => ({
     return { data: diff === null ? null : { diff }, isPending: diff === null, error: null };
   },
 }));
-
-import DiffPanel from "./DiffPanel";
-import { useDiffPanelStore } from "../diffPanelStore";
 
 const threadRef = scopeThreadRef(EnvironmentId.make("environment"), ThreadId.make("thread"));
 const thread = makeThreadFixture({

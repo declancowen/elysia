@@ -1,10 +1,9 @@
-import type {
-  DesktopBridge,
-  DesktopCliCommandState,
-  DesktopUpdateState,
+import {
+  type DesktopBridge,
+  type DesktopCliCommandState,
+  type DesktopUpdateState,
 } from "@elysiatools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
-
 import {
   type BootErrorEnvironment,
   buildErrorReport,
@@ -118,6 +117,9 @@ describe("buildErrorReport", () => {
     expect(report).toContain("[truncated]");
     expect(report.length).toBeLessThan(7_000);
     expect(report).toContain("Time: 2026-10-26T00:00:00.000Z");
+    expect(buildErrorReport(`${"x".repeat(5_999)}😀 tail`, environment)).toMatch(
+      new RegExp(`^x{5999}\\n\\[truncated\\]\\n`),
+    );
   });
 });
 

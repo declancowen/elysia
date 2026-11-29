@@ -3,11 +3,11 @@ import { EnvironmentId, RuntimeRequestId, ThreadId } from "@elysiatools/contract
 import { useState, type ReactNode } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
-
 import {
   togglePendingUserInputOptionSelection,
   type PendingUserInputDraftAnswer,
 } from "@elysiatools/client-runtime/state/pending-user-input";
+import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
 
 vi.mock("../ui/collapsible", () => {
   const Children = ({ children }: { children: ReactNode }) => <>{children}</>;
@@ -19,8 +19,6 @@ vi.mock("../ui/collapsible", () => {
 });
 
 vi.mock("../ChatMarkdown", () => ({ default: ({ text }: { text: string }) => <p>{text}</p> }));
-
-import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
 
 const threadRef = { environmentId: EnvironmentId.make("env"), threadId: ThreadId.make("thread") };
 

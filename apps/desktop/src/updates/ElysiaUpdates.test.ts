@@ -95,7 +95,11 @@ describe("Elysia stable updates", () => {
           assert.notInclude(state.message, "secret");
           assert.notInclude(state.message, "https://");
           assert.isFalse(yield* Ref.get(desktopState.quitting));
-          assert.deepEqual(harness.installSteps, ["quitAndInstall", "startBackend"]);
+          assert.deepEqual(harness.installSteps, [
+            "closeSshTunnels",
+            "quitAndInstall",
+            "startBackend",
+          ]);
           assert.equal(harness.updateRestartMarkers.size, 0);
           assert.equal(state.downloadedVersion, "0.0.2");
         }),

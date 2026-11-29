@@ -21,6 +21,10 @@ describe("user message intent badge", () => {
   });
 
   it("labels messages that steer the active turn", () => {
+    expect(resolveUserMessageIntentBadge("steer", "running", true)).toMatchObject({
+      label: "Steer · waiting to be read",
+      tone: "steer",
+    });
     expect(resolveUserMessageIntentBadge("steer")).toEqual({
       label: "steer",
       accessibilityLabel: "Steered the active turn",

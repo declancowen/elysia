@@ -1,7 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
 import { SINGLE_PROVIDER_UI } from "@elysiatools/contracts";
 import { useLocation, useRouter, type AnyRouter } from "@tanstack/react-router";
+import { useGT } from "gt-react";
 import * as Schema from "effect/Schema";
+import { workspaceAreaProps } from "../lib/workspaceFocus";
+import { BackgroundThreadAnnouncer } from "./BackgroundThreadAnnouncer";
+import { HistorySwipeNavigation } from "./HistorySwipeNavigation";
 import {
   useEffect,
   useLayoutEffect,
@@ -12,7 +16,6 @@ import {
 } from "react";
 import { useAgentDialogStore } from "./agents/agentDialogStore";
 import { AgentSectionDialog } from "./agents/AgentSidebarOrganization";
-
 import { isCommandPaletteOpen } from "../commandPaletteBus";
 import { isElectron } from "../env";
 import {
@@ -25,6 +28,7 @@ import { getLocalStorageItem, removeLocalStorageItem } from "../hooks/useLocalSt
 import { getEnvironmentIdentificationMode, useLegacySidebarEnabled } from "../hooks/useSettings";
 import {
   isRichTextBoldShortcut,
+  isSidebarToggleShortcut,
   resolveShortcutCommand,
   shortcutLabelForCommand,
 } from "../keybindings";
@@ -78,12 +82,13 @@ import {
   SidebarProvider,
   SidebarRail,
   SidebarTrigger,
+  useMobileSidebarSheetMounted,
   useSidebar,
   useSidebarVisibility,
 } from "./ui/sidebar";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
-
-import type { SidebarRouteReveal } from "./sidebar/routeReveal";
+import { type SidebarRouteReveal } from "./sidebar/routeReveal";
+import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 
 const MACOS_TRAFFIC_LIGHTS_LEFT_INSET = "var(--desktop-window-controls-inset, 90px)";
 
@@ -304,11 +309,19 @@ function registerAppShellCommands(router: AnyRouter, shellElement: Element): () 
   };
 }
 
-function SidebarControl({ disabled = false }: { disabled?: boolean }) {
+function SidebarControl({
+  disabled = false,
+  showSidebar = !disabled,
+}: {
+  disabled?: boolean;
+  showSidebar?: boolean;
+}) {
+  const gt = useGT();
   const router = useRouter();
   const usagePageOpen = useLocation({ select: (location) => location.pathname === "/usage" });
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const { toggleSidebar } = useSidebar();
+  const mobileSidebarSheetMounted = useMobileSidebarSheetMounted();
   const isSidebarVisible = useSidebarVisibility();
   const environmentIdentificationMode = getEnvironmentIdentificationMode();
   const stageBackdropVariant = useSidebarStageBackdropVariant(environmentIdentificationMode);
@@ -318,7 +331,7 @@ function SidebarControl({ disabled = false }: { disabled?: boolean }) {
 
   // oxlint-disable-next-line elysia/no-unreasoned-state-sync -- Keeps the window sidebar shortcut listener installed while this layout is active.
   useEffect(() => {
-    if (disabled) return;
+    if (disabled || !showSidebar) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
       if (
@@ -337,8 +350,14 @@ function SidebarControl({ disabled = false }: { disabled?: boolean }) {
         return;
       }
       if (
-        resolveShortcutCommand(event, keybindings, { context: { usagePageOpen } }) !==
-        "sidebar.toggle"
+        !isSidebarToggleShortcut(event, keybindings, {
+          context: {
+            terminalFocus: isTerminalFocused(),
+            previewFocus: isPreviewFocused(),
+            ...readRoutePanelsOpen(router),
+            usagePageOpen,
+          },
+        })
       )
         return;
 
@@ -355,7 +374,7 @@ function SidebarControl({ disabled = false }: { disabled?: boolean }) {
       window.removeEventListener("keydown", onKeyDown, true);
       unsubscribe?.();
     };
-  }, [disabled, keybindings, toggleSidebar, usagePageOpen]);
+  }, [disabled, keybindings, router, showSidebar, toggleSidebar, usagePageOpen]);
 
   // The control lives as long as the shell, so it carries the shell's commands. Created
   // once so re-renders never re-register them.
@@ -373,11 +392,12 @@ function SidebarControl({ disabled = false }: { disabled?: boolean }) {
         "flex items-center",
         !SINGLE_PROVIDER_UI &&
           "pointer-events-none fixed left-[var(--workspace-controls-left)] top-[var(--workspace-controls-top)] z-50 ml-px h-[var(--workspace-topbar-height)]",
+        mobileSidebarSheetMounted && "hidden",
       )}
       data-sidebar-control=""
     >
-      <Tooltip>
-        <TooltipTrigger
+      {showSidebar ? (
+        <SharedTooltipTrigger
           render={
             <SidebarTrigger
               // Over the stage artwork the trigger is a control on imagery, like the media
@@ -387,14 +407,17 @@ function SidebarControl({ disabled = false }: { disabled?: boolean }) {
                 "pointer-events-auto",
                 isSidebarVisible && stageBackdropVariant && "relative top-auto translate-y-0",
               )}
-              aria-label="Toggle main sidebar"
+              aria-label={gt("Toggle main sidebar")}
             />
           }
+          label={
+            shortcutLabel
+              ? gt("Toggle main sidebar ({shortcut})", { shortcut: shortcutLabel })
+              : gt("Toggle main sidebar")
+          }
+          side="bottom"
         />
-        <TooltipPopup side="bottom">
-          Toggle main sidebar{shortcutLabel ? ` (${shortcutLabel})` : ""}
-        </TooltipPopup>
-      </Tooltip>
+      ) : null}
     </div>
   );
 }
@@ -404,7 +427,15 @@ function ProjectProjectionRetention() {
   return null;
 }
 
-export function AppSidebarLayout({ children }: { children: ReactNode }) {
+export function AppSidebarLayout({
+  children,
+  showSidebar = true,
+}: {
+  children: ReactNode;
+  showSidebar?: boolean;
+}) {
+  const gt = useGT();
+  const sidebarArea = workspaceAreaProps("sidebar", 0, gt("Threads"));
   useArchivedConversationTabs();
   const legacySidebarEnabled = useLegacySidebarEnabled();
   const [sidebarRouteReveal] = useState<SidebarRouteReveal>(() => ({
@@ -494,7 +525,7 @@ export function AppSidebarLayout({ children }: { children: ReactNode }) {
     } catch (error) {
       console.error("Could not clear persisted thread sidebar width.", error);
     }
-    setSidebarWidth(resolveInitialThreadSidebarWidth(null, viewportWidth));
+    setSidebarWidth(resolveInitialThreadSidebarWidth(null, window.innerWidth));
   };
   const isWindowFullscreen = useSyncExternalStore(
     subscribeToWindowFullscreen,
@@ -516,8 +547,9 @@ export function AppSidebarLayout({ children }: { children: ReactNode }) {
 
   const sectionDialogOpen = useAgentDialogStore((state) => state.sectionDialogOpen);
   const hasDockedSidebar =
-    !SINGLE_PROVIDER_UI ||
-    (collectionKind === null && !isProjectsPage && pathname !== "/mcp" && pathname !== "/usage");
+    showSidebar &&
+    (!SINGLE_PROVIDER_UI ||
+      (collectionKind === null && !isProjectsPage && pathname !== "/mcp" && pathname !== "/usage"));
   return (
     <PanelAnimationSuppressionProvider value={panelAnimationsSuppressed}>
       <WorkspaceSidebarContentProvider>
@@ -526,6 +558,7 @@ export function AppSidebarLayout({ children }: { children: ReactNode }) {
           className={cn("h-dvh! min-h-0!", SINGLE_PROVIDER_UI && "md:flex-col")}
           data-panel-animations={routePanelAnimationsActive ? "true" : "false"}
           defaultOpen
+          storageKey="chat_thread_sidebar_open"
           style={sidebarProviderStyle}
         >
           <SidebarHoverPreviewProvider sidebarAvailable={hasDockedSidebar}>
@@ -560,6 +593,7 @@ export function AppSidebarLayout({ children }: { children: ReactNode }) {
                       ? "md:top-[calc(var(--workspace-topbar-height)+0.5rem)] md:left-[var(--app-navigation-rail-width)] md:h-[calc(100dvh-var(--workspace-topbar-height)-1rem)] md:group-data-[collapsible=offcanvas]:left-[calc(var(--app-navigation-rail-width)-var(--sidebar-width))]"
                       : undefined
                   }
+                  {...sidebarArea}
                   side="left"
                   variant={SINGLE_PROVIDER_UI ? "panel" : "sidebar"}
                   collapsible="offcanvas"
@@ -583,6 +617,7 @@ export function AppSidebarLayout({ children }: { children: ReactNode }) {
                                   : "Threads"
                   }
                   resizable={{
+                    collapseOnResize: true,
                     maxWidth: sidebarMaximumWidth,
                     minWidth: sidebarMinimumWidth,
                     shouldAcceptWidth: ({ currentWidth, nextWidth, wrapper }) =>
@@ -615,7 +650,9 @@ export function AppSidebarLayout({ children }: { children: ReactNode }) {
               ) : null}
               {children}
             </div>
-            {!SINGLE_PROVIDER_UI ? <SidebarControl /> : null}
+            <BackgroundThreadAnnouncer />
+            {isElectron ? <HistorySwipeNavigation /> : null}
+            {!SINGLE_PROVIDER_UI ? <SidebarControl showSidebar={showSidebar} /> : null}
             {sectionDialogOpen ? (
               <AgentSectionDialog
                 onClose={() => useAgentDialogStore.setState({ sectionDialogOpen: false })}

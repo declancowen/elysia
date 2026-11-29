@@ -1,11 +1,10 @@
 import { EnvironmentId, RuntimeRequestId, ThreadId } from "@elysiatools/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
-
 import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
+import { type PendingUserInput } from "../../session-logic";
 
 const threadRef = { environmentId: EnvironmentId.make("env"), threadId: ThreadId.make("thread") };
-import type { PendingUserInput } from "../../session-logic";
 
 const prompt: PendingUserInput = {
   requestId: RuntimeRequestId.make("request-1"),

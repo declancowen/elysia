@@ -4,9 +4,11 @@ Elysia is a coding app for company work. It connects to Elysia Code through the 
 
 ## Getting started
 
-On first launch, Elysia reads an existing native CLI setup and validates its credentials, certificates and gateway connection before opening your workspace. Your company VPN/Zscaler must be connected. If setup is missing or invalid, choose **Install and set up Elysia**: it installs missing prerequisites, shows progress, and asks for your company credentials. Setup is required before entering the workspace. You can edit credentials later in **Settings → Providers → Elysia CLI**.
+On first launch, Elysia reuses an existing native CLI sign-in before opening your workspace. The native CLI handles company network and certificate requirements. If setup is missing or invalid, choose **Install and set up Elysia**: it installs missing prerequisites, shows progress, and asks for your company credentials. Setup is required before entering the workspace. You can edit credentials later in **Settings → Providers → Elysia CLI**.
 
 The Elysia CLI and Claude Code runtime have separate update actions in Providers. Other provider integrations and external connections are disabled in this fork.
+
+Projects can include several repositories and external folders; manage them in **Settings → Projects → Repositories**.
 
 Choose a model when starting a thread, or set a default in Providers. Models can be reordered and shown or hidden in the picker. You can also start a thread without choosing a project; Elysia creates a separate working folder for it.
 

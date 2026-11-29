@@ -4,9 +4,7 @@ vi.mock("vite-plus/test/browser", () => ({
 }));
 import { render as renderUi } from "../../test/render";
 import { act } from "../../test/act";
-// @vitest-environment jsdom
 import { useState } from "react";
-
 import { Menu, MenuTrigger, MenuPopup } from "./ui/menu";
 import { expect, it, vi } from "vite-plus/test";
 import {
@@ -20,6 +18,8 @@ import {
   type CollectionView,
   type CollectionProperty,
 } from "./WorkspaceCollectionView";
+
+// @vitest-environment jsdom
 
 it("edits metadata through a real menu without starting a row drag", async () => {
   const host = document.createElement("div");

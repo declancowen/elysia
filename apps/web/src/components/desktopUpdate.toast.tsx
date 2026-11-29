@@ -1,5 +1,7 @@
-import type { DesktopBridge } from "@elysiatools/contracts";
+import { type DesktopBridge, type DesktopUpdateState } from "@elysiatools/contracts";
+import { msg } from "gt-react";
 
+import { m } from "../i18n/messages";
 import { toastManager } from "./ui/toast";
 
 type DesktopUpdateShell = Pick<DesktopBridge, "openExternal">;
@@ -11,14 +13,17 @@ export async function openDesktopUpdateReleaseNotes(
   try {
     if (shell && (await shell.openExternal(releaseUrl))) return;
   } catch {}
-  toastManager.add({ type: "error", title: "Unable to open release notes" });
+  toastManager.add({ type: "error", title: m(msg("Unable to open release notes")) });
 }
 
-export function showDesktopUpdateDownloadedToast(): void {
+export function showDesktopUpdateDownloadedToast(
+  _shell?: DesktopUpdateShell,
+  _state?: DesktopUpdateState,
+): void {
   toastManager.add({
     type: "success",
-    title: "Update ready",
-    description: "Restart Elysia to install.",
+    title: m(msg("Update ready")),
+    description: m(msg("Restart Elysia to install.")),
     data: { position: "bottom-right" },
   });
 }

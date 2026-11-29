@@ -1,15 +1,19 @@
+import { Tooltip } from "../ui/tooltip";
+import { TooltipTrigger } from "../ui/tooltip";
+import { TooltipPopup } from "../ui/tooltip";
 import { MoonIcon, SunIcon } from "~/icons";
-import type { CSSProperties } from "react";
+
+import { type CSSProperties } from "react";
 import { THEME_PREVIEW_RENDER_SPECS } from "@elysiatools/shared/themePreview";
 import { DEFAULT_THEME } from "@elysiatools/shared/themePalettes";
 import { cn } from "../../lib/utils";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import {
   getThemeColorsForMode,
   getThemeModes,
   type ThemeAppearance,
   type ThemeDefinition,
 } from "../../themePalette";
+
 const THEME_PREVIEW_ROLES = [
   "sidebar",
   "canvas",

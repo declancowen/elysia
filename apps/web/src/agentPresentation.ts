@@ -1,5 +1,5 @@
-import type { EnvironmentId, ProjectId } from "@elysiatools/contracts";
-import type { Project, SidebarThreadSummary } from "./types";
+import { type EnvironmentId, type ProjectId } from "@elysiatools/contracts";
+import { type Project, type SidebarThreadSummary } from "./types";
 
 type ProjectIdentity = Pick<Project, "environmentId" | "id" | "agentProfile">;
 type ProjectItem = { readonly environmentId: EnvironmentId; readonly projectId: ProjectId };

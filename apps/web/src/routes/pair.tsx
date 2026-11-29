@@ -1,5 +1,4 @@
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
-
 import {
   HostedPairingRouteSurface,
   PairingPendingSurface,

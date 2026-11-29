@@ -1,7 +1,10 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
-import type { ReactNode } from "react";
+import { type ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { EnvironmentId, ThreadId } from "@elysiatools/contracts";
+import { PopoverCreateHandle } from "../ui/popover";
+import { useRightPanelStore } from "../../rightPanelStore";
+import { ThreadDetailsCard } from "./ThreadDetailsCard";
 
 vi.mock("../../hooks/useSettings", () => ({
   useClientSettings: (select: (settings: { panelAnimationDurationMs: number }) => unknown) =>
@@ -25,10 +28,6 @@ vi.mock("../ui/popover", async (importOriginal) => ({
   Popover: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   PopoverPopup: () => null,
 }));
-
-import { PopoverCreateHandle } from "../ui/popover";
-import { useRightPanelStore } from "../../rightPanelStore";
-import { ThreadDetailsCard } from "./ThreadDetailsCard";
 
 let renderer: ReactTestRenderer | null = null;
 const threadRef = {

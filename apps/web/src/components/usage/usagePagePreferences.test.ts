@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-
 import { readUsagePagePreferences, saveUsagePagePreferences } from "./usagePagePreferences";
 
 const key = "elysia:usage-page-preferences:v1";

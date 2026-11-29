@@ -1,4 +1,4 @@
-import type { SurfaceTabTarget } from "./conversationTabsStore";
+import { type SurfaceTabTarget } from "./conversationTabsStore";
 import { SETTINGS_SECTION_LABELS, type SettingsPath } from "./components/settings/settingsSearch";
 import { validateSettingsScopeSearch } from "./components/settings/settingsScope";
 

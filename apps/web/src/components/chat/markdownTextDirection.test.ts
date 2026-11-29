@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vite-plus/test";
-
 import { rehypeTextDirection } from "./markdownTextDirection";
 
 const text = (value: string) => ({ type: "text", value });

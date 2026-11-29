@@ -1,10 +1,9 @@
 import { scopeThreadRef, scopedThreadKey } from "@elysiatools/client-runtime/environment";
 import { runAtomCommand } from "@elysiatools/client-runtime/state/runtime";
-import type { EnvironmentThreadShell } from "@elysiatools/client-runtime/state/shell";
+import { type EnvironmentThreadShell } from "@elysiatools/client-runtime/state/shell";
 import { EnvironmentId } from "@elysiatools/contracts";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
-
 import { environmentThreadShells } from "../state/threads";
 import { makeThreadFixture } from "../test-fixtures";
 import { startThreadVisitedMigration } from "./useThreadVisitedMigration";

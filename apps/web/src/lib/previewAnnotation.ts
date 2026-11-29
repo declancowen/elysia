@@ -1,5 +1,4 @@
-import type { PreviewAnnotationPayload } from "@elysiatools/contracts";
-
+import { type PreviewAnnotationPayload } from "@elysiatools/contracts";
 import { dataUrlToFile } from "./imageCompression";
 
 export type PreviewAnnotationCapture =

@@ -1,5 +1,4 @@
-import type { ReactNode } from "react";
-
+import { type ReactNode } from "react";
 import { ElysiaWordmark } from "../ElysiaWordmark";
 
 export function StandalonePage({ children }: { readonly children: ReactNode }) {

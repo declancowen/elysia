@@ -5,6 +5,8 @@ import {
   type ScheduledTask,
 } from "@elysiatools/contracts";
 import { expect, it, vi } from "vite-plus/test";
+import { act, render as renderUi } from "../../../test/render";
+import { ThreadAutomationsPanel } from "./ThreadAutomationsPanel";
 
 const state = vi.hoisted(() => ({ allowed: true, toggle: vi.fn(), run: vi.fn() }));
 vi.mock(import("../../state/session"), async (importOriginal) => ({
@@ -33,8 +35,6 @@ vi.mock(import("../../state/query"), async (importOriginal) => ({
   useEnvironmentQuery: (() => ({ data: { tasks: [task] }, error: null })) as never,
 }));
 
-import { act, render as renderUi } from "../../../test/render";
-import { ThreadAutomationsPanel } from "./ThreadAutomationsPanel";
 const environmentId = EnvironmentId.make("remote");
 const threadId = ThreadId.make("thread");
 const task = {

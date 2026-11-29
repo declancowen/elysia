@@ -1,5 +1,4 @@
 import { describe, expect, test } from "vite-plus/test";
-
 import { getTimelinePageScrollKey } from "./pageScrollController";
 
 describe("page scroll helpers", () => {

@@ -4,10 +4,10 @@ vi.mock("vite-plus/test/browser", () => ({
 }));
 import { render as renderUi } from "../../../test/render";
 import { act } from "../../../test/act";
-// @vitest-environment jsdom
-
 import { expect, it, vi } from "vite-plus/test";
 import { useTaskCardLayout } from "./useTaskCardLayout";
+
+// @vitest-environment jsdom
 
 it("matches the tallest rendered title and footer, then shrinks after wrapping or content changes", async () => {
   const disconnect = vi.fn();

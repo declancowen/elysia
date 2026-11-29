@@ -1,5 +1,4 @@
-import type { ScopedThreadRef } from "@elysiatools/contracts";
-
+import { type ScopedThreadRef } from "@elysiatools/contracts";
 import ChatMarkdown from "~/components/ChatMarkdown";
 import { resolvePathLinkTarget } from "@elysiatools/shared/fileLinks";
 import { maskMarkdownFrontmatter } from "@elysiatools/shared/markdownFrontmatter";
@@ -10,6 +9,7 @@ export function FileMarkdownPreview(props: {
   readonly text: string;
   readonly threadRef: ScopedThreadRef;
   readonly workspaceMutationId: string | null;
+  readonly className?: string;
   readonly onTaskListChange?:
     | ((input: { readonly markerOffset: number; readonly checked: boolean }) => void)
     | undefined;
@@ -20,7 +20,7 @@ export function FileMarkdownPreview(props: {
   );
   const imageBaseDir =
     lastSeparator >= 0
-      ? resolvePathLinkTarget(props.relativePath.slice(0, lastSeparator), props.cwd)
+      ? resolvePathLinkTarget(props.relativePath.slice(0, lastSeparator + 1), props.cwd)
       : props.cwd;
 
   return (
@@ -30,7 +30,7 @@ export function FileMarkdownPreview(props: {
       imageBaseDir={imageBaseDir}
       threadRef={props.threadRef}
       workspaceMutationId={props.workspaceMutationId}
-      className="mx-auto max-w-4xl px-6 py-5"
+      className={props.className ?? "mx-auto max-w-4xl px-6 py-5"}
       onTaskListChange={props.onTaskListChange}
     />
   );

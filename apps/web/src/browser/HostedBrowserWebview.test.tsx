@@ -7,9 +7,15 @@ import {
   type ClientSettings,
   type DesktopPreviewBridge,
 } from "@elysiatools/contracts";
-
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import {
+  __resetClientSettingsPersistenceForTests,
+  ensureClientSettingsHydrated,
+} from "~/hooks/useSettings";
+import { useBrowserSurfaceStore } from "./browserSurfaceStore";
+import * as desktopTabLifetime from "./desktopTabLifetime";
+import { HostedBrowserWebview } from "./HostedBrowserWebview";
 
 const mocks = vi.hoisted(() => ({
   getClientSettings: vi.fn<() => Promise<ClientSettings | null>>(),
@@ -42,14 +48,6 @@ vi.mock("./browserRecording", () => ({
   useActiveBrowserRecordingTabIds: () => mocks.activeRecordings,
   stopBrowserRecording: async () => null,
 }));
-
-import {
-  __resetClientSettingsPersistenceForTests,
-  ensureClientSettingsHydrated,
-} from "~/hooks/useSettings";
-import { useBrowserSurfaceStore } from "./browserSurfaceStore";
-import * as desktopTabLifetime from "./desktopTabLifetime";
-import { HostedBrowserWebview } from "./HostedBrowserWebview";
 
 let renderer: ReactTestRenderer | undefined;
 

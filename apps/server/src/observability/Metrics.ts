@@ -9,6 +9,7 @@ import { compactMetricAttributes, outcomeFromExit } from "./Attributes.ts";
 
 export const rpcRequestsTotal = Metric.counter("elysia_rpc_requests_total", {
   description: "Total RPC requests handled by the websocket RPC server.",
+  incremental: true,
 });
 
 export const rpcRequestDuration = Metric.timer("elysia_rpc_request_duration", {
@@ -17,6 +18,7 @@ export const rpcRequestDuration = Metric.timer("elysia_rpc_request_duration", {
 
 export const orchestrationCommandsTotal = Metric.counter("elysia_orchestration_commands_total", {
   description: "Total orchestration commands dispatched, by outcome.",
+  incremental: true,
 });
 
 export const orchestrationCommandDuration = Metric.timer("elysia_orchestration_command_duration", {
@@ -27,6 +29,7 @@ export const orchestrationEffectClaimsTotal = Metric.counter(
   "elysia_orchestration_effect_claims_total",
   {
     description: "Total completed orchestration effect outbox claim attempts by result.",
+    incremental: true,
   },
 );
 
@@ -35,12 +38,25 @@ export const orchestrationEffectQueueWait = Metric.timer("elysia_orchestration_e
     "Time from an orchestration effect's temporal availability until claim, including same-thread blocking.",
 });
 
+// A failed batch (transport errors and 408/429/500/502/503/504 after 3 retries) is dropped with
+// every push for the next 60 s, logged only at Debug. Incremental exports it as a monotonic counter.
+export const otlpExportAttemptFailuresTotal = Metric.counter(
+  "elysia_otlp_export_attempt_failures_total",
+  {
+    description:
+      "Failed OTLP export attempts by signal and reason. Retries count too, so a dropped batch counts up to four.",
+    incremental: true,
+  },
+);
+
 export const providerSessionsTotal = Metric.counter("elysia_provider_sessions_total", {
   description: "Total provider session lifecycle operations.",
+  incremental: true,
 });
 
 export const providerTurnsTotal = Metric.counter("elysia_provider_turns_total", {
   description: "Total provider turn lifecycle operations.",
+  incremental: true,
 });
 
 export const providerTurnDuration = Metric.timer("elysia_provider_turn_duration", {
@@ -73,6 +89,7 @@ export const serverEventLoopDelayMax = Metric.gauge("elysia_server_event_loop_de
 
 export const runsTotal = Metric.counter("elysia_runs_total", {
   description: "Runs that finished, by outcome. A later rollback does not count again.",
+  incremental: true,
 });
 
 export const runDuration = Metric.timer("elysia_run_duration", {
@@ -85,6 +102,7 @@ export const runQueueWait = Metric.timer("elysia_run_queue_wait", {
 
 export const gitCommandsTotal = Metric.counter("elysia_git_commands_total", {
   description: "Total git commands executed by the server runtime.",
+  incremental: true,
 });
 
 export const gitCommandDuration = Metric.timer("elysia_git_command_duration", {
@@ -93,10 +111,12 @@ export const gitCommandDuration = Metric.timer("elysia_git_command_duration", {
 
 export const terminalSessionsTotal = Metric.counter("elysia_terminal_sessions_total", {
   description: "Total terminal sessions started.",
+  incremental: true,
 });
 
 export const webhookDeliveriesTotal = Metric.counter("elysia_webhook_deliveries_total", {
   description: "Webhook requests handled, by outcome and source.",
+  incremental: true,
 });
 
 export const webhookDeliveryDuration = Metric.timer("elysia_webhook_delivery_duration", {
@@ -110,14 +130,17 @@ export const webhookHeldDelay = Metric.timer("elysia_webhook_held_delay", {
 
 export const webhookRunsTotal = Metric.counter("elysia_webhook_runs_total", {
   description: "Runs started from webhook deliveries, by outcome.",
+  incremental: true,
 });
 
 export const secretRequestsTotal = Metric.counter("elysia_secret_requests_total", {
   description: "Secrets agents asked users for, by how each request ended.",
+  incremental: true,
 });
 
 export const secretRefsConsumedTotal = Metric.counter("elysia_secret_refs_consumed_total", {
   description: "Secret refs tools tried to use, by result.",
+  incremental: true,
 });
 
 export const metricAttributes = (

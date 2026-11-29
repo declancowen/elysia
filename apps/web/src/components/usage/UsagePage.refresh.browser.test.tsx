@@ -1,13 +1,15 @@
 import { RegistryContext } from "@effect/atom-react";
 import { EnvironmentId, ProviderInstanceId, USAGE_CONTRACT_VERSION } from "@elysiatools/contracts";
 import { mergeUsage } from "@elysiatools/shared/usageMerge";
-import type { Atom } from "effect/reactivity";
+import { type Atom } from "effect/reactivity";
 import { StrictMode } from "react";
 import { act, render } from "../../../test/render";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
-
 import "~/index.css";
+import { appAtomRegistry } from "~/rpc/atomRegistry";
+import { UsagePage } from "./UsagePage";
+import { saveUsagePagePreferences } from "./usagePagePreferences";
 
 type Presentations = ReadonlyMap<EnvironmentId, Record<string, unknown>>;
 const state = vi.hoisted(() => ({
@@ -71,10 +73,6 @@ vi.mock(import("../../state/usage"), async (original) => {
     })) as never,
   };
 });
-
-import { appAtomRegistry } from "~/rpc/atomRegistry";
-import { UsagePage } from "./UsagePage";
-import { saveUsagePagePreferences } from "./usagePagePreferences";
 
 // Limits refreshes are throttled per environment for the whole session, so each test
 // gets fresh environment ids.

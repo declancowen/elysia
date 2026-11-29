@@ -6,11 +6,7 @@ import {
   ThreadId,
 } from "@elysiatools/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-
 import { DraftId, useComposerDraftStore } from "../../composerDraftStore";
-type DesktopSnapShotBridge = NonNullable<
-  ReturnType<typeof import("../../lib/desktopSnapShot").getDesktopSnapShotBridge>
->;
 import {
   beginSnapShotAnimationWhenReady,
   deliverSnapShot,
@@ -25,6 +21,10 @@ import {
   setSnapShotAnimationDestination,
   scheduleSnapShotAnimationDestination,
 } from "../../lib/snapShotAnimation";
+
+type DesktopSnapShotBridge = NonNullable<
+  ReturnType<typeof import("../../lib/desktopSnapShot").getDesktopSnapShotBridge>
+>;
 
 const storage = vi.hoisted(() => {
   const values = new Map<string, string>();

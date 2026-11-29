@@ -1,7 +1,6 @@
 import { DEFAULT_SERVER_SETTINGS, EnvironmentId, ProjectId } from "@elysiatools/contracts";
 import { resolveProjectSettings } from "@elysiatools/shared/projectSettings";
 import { describe, expect, it } from "vite-plus/test";
-
 import { settingInheritanceLayers } from "./SettingInheritance";
 
 const environmentId = EnvironmentId.make("laptop");

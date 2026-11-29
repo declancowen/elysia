@@ -1,6 +1,5 @@
 import { converter } from "culori/fn";
 import { describe, expect, it } from "vite-plus/test";
-
 import "~/index.css";
 import { getStandardPaintedThemeColors } from "./themePalette";
 

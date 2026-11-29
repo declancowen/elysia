@@ -1,10 +1,8 @@
 import { getFiletypeFromFileName } from "@pierre/diffs";
-import type { ProjectContentMatch } from "@elysiatools/contracts";
+import { type ProjectContentMatch } from "@elysiatools/contracts";
 import { memo, Suspense, use, type CSSProperties } from "react";
-
 import { resolveDiffThemeName } from "~/lib/diffRendering";
 import { getSyntaxHighlighterPromise } from "~/lib/syntaxHighlighting";
-
 import { RenderErrorBoundary } from "../RenderErrorBoundary";
 
 interface Range {

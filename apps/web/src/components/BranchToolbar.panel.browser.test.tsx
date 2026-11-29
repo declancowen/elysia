@@ -3,8 +3,10 @@ import { EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts";
 import { type ComponentProps } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
-
 import "~/index.css";
+import { BranchToolbar } from "./BranchToolbar";
+import { ComposerSurface } from "./chat/ComposerSurface";
+import { type ServerUpdateTarget } from "./ServerUpdateAction";
 
 const state = vi.hoisted(() => ({
   worktreePath: "/tmp/worktree" as string | null,
@@ -39,10 +41,6 @@ vi.mock(import("../state/entities"), async (original) => ({
   useProject: (() => ({ workspaceRoot: "/tmp/project" })) as never,
   useThreadShellsForProjectRefs: () => [],
 }));
-
-import { BranchToolbar } from "./BranchToolbar";
-import { ComposerSurface } from "./chat/ComposerSurface";
-import type { ServerUpdateTarget } from "./ServerUpdateAction";
 
 async function setup() {
   state.worktreePath = "/tmp/worktree";

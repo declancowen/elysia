@@ -1,4 +1,4 @@
-import type { Dispatch, ReactElement, SetStateAction } from "react";
+import { type Dispatch, type ReactElement, type SetStateAction } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   AuthProvidersManageScope,
@@ -9,12 +9,12 @@ import {
   type ServerProvider,
 } from "@elysiatools/contracts";
 import { AsyncResult } from "effect/reactivity";
-
-import type {
-  LocalEnvironmentUpdateGroup,
-  ProviderUpdateCandidate,
-  ProviderUpdateRowStatus,
+import {
+  type LocalEnvironmentUpdateGroup,
+  type ProviderUpdateCandidate,
+  type ProviderUpdateRowStatus,
 } from "./ProviderUpdateLaunchNotification.logic";
+import { ProviderUpdateEnvironmentRows } from "./ProviderUpdateEnvironmentRows";
 
 const testState = vi.hoisted(() => ({
   groups: [] as LocalEnvironmentUpdateGroup[],
@@ -112,8 +112,6 @@ vi.mock("./ProviderUpdateLaunchNotification.environments", () => ({
     isAnySettling: false,
   }),
 }));
-
-import { ProviderUpdateEnvironmentRows } from "./ProviderUpdateEnvironmentRows";
 
 const environmentId = "env-wsl" as EnvironmentId;
 const pendingExpiryMs = 6 * 60_000;

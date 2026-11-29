@@ -1,24 +1,24 @@
 import { useManagedPolicy } from "../state/managedPolicy";
 import { environmentPresentations } from "../state/presentation";
 import { ManagedControl } from "./ManagedPolicy";
+import { thrownErrorMessage } from "@elysiatools/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
 import {
   AuthEnvironmentMaintainScope,
   type AuthSessionState,
   type DesktopUpdateChannel,
   sessionGrantsScope,
-  managedUpdatesDenial,
+  type EnvironmentId,
+  type ServerInstallation,
+  type ServerSelfUpdateCapability,
 } from "@elysiatools/contracts";
-import type { AsyncResult } from "effect/reactivity";
+import { managedUpdatesDenial } from "@elysiatools/client-runtime/contract-labels";
+import { type AsyncResult } from "effect/reactivity";
 import { environmentSession } from "~/state/session";
-import type {
-  EnvironmentId,
-  ServerInstallation,
-  ServerSelfUpdateCapability,
-} from "@elysiatools/contracts";
-import type {
-  ServerUpdateStage,
-  ServerUpdateState,
+import {
+  type ServerUpdateStage,
+  type ServerUpdateState,
+  serverUpdateFailureText,
 } from "@elysiatools/client-runtime/state/server";
 import {
   isAtomCommandInterrupted,
@@ -27,6 +27,8 @@ import {
 } from "@elysiatools/client-runtime/state/runtime";
 import { CircleArrowUpIcon } from "~/icons";
 import { type ComponentProps, type ReactNode, useRef, useState } from "react";
+import { msg, T, useGT, useMessages } from "gt-react";
+import { m, type MessageResolver } from "../i18n/messages";
 import { requestConfirmDialog } from "~/confirmDialog";
 import { useOpenLink } from "~/browser/useOpenLink";
 import { useEnvironmentSettings } from "~/hooks/useSettings";
@@ -34,20 +36,62 @@ import { serverEnvironment, updateOutdatedServer } from "~/state/server";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { manualServerUpdateUrl } from "~/versionSkew";
+import { crossesReleaseTrack } from "@elysiatools/shared/cliRelease";
 import { Button } from "./ui/button";
 import { toastManager } from "./ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
+import { SharedTooltipTrigger } from "./ui/shared-tooltip";
+
 const UPDATE_STAGE_LABELS: Record<ServerUpdateStage, string> = {
-  downloading: "Downloading…",
-  installing: "Downloading…",
-  resuming: "Restarting…",
+  downloading: msg("Downloading…"),
+  installing: msg("Downloading…"),
+  resuming: msg("Restarting…"),
 };
 const pendingUpdateEnvironmentIds = new Set<EnvironmentId>();
-export function serverUpdateStageLabel(stage: ServerUpdateStage): string {
-  return UPDATE_STAGE_LABELS[stage];
+
+export function serverUpdateStageLabel(
+  stage: ServerUpdateStage,
+  resolve: MessageResolver = m,
+): string {
+  return resolve(UPDATE_STAGE_LABELS[stage]);
 }
+
+/** Why the environment's policy refuses server updates, read outside render. */
+function readUpdatesDenial(environmentId: EnvironmentId): string | undefined {
+  return managedUpdatesDenial(
+    appAtomRegistry.get(environmentPresentations.serverConfigsAtom).get(environmentId)
+      ?.managedPolicy,
+    m,
+  );
+}
+
+/** Hosts refuse a Stable/Nightly crossing outside a track switch, which checks the database first. */
+function refusedCrossing(
+  target: {
+    readonly selfUpdate: ServerSelfUpdateCapability | null;
+    readonly targetVersion: string;
+    readonly channel?: DesktopUpdateChannel | undefined;
+  },
+  serverVersion: string | undefined,
+): boolean {
+  return (
+    target.channel === undefined &&
+    target.selfUpdate !== null &&
+    serverVersion !== undefined &&
+    crossesReleaseTrack(serverVersion, target.targetVersion)
+  );
+}
+
+function CrossTrackNote() {
+  return (
+    <span className="text-muted-foreground text-xs">
+      <T>Switch tracks in About → Update track</T>
+    </span>
+  );
+}
+
 function updateFailureMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "Server update failed.";
+  return thrownErrorMessage(error, m) ?? m(msg("Server update failed."));
 }
 export interface ServerUpdateTarget {
   readonly environmentId: EnvironmentId;
@@ -98,15 +142,12 @@ export function useServerUpdate() {
     } = {},
   ): Promise<ServerUpdateOutcome> => {
     const { environmentId, serverLabel, selfUpdate, targetVersion } = target;
-    const denial = managedUpdatesDenial(
-      appAtomRegistry.get(environmentPresentations.serverConfigsAtom).get(environmentId)
-        ?.managedPolicy,
-    );
+    const denial = readUpdatesDenial(environmentId);
     if (denial !== undefined) {
       if (!quiet)
         toastManager.add({
           type: "error",
-          title: `${serverLabel} not updated`,
+          title: m(msg("{serverLabel} not updated", { serverLabel })),
           description: denial,
         });
       return { status: "failed", message: denial };
@@ -144,7 +185,7 @@ export function useServerUpdate() {
       if (!quiet) {
         toastManager.add({
           type: "error",
-          title: `${serverLabel} update failed`,
+          title: m(msg("{serverLabel} update failed", { serverLabel })),
           description: message,
         });
       }
@@ -156,11 +197,15 @@ export function useServerUpdate() {
     if (!quiet) {
       toastManager.add({
         type: "success",
-        title: `${serverLabel} updated`,
+        title: m(msg("{serverLabel} updated", { serverLabel })),
         description:
           selfUpdate === "desktop-managed"
-            ? `Desktop app relaunched on ${result.value.targetVersion}.`
-            : `Reconnected on Elysia ${result.value.targetVersion}.`,
+            ? m(
+                msg("Desktop app relaunched on {version}.", {
+                  version: result.value.targetVersion,
+                }),
+              )
+            : m(msg("Reconnected on Elysia {version}.", { version: result.value.targetVersion })),
       });
     }
     return {
@@ -170,20 +215,26 @@ export function useServerUpdate() {
 }
 export function ServerUpdatesAction({
   targets,
-  label = "Update all",
+  label,
   variant = "outline",
   size = "xs",
   className,
 }: UpdateButtonProps & {
   readonly targets: ReadonlyArray<ServerUpdateTarget>;
 }) {
+  const gt = useGT();
+  const messages = useMessages();
+  const serverConfigs = useAtomValue(environmentPresentations.serverConfigsAtom);
   const update = useServerUpdate();
   const pending = useRef(false);
   const [isPending, setIsPending] = useState(false);
   const eligible = targets.filter(
     (target) =>
       target.selfUpdate !== null &&
-      (target.selfUpdate !== "desktop-managed" || target.desktopAppUpdate),
+      (target.selfUpdate !== "desktop-managed" || target.desktopAppUpdate) &&
+      managedUpdatesDenial(serverConfigs.get(target.environmentId)?.managedPolicy, messages) ===
+        undefined &&
+      !refusedCrossing(target, serverConfigs.get(target.environmentId)?.environment.serverVersion),
   );
   const handleUpdate = async () => {
     if (pending.current) return;
@@ -197,7 +248,11 @@ export function ServerUpdatesAction({
       if (desktopTargets.length > 0) {
         const confirmed =
           (await requestConfirmDialog(
-            `Update the Elysia desktop apps on ${desktopTargets.map((target) => target.serverLabel).join(", ")}? They will close and relaunch on those machines.`,
+            gt(
+              "Update the Elysia desktop apps on {servers}? They will close and relaunch on those machines.",
+              { servers: desktopTargets.map((target) => target.serverLabel).join(", ") },
+            ),
+            { initialFocus: "confirm" },
           )) ?? true;
         if (!confirmed) return;
       }
@@ -214,7 +269,7 @@ export function ServerUpdatesAction({
       disabled={isPending || eligible.length === 0}
       onClick={() => void handleUpdate()}
     >
-      {label}
+      {label ?? gt("Update all")}
     </Button>
   );
 }
@@ -234,21 +289,24 @@ export function ServerUpdateProgress({
     }
   >;
 }) {
+  const messages = useMessages();
   if (state.status === "failed") {
     return (
       <div className="mt-1 flex min-w-0 items-center gap-2 text-xs text-destructive" role="alert">
         <span className="size-1.5 shrink-0 rounded-full bg-destructive" aria-hidden="true" />
-        <Tooltip>
-          <TooltipTrigger render={<span className="min-w-0 truncate">{state.message}</span>} />
-          <TooltipPopup side="top">{state.message}</TooltipPopup>
-        </Tooltip>
+        <SharedTooltipTrigger
+          render={
+            <span className="min-w-0 truncate">{serverUpdateFailureText(state, messages)}</span>
+          }
+          label={serverUpdateFailureText(state, messages)}
+        />
       </div>
     );
   }
   return (
     <div className="mt-1 flex items-center gap-2 text-xs font-medium text-foreground">
       <span className="size-1.5 shrink-0 rounded-full bg-foreground" aria-hidden="true" />
-      <span>{serverUpdateStageLabel(state.stage)}</span>
+      <span>{serverUpdateStageLabel(state.stage, messages)}</span>
     </div>
   );
 }
@@ -264,7 +322,7 @@ export function ServerUpdateAction({
   channel,
   targetDatabaseMigration,
   trackOnly,
-  label = "Update",
+  label,
   variant = "outline",
   size = "xs",
   className,
@@ -274,17 +332,23 @@ export function ServerUpdateAction({
   UpdateButtonProps & {
     readonly render?: (control: ServerUpdateControl) => ReactNode;
   }) {
+  const gt = useGT();
+  const messages = useMessages();
   const isDesktopAppUpdate = selfUpdate === "desktop-managed";
   const unsupportedDesktopUpdate = isDesktopAppUpdate && !desktopAppUpdate;
   const sessionStateAtom = environmentSession.sessionStateAtom(environmentId);
-  const canUpdate = canUpdateServer(useAtomValue(sessionStateAtom));
-  const updatesDenial = managedUpdatesDenial(useManagedPolicy(environmentId));
+  const canUpdate = useAtomValue(sessionStateAtom, canUpdateServer);
+  const updatesDenial = managedUpdatesDenial(useManagedPolicy(environmentId), messages);
   const continueThreadsAfterServerUpdate = useEnvironmentSettings(
     environmentId,
     (settings) => settings.continueThreadsAfterServerUpdate,
   );
   const update = useServerUpdate();
   const openLink = useOpenLink(null);
+  const serverVersion = useAtomValue(
+    environmentPresentations.serverConfigsAtom,
+    (configs) => configs.get(environmentId)?.environment.serverVersion,
+  );
   const handleUpdate = async () => {
     if (
       unsupportedDesktopUpdate ||
@@ -296,7 +360,11 @@ export function ServerUpdateAction({
     if (isDesktopAppUpdate) {
       const confirmed =
         (await requestConfirmDialog(
-          `Update the Elysia desktop app that runs the ${serverLabel}? It will close and relaunch on that machine.`,
+          gt(
+            "Update the Elysia desktop app that runs the {serverLabel}? It will close and relaunch on that machine.",
+            { serverLabel },
+          ),
+          { initialFocus: "confirm" },
         )) ?? true;
       if (!confirmed) {
         return;
@@ -321,7 +389,7 @@ export function ServerUpdateAction({
     ? "Update the desktop app on"
     : manualUrl !== null
       ? "Download Elysia update"
-      : label;
+      : (label ?? gt("Update", { $context: "verb, updates the server" }));
   const onClick =
     manualUrl !== null
       ? () =>
@@ -344,10 +412,14 @@ export function ServerUpdateAction({
   if (unsupportedDesktopUpdate) {
     return (
       <span className="text-muted-foreground text-xs">
-        Update the desktop app on that machine to update this server.
+        <T>Update the desktop app on that machine to update this server.</T>
       </span>
     );
   }
+  if (refusedCrossing({ selfUpdate, targetVersion, channel }, serverVersion)) {
+    return <CrossTrackNote />;
+  }
+
   if (appearance === "icon") {
     return (
       <Tooltip>
@@ -390,7 +462,7 @@ export function OutdatedServerUpdateAction({
   serverLabel,
   fromVersion,
   targetVersion,
-  label = "Update",
+  label,
 }: {
   readonly environmentId: EnvironmentId;
   readonly serverLabel: string;
@@ -398,9 +470,8 @@ export function OutdatedServerUpdateAction({
   readonly targetVersion: string;
   readonly label?: string;
 }) {
-  const update = useAtomCommand(updateOutdatedServer, {
-    reportFailure: false,
-  });
+  const gt = useGT();
+  const update = useAtomCommand(updateOutdatedServer, { reportFailure: false });
   const handleUpdate = async () => {
     if (pendingUpdateEnvironmentIds.has(environmentId)) return;
     pendingUpdateEnvironmentIds.add(environmentId);
@@ -420,20 +491,22 @@ export function OutdatedServerUpdateAction({
       if (isAtomCommandInterrupted(result)) return;
       toastManager.add({
         type: "error",
-        title: `${serverLabel} update failed`,
+        title: m(msg("{serverLabel} update failed", { serverLabel })),
         description: updateFailureMessage(squashAtomCommandFailure(result)),
       });
       return;
     }
     toastManager.add({
       type: "success",
-      title: `${serverLabel} updated`,
-      description: `Reconnected on Elysia ${result.value.targetVersion}.`,
+      title: m(msg("{serverLabel} updated", { serverLabel })),
+      description: m(
+        msg("Reconnected on Elysia {version}.", { version: result.value.targetVersion }),
+      ),
     });
   };
   return (
     <Button size="xs" variant="outline" onClick={() => void handleUpdate()}>
-      {label}
+      {label ?? gt("Update", { $context: "verb, updates the server" })}
     </Button>
   );
 }

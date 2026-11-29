@@ -1,4 +1,4 @@
-import type { SnoozePresetSetting } from "@elysiatools/contracts/settings";
+import { type SnoozePresetSetting } from "@elysiatools/contracts/settings";
 import { resolveSnoozePreset } from "@elysiatools/client-runtime/state/thread-settled";
 import * as Equal from "effect/Equal";
 

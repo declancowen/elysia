@@ -1,12 +1,13 @@
-import type {
-  EnvironmentId,
-  ElysiaProjectFileScript,
-  ProjectId,
-  ThreadId,
+import {
+  type EnvironmentId,
+  type ElysiaProjectFileScript,
+  type ProjectId,
+  type ThreadId,
 } from "@elysiatools/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { PopoverCreateHandle } from "../ui/popover";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { ThreadDetailsPanel } from "./ThreadDetailsPanel";
 
 const testState = vi.hoisted(() => ({
   useElysiaProjectFileScripts: vi.fn(),
@@ -37,8 +38,6 @@ vi.mock("./ThreadDetailsCard", () => ({
     children("full"),
 }));
 
-import { ThreadDetailsPanel } from "./ThreadDetailsPanel";
-
 describe("ThreadDetailsPanel", () => {
   beforeEach(() => {
     testState.useElysiaProjectFileScripts.mockReset();
@@ -58,7 +57,16 @@ describe("ThreadDetailsPanel", () => {
     testState.useElysiaProjectFileScripts.mockReturnValue(fileScripts);
 
     const props: React.ComponentProps<typeof ThreadDetailsPanel> = {
-      usage: { providerInstanceId: null, providers: [], sources: [], contextWindow: null },
+      composerDraftTarget: { environmentId, threadId: "thread:thread-details" as ThreadId },
+      workspaceMutationId: null,
+      offersWorkspaceModes: true,
+      usage: {
+        providerInstanceId: null,
+        model: null,
+        providers: [],
+        sources: [],
+        contextWindow: null,
+      },
       anchor: { current: null },
       handle: PopoverCreateHandle(),
       environmentId,

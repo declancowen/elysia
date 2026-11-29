@@ -4,10 +4,12 @@ vi.mock("vite-plus/test/browser", () => ({
 }));
 import { render as renderUi, type Screen } from "../../../test/render";
 import { act } from "../../../test/act";
-// @vitest-environment jsdom
-
 import { expect, it, vi } from "vite-plus/test";
 import { EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts";
+import { ClearAgentChatButton } from "./ClearAgentChatButton";
+
+// @vitest-environment jsdom
+
 const state = vi.hoisted(() => ({
   confirm: vi.fn(),
   reset: vi.fn(),
@@ -27,7 +29,7 @@ vi.mock("~/conversationTabsStore", () => ({
   useConversationTabsStore: { getState: () => ({ retarget: state.retarget }) },
 }));
 vi.mock("../ui/toast", () => ({ toastManager: { add: state.toast } }));
-import { ClearAgentChatButton } from "./ClearAgentChatButton";
+
 let root: Screen;
 let host: HTMLDivElement;
 const threadRef = { environmentId: EnvironmentId.make("local"), threadId: ThreadId.make("old") };

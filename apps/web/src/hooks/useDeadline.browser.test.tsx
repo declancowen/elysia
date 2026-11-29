@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-
 import { act, fakeTimers, render } from "../../test/render";
 import { useNowAfter } from "./useDeadline";
 

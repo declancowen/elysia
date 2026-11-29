@@ -44,7 +44,7 @@ describe("DesktopEnvironment", () => {
       const environment = yield* makeEnvironment(
         {},
         {
-          T3CODE_HOME: " /tmp/t3 ",
+          ELYSIA_HOME: " /tmp/t3 ",
           T3CODE_COMMIT_HASH: " 0123456789abcdef ",
           T3CODE_PORT: "4949",
           VITE_DEV_SERVER_URL: "http://localhost:5173",
@@ -77,7 +77,7 @@ describe("DesktopEnvironment", () => {
       assert.equal(environment.backendEntryPath, "/repo/apps/server/dist/bin.mjs");
       assert.equal(environment.backendCwd, "/repo");
       assert.equal(environment.appUserModelId, "com.informa.elysia.dev");
-      assert.equal(environment.linuxDesktopEntryName, "com.t3tools.T3Code.Development.desktop");
+      assert.equal(environment.linuxDesktopEntryName, "com.informa.elysia.dev.desktop");
       assert.deepEqual(
         Option.map(environment.devServerUrl, (url) => url.href),
         Option.some("http://localhost:5173/"),
@@ -130,7 +130,8 @@ describe("DesktopEnvironment", () => {
       const environment = yield* makeEnvironment(
         {},
         {
-          T3CODE_HOME: "/tmp/t3",
+          ELYSIA_HOME: "/tmp/t3",
+          T3CODE_HOME: "/upstream-only/.t3",
         },
       );
 
@@ -169,9 +170,9 @@ describe("DesktopEnvironment", () => {
     Effect.gen(function* () {
       const development = yield* makeEnvironment(
         {},
-        { VITE_DEV_SERVER_URL: "http://localhost:5173" },
+        { VITE_DEV_SERVER_URL: "http://localhost:5173", T3CODE_HOME: "/upstream-only/.t3" },
       );
-      const production = yield* makeEnvironment();
+      const production = yield* makeEnvironment({}, { T3CODE_HOME: "/upstream-only/.t3" });
 
       assert.equal(development.stateDir, "/Users/alice/.elysia/dev");
       assert.equal(production.stateDir, "/Users/alice/.elysia/userdata");

@@ -10,7 +10,6 @@ import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 import { useEffect } from "react";
-
 import { act, render } from "../../test/render";
 import { DevicePanel } from "../components/device/DevicePanel";
 import {

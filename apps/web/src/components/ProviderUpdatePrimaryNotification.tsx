@@ -2,7 +2,6 @@ import { useNavigate } from "@tanstack/react-router";
 import { useAtomValue } from "@effect/atom-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { AuthProvidersManageScope, type EnvironmentId } from "@elysiatools/contracts";
-
 import { useStableCallback } from "../hooks/useStableCallback";
 import { primaryServerProvidersAtom, serverEnvironment } from "../state/server";
 import { usePrimaryEnvironment } from "../state/environments";

@@ -85,6 +85,8 @@ it.effect.each([
                     : Option.some({
                         projectId,
                         title: "Member",
+                        hasCustomTitle: false,
+                        trackedFolders: [],
                         workspaceRoot: "/tmp/member",
                         defaultModelSelection: null,
                         defaultThreadEnvMode: null,

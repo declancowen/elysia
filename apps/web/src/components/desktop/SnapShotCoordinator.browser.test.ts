@@ -1,8 +1,11 @@
 import { scopeProjectRef, scopeThreadRef } from "@elysiatools/client-runtime/environment";
 import { type DesktopBridge, EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
-
-import { DraftId, useComposerDraftStore } from "../../composerDraftStore";
+import {
+  DraftId,
+  hydrateImagesFromPersisted,
+  useComposerDraftStore,
+} from "../../composerDraftStore";
 import * as imageCompression from "../../lib/imageCompression";
 import {
   questionAttachmentDraftId,
@@ -142,6 +145,9 @@ describe("open question delivery", () => {
       expect(store.getComposerDraft(first)?.images.map(({ id }) => id)).toEqual([capture.id]);
       expect(store.getComposerDraft(threadRef)?.images ?? []).toHaveLength(0);
       expect(acknowledgeSnapShot).toHaveBeenCalledExactlyOnceWith(capture.id);
+      const repeat = hydrateImagesFromPersisted([{ ...capture, id: "repeat" }]);
+      expect(store.addImages(first, repeat)).toEqual([]);
+      expect(store.getComposerDraft(first)?.images.map(({ id }) => id)).toEqual([capture.id]);
     } finally {
       untrack();
     }

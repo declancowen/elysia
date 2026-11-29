@@ -28,12 +28,13 @@ Elysia uses the company Elysia CLI with the Claude Code runtime. Open **Settings
 
 If you already signed in through the CLI in your terminal, Elysia reuses that native sign-in. Enter credentials only when the CLI reports that sign-in is required. The CLI owns authentication, certificate trust, company network requirements and its saved configuration.
 
-The model list and default model come from the native CLI. Use the Elysia CLI updater in Settings to refresh the managed copy used by app sessions; updating a separate global installation does not update that copy. See [Claude Code through Elysia](./providers-claude.md) for models, context and usage.
+The model list and default model come from the native CLI. Use the Elysia CLI updater in Settings to refresh the managed copy used by app sessions; the app and managed terminal launcher share the native update path. See [Claude Code through Elysia](./providers-claude.md) for models, context and usage.
 
 Other provider implementations are retained in the source for upstream compatibility. They are not selectable in this Elysia release.
 
 ## Next steps
 
+- [User guide index](./README.md): overview of how Elysia works.
 - [Working with threads](./thread-sidebar.md): start tasks and organize parallel work.
 - [Permission modes](./permission-modes.md): choose when agents ask before acting.
 - [Updating Elysia](./updating.md): update the installed app.

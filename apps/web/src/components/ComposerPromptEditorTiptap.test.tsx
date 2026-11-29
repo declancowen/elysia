@@ -1,18 +1,18 @@
 import { isMacPlatform } from "../lib/utils";
-vi.mock("vite-plus/test/browser", () => ({
-  page: { elementLocator: () => ({}) },
-  utils: { getElementLocatorSelectors: () => ({}) },
-}));
 import { render as renderUi } from "../../test/render";
 import { act } from "../../test/act";
-// @vitest-environment jsdom
 import { createRef, Suspense } from "react";
-
 import { expect, it, vi } from "vite-plus/test";
 import {
   ComposerPromptEditorTiptap,
   type ComposerPromptEditorHandle,
 } from "./ComposerPromptEditorTiptap";
+vi.mock("vite-plus/test/browser", () => ({
+  page: { elementLocator: () => ({}) },
+  utils: { getElementLocatorSelectors: () => ({}) },
+}));
+
+// @vitest-environment jsdom
 
 it("preserves the controlled draft when a floating composer suspends and remounts", async () => {
   vi.useFakeTimers();

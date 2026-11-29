@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-
 import {
   EnvironmentId,
   type PreviewViewportSetting,
   ThreadId,
   type PreviewSessionSnapshot,
 } from "@elysiatools/contracts";
+import { commitBrowserViewportChange, queueBrowserViewportCommit } from "./browserViewportActions";
 
 const mocks = vi.hoisted(() => ({
   resize: Symbol("preview-resize"),
@@ -23,8 +23,6 @@ vi.mock("~/previewStateStore", () => ({
   updatePreviewServerSnapshot: mocks.updatePreviewServerSnapshot,
 }));
 vi.mock("~/components/ui/toast", () => ({ toastManager: { add: vi.fn() } }));
-
-import { commitBrowserViewportChange, queueBrowserViewportCommit } from "./browserViewportActions";
 
 describe("browserViewportActions", () => {
   it("commits viewport changes in order for each tab", async () => {

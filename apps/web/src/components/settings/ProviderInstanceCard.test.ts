@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
 import { SecretProviderId, type ServerProviderModel } from "@elysiatools/contracts";
-
 import {
   deriveProviderModelsForDisplay,
   nextProviderEnvironmentWithFieldSecret,

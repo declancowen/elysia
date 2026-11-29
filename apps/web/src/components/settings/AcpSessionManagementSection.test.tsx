@@ -1,4 +1,4 @@
-import type { ReactElement } from "react";
+import { type ReactElement } from "react";
 import {
   EnvironmentId,
   ProjectId,
@@ -8,9 +8,9 @@ import {
   type ServerProvider,
 } from "@elysiatools/contracts";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-
 import { visitElements } from "../../test/reactElementTree";
 import { reactHookHarness as hooks } from "../../test/reactHookHarness";
+import { AcpSessionManagementSection } from "./AcpSessionManagementSection";
 
 const atoms = vi.hoisted(() => ({
   list: Symbol("list-acp-sessions"),
@@ -81,8 +81,6 @@ vi.mock("../../state/use-atom-command", () => ({
 vi.mock("../../localApi", () => ({
   ensureLocalApi: () => ({ dialogs }),
 }));
-
-import { AcpSessionManagementSection } from "./AcpSessionManagementSection";
 
 const environmentId = EnvironmentId.make("remote-device");
 const instanceId = ProviderInstanceId.make("acpRegistry_antigravity");

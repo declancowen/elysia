@@ -6,10 +6,11 @@ import {
   ThreadId,
   type AgentConversationPreviewsResult,
 } from "@elysiatools/contracts";
-
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterAll, afterEach, expect, it, vi } from "vite-plus/test";
-import type { AgentRosterEntry } from "./useAgents";
+import { type AgentRosterEntry } from "./useAgents";
+import { appAtomRegistry } from "../../rpc/atomRegistry";
+import { useAgentConversationPreviews } from "./useAgentConversationPreviews";
 
 const state = vi.hoisted(() => ({
   load: vi.fn<
@@ -35,9 +36,6 @@ vi.mock("../../state/projects", async () => {
     },
   };
 });
-
-import { appAtomRegistry } from "../../rpc/atomRegistry";
-import { useAgentConversationPreviews } from "./useAgentConversationPreviews";
 
 function agent(id: string, environment = "local", archived = false): AgentRosterEntry {
   return {

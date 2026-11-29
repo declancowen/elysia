@@ -1,8 +1,8 @@
-import { ComposerContextId } from "@elysiatools/contracts";
-import type {
-  ComposerContextClipboardFragment,
-  ComposerContextRecord,
-  ScopedThreadRef,
+import {
+  ComposerContextId,
+  type ComposerContextClipboardFragment,
+  type ComposerContextRecord,
+  type ScopedThreadRef,
 } from "@elysiatools/contracts";
 import {
   COMPOSER_CONTEXT_CLIPBOARD_MIME,
@@ -15,10 +15,14 @@ import {
   replaceComposerContextReferences,
   threadLinkContextReferences,
 } from "@elysiatools/shared/composerContextReferences";
-
 import { readThreadShell } from "~/state/entities";
 
 const threadTitle = (ref: ScopedThreadRef) => readThreadShell(ref)?.title;
+
+// Matches ProseMirror's default clipboard parser, which a custom handlePaste bypasses.
+export function readPastedPlainText(clipboardData: Pick<DataTransfer, "getData">): string {
+  return clipboardData.getData("text/plain").replace(/\r\n?/g, "\n");
+}
 
 /** Pasted thread links count as context too, so they become chips like a copied chip does. */
 export function readPastedComposerContext(
@@ -65,7 +69,7 @@ export function importPastedComposerText(
     fragment: ComposerContextClipboardFragment,
   ) => ReadonlyMap<string, string>,
 ): string {
-  const pastedText = clipboardData.getData("text/plain");
+  const pastedText = readPastedPlainText(clipboardData);
   const fragment = importContextFragment ? readPastedComposerContext(clipboardData) : null;
   const rewrittenIds =
     fragment && fragment.records.length > 0 ? importContextFragment!(fragment) : null;

@@ -5,8 +5,8 @@ import {
 } from "@elysiatools/contracts";
 import { userEvent } from "vite-plus/test/browser";
 import { describe, expect, it, vi } from "vite-plus/test";
-
 import { act, render } from "../../../test/render";
+import { AddProviderInstanceDialog } from "./AddProviderInstanceDialog";
 
 const actions = vi.hoisted(() => ({
   toast: vi.fn(),
@@ -89,8 +89,6 @@ vi.mock(import("./ProviderWizardAuthenticationStep"), async (original) => ({
     </section>
   ),
 }));
-
-import { AddProviderInstanceDialog } from "./AddProviderInstanceDialog";
 
 const remoteEnvironmentId = EnvironmentId.make("remote-device");
 

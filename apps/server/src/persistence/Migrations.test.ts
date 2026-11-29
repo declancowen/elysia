@@ -6,6 +6,16 @@ import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as Ref from "effect/Ref";
+import * as Logger from "effect/Logger";
+import * as Console from "effect/Console";
+import * as NodeUtil from "node:util";
+import type { DatabaseMigrationProgress as Progress } from "@elysiatools/contracts";
+import {
+  databaseMigrationProgress,
+  DATABASE_MIGRATION_PROGRESS_MESSAGE,
+} from "@elysiatools/shared/databaseMigrationLog";
+import * as DatabaseMigrationProgress from "./DatabaseMigrationProgress.ts";
 
 import { migrationManifest, runMigrations } from "./Migrations.ts";
 
@@ -29,31 +39,46 @@ const v2TableCount = Effect.gen(function* () {
 });
 
 describe("runMigrations", () => {
-  it.effect.each([61, 65])("upgrades Elysia history at %s without changing saved pages", (id) =>
+  it.effect.each([61, 65, 86])("upgrades Elysia history at %s without changing saved pages", (id) =>
     Effect.gen(function* () {
-      const sql = yield* SqlClient.SqlClient;
-      yield* runMigrations({ toMigrationInclusive: id });
-      yield* sql`INSERT INTO pages
-        (id, title, content, project_id, created_at, updated_at, revision)
-        VALUES ('kept-page', 'Saved page', 'elysia-context://v1/task/TASK-1', 'kept-project',
-          '2026-10-01', '2026-10-01', 3)`;
-      const before = yield* sql`SELECT id, title, content, project_id, revision FROM pages`;
-      const oldHistory = yield* history;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const directory = yield* fs.makeTempDirectoryScoped({ prefix: "elysia-migration-upgrade-" });
+      const database = path.join(directory, "statev2.sqlite");
+      const { before, oldHistory } = yield* Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* runMigrations({ toMigrationInclusive: id });
+        yield* sql`INSERT INTO pages
+          (id, title, content, project_id, created_at, updated_at, revision)
+          VALUES ('kept-page', 'Saved page', 'elysia-context://v1/task/TASK-1', 'kept-project',
+            '2026-10-01', '2026-10-01', 3)`;
+        return {
+          before: yield* sql`SELECT id, title, content, project_id, revision FROM pages`,
+          oldHistory: yield* history,
+        };
+      }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: database })));
 
-      yield* runMigrations();
-      assert.deepStrictEqual(
-        yield* sql`SELECT id, title, content, project_id, revision FROM pages`,
-        before,
-      );
-      const updated = yield* history;
-      assert.deepStrictEqual(updated.slice(0, oldHistory.length), oldHistory);
-      assert.deepStrictEqual(updated, migrationManifest);
-      assert.deepStrictEqual(yield* runMigrations(), []);
+      yield* Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* runMigrations();
+        assert.deepStrictEqual(
+          yield* sql`SELECT id, title, content, project_id, revision FROM pages`,
+          before,
+        );
+        const updated = yield* history;
+        assert.deepStrictEqual(updated.slice(0, oldHistory.length), oldHistory);
+        assert.deepStrictEqual(updated, migrationManifest);
+        assert.deepStrictEqual(yield* runMigrations(), []);
+        yield* sql`DELETE FROM pages WHERE id = 'kept-page'`;
+      }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: database })));
 
-      yield* sql`DELETE FROM pages WHERE id = 'kept-page'`;
-      yield* runMigrations();
-      assert.deepStrictEqual(yield* sql`SELECT id FROM pages`, []);
-    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+      yield* Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        assert.deepStrictEqual(yield* runMigrations(), []);
+        assert.deepStrictEqual(yield* sql`SELECT id FROM pages`, []);
+        assert.deepStrictEqual(yield* history, migrationManifest);
+      }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: database })));
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   it.effect("migrates a fresh database through the whole manifest", () =>
@@ -64,22 +89,24 @@ describe("runMigrations", () => {
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 
-  it.effect("refuses to start when another migration took a V2 id", () =>
+  it.effect.each([55, 86])("refuses to start when another migration took V2 id %s", (id) =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      yield* runMigrations({ toMigrationInclusive: 54 });
+      yield* runMigrations({ toMigrationInclusive: id - 1 });
+      const tablesBefore = yield* v2TableCount;
       yield* sql`
-        INSERT INTO effect_sql_migrations (migration_id, name) VALUES (55, 'FutureMainMigration')
+        INSERT INTO effect_sql_migrations (migration_id, name) VALUES (${id}, 'FutureMainMigration')
       `;
       const before = yield* history;
 
-      assert.deepStrictEqual(yield* runMigrations({ toMigrationInclusive: 54 }), []);
+      assert.deepStrictEqual(yield* runMigrations({ toMigrationInclusive: id - 1 }), []);
       const exit = yield* Effect.exit(runMigrations());
 
       assert.isTrue(Exit.isFailure(exit));
-      assert.include(String(exit), "55_OrchestrationV2 (recorded: FutureMainMigration)");
+      const name = id === 55 ? "OrchestrationV2" : "DelegatedRecoveryIndexes";
+      assert.include(String(exit), `${id}_${name} (recorded: FutureMainMigration)`);
       assert.deepStrictEqual(yield* history, before);
-      assert.strictEqual(yield* v2TableCount, 0);
+      assert.strictEqual(yield* v2TableCount, tablesBefore);
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 
@@ -104,12 +131,55 @@ describe("runMigrations", () => {
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 
-  it.effect("upgrades a database at exactly 54", () =>
+  it.effect("upgrades a database at exactly 54, then rechecks it without a write lock", () =>
     Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
       yield* runMigrations({ toMigrationInclusive: 54 });
-      assert.deepStrictEqual(yield* runMigrations(), v2Migrations);
+      const current = yield* Ref.make<Progress | null>(null);
+      const steps: Array<Progress | null> = [];
+      const loggedSteps: Array<Progress | null> = [];
+      let output = "";
+      const pretty = Logger.consolePretty({ mode: "tty", colors: false });
+      const logger = Logger.make((options) => {
+        pretty.log(options);
+        if (String(options.message).startsWith(DATABASE_MIGRATION_PROGRESS_MESSAGE)) {
+          steps.push(Ref.getUnsafe(current));
+          loggedSteps.push(databaseMigrationProgress(output.slice(-4_000)));
+        }
+      });
+      assert.deepStrictEqual(
+        yield* runMigrations().pipe(
+          Effect.provideService(DatabaseMigrationProgress.DatabaseMigrationProgress, { current }),
+          Effect.provide(Logger.layer([logger], { mergeWithExisting: false })),
+          Effect.provideService(Console.Console, {
+            ...globalThis.console,
+            log: (...args) => {
+              output += `${NodeUtil.format(...args)}\n`;
+            },
+          }),
+        ),
+        v2Migrations,
+      );
+      assert.deepStrictEqual(
+        steps,
+        v2Migrations.map((_, index) => ({ current: index + 1, total: v2Migrations.length })),
+      );
+      assert.deepStrictEqual(loggedSteps, steps);
+      assert.isNull(yield* Ref.get(current));
+      assert.deepStrictEqual(
+        yield* runMigrations().pipe(
+          Effect.provideService(DatabaseMigrationProgress.DatabaseMigrationProgress, { current }),
+        ),
+        [],
+      );
+      assert.isNull(yield* Ref.get(current));
       assert.deepStrictEqual(yield* history, migrationManifest);
       assert.isAbove(yield* v2TableCount, 0);
+
+      // query_only rejects BEGIN IMMEDIATE, which CLI startup would otherwise take on the live database.
+      yield* sql`PRAGMA query_only = ON`;
+      assert.deepStrictEqual(yield* runMigrations(), []);
+      assert.deepStrictEqual(yield* history, migrationManifest);
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 
@@ -183,6 +253,42 @@ describe("runMigrations", () => {
       );
       assert.notInclude(String(exit), "57_ProjectionProjectAgentProfile");
       assert.deepStrictEqual(yield* history, before);
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+
+  it.effect("keeps the migrations that finished before a later one failed", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* runMigrations({ toMigrationInclusive: 88 });
+      yield* sql`CREATE TABLE orchestration_v2_projection_turn_item_counts (thread_id TEXT)`;
+
+      const current = yield* Ref.make<Progress | null>(null);
+      const exit = yield* Effect.exit(
+        runMigrations().pipe(
+          Effect.provideService(DatabaseMigrationProgress.DatabaseMigrationProgress, { current }),
+        ),
+      );
+
+      assert.isTrue(Exit.isFailure(exit));
+      assert.isNull(yield* Ref.get(current));
+      assert.deepStrictEqual(
+        yield* history,
+        migrationManifest.filter(([id]) => id <= 91),
+      );
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+
+  it.effect("reapplies peer link migrations whose ledger rows are missing", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* runMigrations({ toMigrationInclusive: 79 });
+      yield* sql`DELETE FROM effect_sql_migrations WHERE migration_id BETWEEN 77 AND 79`;
+
+      assert.deepStrictEqual(
+        yield* runMigrations(),
+        migrationManifest.filter(([id]) => id >= 77),
+      );
+      assert.deepStrictEqual(yield* history, migrationManifest);
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 

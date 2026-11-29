@@ -10,10 +10,11 @@ import { nextTerminalAttachSeedState } from "@elysiatools/client-runtime/state/t
 import { AsyncResult } from "effect/reactivity";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
-import type {
-  GhosttyTerminalSurface,
-  GhosttyTerminalSurfaceOptions,
+import {
+  type GhosttyTerminalSurface,
+  type GhosttyTerminalSurfaceOptions,
 } from "~/terminal/ghostty/surface";
+import { TerminalViewport } from "./ThreadTerminalDrawer";
 
 const state = vi.hoisted(() => ({
   allowed: true,
@@ -71,8 +72,6 @@ vi.mock("../state/session", async () => {
       ),
   };
 });
-
-import { TerminalViewport } from "./ThreadTerminalDrawer";
 
 const threadRef = {
   environmentId: EnvironmentId.make("secondary-terminal"),

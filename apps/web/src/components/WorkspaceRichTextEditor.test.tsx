@@ -4,14 +4,14 @@ vi.mock("vite-plus/test/browser", () => ({
 }));
 import { render as renderUi } from "../../test/render";
 import { act } from "../../test/act";
-// @vitest-environment jsdom
 import { createRef } from "react";
-
 import { expect, it, vi } from "vite-plus/test";
 import {
   WorkspaceRichTextEditor,
   type WorkspaceRichTextEditorHandle,
 } from "./WorkspaceRichTextEditor";
+
+// @vitest-environment jsdom
 
 it("focuses the document body on request and leaves disabled pages unfocused", async () => {
   vi.spyOn(window, "scrollBy").mockImplementation(() => {});

@@ -1,7 +1,8 @@
 import { act, render as renderUi, type Screen } from "../../test/render";
-import type { DesktopPreviewFavicon, PreviewSessionSnapshot } from "@elysiatools/contracts";
+import { type DesktopPreviewFavicon, type PreviewSessionSnapshot } from "@elysiatools/contracts";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@elysiatools/shared/keybindings";
 import { describe, expect, it, vi } from "vite-plus/test";
+import { RightPanelTabs } from "./RightPanelTabs";
 
 const setAudioMuted = vi.hoisted(() => vi.fn(async () => undefined));
 
@@ -16,8 +17,6 @@ vi.mock(import("~/browser/browserDefaults"), async (original) => ({
 vi.mock(import("./preview/previewBridge"), () => ({
   previewBridge: { setAudioMuted } as never,
 }));
-
-import { RightPanelTabs } from "./RightPanelTabs";
 
 // A real 1x1 PNG, so the browser keeps it instead of falling back on a decode error.
 const PIXEL_A =
@@ -66,6 +65,7 @@ function overlay(
 ) {
   return {
     hasWebContents: true,
+    navStatus: sessions["tab-1"]!.navStatus,
     canGoBack: false,
     canGoForward: false,
     loading: false,

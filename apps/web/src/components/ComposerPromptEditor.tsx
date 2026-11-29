@@ -1,5 +1,7 @@
-import { ComposerPromptEditorTiptap } from "./ComposerPromptEditorTiptap";
-import type { ComposerPromptEditorProps } from "./ComposerPromptEditorTiptap";
+import {
+  ComposerPromptEditorTiptap,
+  type ComposerPromptEditorProps,
+} from "./ComposerPromptEditorTiptap";
 
 export type {
   ComposerCitationCommentRequest,

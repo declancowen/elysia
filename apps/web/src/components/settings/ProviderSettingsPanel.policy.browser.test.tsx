@@ -1,7 +1,8 @@
 import { DEFAULT_UNIFIED_SETTINGS, EnvironmentId } from "@elysiatools/contracts";
-import type { ReactNode } from "react";
+import { type ReactNode } from "react";
 import { render } from "../../../test/render";
 import { expect, it, vi } from "vite-plus/test";
+import { EnvironmentProviderSettings } from "./ProviderSettingsPanel";
 
 // Keep the real fork policy: additional provider accounts are unavailable in Elysia.
 const state = vi.hoisted(() => ({ allowed: true, mutate: vi.fn() }));
@@ -79,8 +80,6 @@ vi.mock(import("./settingsLayout"), async (original) => ({
     </div>
   ),
 }));
-
-import { EnvironmentProviderSettings } from "./ProviderSettingsPanel";
 
 it.each([true, false])(
   "keeps provider accounts native-only with manage permission=%s",

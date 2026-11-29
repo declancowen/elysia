@@ -5,14 +5,20 @@ import * as NodeOS from "node:os";
 import * as NodeModule from "node:module";
 import * as NodeVM from "node:vm";
 import { assert, describe, it } from "@effect/vitest";
+import { PULL_REQUEST_LINKING_INSTRUCTIONS } from "@elysiatools/provider-core/server/runtimeInstructions";
 
-import { PI_ELYSIA_MCP_EXTENSION_SOURCE } from "./mcpExtensionSource.ts";
+import {
+  PI_ELYSIA_MCP_EXTENSION_SOURCE,
+  PI_ELYSIA_SERVICE_TIER_COMMAND,
+} from "./mcpExtensionSource.ts";
 import { loadMcpBridge } from "./mcpBridge.testkit.ts";
 
 type RequestHook = (
   event: { payload: unknown },
-  ctx: { model: { provider: string } },
+  ctx: { model: { provider: string; serviceTiers?: ReadonlyArray<{ id: string }> } },
 ) => Record<string, unknown> | undefined;
+
+type CommandHandler = (args: string) => Promise<void>;
 
 interface SkillCommand {
   readonly name: string;
@@ -43,6 +49,7 @@ async function loadHooks(
     stripFrontmatter: (content: string) => content,
     pi: {
       on: (name: string, handler: unknown) => handlers.set(name, handler),
+      registerCommand: () => {},
       getCommands: () => commands,
     },
   });
@@ -76,7 +83,20 @@ describe("Pi orchestration prompt section", () => {
       assert.isDefined(result);
       assert.isTrue(result!.systemPrompt.startsWith(`${event.systemPrompt}\n\n`));
       assert.include(result!.systemPrompt, "orchestrator_capabilities");
+      assert.include(result!.systemPrompt, PULL_REQUEST_LINKING_INSTRUCTIONS);
     }
+  });
+
+  it("sets the guidance section on Pi builds with prompt sections", async () => {
+    const bridge = await loadMcpBridge();
+    const sections: Record<string, string> = {};
+    const result = await bridge.handlers.get("before_agent_start")!(
+      { systemPrompt: "base", systemPromptOptions: { sections } },
+      { ui: { notify: assert.fail } },
+    );
+    assert.isUndefined(result);
+    assert.include(sections.elysia_orchestration, "orchestrator_capabilities");
+    assert.include(sections.elysia_orchestration, PULL_REQUEST_LINKING_INSTRUCTIONS);
   });
 });
 
@@ -166,7 +186,11 @@ describe("Pi MCP tool exposure", () => {
   };
 
   it("keeps orchestration direct and optional bridge tools discoverable on modern Pi", async () => {
-    const bridge = await loadMcpBridge({ modern: true, toolSearchAvailable: true });
+    const bridge = await loadMcpBridge({
+      modern: true,
+      toolSearchAvailable: true,
+      activatesOnRegistration: true,
+    });
     await bridge.handlers.get("session_start")!({ systemPrompt: "" }, discoveryContext);
     const start = bridge.handlers.get("before_agent_start");
     assert.isDefined(start);
@@ -174,21 +198,21 @@ describe("Pi MCP tool exposure", () => {
     assert.include(prompt?.systemPrompt ?? "", "orchestrator_capabilities");
     assert.equal(bridge.servers.length, 0);
     assert.equal(bridge.tools.length, 4);
-    assert.deepEqual(bridge.getActiveTools(), ["read", "tool_search"]);
+    const publicDirect = [
+      "mcp__elysia__orchestrator_capabilities",
+      "mcp__elysia__delegate_task",
+      "mcp__elysia__task_status",
+    ];
+    assert.sameMembers(bridge.getActiveTools(), ["read", "tool_search", ...publicDirect]);
+    assert.deepEqual(bridge.declaredTools(), publicDirect);
     assert.deepEqual(
-      bridge.tools
-        .filter((tool) => tool.exposure !== "hidden")
-        .map((tool) => [tool.name, tool.exposure]),
+      bridge.tools.map((tool) => [tool.name, tool.exposure]),
       [
         ["mcp__elysia__orchestrator_capabilities", "direct"],
         ["mcp__elysia__delegate_task", "direct"],
         ["mcp__elysia__task_status", "direct"],
         ["mcp__elysia__preview_snapshot", "deferred"],
       ],
-    );
-    assert.deepEqual(
-      bridge.tools.filter((tool) => tool.exposure === "hidden").map((tool) => tool.name),
-      [],
     );
     const result = await bridge.tools
       .find((tool) => tool.name === "mcp__elysia__preview_snapshot")!
@@ -202,9 +226,11 @@ describe("Pi MCP tool exposure", () => {
       modern: true,
       toolSearchAvailable: true,
       allowsTool: (name) => name !== "mcp__elysia__delegate_task",
+      activatesOnRegistration: true,
     });
     const event = { systemPrompt: "" };
     await bridge.handlers.get("session_start")!(event, discoveryContext);
+    assert.notInclude(bridge.getActiveTools(), "mcp__elysia__delegate_task");
     const gatewayContext = { model: { api: "openai-completions" }, ui: { notify: assert.fail } };
     await bridge.handlers.get("model_select")!(event, gatewayContext);
     bridge.restoreActiveTools(["read", "mcp__elysia__task_status"]);
@@ -224,6 +250,29 @@ describe("Pi MCP tool exposure", () => {
     assert.include(bridge.getActiveTools(), "mcp__elysia__preview_snapshot");
   });
 
+  it("declares canonical Elysia tools once and respects a disabled direct tool", async () => {
+    const bridge = await loadMcpBridge({
+      modern: true,
+      toolSearchAvailable: true,
+      activatesOnRegistration: true,
+    });
+    const event = { systemPrompt: "" };
+    await bridge.handlers.get("session_start")!(event, discoveryContext);
+    assert.sameMembers(bridge.declaredTools(), [
+      "mcp__elysia__orchestrator_capabilities",
+      "mcp__elysia__delegate_task",
+      "mcp__elysia__task_status",
+    ]);
+    assert.equal(new Set(bridge.tools.map((tool) => tool.name)).size, bridge.tools.length);
+    const count = bridge.requests.length;
+    bridge.restoreActiveTools(
+      bridge.getActiveTools().filter((name) => name !== "mcp__elysia__delegate_task"),
+    );
+    const result = await bridge.callModelTool("mcp__elysia__delegate_task", {});
+    assert.isTrue(result.isError);
+    assert.equal(bridge.requests.length, count);
+  });
+
   it.each(["legacy Pi", "disabled tool search"])(
     "keeps tool execution available with %s",
     async (mode) => {
@@ -236,11 +285,10 @@ describe("Pi MCP tool exposure", () => {
         const start = bridge.handlers.get("session_start");
         await start!({ systemPrompt: "Pi system prompt" }, discoveryContext);
       }
-      assert.equal(bridge.tools.filter((tool) => tool.exposure !== "hidden").length, 4);
+      const publicTools = bridge.tools.filter((tool) => tool.name.startsWith("mcp__elysia__"));
+      assert.equal(publicTools.length, 4);
       assert.isTrue(
-        bridge.tools
-          .filter((tool) => tool.exposure !== "hidden")
-          .every((tool) => tool.exposure === undefined || tool.exposure === "direct"),
+        publicTools.every((tool) => tool.exposure === undefined || tool.exposure === "direct"),
       );
       const tool = bridge.tools.find((tool) => tool.name === "mcp__elysia__preview_snapshot");
       assert.isDefined(tool);
@@ -285,6 +333,31 @@ describe("Pi MCP tool schemas", () => {
     for (const tool of bridge.tools) {
       assert.deepEqual(tool.parameters, inputSchema);
     }
+  });
+
+  it("records each Elysia schema once without alias declarations", async () => {
+    const inputSchema = {
+      type: "object",
+      properties: { depth: { type: "number", description: "Snapshot depth" } },
+      required: ["depth"],
+    };
+    const bridge = await loadMcpBridge({
+      modern: true,
+      inputSchema,
+      activatesOnRegistration: true,
+    });
+    await bridge.handlers.get("session_start")!(
+      { systemPrompt: "" },
+      { model: { api: "openai-completions" }, ui: { notify: assert.fail } },
+    );
+    assert.equal(bridge.tools.length, 4);
+    assert.equal(bridge.declaredTools().length, 4);
+    for (const tool of bridge.tools) assert.deepEqual(tool.parameters, inputSchema);
+    await bridge.callModelTool("mcp__elysia__preview_snapshot", { depth: 2 });
+    assert.deepEqual(JSON.parse(JSON.stringify(bridge.requests.at(-1))).params, {
+      name: "preview_snapshot",
+      arguments: { depth: 2 },
+    });
   });
 });
 
@@ -361,6 +434,7 @@ describe("Pi tool discovery permissions", () => {
         on: (name: string, handler: ToolCallHook) => {
           if (name === "tool_call") toolCall = handler;
         },
+        registerCommand: () => {},
         getAllTools: () => [{ name: "tool_search", sourceInfo: { path: searchPath } }],
       },
     });
@@ -377,9 +451,12 @@ describe("Pi tool discovery permissions", () => {
         },
       },
     };
-    assert.isUndefined(
-      await toolCall!({ toolName: "tool_search", input: { query: "preview_snapshot" } }, ctx),
-    );
+    for (const builtinPath of ["builtin:tool-search", "<builtin:tool-search>"]) {
+      searchPath = builtinPath;
+      assert.isUndefined(
+        await toolCall!({ toolName: "tool_search", input: { query: "preview_snapshot" } }, ctx),
+      );
+    }
     assert.equal(confirmations.length, 0);
     const result = await toolCall!({ toolName: "mcp__elysia__preview_snapshot", input: {} }, ctx);
     assert.equal(result?.block, true);
@@ -390,28 +467,86 @@ describe("Pi tool discovery permissions", () => {
     assert.equal(replaced?.block, true);
     assert.equal(confirmations.at(-1), "Allow tool_search?");
   });
+
+  it("gives long inputs that differ past the shown text different confirmation details", async () => {
+    const bridge = await loadMcpBridge({ runtimeMode: "approval-required" });
+    const hook = bridge.handlers.get("tool_call") as unknown as (
+      event: { toolName: string; input: unknown },
+      ctx: { ui: { confirm: (title: string, detail: string) => Promise<boolean> } },
+    ) => Promise<{ block: true; reason: string } | undefined>;
+    const details: string[] = [];
+    const ctx = {
+      ui: {
+        confirm: async (_title: string, detail: string) => {
+          details.push(detail);
+          return true;
+        },
+      },
+    };
+    const filler = "a".repeat(4_100);
+    await hook({ toolName: "bash", input: { command: filler + "\necho one" } }, ctx);
+    await hook({ toolName: "bash", input: { command: filler + "\necho two" } }, ctx);
+    await hook({ toolName: "bash", input: { command: "ls" } }, ctx);
+    const [first, second, short] = details;
+    assert.equal(first!.slice(0, 4_000), second!.slice(0, 4_000));
+    assert.notEqual(first, second);
+    assert.match(first!, /\n\.\.\. \d+ more characters not shown \(sha256 [0-9a-f]{64}\)$/);
+    assert.equal(short, JSON.stringify({ command: "ls" }, null, 2));
+  });
 });
 
-async function loadRequestHook(): Promise<RequestHook> {
+async function loadRequestHook() {
   const handlers = new Map<string, RequestHook>();
+  const commands = new Map<string, CommandHandler>();
   const source = NodeModule.stripTypeScriptTypes(
     PI_ELYSIA_MCP_EXTENSION_SOURCE.replace(
       'import { stripFrontmatter, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";',
       "",
     )
       .replace('import * as NodeFSP from "node:fs/promises";', "")
+      .replace('import * as NodeCrypto from "node:crypto";', "")
       .replace('import * as NodePath from "node:path";', "")
       .replace('import { Type } from "typebox";', "")
       .replace("export default async function", "async function"),
   );
   await NodeVM.runInNewContext(`${source}\nelysiaMcpExtension(pi)`, {
     process: { env: {} },
-    pi: { on: (name: string, handler: RequestHook) => handlers.set(name, handler) },
+    pi: {
+      on: (name: string, handler: RequestHook) => handlers.set(name, handler),
+      registerCommand: (name: string, options: { handler: CommandHandler }) =>
+        commands.set(name, options.handler),
+    },
   });
   const hook = handlers.get("before_provider_request");
+  const setServiceTier = commands.get(PI_ELYSIA_SERVICE_TIER_COMMAND);
   assert.isDefined(hook);
-  return hook!;
+  assert.isDefined(setServiceTier);
+  return Object.assign(hook!, { setServiceTier: setServiceTier! });
 }
+
+describe("Pi service tier", () => {
+  it("sends only a tier the active model advertises, until Standard clears it", async () => {
+    const hook = await loadRequestHook();
+    const sol = {
+      provider: "columbia-codex",
+      serviceTiers: [{ id: "priority" }, { id: "ultrafast" }],
+    };
+    const payload = { model: "gpt-6.1-sol", reasoning: { effort: "high" } };
+    assert.isUndefined(hook({ payload }, { model: sol }));
+
+    await hook.setServiceTier("priority");
+    assert.deepEqual(hook({ payload }, { model: sol }), { ...payload, service_tier: "priority" });
+
+    await hook.setServiceTier("ultrafast");
+    assert.equal(hook({ payload }, { model: sol })?.service_tier, "ultrafast");
+    const fastOnly = { provider: "columbia-codex", serviceTiers: [{ id: "priority" }] };
+    assert.isUndefined(hook({ payload }, { model: fastOnly }));
+    assert.isUndefined(hook({ payload }, { model: { provider: "anthropic" } }));
+
+    await hook.setServiceTier("");
+    assert.isUndefined(hook({ payload }, { model: sol }));
+  });
+});
 
 describe("Pi upstream output-budget workaround", () => {
   it.each(["max_tokens", "max_completion_tokens"])(

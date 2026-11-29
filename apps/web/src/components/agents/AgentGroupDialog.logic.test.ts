@@ -6,13 +6,12 @@ import {
   type AgentProfile,
 } from "@elysiatools/contracts";
 import { describe, expect, it } from "vite-plus/test";
-
 import {
   agentGroupCandidates,
   makeAgentGroupProfile,
   resolveAgentGroupSelection,
 } from "./AgentGroupDialog.logic";
-import type { AgentRosterEntry } from "./useAgents";
+import { type AgentRosterEntry } from "./useAgents";
 
 const local = EnvironmentId.make("local");
 const remote = EnvironmentId.make("remote");

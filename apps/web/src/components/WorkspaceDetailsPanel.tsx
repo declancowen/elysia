@@ -1,7 +1,7 @@
 import { useLocation } from "@tanstack/react-router";
 import { usePanelAnimationSettings, usePanelPresence } from "../panelAnimations";
 import { cn } from "../lib/utils";
-import type { ReactNode, RefObject } from "react";
+import { type ReactNode, type RefObject } from "react";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { Popover, PopoverPopup } from "./ui/popover";
 import { ScrollArea } from "./ui/scroll-area";

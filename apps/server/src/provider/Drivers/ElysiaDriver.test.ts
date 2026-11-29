@@ -21,6 +21,7 @@ import * as BackgroundPolicy from "../../background/BackgroundPolicy.ts";
 import { ServerConfig } from "../../config.ts";
 import { ServerSettingsService } from "../../serverSettings.ts";
 import * as ElysiaCli from "../ElysiaCli.ts";
+import * as ProviderInstallationGate from "../ProviderInstallationGate.ts";
 import * as ClaudeProvider from "../ClaudeProvider.ts";
 import {
   NoOpProviderEventLoggers as noOpProviderEventLoggers,
@@ -44,6 +45,7 @@ const baseTestLayer = ServerConfig.layerTest(process.cwd(), {
 }).pipe(
   Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
   Layer.provideMerge(IdAllocator.layer),
+  Layer.provideMerge(ProviderInstallationGate.layer),
   Layer.provideMerge(ProviderContinuationRequests.layer),
   Layer.provideMerge(McpProviderSessions.layer),
   Layer.provideMerge(ProviderLatestVersions.layer),

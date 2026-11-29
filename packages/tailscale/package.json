@@ -13,6 +13,7 @@
     "test": "vp test run --config ../../vite.config.ts --dir ."
   },
   "dependencies": {
+    "@elysiatools/contracts": "workspace:*",
     "@elysiatools/shared": "workspace:*",
     "effect": "catalog:"
   },

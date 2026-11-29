@@ -1,4 +1,4 @@
-import type { ServerProvider } from "@elysiatools/contracts";
+import { type ServerProvider } from "@elysiatools/contracts";
 
 const CHECKED_AT_ONLY_KEYS = new Set(["usageLimits", "versionAdvisory"]);
 

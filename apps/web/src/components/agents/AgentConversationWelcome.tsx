@@ -1,4 +1,4 @@
-import type { Project } from "../../types";
+import { type Project } from "../../types";
 import { AgentAvatar } from "./AgentAvatar";
 import { useAgents } from "./useAgents";
 

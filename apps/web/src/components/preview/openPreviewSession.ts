@@ -1,17 +1,18 @@
-import type {
-  EnvironmentId,
-  PreviewOpenInput,
-  PreviewRuntime,
-  PreviewSessionSnapshot,
-  PreviewViewportSetting,
-  ScopedThreadRef,
+import {
+  type EnvironmentId,
+  type PreviewAppearancePreference,
+  type PreviewOpenInput,
+  type PreviewRuntime,
+  type PreviewSessionSnapshot,
+  type PreviewViewportSetting,
+  type PreviewZoomFactor,
+  type ScopedThreadRef,
 } from "@elysiatools/contracts";
-import type { AtomCommandResult } from "@elysiatools/client-runtime/state/runtime";
+import { type AtomCommandResult } from "@elysiatools/client-runtime/state/runtime";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
-
 import { resolveBrowserDefaults } from "~/browser/browserDefaults";
-import { BrowserSettingsReadError } from "~/browser/openFileInPreview";
+import { BrowserSettingsReadError, isBrowserSettingsReadError } from "~/browser/openFileInPreview";
 import { previewRuntimeFor } from "~/browser/previewRuntime";
 import { applyPreviewServerSnapshot, rememberPreviewUrl } from "~/previewStateStore";
 
@@ -24,6 +25,8 @@ interface OpenPreviewSessionInput<E> {
   url?: string;
   viewport?: PreviewViewportSetting;
   profileId?: string;
+  zoomFactor?: PreviewZoomFactor;
+  colorScheme?: PreviewAppearancePreference;
   runtime?: PreviewRuntime;
 }
 
@@ -34,7 +37,7 @@ export async function openPreviewSession<E>(
   const defaults = await resolveBrowserDefaults().catch(
     (cause: unknown) => new BrowserSettingsReadError({ cause }),
   );
-  if (defaults instanceof BrowserSettingsReadError) {
+  if (isBrowserSettingsReadError(defaults)) {
     return AsyncResult.failure(Cause.fail(defaults));
   }
   const runtime = input.runtime ?? previewRuntimeFor(input.threadRef.environmentId);
@@ -45,7 +48,13 @@ export async function openPreviewSession<E>(
       ...(input.url === undefined ? {} : { url: input.url }),
       viewport: input.viewport ?? defaults.viewport,
       profileId: input.profileId ?? defaults.profileId,
-      ...(runtime === undefined || runtime === "desktop" ? {} : { runtime }),
+      ...(runtime === undefined || runtime === "desktop"
+        ? {}
+        : {
+            runtime,
+            zoomFactor: input.zoomFactor ?? defaults.zoomFactor,
+            colorScheme: input.colorScheme ?? defaults.appearance,
+          }),
     },
   });
   if (result._tag === "Failure") {

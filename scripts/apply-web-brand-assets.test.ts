@@ -4,6 +4,8 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 
+import { readPngDimensions } from "./lib/icon-export.ts";
+
 import { applyWebBrandAssets } from "./apply-web-brand-assets.ts";
 
 const WEB_ICON_FILENAMES = [
@@ -11,6 +13,8 @@ const WEB_ICON_FILENAMES = [
   "favicon-16x16.png",
   "favicon-32x32.png",
   "favicon.ico",
+  "icon-192x192.png",
+  "icon-512x512.png",
 ];
 
 it.layer(NodeServices.layer)("apply-web-brand-assets", (it) => {
@@ -22,6 +26,15 @@ it.layer(NodeServices.layer)("apply-web-brand-assets", (it) => {
       });
 
       yield* applyWebBrandAssets("production", targetDirectory);
+
+      const path = yield* Path.Path;
+      for (const size of [192, 512]) {
+        const contents = yield* fs.readFile(path.join(targetDirectory, `icon-${size}x${size}.png`));
+        assert.deepStrictEqual(readPngDimensions(Buffer.from(contents)), {
+          width: size,
+          height: size,
+        });
+      }
 
       assert.deepStrictEqual(
         (yield* fs.readDirectory(targetDirectory)).toSorted(),

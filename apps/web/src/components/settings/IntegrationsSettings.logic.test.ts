@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { type EnvironmentId, managedPolicyDeniedMessage } from "@elysiatools/contracts";
-
 import {
   clearBrowserProfileData,
   importFailureReason,

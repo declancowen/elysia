@@ -1,7 +1,6 @@
 import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
 import { type EnvironmentId, ThreadId } from "@elysiatools/contracts";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-
 import {
   browserMiniPlayerSource,
   selectThreadPreviewMiniPlayer,

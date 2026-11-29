@@ -1,15 +1,15 @@
 import { createCanvasFrameSink } from "@elysiatools/client-runtime/device/frame";
-import type { DuoControlState } from "@elysiatools/client-runtime/device/duo-control";
+import { type DuoControlState } from "@elysiatools/client-runtime/device/duo-control";
 import {
   createDeviceStreamClient,
   type DeviceScreenSize,
   type DeviceStreamClient,
   type DeviceStreamStatus,
 } from "@elysiatools/client-runtime/device/stream";
-import type { DeviceHubAccess } from "@elysiatools/client-runtime/state/deviceHubAccess";
-import type { DevicePlatform, EnvironmentId } from "@elysiatools/contracts";
+import { type DeviceHubAccess } from "@elysiatools/client-runtime/state/deviceHubAccess";
+import { type DevicePlatform, type EnvironmentId } from "@elysiatools/contracts";
 import { Atom } from "effect/reactivity";
-
+import { m } from "~/i18n/messages";
 import { refreshDeviceHubAccess } from "~/state/device";
 
 export interface DeviceStreamState {
@@ -118,6 +118,7 @@ export const deviceStreamSessionAtom = Atom.family((key: DeviceStreamKey) =>
         onInputConnected: (connected, detail) =>
           update({ input: { connected, ...(detail ? { detail } : {}) } }),
       },
+      m,
     );
     session = {
       stream: client,

@@ -1,13 +1,8 @@
 import { closestCenter, type CollisionDetection, type Modifier } from "@dnd-kit/core";
 import { verticalListSortingStrategy, type SortingStrategy } from "@dnd-kit/sortable";
-import {
-  resolveSidebarDropTarget,
-  sidebarListItemId,
-  sidebarMarkerId,
-  type SidebarListItem,
-  type SidebarListMarker,
-  type SidebarSection,
-} from "./Sidebar.logic";
+import { resolveSidebarDropTarget, sidebarListItemId, sidebarMarkerId, type SidebarListItem, type SidebarListMarker, type SidebarSection } from "./Sidebar.logic";
+
+
 
 const stationary = { x: 0, y: 0, scaleX: 1, scaleY: 1 };
 const hidden = { ...stationary, scaleY: 0 };

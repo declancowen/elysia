@@ -1,6 +1,6 @@
 import { act } from "../../../test/act";
-import { SourceControlProviderKind } from "@elysiatools/contracts";
 import {
+  SourceControlProviderKind,
   EnvironmentId,
   ProjectId,
   ThreadId,
@@ -13,6 +13,8 @@ import { type ReactNode, type ReactElement, type ComponentProps } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
+import { PullRequestDetailPanel } from "./PullRequestDetailPanel";
+import { pullRequestPanelContext } from "./pullRequestDetail.logic";
 
 const { newThread, prepareThread, refresh, Wrapper, Trigger } = vi.hoisted(() => ({
   newThread: vi.fn(),
@@ -163,9 +165,6 @@ vi.mock("./PullRequestCodeTab", () => ({
     </div>
   ),
 }));
-
-import { PullRequestDetailPanel } from "./PullRequestDetailPanel";
-import { pullRequestPanelContext } from "./pullRequestDetail.logic";
 
 const detail: PullRequestDetailView = {
   provider: SourceControlProviderKind.make("github"),

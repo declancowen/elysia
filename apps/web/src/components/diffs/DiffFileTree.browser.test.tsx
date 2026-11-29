@@ -1,11 +1,8 @@
-import type { CodeViewScrollTarget } from "@pierre/diffs";
-import type { FileTree as FileTreeModel } from "@pierre/trees";
-import type { ComponentProps } from "react";
+import { type CodeViewScrollTarget, type FileDiffMetadata } from "@pierre/diffs";
+import { type FileTree as FileTreeModel } from "@pierre/trees";
+import { type ComponentProps } from "react";
 import { act, render } from "../../../test/render";
 import { describe, expect, it, vi } from "vite-plus/test";
-
-import type { FileDiffMetadata } from "@pierre/diffs";
-
 import { DiffFileTree, type DiffFileTreeEntry } from "./DiffFileTree";
 import { diffFileTreeEntries } from "./diffFileTree.logic";
 import { useCodeViewFileReveal } from "./useCodeViewFileReveal";
@@ -37,9 +34,11 @@ describe("diff tree file activation", () => {
     const screen = await render(null, { container });
     const targets: CodeViewScrollTarget[] = [];
     const viewer = {
-      getInstance: () => viewer,
+      getInstance: () => ({ getRenderedItems: () => [] }),
       getItem: () => ({}),
-      scrollTo: (target: CodeViewScrollTarget) => targets.push(target),
+      scrollTo: (target: CodeViewScrollTarget) => {
+        targets.push(target);
+      },
     };
 
     function Panel({

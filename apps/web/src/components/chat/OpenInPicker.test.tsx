@@ -9,8 +9,8 @@ import { AsyncResult } from "effect/reactivity";
 import { cloneElement, useState, type ReactElement, type ReactNode } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-
-import type { RemoteOpenState } from "../../remoteOpen";
+import { type RemoteOpenState } from "../../remoteOpen";
+import { OpenInPicker } from "./OpenInPicker";
 
 const state = vi.hoisted(() => ({
   allowed: new Set<string>(),
@@ -108,8 +108,6 @@ vi.mock("../ui/menu", () => ({
   MenuItemLabel: "span",
   MenuShortcut: "span",
 }));
-
-import { OpenInPicker } from "./OpenInPicker";
 
 const primary = EnvironmentId.make("primary");
 const selected = EnvironmentId.make("selected");

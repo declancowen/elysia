@@ -1,7 +1,5 @@
 import { useSyncExternalStore } from "react";
-
 import { isElectron } from "~/env";
-
 import { isMacPlatform, isWindowsPlatform } from "./utils";
 
 const WCO_CLASS_NAME = "wco";

@@ -9,6 +9,9 @@ import { type ComponentProps } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import "~/index.css";
+import { PopoverCreateHandle } from "../ui/popover";
+import { ThreadDetailsPanel } from "./ThreadDetailsPanel";
+import { ThreadDetailsPrRows } from "./ThreadDetailsPrRows";
 
 const watchCommand = vi.hoisted(() => vi.fn());
 const fixture = vi.hoisted(() => ({ realRows: false }));
@@ -78,15 +81,11 @@ vi.mock(import("../BranchToolbarBranchSelector"), () => ({
       status={null}
       project={null}
       label="#1"
-      openAriaLabel="Open pull request #1"
+
       onOpen={vi.fn()}
     />
   ),
 }));
-
-import { PopoverCreateHandle } from "../ui/popover";
-import { ThreadDetailsPanel } from "./ThreadDetailsPanel";
-import { ThreadDetailsPrRows } from "./ThreadDetailsPrRows";
 
 const threadRef = {
   environmentId: EnvironmentId.make("environment"),
@@ -159,7 +158,6 @@ async function render(links: ReadonlyArray<ThreadPullRequestLink>, current: Thre
       status={null}
       project={null}
       label={`#${current.number}`}
-      openAriaLabel="Open pull request"
       onOpen={vi.fn()}
     />,
   );
@@ -242,7 +240,16 @@ it("keeps workspace controls after expanding and collapsing 70 linked pull reque
   await act(async () => {
     root.rerender(
       <ThreadDetailsPanel
-        usage={{ providerInstanceId: null, providers: [], sources: [], contextWindow: null }}
+        composerDraftTarget={threadRef}
+        workspaceMutationId={null}
+        offersWorkspaceModes
+        usage={{
+          providerInstanceId: null,
+          model: null,
+          providers: [],
+          sources: [],
+          contextWindow: null,
+        }}
         {...threadRef}
         projectId={ProjectId.make("project")}
         worktreePath={null}

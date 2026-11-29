@@ -3,6 +3,8 @@ import { cloneElement, createRef, type ReactElement, type ReactNode } from "reac
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { act } from "../../../test/act";
 import { describe, expect, it, vi } from "vite-plus/test";
+import { threadEnvironment } from "../../state/threads";
+import { QueuedRunsControl, type QueuedRunsControlHandle } from "./QueuedRunsControl";
 
 const state = vi.hoisted(() => ({
   projection: null as unknown,
@@ -64,9 +66,6 @@ vi.mock("../ui/tooltip", () => ({
   TooltipPopup: () => null,
 }));
 
-import { threadEnvironment } from "../../state/threads";
-import { QueuedRunsControl, type QueuedRunsControlHandle } from "./QueuedRunsControl";
-
 describe("QueuedRunsControl automatic completion delivery", () => {
   it("does not render a queue control when only hidden delivery remains", () => {
     state.projection = {
@@ -92,6 +91,7 @@ describe("QueuedRunsControl automatic completion delivery", () => {
 
     const html = renderToStaticMarkup(
       <QueuedRunsControl
+        onImageExpand={() => {}}
         editBlockedReason={null}
         timestampFormat="locale"
         onOpenThread={() => {}}
@@ -141,6 +141,7 @@ describe("QueuedRunsControl attachments and edit mode", () => {
       await act(() => {
         renderer = create(
           <QueuedRunsControl
+            onImageExpand={() => {}}
             ref={control}
             editBlockedReason={null}
             timestampFormat="locale"
@@ -199,6 +200,7 @@ describe("QueuedRunsControl attachments and edit mode", () => {
 
     const html = renderToStaticMarkup(
       <QueuedRunsControl
+        onImageExpand={() => {}}
         editBlockedReason={null}
         timestampFormat="locale"
         onOpenThread={() => {}}
@@ -227,6 +229,7 @@ describe("QueuedRunsControl attachments and edit mode", () => {
 
     const html = renderToStaticMarkup(
       <QueuedRunsControl
+        onImageExpand={() => {}}
         editBlockedReason={null}
         timestampFormat="locale"
         onOpenThread={() => {}}

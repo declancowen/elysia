@@ -1,5 +1,4 @@
-import type { ScopedThreadRef } from "@elysiatools/contracts";
-
+import { type ScopedThreadRef } from "@elysiatools/contracts";
 import { selectThreadRightPanelState, useRightPanelStore } from "../rightPanelStore";
 import { useTerminalUiStateStore } from "../terminalUiStateStore";
 import { focusTerminalOnNavigation } from "./terminalFocus";

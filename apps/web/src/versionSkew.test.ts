@@ -1,10 +1,6 @@
-import type { ServerUpdateState } from "@elysiatools/client-runtime/state/server";
+import { type ServerUpdateState } from "@elysiatools/client-runtime/state/server";
 import { EnvironmentId } from "@elysiatools/contracts";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-
-const branding = vi.hoisted(() => ({ APP_VERSION: "0.0.34" }));
-vi.mock("./branding", () => branding);
-
 import { APP_VERSION } from "./branding";
 import {
   buildVersionMismatchDismissalKey,
@@ -15,6 +11,9 @@ import {
   manualServerUpdateUrl,
   resolveVersionMismatch,
 } from "./versionSkew";
+
+const branding = vi.hoisted(() => ({ APP_VERSION: "0.0.34" }));
+vi.mock("./branding", () => branding);
 
 const MISMATCH_HINT =
   "Version mismatch. Try syncing the client and server to the same Elysia version.";

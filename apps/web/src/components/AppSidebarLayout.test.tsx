@@ -4,12 +4,13 @@ vi.mock("vite-plus/test/browser", () => ({
 }));
 import { render as renderUi } from "../../test/render";
 import { act } from "../../test/act";
-// @vitest-environment jsdom
 import { type ReactNode } from "react";
-
 import { expect, it, vi } from "vite-plus/test";
 import { AppSidebarLayout } from "./AppSidebarLayout";
 import { setAgentSidebarActive } from "./agents/agentSidebarStore";
+
+// @vitest-environment jsdom
+
 const state = vi.hoisted(() => ({
   pathname: "/",
   legacy: false,

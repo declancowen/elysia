@@ -1,8 +1,7 @@
-import { FolderClosedIcon } from "../../icons";
+import { FolderClosedIcon, Edit03Icon, MoreHorizontalIcon, PinIcon, Trash2Icon } from "../../icons";
 import { randomUUID } from "../../lib/utils";
 import { useState, type ReactNode } from "react";
 import { scopedProjectKey, scopeProjectRef } from "@elysiatools/client-runtime/environment";
-import { Edit03Icon, MoreHorizontalIcon, PinIcon, Trash2Icon } from "../../icons";
 import { Button } from "../ui/button";
 import {
   Menu,
@@ -35,7 +34,7 @@ import {
   useAgentSidebarPreferences,
   type AgentSection,
 } from "./agentSidebarPreferences";
-import type { AgentRosterEntry } from "./useAgents";
+import { type AgentRosterEntry } from "./useAgents";
 
 const agentSidebarKey = (agent: AgentRosterEntry) =>
   scopedProjectKey(scopeProjectRef(agent.project.environmentId, agent.project.id));

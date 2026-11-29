@@ -1,11 +1,11 @@
-import type {
-  AuthClientMetadataDeviceType,
-  AuthClientPresentationMetadata,
-  ClientOs,
-  DesktopBridge,
+import {
+  type AuthClientMetadataDeviceType,
+  type AuthClientPresentationMetadata,
+  type ClientOs,
+  type DesktopBridge,
 } from "@elysiatools/contracts";
 
-interface BrowserIdentity {
+export interface BrowserIdentity {
   readonly userAgent: string;
   readonly platform: string;
   readonly maxTouchPoints: number;
@@ -32,7 +32,7 @@ function isIpadosDesktopUserAgent(identity: BrowserIdentity): boolean {
   );
 }
 
-function browserClientOs(identity: BrowserIdentity): ClientOs {
+export function browserClientOs(identity: BrowserIdentity): ClientOs {
   const userAgent = identity.userAgent;
   if (userAgent.trim() === "") return "unknown";
   if (/iphone|ipad|ipod/i.test(userAgent) || isIpadosDesktopUserAgent(identity)) return "iOS";
@@ -77,6 +77,7 @@ export function clientPresentationMetadata(input: {
 }): AuthClientPresentationMetadata {
   if (input.desktopBridge !== undefined) {
     return {
+      // oxlint-disable-next-line elysia/no-untranslated-copy -- client label stored on the server
       label: "Elysia Desktop",
       deviceType: "desktop",
       os: clientOsFromElectronPlatform(input.desktopBridge.getClientPlatform()),
@@ -86,6 +87,7 @@ export function clientPresentationMetadata(input: {
   }
 
   return {
+    // oxlint-disable-next-line elysia/no-untranslated-copy -- client label stored on the server
     label: "Elysia Web",
     deviceType: browserDeviceType(input.identity),
     os: browserClientOs(input.identity),

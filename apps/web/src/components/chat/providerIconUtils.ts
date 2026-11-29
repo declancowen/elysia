@@ -1,4 +1,4 @@
-import type { ProviderDriverKind } from "@elysiatools/contracts";
+import { type ProviderDriverKind } from "@elysiatools/contracts";
 import { resolveModelShortName } from "@elysiatools/client-runtime/provider-clients";
 
 export type ModelEsque = {

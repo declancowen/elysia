@@ -8,7 +8,6 @@ import { SidebarNewChatButton } from "./sidebar/SidebarChrome";
 import { ElysiaIcon } from "./Icons";
 import { useSidebarVisibility } from "./ui/sidebar";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
-
 import { useConversationTabsStore } from "../conversationTabsStore";
 import { surfaceTabForLocation } from "../surfaceTabs";
 import { ConversationTabs } from "./chat/ConversationTabs";

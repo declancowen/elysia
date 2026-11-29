@@ -1,6 +1,5 @@
 import { EnvironmentId, ThreadId } from "@elysiatools/contracts";
 import { describe, expect, it } from "vite-plus/test";
-
 import { previewRuntimeTabId } from "./previewRuntimeTabId";
 
 describe("previewRuntimeTabId", () => {

@@ -9,7 +9,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { currentConversationTabsStore } from "../../conversationTabsStore";
 import { toastManager } from "../ui/toast";
-import type { AgentRosterEntry } from "./useAgents";
+import { type AgentRosterEntry } from "./useAgents";
 
 export function useAgentActions({ project, thread, busy }: AgentRosterEntry) {
   const navigate = useNavigate();

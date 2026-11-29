@@ -1,6 +1,5 @@
-import type { DesktopDiscoveredSshHost } from "@elysiatools/contracts";
+import { type DesktopDiscoveredSshHost } from "@elysiatools/contracts";
 import { describe, expect, it } from "vite-plus/test";
-
 import { filterDiscoveredSshHosts } from "./desktopSshHosts";
 
 describe("filterDiscoveredSshHosts", () => {

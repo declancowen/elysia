@@ -1,7 +1,6 @@
 import { EnvironmentId } from "@elysiatools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
-
-import type { toastManager } from "./ui/toast";
+import { type toastManager } from "./ui/toast";
 
 const { add, update, openExternal, commands, starred, page } = vi.hoisted(() => ({
   add: vi.fn<typeof toastManager.add>(),
@@ -27,10 +26,19 @@ vi.mock("@elysiatools/client-runtime/state/runtime", () => ({
   },
 }));
 
+const forkPolicy = vi.hoisted(() => ({ elysia: false }));
+vi.mock("@elysiatools/contracts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@elysiatools/contracts")>()),
+  get SINGLE_PROVIDER_UI() {
+    return forkPolicy.elysia;
+  },
+}));
+
 const environmentId = EnvironmentId.make("environment-1");
 const IDLE_MS = 30_000;
 
 function setup({ sent = 0, writable = true, alreadyStarred = false } = {}) {
+  forkPolicy.elysia = false;
   add.mockReset();
   update.mockReset();
   openExternal.mockClear();
@@ -82,6 +90,15 @@ const click = (props: unknown) => (props as { onClick: () => unknown }).onClick(
 
 describe("recordPromptSent", () => {
   vi.useFakeTimers();
+
+  it("does not count prompts or contact GitHub in Elysia", async () => {
+    const store = setup({ sent: 5 });
+    forkPolicy.elysia = true;
+    const session = await startSession();
+    await session.send();
+    expect(store.get("t3code:github-star-prompt:sent")).toBe("5");
+    expect(add).not.toHaveBeenCalled();
+  });
 
   it("asks only after the focused page is idle", async () => {
     setup({ sent: 5 });

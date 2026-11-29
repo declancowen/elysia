@@ -1,8 +1,7 @@
 import { scopeThreadRef, scopedThreadKey } from "@elysiatools/client-runtime/environment";
-import type { EnvironmentThreadShell } from "@elysiatools/client-runtime/state/shell";
+import { type EnvironmentThreadShell } from "@elysiatools/client-runtime/state/shell";
 import { runAtomCommand } from "@elysiatools/client-runtime/state/runtime";
-import type { AtomRegistry } from "effect/reactivity";
-
+import { type AtomRegistry } from "effect/reactivity";
 import { environmentThreadShells, threadEnvironment } from "../state/threads";
 import { useUiStateStore } from "../uiStateStore";
 

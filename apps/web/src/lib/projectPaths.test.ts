@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vite-plus/test";
-
 import { findProjectByPath } from "@elysiatools/client-runtime/state/projects";
 
 describe("projectPaths", () => {

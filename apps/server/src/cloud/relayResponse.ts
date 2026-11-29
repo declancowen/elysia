@@ -64,9 +64,13 @@ function recoveryHint(error: RelayProtectedError): string {
     case "RelayEnvironmentLinkLimitExceededError":
       return "Unlink an unused environment in Connections, then restart Elysia on this machine.";
     case "RelayAuthInvalidError":
-      return "Run `t3 connect login` to check this machine's authorization. If the stored credential was revoked, sign out with `t3 connect logout`, then run `t3 connect` again. Restart Elysia after signing in.";
-    case "RelayEnvironmentLinkProofExpiredError":
+      return "Run `elysia connect login` to check this machine's authorization. If the stored credential was revoked, sign out with `elysia connect logout`, then run `elysia connect` again. Restart Elysia after signing in.";
     case "RelayEnvironmentLinkProofInvalidError":
+      if (error.reason === "environment_key_mismatch") {
+        return "Connections already has this environment linked with a different key. Unlink it in Connections, then restart Elysia on this machine.";
+      }
+      return "Check this machine's date and time, update Elysia, then restart it.";
+    case "RelayEnvironmentLinkProofExpiredError":
       return "Check this machine's date and time, update Elysia, then restart it.";
     default:
       return "Retry when the relay is available. If this continues, include the trace ID when reporting it.";

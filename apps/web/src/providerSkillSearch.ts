@@ -1,5 +1,5 @@
 import { formatProviderSkillDisplayName } from "@elysiatools/shared/inlineSkills";
-import type { ServerProviderSkill } from "@elysiatools/contracts";
+import { type ServerProviderSkill } from "@elysiatools/contracts";
 import {
   dedupeProviderSkillsByName,
   isProviderSkillUserInvocable,

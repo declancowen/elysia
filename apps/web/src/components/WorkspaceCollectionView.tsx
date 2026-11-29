@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode, Ref } from "react";
+import { type CSSProperties, type ReactNode, type Ref } from "react";
 import {
   Columns2Icon,
   BlocksIcon,

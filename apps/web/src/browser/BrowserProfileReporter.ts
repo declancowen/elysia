@@ -1,9 +1,8 @@
-import type { EnvironmentServerConfig } from "@elysiatools/client-runtime/connection";
+import { type EnvironmentServerConfig } from "@elysiatools/client-runtime/connection";
 import { runAtomCommand } from "@elysiatools/client-runtime/state/runtime";
 import { AuthPreviewOperateScope, type EnvironmentId } from "@elysiatools/contracts";
-import type { ClientSettings } from "@elysiatools/contracts/settings";
+import { type ClientSettings } from "@elysiatools/contracts/settings";
 import { Atom } from "effect/reactivity";
-
 import {
   getClientSettings,
   getClientSettingsHydratedSnapshot,

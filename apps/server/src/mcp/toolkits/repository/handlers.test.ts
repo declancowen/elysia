@@ -59,6 +59,8 @@ const invocation: McpInvocationContext.McpInvocationScope = {
 const project: OrchestrationProjectShell = {
   id: projectId,
   title: "Project",
+  hasCustomTitle: false,
+  trackedFolders: [],
   workspaceRoot: "/workspace/project",
   defaultModelSelection: null,
   scripts: [],
@@ -173,6 +175,8 @@ const makeHarness = Effect.fn("makeRepositoryToolkitHarness")(function* (
             id === projectId && value !== null
               ? Option.some({
                   ...value,
+                  hasCustomTitle: value.hasCustomTitle ?? false,
+                  trackedFolders: value.trackedFolders ?? [],
                   projectId: value.id,
                   defaultThreadEnvMode: null,
                   pinnedAt: null,

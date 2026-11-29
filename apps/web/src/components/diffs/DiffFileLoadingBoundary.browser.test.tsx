@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-
 import { render } from "../../../test/render";
 import { DiffFileLoadingBoundary } from "./DiffFileLoadingBoundary";
 

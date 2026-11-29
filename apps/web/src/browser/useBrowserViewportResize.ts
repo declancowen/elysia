@@ -1,4 +1,4 @@
-import type { PreviewViewportSetting, PreviewViewportSize } from "@elysiatools/contracts";
+import { type PreviewViewportSetting, type PreviewViewportSize } from "@elysiatools/contracts";
 import {
   useEffect,
   useRef,
@@ -6,7 +6,6 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-
 import { useStableCallback } from "../hooks/useStableCallback";
 import { type BrowserViewportTarget, commitBrowserViewportChange } from "./browserViewportActions";
 import {

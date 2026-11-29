@@ -1,3 +1,4 @@
+import { namedClipboardTarget } from "../../hooks/useCopyToClipboard";
 import { formatCalendarDateTime } from "@elysiatools/shared/dateFormat";
 import { useBlocker, useNavigate } from "@tanstack/react-router";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -84,7 +85,7 @@ function PageDetail({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { copyToClipboard, isCopied } = useCopyToClipboard({
-    target: "page draft",
+    target: namedClipboardTarget("page draft"),
     onError: (error) => setError(error.message),
   });
   const sideChat = useWorkspaceSideChat({

@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vite-plus/test";
-
 import { readableOnLightCode, readableSyntaxColor } from "./readableSyntaxTheme";
 
 function luminance(hex: string): number {

@@ -1,6 +1,6 @@
 import { use, useId, useRef, useState } from "react";
-import type { EnvironmentId } from "@elysiatools/contracts";
-import type { EnvironmentProject } from "@elysiatools/client-runtime/state/shell";
+import { type EnvironmentId } from "@elysiatools/contracts";
+import { type EnvironmentProject } from "@elysiatools/client-runtime/state/shell";
 import { formatAgentMention } from "@elysiatools/shared/agentMentions";
 import {
   collapseExpandedComposerCursor,

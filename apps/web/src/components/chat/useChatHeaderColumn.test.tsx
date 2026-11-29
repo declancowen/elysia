@@ -4,11 +4,11 @@ vi.mock("vite-plus/test/browser", () => ({
 }));
 import { render as renderUi } from "../../../test/render";
 import { act } from "../../../test/act";
-// @vitest-environment jsdom
 import { useRef, type RefObject } from "react";
-
 import { expect, it, vi } from "vite-plus/test";
 import { useChatHeaderColumn } from "./useChatHeaderColumn";
+
+// @vitest-environment jsdom
 
 it("aligns a newly opened conversation when its column attaches after the topbar", async () => {
   const deliveries: Array<() => void> = [];

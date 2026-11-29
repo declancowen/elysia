@@ -1,9 +1,9 @@
-import type { ElementType } from "react";
-import type { SourceControlProviderInfo } from "@elysiatools/contracts";
-import { sourceControlClients } from "@elysiatools/client-runtime/source-control-clients";
-import type {
-  ChangeRequestTerminology,
-  SourceControlDefinition,
+import { type ElementType } from "react";
+import { type SourceControlProviderInfo } from "@elysiatools/contracts";
+import {
+  sourceControlClients,
+  type ChangeRequestTerminology,
+  type SourceControlDefinition,
 } from "@elysiatools/client-runtime/source-control-clients";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { SourceControlIconArtwork } from "./components/SourceControlIconArtwork";

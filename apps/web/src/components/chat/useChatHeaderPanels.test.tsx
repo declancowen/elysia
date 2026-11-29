@@ -4,11 +4,14 @@ vi.mock("vite-plus/test/browser", () => ({
 }));
 import { render as renderUi, type Screen } from "../../../test/render";
 import { act } from "../../../test/act";
-// @vitest-environment jsdom
-
 import { expect, it, vi } from "vite-plus/test";
 import { EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts";
 import { scopeProjectRef } from "@elysiatools/client-runtime/environment";
+import { AgentDetailsPopover } from "../agents/AgentDetailsPopover";
+import { ThreadOverviewPanel } from "./ThreadOverviewPanel";
+import { useChatHeaderPanels } from "./useChatHeaderPanels";
+
+// @vitest-environment jsdom
 
 const state = vi.hoisted(() => ({ wide: false, docked: vi.fn() }));
 vi.mock("~/hooks/useMediaQuery", () => ({ useMediaQuery: () => state.wide }));
@@ -44,9 +47,6 @@ vi.mock("../agents/useAgents", () => ({
     },
   ],
 }));
-import { AgentDetailsPopover } from "../agents/AgentDetailsPopover";
-import { ThreadOverviewPanel } from "./ThreadOverviewPanel";
-import { useChatHeaderPanels } from "./useChatHeaderPanels";
 
 function Panels() {
   const panels = useChatHeaderPanels("local:channel", state.wide, state.docked);

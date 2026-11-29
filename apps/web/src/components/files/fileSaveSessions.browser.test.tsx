@@ -3,6 +3,7 @@ import { type AuthSessionState, EnvironmentId } from "@elysiatools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { StrictMode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
+import { changeFileSaveSession, useFileSaveSession } from "./fileSaveSessions";
 
 const { runAtomCommand, getUnsavedFile } = vi.hoisted(() => ({
   runAtomCommand: vi.fn(),
@@ -29,8 +30,6 @@ vi.mock(import("./projectFilesQueryState"), async (original) => ({
   confirmProjectFileQueryData: () => true,
   getUnsavedProjectFileQueryData: getUnsavedFile,
 }));
-
-import { changeFileSaveSession, useFileSaveSession } from "./fileSaveSessions";
 
 const target = {
   environmentId: EnvironmentId.make("file-save-sessions-browser"),

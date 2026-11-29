@@ -1,9 +1,7 @@
 import { render as renderUi, type Screen } from "../../test/render";
 import { act } from "../../test/act";
-
 import { expect, it, vi } from "vite-plus/test";
-
-import type { TimelineEntriesInput } from "../session-logic";
+import { type TimelineEntriesInput } from "../session-logic";
 import { makeStreamingTimelineFixture } from "../test-fixtures";
 import { useIncrementalTimelineEntries } from "./useIncrementalTimelineEntries";
 import { MessageId } from "@elysiatools/contracts";

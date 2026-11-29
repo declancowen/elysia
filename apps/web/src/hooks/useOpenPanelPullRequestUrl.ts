@@ -1,6 +1,5 @@
 import { scopeProjectRef } from "@elysiatools/client-runtime/environment";
 import { EnvironmentId, ProjectId, type ScopedThreadRef } from "@elysiatools/contracts";
-
 import {
   readPullRequestDetailSnapshot,
   resolvePullRequestReferenceHost,

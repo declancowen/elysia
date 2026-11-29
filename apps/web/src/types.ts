@@ -1,27 +1,28 @@
 import { imageMimeType } from "@elysiatools/shared/image";
-import type {
-  ChatFileAttachment as ContractChatFileAttachment,
-  ChatImageAttachment as ContractChatImageAttachment,
-  ChatUnknownAttachment as ContractChatUnknownAttachment,
-  MessageId,
-  OrchestrationV2Actor,
-  OrchestrationV2CreationSource,
-  OrchestrationV2PlanArtifact,
-  OrchestrationV2UserMessageInputIntent,
-  PlanId,
-  ProjectScript as ContractProjectScript,
-  ProviderInteractionMode,
-  RunId,
-  RuntimeMode,
-  ScheduledTaskId,
-  ThreadId,
+import {
+  type ChatFileAttachment as ContractChatFileAttachment,
+  type ChatImageAttachment as ContractChatImageAttachment,
+  type ChatUnknownAttachment as ContractChatUnknownAttachment,
+  type MessageId,
+  type OrchestrationV2Actor,
+  type OrchestrationV2CreationSource,
+  type OrchestrationV2PlanArtifact,
+  type OrchestrationV2UserMessageInputIntent,
+  type PlanId,
+  type ProjectScript as ContractProjectScript,
+  type ProviderInteractionMode,
+  type RunId,
+  type RuntimeMode,
+  type OrchestrationV2LinkedSender,
+  type ScheduledTaskId,
+  type ThreadId,
 } from "@elysiatools/contracts";
-import type {
-  EnvironmentProject,
-  EnvironmentThreadShell,
-  ThreadRuntimeSummary,
+import {
+  type EnvironmentProject,
+  type EnvironmentThreadShell,
+  type ThreadRuntimeSummary,
 } from "@elysiatools/client-runtime/state/shell";
-import type { ThreadCheckpointSummary } from "@elysiatools/client-runtime/state/thread-checkpoints";
+import { type ThreadCheckpointSummary } from "@elysiatools/client-runtime/state/thread-checkpoints";
 import { videoMimeType } from "@elysiatools/shared/video";
 
 export { videoMimeType } from "@elysiatools/shared/video";
@@ -83,6 +84,7 @@ export interface ChatMessage {
   readonly creationSource?: OrchestrationV2CreationSource;
   readonly scheduledTaskId?: ScheduledTaskId;
   readonly senderThreadId?: ThreadId;
+  readonly linkedSender?: OrchestrationV2LinkedSender;
   readonly idleCompaction?: import("@elysiatools/contracts").OrchestrationV2IdleCompaction;
   readonly createdAt: string;
   readonly updatedAt: string;

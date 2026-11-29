@@ -1,8 +1,6 @@
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-
 import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
 import { type EnvironmentId, ThreadId } from "@elysiatools/contracts";
-
 import {
   useSidebarPendingFileDropStore,
   type SidebarPendingFileDrop,

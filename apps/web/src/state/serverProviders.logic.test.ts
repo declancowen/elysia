@@ -1,6 +1,5 @@
-import type { ServerProvider } from "@elysiatools/contracts";
+import { type ServerProvider } from "@elysiatools/contracts";
 import { describe, expect, it } from "vite-plus/test";
-
 import { reuseProvidersIgnoringCheckedAt } from "./serverProviders.logic";
 
 const models = [{ slug: "opus", name: "Opus" }];

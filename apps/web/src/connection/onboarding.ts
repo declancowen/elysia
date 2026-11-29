@@ -3,9 +3,8 @@ import {
   createAtomCommandScheduler,
   createRuntimeCommand,
 } from "@elysiatools/client-runtime/state/runtime";
-import type { DesktopSshEnvironmentTarget } from "@elysiatools/contracts";
+import { type DesktopSshEnvironmentTarget, type EnvironmentId } from "@elysiatools/contracts";
 import * as Effect from "effect/Effect";
-
 import { connectionAtomRuntime } from "./runtime";
 
 const onboardingScheduler = createAtomCommandScheduler();
@@ -33,5 +32,13 @@ export const connectSshEnvironment = createRuntimeCommand(connectionAtomRuntime,
   execute: (input: ConnectionOnboarding.SshConnectionInput) =>
     ConnectionOnboarding.ConnectionOnboarding.pipe(
       Effect.flatMap((onboarding) => onboarding.registerSsh(input)),
+    ),
+});
+
+export const reachesEnvironment = createRuntimeCommand(connectionAtomRuntime, {
+  label: "web:connection:reaches-environment",
+  execute: (input: { readonly host: string; readonly environmentId: EnvironmentId }) =>
+    ConnectionOnboarding.ConnectionOnboarding.pipe(
+      Effect.flatMap((onboarding) => onboarding.reaches(input)),
     ),
 });

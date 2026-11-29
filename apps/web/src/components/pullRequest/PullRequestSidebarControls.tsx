@@ -1,5 +1,5 @@
 import { SINGLE_PROVIDER_UI } from "@elysiatools/contracts";
-import type { ReactNode } from "react";
+import { type ReactNode } from "react";
 import { ChevronDownIcon } from "~/icons";
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";

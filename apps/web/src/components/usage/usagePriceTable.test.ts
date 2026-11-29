@@ -6,7 +6,7 @@ import {
   usagePriceTableErrors,
   type UsagePriceDraft,
 } from "./usagePriceTable";
-import type { UsagePriceTarget } from "./usagePriceTargets";
+import { type UsagePriceTarget } from "./usagePriceTargets";
 
 const price = { inputCostPerMillionTokens: 2, outputCostPerMillionTokens: 8 };
 const target = (

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { ServerConfigStreamEvent } from "@elysiatools/contracts";
-
+import { type ServerConfigStreamEvent } from "@elysiatools/contracts";
 import { createKeybindingsUpdateToastController } from "./KeybindingsUpdateToast.logic";
 
 function keybindingsUpdated(issueMessages: ReadonlyArray<string>): ServerConfigStreamEvent {

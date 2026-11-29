@@ -1,7 +1,6 @@
 import { formatFilePathPosition, resolvePathLinkTarget } from "@elysiatools/shared/fileLinks";
-
 import { workspaceRelativeFilePath } from "@elysiatools/shared/path";
-import type { MarkdownFileLinkMeta } from "./markdown-links";
+import { type MarkdownFileLinkMeta } from "./markdown-links";
 
 interface MarkdownFileHostPath {
   absolutePath: string;

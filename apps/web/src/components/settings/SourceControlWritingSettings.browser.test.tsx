@@ -3,9 +3,9 @@ import { DEFAULT_UNIFIED_SETTINGS } from "@elysiatools/contracts/settings";
 import { StrictMode, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
-
 import "../../index.css";
-import type { ScopedSettingsPatch } from "./scopedSettings";
+import { type ScopedSettingsPatch } from "./scopedSettings";
+import { SourceControlWritingSettingsSection } from "./SourceControlWritingSettings";
 
 type WritingStyle = typeof DEFAULT_UNIFIED_SETTINGS.sourceControlWritingStyle;
 // Retained upstream fixtures opt in here; shipped Elysia policy stays unchanged.
@@ -63,8 +63,6 @@ vi.mock(import("./settingsLayout"), async (original) => ({
   SettingsSection: (({ children }: { children: ReactNode }) => children) as never,
 }));
 
-import { SourceControlWritingSettingsSection } from "./SourceControlWritingSettings";
-
 const resetButton = (label: string) =>
   page.getByRole("button", { name: `Reset ${label} to default` });
 
@@ -106,7 +104,10 @@ describe("mixed source control instructions", () => {
     }));
 
     await userEvent.click(page.getByRole("button", { name: "Advanced" }));
-    await userEvent.click(resetButton("change request templates"));
+    // Mid-open, Playwright scrolls the clipped panel to reach the button, then the growing panel
+    // shifts it between press and release and the click misses. Wait until the panel shows it.
+    await expect.element(resetButton("pull request templates")).toBeInViewport({ ratio: 1 });
+    await userEvent.click(resetButton("pull request templates"));
 
     expect(state.updateSettings).toHaveBeenCalledTimes(1);
     expect(state.styles.map((style) => style.followChangeRequestTemplates)).toEqual([

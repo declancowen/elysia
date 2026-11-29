@@ -3,11 +3,10 @@ import {
   ProviderInstanceId,
   type ServerProvider,
 } from "@elysiatools/contracts";
-import type { ComponentProps } from "react";
+import { type ComponentProps } from "react";
 import { render } from "../../../test/render";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
-
 import { ProviderInstanceCard } from "./ProviderInstanceCard";
 
 // Retained upstream provider fixtures; this does not change the shipped provider policy.
@@ -46,7 +45,7 @@ async function renderCard(
       driverOption={undefined}
       liveProvider={liveProvider}
       mode={mode}
-      onUpdate={() => undefined}
+      onUpdate={async () => true}
       hiddenModels={[]}
       favoriteModels={[]}
       modelOrder={[]}

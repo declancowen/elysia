@@ -1,6 +1,9 @@
 import { EnvironmentId, type VcsRef } from "@elysiatools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
+import "~/index.css";
+import { render } from "../../test/render";
+import { WorktreeBaseBranchPicker } from "./WorktreeBaseBranchPicker";
 
 const mocks = vi.hoisted(() => ({ resolvedQueries: new Set<string>() }));
 
@@ -28,10 +31,6 @@ vi.mock(import("../state/queries"), async (original) => ({
     };
   },
 }));
-
-import "~/index.css";
-import { render } from "../../test/render";
-import { WorktreeBaseBranchPicker } from "./WorktreeBaseBranchPicker";
 
 function setup() {
   mocks.resolvedQueries = new Set([""]);

@@ -1,18 +1,25 @@
 import {
+  AVAILABLE_CONNECTION_STATE,
   BearerConnectionTarget,
   PrimaryConnectionTarget,
 } from "@elysiatools/client-runtime/connection";
-import type { EnvironmentCatalogState } from "@elysiatools/client-runtime/state/connections";
+import { type EnvironmentCatalogState } from "@elysiatools/client-runtime/state/connections";
 import {
   EMPTY_SHELL_STATE,
   type EnvironmentShellState,
 } from "@elysiatools/client-runtime/state/shell";
 import { EnvironmentId } from "@elysiatools/contracts";
 import * as Option from "effect/Option";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
-
-import { createAllEnvironmentProjectSnapshotsReadyAtom, expectsPrimaryEnvironment } from "./shell";
+import {
+  createAllEnvironmentProjectSnapshotsReadyAtom,
+  expectsPrimaryEnvironment,
+  environmentShell,
+} from "./shell";
+import { environmentCatalog } from "../connection/catalog";
+import { environmentUnreachableAtom } from "./presentation";
+import { defaultProjectFallbackReadyAtom } from "./projects";
 
 const LOCAL = EnvironmentId.make("local");
 const REMOTE = EnvironmentId.make("remote");
@@ -139,6 +146,28 @@ describe("project snapshot readiness", () => {
   });
 });
 
+it("calls an environment unreachable only once primary discovery can prove it absent", () => {
+  const UNKNOWN = EnvironmentId.make("unknown");
+  const unreachable = (catalog: EnvironmentCatalogState, environmentId: EnvironmentId) => {
+    const registry = AtomRegistry.make({
+      initialValues: [[environmentCatalog.catalogValueAtom, catalog]],
+    });
+    try {
+      return registry.get(environmentUnreachableAtom(environmentId));
+    } finally {
+      registry.dispose();
+    }
+  };
+  vi.stubGlobal("window", { desktopBridge: { getLocalEnvironmentEnabled: () => true } });
+  try {
+    expect(unreachable(catalogState([REMOTE]), LOCAL)).toBe(false);
+    expect(unreachable(catalogState([LOCAL, REMOTE]), UNKNOWN)).toBe(true);
+    expect(unreachable(catalogState([LOCAL, REMOTE]), REMOTE)).toBe(false);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 it("expects a primary environment only on desktops with the local environment enabled", () => {
   const desktop = (enabled: boolean) => {
     vi.stubGlobal("window", { desktopBridge: { getLocalEnvironmentEnabled: () => enabled } });
@@ -151,3 +180,29 @@ it("expects a primary environment only on desktops with the local environment en
   expect(desktop(true)).toBe(true);
   expect(desktop(false)).toBe(false);
 });
+
+it.each([undefined, "", "Server update required"])(
+  "settles fallback for an unsupported remembered environment: %s",
+  (unsupportedReason) => {
+    const catalog = catalogState([LOCAL, REMOTE]);
+    const entries = new Map(catalog.entries);
+    entries.set(REMOTE, {
+      ...entries.get(REMOTE)!,
+      ...(unsupportedReason === undefined ? {} : { unsupportedReason }),
+    });
+    const registry = AtomRegistry.make({
+      initialValues: [
+        [environmentCatalog.catalogValueAtom, { ...catalog, entries }],
+        [environmentShell.statusAtom(REMOTE), "empty"],
+        [environmentCatalog.stateAtom(REMOTE), AsyncResult.success(AVAILABLE_CONNECTION_STATE)],
+      ],
+    });
+    try {
+      expect(registry.get(defaultProjectFallbackReadyAtom("remote:project"))).toBe(
+        unsupportedReason !== undefined,
+      );
+    } finally {
+      registry.dispose();
+    }
+  },
+);

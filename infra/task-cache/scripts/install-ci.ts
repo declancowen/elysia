@@ -4,6 +4,10 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 
+import { UPSTREAM_ANALYTICS_ENABLED } from "../../../packages/contracts/src/forkPolicy.ts";
+
+if (!UPSTREAM_ANALYTICS_ENABLED) throw new Error("Upstream task cache is disabled in Elysia.");
+
 if (process.env.GITHUB_REPOSITORY !== "pingdotgg/t3code" || process.env.GITHUB_ACTIONS !== "true")
   throw new Error("This setup is only for the maintainer repository's GitHub Actions.");
 const root = NodePath.resolve(import.meta.dirname, "../../..");

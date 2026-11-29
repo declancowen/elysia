@@ -27,7 +27,8 @@ it.effect("does not create an identity or send analytics despite an enable reque
     const analytics = yield* AnalyticsService.make.pipe(
       Effect.provideService(HostProcess.HomeDirectory, path.join(config.baseDir, "home")),
     );
-    yield* analytics.record("privacy.fixture", { model: "fixture-model" });
+    assert.isFalse(yield* analytics.record("privacy.fixture", { model: "fixture-model" }));
+    assert.isFalse(yield* analytics.record("feedback.report", {}, { anonymous: true }));
     yield* analytics.recordOwners([{ source: "device", ownerId: "fixture-owner" }], "client");
     yield* analytics.flush;
     assert.isFalse(yield* fileSystem.exists(config.anonymousIdPath));

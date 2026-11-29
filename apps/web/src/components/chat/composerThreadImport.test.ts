@@ -1,6 +1,5 @@
 import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@elysiatools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
-
 import { DraftId, useComposerDraftStore } from "../../composerDraftStore";
 import { importComposerThreadAttachment } from "./composerThreadImport";
 

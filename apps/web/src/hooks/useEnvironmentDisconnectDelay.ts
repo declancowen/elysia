@@ -1,7 +1,6 @@
 import { deadlineAfter } from "@elysiatools/client-runtime/clock";
-import type { EnvironmentId } from "@elysiatools/contracts";
+import { type EnvironmentId } from "@elysiatools/contracts";
 import { useState } from "react";
-
 import { useDeadlinePassed } from "./useDeadline";
 
 const DISCONNECT_DELAY_MS = 20_000;

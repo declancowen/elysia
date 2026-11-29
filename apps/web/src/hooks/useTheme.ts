@@ -1,5 +1,5 @@
 import { pipe } from "effect/Function";
-import type { DesktopBridge } from "@elysiatools/contracts";
+import { type DesktopBridge } from "@elysiatools/contracts";
 import { INITIAL_THEME_ID } from "@elysiatools/shared/themePalettes";
 import { safeErrorLogAttributes } from "@elysiatools/client-runtime/errors";
 import * as Schema from "effect/Schema";

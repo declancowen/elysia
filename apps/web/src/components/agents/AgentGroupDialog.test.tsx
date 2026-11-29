@@ -4,7 +4,6 @@ vi.mock("vite-plus/test/browser", () => ({
 }));
 import { render as renderUi, type Screen } from "../../../test/render";
 import { act } from "../../../test/act";
-// @vitest-environment jsdom
 import {
   EnvironmentId,
   ProjectId,
@@ -14,9 +13,13 @@ import {
 } from "@elysiatools/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
-
 import { expect, it, vi } from "vite-plus/test";
-import type { AgentRosterEntry } from "./useAgents";
+import { type AgentRosterEntry } from "./useAgents";
+import { AgentGroupDialog } from "./AgentGroupDialog";
+import { clearAgentCreationDraft } from "./agentDialogStore";
+import { useConversationTabsStore } from "../../conversationTabsStore";
+
+// @vitest-environment jsdom
 
 const state = vi.hoisted(() => ({
   create: vi.fn(),
@@ -41,9 +44,6 @@ vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => state.navigate,
   useRouter: () => state.router,
 }));
-import { AgentGroupDialog } from "./AgentGroupDialog";
-import { clearAgentCreationDraft } from "./agentDialogStore";
-import { useConversationTabsStore } from "../../conversationTabsStore";
 
 const profile: AgentProfile = {
   title: "Research",

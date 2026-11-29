@@ -1,3 +1,4 @@
+import { namedClipboardTarget } from "../../hooks/useCopyToClipboard";
 import { webhookDeliveryLabel } from "./scheduledTasksSettings.logic";
 import { useState, type ReactNode } from "react";
 import { useAtomValue } from "@effect/atom-react";
@@ -14,7 +15,7 @@ import {
 import { webhookAddress } from "@elysiatools/client-runtime/webhook-address";
 import { Link } from "@tanstack/react-router";
 import { CopyIcon } from "~/icons";
-import { usePrimaryCloudLinkState } from "../../cloud/primaryCloudLinkState";
+import { usePrimaryCloudLinkState } from "../../cloud/cloudLinkState";
 import { requestConfirmDialog } from "../../confirmDialog";
 import { useEnvironmentHttpBaseUrl } from "../../state/environments";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
@@ -37,6 +38,7 @@ import {
   DialogClose,
 } from "../ui/dialog";
 import { stackedThreadToast, toastManager } from "../ui/toast";
+
 const relativeLabel = (value: string) => {
   const relative = formatRelativeTime(value);
   return relative
@@ -218,7 +220,9 @@ export function WebhookEndpointField({
     serverEnvironment.rotateScheduledTaskWebhookToken.permissionAtom(environmentId),
   );
   const httpBaseUrl = useEnvironmentHttpBaseUrl(environmentId);
-  const { copyToClipboard, isCopied } = useCopyToClipboard({ target: "webhook URL" });
+  const { copyToClipboard, isCopied } = useCopyToClipboard({
+    target: namedClipboardTarget("webhook URL"),
+  });
   const rotate = useAtomCommand(serverEnvironment.rotateScheduledTaskWebhookToken, {
     label: "scheduled task rotate webhook token",
   });

@@ -12,8 +12,22 @@ import { useState, type ReactNode } from "react";
 import { page, userEvent } from "vite-plus/test/browser";
 import "~/index.css";
 import { describe, expect, it, vi } from "vite-plus/test";
-
 import { act, render, type Screen } from "../../test/render";
+import {
+  completeConfirmDialogClose,
+  readConfirmDialogState,
+  subscribeConfirmDialogHost,
+  resetConfirmDialogForTests,
+  respondToConfirmDialog,
+} from "~/confirmDialog";
+import { appAtomRegistry } from "~/rpc/atomRegistry";
+import {
+  ServerUpdateAction,
+  ServerUpdatesAction,
+  ServerUpdateProgress,
+  type ServerUpdateTarget,
+} from "./ServerUpdateAction";
+import { BranchToolbarEnvironmentSelector } from "./BranchToolbarEnvironmentSelector";
 
 type SessionResult = AsyncResult.AsyncResult<AuthSessionState, Error>;
 const testState = vi.hoisted(() => ({
@@ -67,23 +81,6 @@ vi.mock(import("./ui/toast"), async (original) => {
   const actual = await original();
   return { ...actual, toastManager: { ...actual.toastManager, add: testState.toast } };
 });
-
-import {
-  completeConfirmDialogClose,
-  readConfirmDialogState,
-  subscribeConfirmDialogHost,
-  resetConfirmDialogForTests,
-  respondToConfirmDialog,
-} from "~/confirmDialog";
-import { appAtomRegistry } from "~/rpc/atomRegistry";
-import {
-  ServerUpdateAction,
-  ServerUpdatesAction,
-  ServerUpdateProgress,
-  type ServerUpdateTarget,
-} from "./ServerUpdateAction";
-
-import { BranchToolbarEnvironmentSelector } from "./BranchToolbarEnvironmentSelector";
 
 const decodeSessionState = Schema.decodeUnknownSync(AuthSessionState);
 

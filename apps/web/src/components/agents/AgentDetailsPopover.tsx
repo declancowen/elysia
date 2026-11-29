@@ -1,6 +1,6 @@
 import { scopeProjectRef } from "@elysiatools/client-runtime/environment";
 import { observeResize } from "~/lib/observeResize";
-import type { ScopedProjectRef } from "@elysiatools/contracts";
+import { type ScopedProjectRef } from "@elysiatools/contracts";
 import { useClientSettings } from "../../hooks/useSettings";
 import {
   deriveLogicalProjectKeyFromSettings,

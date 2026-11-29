@@ -1,5 +1,4 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-
 import { McpServers } from "../components/McpServers";
 import { usePrimaryEnvironmentId } from "../state/environments";
 

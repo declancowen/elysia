@@ -1,5 +1,4 @@
-import type { ConnectionCatalogEntry } from "@elysiatools/client-runtime/connection";
-
+import { type ConnectionCatalogEntry } from "@elysiatools/client-runtime/connection";
 import {
   useEnvironmentProviders,
   useEnvironments,

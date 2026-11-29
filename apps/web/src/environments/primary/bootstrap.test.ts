@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-
 import { readPrimaryEnvironmentTarget, resolvePrimaryEnvironmentHttpUrl } from ".";
 
 function installTestBrowser(url: string) {

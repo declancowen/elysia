@@ -1,5 +1,4 @@
-import type { ComponentProps } from "react";
-
+import { type ComponentProps } from "react";
 import { cn } from "../../lib/utils";
 
 export function SettingsGroup({
@@ -22,7 +21,7 @@ export function SettingsGroup({
           : "space-y-1",
         variant === "grouped" &&
           divided &&
-          "[&>*+*]:border-t [&>*+*]:border-border/50 [&>[data-slot=settings-row]]:rounded-none",
+          "*:not-first:border-t *:not-first:border-border/50 [&>[data-slot=settings-row]]:rounded-none",
         className,
       )}
     />

@@ -1,8 +1,6 @@
-import type { AssetResource, EnvironmentId } from "@elysiatools/contracts";
+import { type AssetResource, type EnvironmentId } from "@elysiatools/contracts";
 import { useEffect, useRef, useState } from "react";
-
 import { useAssetUrlState } from "~/assets/assetUrls";
-
 import { AudioPreview } from "./AudioPreview";
 
 export function InlineAudioPreview(props: {

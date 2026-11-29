@@ -1,6 +1,5 @@
 import { HTML_RENDER_DEFAULT_FONTS, htmlRenderTheme } from "@elysiatools/shared/htmlRender";
 import { useSyncExternalStore } from "react";
-
 import { appearanceFontStack } from "../appearanceFonts";
 import {
   getStandardThemeColors,

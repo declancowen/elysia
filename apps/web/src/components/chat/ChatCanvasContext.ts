@@ -1,7 +1,7 @@
 import { createContext, useContext } from "react";
-import type { resolveChatCanvasLayout } from "./chatCanvasLayout";
-import type { resolveThreadDetailsCardLayout } from "./threadDetailsCardLayout";
-import type { ScopedThreadRef } from "@elysiatools/contracts";
+import { type resolveChatCanvasLayout } from "./chatCanvasLayout";
+import { type resolveThreadDetailsCardLayout } from "./threadDetailsCardLayout";
+import { type ScopedThreadRef } from "@elysiatools/contracts";
 
 /** The inline details card's measured full-density height at a card width. */
 export interface DetailsCardMeasurement {

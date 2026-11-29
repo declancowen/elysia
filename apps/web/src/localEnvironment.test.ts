@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { isLocalEnvironmentDisabled } from "./localEnvironment";
+import { readPrimaryEnvironmentTarget } from "./environments/primary/target";
 
 const policy = vi.hoisted(() => ({ connectionsEnabled: false }));
 vi.mock("@elysiatools/contracts", async (importOriginal) => ({
@@ -7,9 +9,6 @@ vi.mock("@elysiatools/contracts", async (importOriginal) => ({
     return policy.connectionsEnabled;
   },
 }));
-
-import { isLocalEnvironmentDisabled } from "./localEnvironment";
-import { readPrimaryEnvironmentTarget } from "./environments/primary/target";
 
 beforeEach(() => {
   policy.connectionsEnabled = false;

@@ -1,7 +1,10 @@
-import { SourceControlProviderKind } from "@elysiatools/contracts";
-import { ProjectId, type PullRequestSummary, type VcsStatusResult } from "@elysiatools/contracts";
+import {
+  SourceControlProviderKind,
+  ProjectId,
+  type PullRequestSummary,
+  type VcsStatusResult,
+} from "@elysiatools/contracts";
 import { describe, expect, it } from "@effect/vitest";
-
 import {
   resolveDisplayedThreadPr,
   resolveDisplayedThreadPrProvider,
@@ -233,6 +236,22 @@ describe("linked pull request display", () => {
       }),
     ).toEqual(provider);
   });
+
+  it.each(["open", "merged", "closed"] as const)(
+    "only shows an unlinked branch PR while open (state=%s)",
+    (state) => {
+      const branchPr = { ...mergedPr, state };
+      const input = {
+        threadBranch: featureBranch,
+        gitStatus: status({ pr: branchPr, sourceControlProvider: provider }),
+      };
+
+      expect(resolveDisplayedThreadPr(input)).toEqual(state === "open" ? branchPr : null);
+      expect(resolveDisplayedThreadPrProvider(input)).toEqual(
+        state === "open" ? provider : undefined,
+      );
+    },
+  );
 
   it("never attaches a PR reported by main to the feature thread", () => {
     const mainPr = {

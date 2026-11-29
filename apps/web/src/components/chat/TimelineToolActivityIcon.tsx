@@ -1,12 +1,6 @@
 import { ElysiaWordmark } from "../ElysiaWordmark";
-import { BubblesIcon } from "~/icons";
-import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
-import { type ToolActivityIcon } from "@elysiatools/contracts";
-import { toolActivityFaviconUrl } from "@elysiatools/shared/favicon";
-import { getProjectFaviconCacheKey } from "@elysiatools/shared/projectFavicon";
-import { use, useState } from "react";
-
 import {
+  BubblesIcon,
   BrainIcon,
   CheckIcon,
   CircleAlertIcon,
@@ -24,6 +18,11 @@ import {
   XIcon,
   ZapIcon,
 } from "~/icons";
+import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
+import { type ToolActivityIcon } from "@elysiatools/contracts";
+import { toolActivityFaviconUrl } from "@elysiatools/shared/favicon";
+import { getProjectFaviconCacheKey } from "@elysiatools/shared/projectFavicon";
+import { use, useState } from "react";
 import { useAssetUrlState } from "../../assets/assetUrls";
 import { cn } from "~/lib/utils";
 import { TimelineRowCtx } from "./timelineRowContext";

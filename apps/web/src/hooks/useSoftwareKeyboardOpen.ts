@@ -1,5 +1,4 @@
 import { useSyncExternalStore } from "react";
-
 import { isElectron } from "../env";
 import { createSoftwareKeyboardStore } from "../lib/softwareKeyboard";
 

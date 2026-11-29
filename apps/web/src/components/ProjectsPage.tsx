@@ -1,4 +1,9 @@
-import { useDelegatedUnderParent } from "../state/entities";
+import {
+  useDelegatedUnderParent,
+  useAllEnvironmentProjectSnapshotsReady,
+  useServerConfigs,
+  useThreadShells,
+} from "../state/entities";
 import { showContextMenuFallback, ContextMenuButton } from "../contextMenuFallback";
 import {
   scopedThreadKey,
@@ -26,7 +31,6 @@ import {
   SidebarOrderedRow,
   useSidebarRowDrag,
 } from "./sidebar/SidebarOrderedList";
-
 import { useConversationTabsStore } from "../conversationTabsStore";
 import { useConversationTabNavigation } from "../hooks/useConversationTabNavigation";
 import { openCommandPalette } from "../commandPaletteBus";
@@ -49,16 +53,11 @@ import {
   SearchIcon,
 } from "../icons";
 import { cn } from "../lib/utils";
-import type { SidebarProjectSnapshot } from "../sidebarProjectGrouping";
-import {
-  useAllEnvironmentProjectSnapshotsReady,
-  useServerConfigs,
-  useThreadShells,
-} from "../state/entities";
+import { type SidebarProjectSnapshot } from "../sidebarProjectGrouping";
 import { useConversationRowClick } from "../hooks/useConversationRowClick";
 import { buildThreadRouteParams } from "../threadRoutes";
 import { formatRelativeTimeLabel } from "../timestampFormat";
-import type { ThreadShell } from "../types";
+import { type ThreadShell } from "../types";
 import { buildProjectsPageRows, projectThreadUpdatedAt } from "./ProjectsPage.logic";
 import { useSettingsProjectGroups } from "./settings/useSettingsProjectGroups";
 import { Button } from "./ui/button";

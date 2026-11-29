@@ -1,7 +1,6 @@
 import { SidebarSectionDragLabel } from "./SidebarOrderedList";
-import type { ReactNode } from "react";
+import { type ReactNode } from "react";
 import { ChevronRightIcon } from "~/icons";
-
 import { resolveProjectExpanded, useUiStateStore } from "~/uiStateStore";
 
 export function useSidebarSectionExpansion(key: string) {

@@ -29,6 +29,8 @@ const project = (id: ProjectId, agentProfile: AgentProfile | null) => ({
   projectId: id,
   title: "Test",
   agentProfile,
+  hasCustomTitle: false,
+  trackedFolders: [],
   workspaceRoot: "/tmp",
   defaultModelSelection: null,
   defaultThreadEnvMode: null,

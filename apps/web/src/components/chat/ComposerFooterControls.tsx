@@ -1,16 +1,19 @@
+import { type ContextWindowSnapshot } from "@elysiatools/client-runtime/state/context-window";
+import { ContextWindowMeter, ContextWindowMeterPlaceholder } from "./ContextWindowMeter";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
-import type {
-  ModelSelection,
-  ProviderInstanceId,
-  ProviderInteractionMode,
-  RuntimeMode,
+import {
+  type ModelSelection,
+  type ProviderInstanceId,
+  type ProviderInteractionMode,
+  type RuntimeMode,
 } from "@elysiatools/contracts";
 import { createModelSelection } from "@elysiatools/shared/model";
 import { BubblesIcon, PencilRulerIcon } from "~/icons";
-import { type ComponentProps, memo, useState, useId } from "react";
+import { type ComponentProps, memo, useState, useId, use } from "react";
 
-import type { ContextWindowSnapshot } from "../../lib/contextWindow";
 import { Select, SelectItem, SelectPopup, SelectValue } from "../ui/select";
+import { T, useGT, useMessages } from "gt-react";
+
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import {
   ComposerControl,
@@ -20,20 +23,20 @@ import {
 } from "./ComposerControl";
 import { useComposerMenuProps } from "./composerEventScope";
 import { ComposerPrimaryActions } from "./ComposerPrimaryActions";
-import { ContextWindowMeter, ContextWindowMeterPlaceholder } from "./ContextWindowMeter";
 import { resolveModelPickerSelectedModel } from "./ModelPickerContent";
 import { ProviderModelPicker } from "./ProviderModelPicker";
-import { runtimeModeConfig } from "./runtimeModeConfig";
+import { resolveRuntimeModeOption, runtimeModeConfig } from "./runtimeModeConfig";
 import { useComposerMenuState } from "./useComposerMenuState";
+import {
+  RuntimeModeLimitsTargetContext,
+  useProviderRuntimeModeLimits,
+} from "../../state/runtimeModeLimits";
 
 export type RuntimeModeOption = {
   mode: RuntimeMode;
   disabledReason?: string;
 } & (typeof runtimeModeConfig)[RuntimeMode];
-const supervisedRuntimeModeOption = {
-  mode: "approval-required" as const,
-  ...runtimeModeConfig["approval-required"],
-};
+
 export const ComposerFooterModeControls = memo(function ComposerFooterModeControls(props: {
   iconOnly?: boolean;
   accessDisplay?: "label" | "icon";
@@ -46,12 +49,13 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
   onToggleInteractionMode: () => void;
   onRuntimeModeChange: (mode: RuntimeMode) => void;
 }) {
+  const messages = useMessages();
   const size = props.size ?? "sm";
   const composerFloatingLayerProps = useComposerMenuProps();
   const [open, setOpen] = useComposerMenuState(props.hidden);
   const runtimeModeOption =
     props.runtimeModeOptions.find((option) => option.mode === props.runtimeMode) ??
-    supervisedRuntimeModeOption;
+    resolveRuntimeModeOption("approval-required", messages);
   const RuntimeModeIcon = runtimeModeOption.icon;
   const interactionModeTooltip =
     props.interactionMode === "plan"
@@ -157,12 +161,108 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
     </>
   );
 });
+/**
+ * Permission modes as one horizontal toggle, with the shown mode named below.
+ * Each segment is a real menu radio item, so arrow keys reach it from the rest of the menu
+ * and a pick closes the menu. Lives inside a Menu: the permissions chip, the model picker,
+ * or the overflow menu.
+ */
+export function ComposerPermissionsSection(props: {
+  runtimeMode: RuntimeMode;
+  runtimeModeOptions: ReadonlyArray<RuntimeModeOption>;
+  onRuntimeModeChange: (mode: RuntimeMode) => void;
+}) {
+  const gt = useGT();
+  const messages = useMessages();
+  // Hover or keyboard focus previews a mode's name and description before a pick.
+  const [previewMode, setPreviewMode] = useState<RuntimeMode | null>(null);
+  const shownMode = previewMode ?? props.runtimeMode;
+  const shown =
+    props.runtimeModeOptions.find((option) => option.mode === shownMode) ??
+    resolveRuntimeModeOption("approval-required", messages);
+  const descriptionId = useId();
+  // Mounted only while a picker is open, so this asks the server again each time one opens.
+  useProviderRuntimeModeLimits(use(RuntimeModeLimitsTargetContext), "picker");
+  return (
+    <div data-composer-permissions className="grid w-72 gap-1.5 px-2 py-1.5">
+      <div className="font-medium text-muted-foreground text-xs">
+        <T>Permissions</T>
+      </div>
+      <MenuPrimitive.RadioGroup
+        aria-label={gt("Permissions")}
+        value={props.runtimeMode}
+        onValueChange={(value: RuntimeMode) => {
+          if (value !== props.runtimeMode) props.onRuntimeModeChange(value);
+        }}
+        className="flex rounded-lg bg-input/40 p-0.5"
+        // Menus navigate with Up/Down only; the row reads horizontally, so Left/Right move too.
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+          const items = Array.from(
+            event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitemradio"]'),
+          );
+          const index = items.findIndex((item) => item === document.activeElement);
+          const next = items[index + (event.key === "ArrowRight" ? 1 : -1)];
+          if (index < 0 || !next) return;
+          event.preventDefault();
+          event.stopPropagation();
+          next.focus();
+        }}
+      >
+        {props.runtimeModeOptions.map((option) => {
+          const OptionIcon = option.icon;
+          return (
+            <MenuPrimitive.RadioItem
+              key={option.mode}
+              value={option.mode}
+              disabled={option.disabledReason !== undefined}
+              label={option.label}
+              aria-label={option.label}
+              aria-describedby={`${descriptionId}-${option.mode}`}
+              closeOnClick
+              onPointerEnter={() => setPreviewMode(option.mode)}
+              onPointerLeave={() => setPreviewMode(null)}
+              onFocus={() => setPreviewMode(option.mode)}
+              onBlur={() => setPreviewMode(null)}
+              className="flex h-6 flex-1 cursor-pointer items-center justify-center text-muted-foreground outline-none first:rounded-l-md last:rounded-r-md data-disabled:cursor-not-allowed data-disabled:opacity-40 data-checked:bg-input/72 data-checked:text-foreground data-highlighted:text-foreground not-data-checked:data-highlighted:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+            >
+              <OptionIcon aria-hidden="true" className="size-3.5" />
+            </MenuPrimitive.RadioItem>
+          );
+        })}
+      </MenuPrimitive.RadioGroup>
+      {/* Static per-mode descriptions for screen readers; the preview below is visual only. */}
+      {props.runtimeModeOptions.map((option) => (
+        <span key={option.mode} id={`${descriptionId}-${option.mode}`} className="sr-only">
+          {option.disabledReason ?? option.description}
+        </span>
+      ))}
+      <div className="grid gap-0.5" aria-hidden="true">
+        <span
+          className={
+            shownMode === props.runtimeMode
+              ? "text-foreground text-sm"
+              : "text-muted-foreground text-sm"
+          }
+        >
+          {shown.label}
+        </span>
+        {/* Two lines reserved so the menu does not shift while you preview modes. */}
+        <span className="min-h-8 text-muted-foreground text-xs leading-4">
+          {shown.disabledReason ?? shown.description}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 export const ComposerFooterPrimaryActions = memo(function ComposerFooterPrimaryActions(props: {
+  children?: React.ReactNode;
   compact: boolean;
-  canOperateThread: boolean;
   activeContextWindow: ContextWindowSnapshot | null;
   reserveContextWindowMeter: boolean;
   activeThreadModelDisplayName: string | null;
+  canOperateThread: boolean;
   isPreparingWorktree: boolean;
   pendingAction: {
     questionIndex: number;
@@ -173,14 +273,17 @@ export const ComposerFooterPrimaryActions = memo(function ComposerFooterPrimaryA
   } | null;
   isRunning: boolean;
   canInterrupt: boolean;
+  runId: string | null;
   followUpBehavior: "queue" | "steer";
   canSteer: boolean;
   alternateShortcutLabel: string | null;
-  showPlanFollowUpPrompt: boolean;
-  promptHasText: boolean;
+  voiceInputActive?: boolean;
   isSendBusy: boolean;
+  isSendHeld?: boolean;
   sendDisabledReason: string | null;
   isConnecting: boolean;
+  showPlanFollowUpPrompt: boolean;
+  promptHasText: boolean;
   isEnvironmentUnavailable: boolean;
   hasSendableContent: boolean;
   canResume: boolean;
@@ -196,6 +299,7 @@ export const ComposerFooterPrimaryActions = memo(function ComposerFooterPrimaryA
   compactDisabled: boolean;
   compactDisabledReason: string | null;
   compactBeforeSendTokens: number | null;
+  hideCompactToggle: boolean;
   keepFullHistory: boolean;
   onToggleKeepFullHistory: () => void;
 }) {
@@ -218,13 +322,16 @@ export const ComposerFooterPrimaryActions = memo(function ComposerFooterPrimaryA
         pendingAction={props.pendingAction}
         isRunning={props.isRunning}
         canInterrupt={props.canInterrupt}
+        runId={props.runId}
         followUpBehavior={props.followUpBehavior}
         canSteer={props.canSteer}
         alternateShortcutLabel={props.alternateShortcutLabel}
+        voiceInputActive={props.voiceInputActive ?? false}
+        isSendBusy={props.isSendBusy}
+        isSendHeld={props.isSendHeld ?? false}
+        sendDisabledReason={props.sendDisabledReason}
         showPlanFollowUpPrompt={props.showPlanFollowUpPrompt}
         promptHasText={props.promptHasText}
-        isSendBusy={props.isSendBusy}
-        sendDisabledReason={props.sendDisabledReason}
         isConnecting={props.isConnecting}
         isEnvironmentUnavailable={props.isEnvironmentUnavailable}
         isPreparingWorktree={props.isPreparingWorktree}
@@ -239,9 +346,12 @@ export const ComposerFooterPrimaryActions = memo(function ComposerFooterPrimaryA
         onImplementPlanInNewThread={props.onImplementPlanInNewThread}
         allowImplementPlanInNewThread={props.allowImplementPlanInNewThread ?? true}
         compactBeforeSendTokens={props.compactBeforeSendTokens}
+        hideCompactToggle={props.hideCompactToggle}
         keepFullHistory={props.keepFullHistory}
         onToggleKeepFullHistory={props.onToggleKeepFullHistory}
-      />
+      >
+        {props.children}
+      </ComposerPrimaryActions>
     </>
   );
 });
@@ -317,88 +427,5 @@ export function ComposerModelPicker({
         onProviderModelSelect(instanceId, model);
       }}
     />
-  );
-}
-
-export function ComposerPermissionsSection(props: {
-  runtimeMode: RuntimeMode;
-  runtimeModeOptions: ReadonlyArray<RuntimeModeOption>;
-  onRuntimeModeChange: (mode: RuntimeMode) => void;
-}) {
-  // Hover or keyboard focus previews a mode's name and description before a pick.
-  const [previewMode, setPreviewMode] = useState<RuntimeMode | null>(null);
-  const shownMode = previewMode ?? props.runtimeMode;
-  const shown: RuntimeModeOption =
-    props.runtimeModeOptions.find((option) => option.mode === shownMode) ??
-    supervisedRuntimeModeOption;
-  const descriptionId = useId();
-  return (
-    <div data-composer-permissions className="grid w-72 gap-1.5 px-2 py-1.5">
-      <div className="font-medium text-muted-foreground text-xs">Permissions</div>
-      <MenuPrimitive.RadioGroup
-        aria-label="Permissions"
-        value={props.runtimeMode}
-        onValueChange={(value: RuntimeMode) => {
-          if (value !== props.runtimeMode) props.onRuntimeModeChange(value);
-        }}
-        className="flex rounded-lg bg-input/40 p-0.5"
-        // Menus navigate with Up/Down only; the row reads horizontally, so Left/Right move too.
-        onKeyDown={(event) => {
-          if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-          const items = Array.from(
-            event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitemradio"]'),
-          );
-          const index = items.findIndex((item) => item === document.activeElement);
-          const next = items[index + (event.key === "ArrowRight" ? 1 : -1)];
-          if (index < 0 || !next) return;
-          event.preventDefault();
-          event.stopPropagation();
-          next.focus();
-        }}
-      >
-        {props.runtimeModeOptions.map((option) => {
-          const OptionIcon = option.icon;
-          return (
-            <MenuPrimitive.RadioItem
-              key={option.mode}
-              value={option.mode}
-              disabled={option.disabledReason !== undefined}
-              label={option.label}
-              aria-label={option.label}
-              aria-describedby={`${descriptionId}-${option.mode}`}
-              closeOnClick
-              onPointerEnter={() => setPreviewMode(option.mode)}
-              onPointerLeave={() => setPreviewMode(null)}
-              onFocus={() => setPreviewMode(option.mode)}
-              onBlur={() => setPreviewMode(null)}
-              className="flex h-6 flex-1 cursor-pointer items-center justify-center text-muted-foreground outline-none first:rounded-l-md last:rounded-r-md data-disabled:cursor-not-allowed data-disabled:opacity-40 data-checked:bg-input/72 data-checked:text-foreground data-highlighted:text-foreground not-data-checked:data-highlighted:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-            >
-              <OptionIcon aria-hidden="true" className="size-3.5" />
-            </MenuPrimitive.RadioItem>
-          );
-        })}
-      </MenuPrimitive.RadioGroup>
-      {/* Static per-mode descriptions for screen readers; the preview below is visual only. */}
-      {props.runtimeModeOptions.map((option) => (
-        <span key={option.mode} id={`${descriptionId}-${option.mode}`} className="sr-only">
-          {option.disabledReason ?? option.description}
-        </span>
-      ))}
-      <div className="grid gap-0.5" aria-hidden="true">
-        <span
-          className={
-            shownMode === props.runtimeMode
-              ? "text-foreground text-sm"
-              : "text-muted-foreground text-sm"
-          }
-        >
-          {shown.label}
-        </span>
-        {/* Two lines reserved so the menu does not shift while you preview modes. */}
-        <span className="min-h-8 text-muted-foreground text-xs leading-4">
-          {shown.disabledReason ?? shown.description}
-        </span>
-      </div>
-    </div>
   );
 }

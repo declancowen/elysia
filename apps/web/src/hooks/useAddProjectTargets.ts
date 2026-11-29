@@ -1,8 +1,7 @@
 import { canCreateProjectInEnvironment } from "@elysiatools/client-runtime/operations/projects";
-import type { EnvironmentProject } from "@elysiatools/client-runtime/state/shell";
+import { type EnvironmentProject } from "@elysiatools/client-runtime/state/shell";
 import { AuthSourceControlWriteScope, resolveEnvironmentMachineKind } from "@elysiatools/contracts";
-
-import type { EnvironmentOption } from "../components/BranchToolbar.logic";
+import { type EnvironmentOption } from "../components/BranchToolbar.logic";
 import { useEnvironments } from "../state/environments";
 import { useEnvironmentsWithScope } from "../state/session";
 

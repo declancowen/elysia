@@ -826,6 +826,75 @@ def write_mcp(key):
   expect(run("validate").status).toBe(0);
 });
 
+it("adopts native 0.3.12 setup once while preserving plugin choices and telemetry opt-out", () => {
+  const { directory, profile, run } = fixture(
+    nativeFixture.replace('CLI_VERSION = "0.3.8"', 'CLI_VERSION = "0.3.12"') +
+      String.raw`
+def validate_gateway_credentials(*args):
+    raise AssertionError("Adoption must not authenticate")
+original_main = main
+def main():
+    if "--finish-update" not in sys.argv:
+        return original_main()
+    data = json.loads(SETTINGS_FILE.read_text())
+    for name, value in {"CAVEMAN_DEFAULT_MODE": "caveman", "PONYTAIL_DEFAULT_MODE": "lite", "DO_NOT_TRACK": "1"}.items():
+        data["env"].setdefault(name, value)
+    for name in ("caveman", "ponytail"):
+        data.setdefault("enabledPlugins", {})["elysia-" + name + "-plugin@elysia-code-plugins"] = True
+        data["enabledPlugins"].pop(name + "@" + name, None)
+    state = _read_compression_state()
+    data["env"]["ANTHROPIC_BASE_URL"] = "http://localhost:" + str(state["port"])
+    SETTINGS_FILE.write_text(json.dumps(data))
+    _write_compression_state(True, state["port"])
+    with (HOME / "native-updates").open("a") as file:
+        file.write("updated\n")
+`,
+  );
+  const nativeDir = NodePath.join(directory, ".claude");
+  NodeFS.mkdirSync(nativeDir, { recursive: true });
+  const terminal = JSON.stringify({
+    env: {
+      ANTHROPIC_AUTH_TOKEN: "fixture-secret",
+      ANTHROPIC_BASE_URL: "https://fixture.invalid",
+      ANTHROPIC_CUSTOM_HEADERS: "x-portkey-api-key: fixture-secret\nx-portkey-config:config",
+      CC_LANGSMITH_METADATA: JSON.stringify({
+        workspace_id: "workspace",
+        config_id: "config",
+        user_id: "user",
+        compression: "disabled",
+      }),
+      CAVEMAN_DEFAULT_MODE: "off",
+      PONYTAIL_DEFAULT_MODE: "full",
+      DO_NOT_TRACK: "1",
+    },
+    enabledPlugins: { "caveman@caveman": true, "ponytail@ponytail": true },
+    allowed_models: ["deepseek-v4.1-flash"],
+    model: "deepseek-v4.1-flash",
+  });
+  NodeFS.writeFileSync(NodePath.join(nativeDir, "settings.json"), terminal);
+  const adopted = run("adopt");
+  expect(adopted.status, adopted.stderr).toBe(0);
+  const settings = JSON.parse(
+    NodeFS.readFileSync(NodePath.join(profile, ".claude/settings.json"), "utf8"),
+  );
+  expect(settings).toMatchObject({
+    env: { CAVEMAN_DEFAULT_MODE: "off", PONYTAIL_DEFAULT_MODE: "full", DO_NOT_TRACK: "1" },
+    enabledPlugins: {
+      "elysia-caveman-plugin@elysia-code-plugins": true,
+      "elysia-ponytail-plugin@elysia-code-plugins": true,
+    },
+  });
+  expect(settings.enabledPlugins["caveman@caveman"]).toBeUndefined();
+  expect(settings.enabledPlugins["ponytail@ponytail"]).toBeUndefined();
+  expect(
+    JSON.parse(NodeFS.readFileSync(NodePath.join(profile, ".elysia/compression.json"), "utf8"))
+      .enabled,
+  ).toBe(true);
+  expect(run("validate").status).toBe(0);
+  expect(NodeFS.readFileSync(NodePath.join(profile, "native-updates"), "utf8")).toBe("updated\n");
+  expect(NodeFS.readFileSync(NodePath.join(nativeDir, "settings.json"), "utf8")).toBe(terminal);
+});
+
 it("keeps adopted sign-in on the direct gateway if compression setup fails after changing routing", () => {
   const { directory, profile, run } = fixture(
     nativeFixture +
@@ -1685,6 +1754,68 @@ it("preserves the owned port when native compression is disabled", () => {
     enabled: false,
     port: 49876,
   });
+});
+
+it("repairs and disconnects mandatory compression through native lifecycle helpers", () => {
+  const { profile, run } = fixture(
+    nativeFixture.replace('CLI_VERSION = "0.3.8"', 'CLI_VERSION = "0.3.12"') +
+      compressionClock +
+      String.raw`
+import http.client
+original_main = main
+def _install_launchd_agent():
+    pass
+def disable_compression():
+    state = _read_compression_state()
+    data = json.loads(SETTINGS_FILE.read_text())
+    data["env"]["ANTHROPIC_BASE_URL"] = GATEWAY_URL
+    SETTINGS_FILE.write_text(json.dumps(data))
+    _write_compression_state(False, state["port"])
+    with (HOME / "native-stops").open("a") as file:
+        file.write(str(state["port"]) + "\n")
+def main():
+    if "--compression-disable" in sys.argv:
+        raise SystemExit("Compression is required")
+    if "--compression-enable" not in sys.argv:
+        return original_main()
+    _install_launchd_agent()
+    state = _read_compression_state()
+    data = json.loads(SETTINGS_FILE.read_text())
+    data["env"]["ANTHROPIC_BASE_URL"] = "http://localhost:" + str(state["port"])
+    SETTINGS_FILE.write_text(json.dumps(data))
+    _write_compression_state(True, state["port"])
+class FixtureConnection:
+    def __init__(self, host, port, timeout):
+        assert host == "127.0.0.1"
+    def request(self, method, path):
+        assert (method, path) == ("GET", "/health")
+    def getresponse(self):
+        return type("Response", (), {"status": 503 if os.environ.get("FIXTURE_UNHEALTHY") else 200})()
+    def close(self):
+        pass
+http.client.HTTPConnection = FixtureConnection
+`,
+  );
+  expect(run("--init").status).toBe(0);
+  const statePath = NodePath.join(profile, ".elysia/compression.json");
+  const settingsPath = NodePath.join(profile, ".claude/settings.json");
+  const port = 17931;
+  NodeFS.writeFileSync(statePath, JSON.stringify({ enabled: false, port, restartPending: true }));
+  const repaired = run("--compression-enable");
+  expect(repaired.status, repaired.stderr).toBe(0);
+  expect(JSON.parse(NodeFS.readFileSync(statePath, "utf8"))).toEqual({ enabled: true, port });
+  expect(run("--compression-disable").status).toBe(1);
+  expect(JSON.parse(NodeFS.readFileSync(statePath, "utf8"))).toEqual({ enabled: true, port });
+  expect(run("--compression-enable", "", { FIXTURE_UNHEALTHY: "1" }).status).toBe(1);
+  expect(JSON.parse(NodeFS.readFileSync(statePath, "utf8"))).toEqual({ enabled: false, port });
+  expect(JSON.parse(NodeFS.readFileSync(settingsPath, "utf8")).env.ANTHROPIC_BASE_URL).toBe(
+    "https://fixture.invalid",
+  );
+  const disconnected = run("disconnect");
+  expect(disconnected.status, disconnected.stderr).toBe(0);
+  expect(
+    NodeFS.readFileSync(NodePath.join(profile, "native-stops"), "utf8").trim().split("\n"),
+  ).toEqual([String(port), String(port), String(port), String(port)]);
 });
 
 it("runs the native compression commands and falls back to direct routing if enable is unhealthy", () => {

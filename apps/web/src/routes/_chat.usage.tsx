@@ -1,5 +1,4 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-
 import { ElysiaUsagePage } from "../components/usage/ElysiaUsagePage";
 
 export const Route = createFileRoute("/_chat/usage")({

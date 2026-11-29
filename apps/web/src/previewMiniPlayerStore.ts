@@ -1,5 +1,5 @@
 import { scopedThreadKey } from "@elysiatools/client-runtime/environment";
-import type { DevicePlatform, ScopedThreadRef } from "@elysiatools/contracts";
+import { type DevicePlatform, type ScopedThreadRef } from "@elysiatools/contracts";
 import { create } from "zustand";
 
 export interface PreviewMiniPlayerPosition {

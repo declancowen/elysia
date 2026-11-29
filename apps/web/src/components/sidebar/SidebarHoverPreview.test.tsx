@@ -4,11 +4,11 @@ vi.mock("vite-plus/test/browser", () => ({
 }));
 import { render as renderUi, type Screen } from "../../../test/render";
 import { act } from "../../../test/act";
-// @vitest-environment jsdom
 import { type ReactNode } from "react";
-
 import { expect, it, vi } from "vite-plus/test";
 import { SidebarHoverPreviewProvider, useSidebarHoverPreview } from "./SidebarHoverPreview";
+
+// @vitest-environment jsdom
 
 const state = vi.hoisted(() => ({ pinned: false, finePointer: true, href: "/one" }));
 vi.mock("@tanstack/react-router", () => ({

@@ -2,6 +2,7 @@ import { EnvironmentId, type ProjectReadFileResult } from "@elysiatools/contract
 import * as Cause from "effect/Cause";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { memberProjectFilesAtom } from "./settingsProjectFiles";
 
 const state = vi.hoisted(() => ({
   files: new Map<string, Atom.Atom<AsyncResult.AsyncResult<ProjectReadFileResult, Error>>>(),
@@ -16,7 +17,6 @@ vi.mock("../files/projectFilesQueryState", () => ({
   },
   optimisticFileAtom: () => Atom.make(null),
 }));
-import { memberProjectFilesAtom } from "./settingsProjectFiles";
 
 const environmentId = EnvironmentId.make("settings-files");
 let registry: AtomRegistry.AtomRegistry;

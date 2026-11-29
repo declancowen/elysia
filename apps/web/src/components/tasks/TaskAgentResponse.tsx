@@ -1,7 +1,7 @@
 import { delegatedAgentsFromTurnItems } from "@elysiatools/shared/agentMentions";
 import { useDelegatedAgents } from "../agents/useDelegatedAgents";
 import { WorkspaceItemContextChip } from "../WorkspaceItemContextChip";
-import type { EnvironmentId, ThreadId, WorkTaskId } from "@elysiatools/contracts";
+import { type EnvironmentId, type ThreadId, type WorkTaskId } from "@elysiatools/contracts";
 import { scopeThreadRef, scopeProjectRef } from "@elysiatools/client-runtime/environment";
 import {
   useThreadProjection,

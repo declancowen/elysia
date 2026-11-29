@@ -1,5 +1,5 @@
 import { useId } from "react";
-import type { Icon } from "./Icons";
+import { type Icon } from "./Icons";
 
 const useSvgGradientIds = (prefix: string, count: number) => {
   const id = useId();

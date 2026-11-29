@@ -1,6 +1,5 @@
 import { ProviderDriverKind, type ManagedPolicySummary } from "@elysiatools/contracts";
 import { describe, expect, it } from "vite-plus/test";
-
 import { managedInstanceLocks } from "./managedPolicy";
 
 const codex = ProviderDriverKind.make("codex");

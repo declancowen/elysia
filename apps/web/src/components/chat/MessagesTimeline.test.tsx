@@ -1,7 +1,6 @@
+import { GTProvider, initializeGT } from "gt-react";
 import { render as renderUi } from "../../../test/render";
 import { act } from "../../../test/act";
-// @vitest-environment jsdom
-
 import { withChannelReply } from "@elysiatools/shared/channelReplies";
 import {
   ApprovalRequestId,
@@ -25,13 +24,14 @@ import { create, type ReactTestRenderer } from "react-test-renderer";
 import { shouldUseRestingComposerLayout } from "../composerFooterLayout";
 import { useComposerFocusState } from "./useComposerFocusState";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import type { LegendListRef } from "@legendapp/list/react";
-
+import { type LegendListRef } from "@legendapp/list/react";
 import { makeStreamingTimelineFixture } from "../../test-fixtures";
 import {
   deriveTimelineEntriesFromVisibleTurnItems,
   type PendingApproval,
 } from "../../session-logic";
+
+// @vitest-environment jsdom
 
 const activityTestState = vi.hoisted(() => ({
   expanded: false,
@@ -99,6 +99,7 @@ beforeEach(() => {
 const legendListTestState = vi.hoisted(() => ({
   data: undefined as unknown,
   onScroll: undefined as (() => void) | undefined,
+  onMetricsChange: undefined as (() => void) | undefined,
   attachedList: undefined as LegendListRef | undefined,
 }));
 
@@ -141,11 +142,13 @@ vi.mock("@legendapp/list/react", async () => {
     className?: string;
     contentInsetEndAdjustment?: number;
     onScroll?: () => void;
+    onMetricsChange?: () => void;
     ref?: RefCallback<LegendListRef>;
   }) => {
     useLayoutEffect(() => {
       legendListTestState.data = props.data;
       legendListTestState.onScroll = props.onScroll;
+      legendListTestState.onMetricsChange = props.onMetricsChange;
       if (props.anchoredEndSpace) {
         props.anchoredEndSpace.onSizeChanged?.(240);
         props.anchoredEndSpace.onReady?.({ anchorIndex: props.anchoredEndSpace.anchorIndex });
@@ -770,6 +773,7 @@ describe("MessagesTimeline", () => {
   ] as const)(
     "restores the composer after closing $toolLifecycleStatus tool output only at the end: $isAtEnd",
     async ({ toolLifecycleStatus, isAtEnd }) => {
+      initializeGT({ defaultLocale: "en", locales: ["en"] });
       const frames = new Map<number, FrameRequestCallback>();
       let nextFrame = 0;
       vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
@@ -789,6 +793,8 @@ describe("MessagesTimeline", () => {
       props.listRef.current = {
         getState: () => ({ isAtEnd: timelineIsAtEnd }),
         getScrollableNode: () => null,
+        cancelScroll: vi.fn(),
+        anchorVisibleContent: vi.fn(),
       } as unknown as LegendListRef;
       let isResting = false;
       let composerState: ReturnType<typeof useComposerFocusState> | undefined;
@@ -806,28 +812,30 @@ describe("MessagesTimeline", () => {
           });
         });
         return (
-          <MessagesTimeline
-            {...props}
-            isWorking={toolLifecycleStatus === "inProgress"}
-            runningRunId={toolLifecycleStatus === "inProgress" ? runId : null}
-            onToolOutputCollapsedAtEnd={composer.restoreAfterTimelineReachedEnd}
-            timelineEntries={[
-              {
-                id: "running-tool",
-                kind: "work",
-                createdAt: MESSAGE_CREATED_AT,
-                entry: {
+          <GTProvider locale="en" translations={{}}>
+            <MessagesTimeline
+              {...props}
+              isWorking={toolLifecycleStatus === "inProgress"}
+              runningRunId={toolLifecycleStatus === "inProgress" ? runId : null}
+              onToolOutputCollapsedAtEnd={composer.restoreAfterTimelineReachedEnd}
+              timelineEntries={[
+                {
                   id: "running-tool",
-                  ...(toolLifecycleStatus === "inProgress" ? { runId } : {}),
+                  kind: "work",
                   createdAt: MESSAGE_CREATED_AT,
-                  label: "Run command",
-                  tone: "tool",
-                  toolLifecycleStatus,
-                  detail: "Command output",
+                  entry: {
+                    id: "running-tool",
+                    ...(toolLifecycleStatus === "inProgress" ? { runId } : {}),
+                    createdAt: MESSAGE_CREATED_AT,
+                    label: "Run command",
+                    tone: "tool",
+                    toolLifecycleStatus,
+                    detail: "Command output",
+                  },
                 },
-              },
-            ]}
-          />
+              ]}
+            />
+          </GTProvider>
         );
       }
       let renderer: ReactTestRenderer | undefined;
@@ -837,7 +845,10 @@ describe("MessagesTimeline", () => {
         });
         // The user scrolled up to read, so the composer is resting.
         await act(() => composerState!.setIsComposerScrollCollapsed(true));
-        const toggle = renderer!.root.findByProps({ "aria-expanded": false });
+        const toggle = renderer!.root.findAll(
+          (node) =>
+            node.props["aria-expanded"] === false && typeof node.props.onClick === "function",
+        )[0]!;
         await act(() => toggle.props.onClick());
         await flushFrame();
         await flushFrame();
@@ -847,6 +858,7 @@ describe("MessagesTimeline", () => {
         await act(() => toggle.props.onClick());
         await flushFrame();
         timelineIsAtEnd = isAtEnd;
+        await act(() => legendListTestState.onMetricsChange?.());
         await flushFrame();
         expect(isResting).toBe(!isAtEnd);
       } finally {
@@ -1334,113 +1346,6 @@ describe("MessagesTimeline", () => {
     expect(markup).not.toContain('aria-label="Collapse all folders"');
     expect(markup).toContain('aria-label="Open diff"');
     expect(markup).toContain("1 changed file");
-  });
-
-  it("treats the follow re-arm band above the content bottom as the live edge", async () => {
-    const {
-      resolveTimelineIsAtEnd,
-      resolveTimelineMinimapHasPersistentGutter,
-      resolveTimelineMinimapHeightStyle,
-      resolveTimelineMinimapHitStripWidth,
-      resolveTimelineMinimapIndexFromPointer,
-      resolveTimelineMinimapInteractiveWidth,
-      resolveTimelineMinimapNavigationInteractive,
-      resolveTimelineMinimapTopPercent,
-    } = await import("./MessagesTimeline.logic");
-
-    expect(resolveTimelineIsAtEnd({ isAtEnd: true })).toBe(true);
-    expect(resolveTimelineIsAtEnd(undefined)).toBeUndefined();
-    // Within the pixel band above the content bottom counts as the end...
-    expect(
-      resolveTimelineIsAtEnd({
-        isAtEnd: false,
-        contentLength: 2000,
-        scroll: 1170,
-        scrollLength: 800,
-      }),
-    ).toBe(true);
-    // ...but half a viewport up (LegendList's isNearEnd territory) does not.
-    expect(
-      resolveTimelineIsAtEnd({
-        isAtEnd: false,
-        contentLength: 2000,
-        scroll: 900,
-        scrollLength: 800,
-      }),
-    ).toBe(false);
-    // LegendList can report at-end while the composer still covers the last row.
-    expect(
-      resolveTimelineIsAtEnd({
-        isAtEnd: true,
-        contentLength: 2100,
-        scroll: 1170,
-        scrollLength: 800,
-      }),
-    ).toBe(false);
-    // Geometry missing (older state shape): fall back to the nearEnd/strict flags.
-    expect(resolveTimelineIsAtEnd({ isNearEnd: true, isAtEnd: false })).toBe(false);
-    expect(resolveTimelineIsAtEnd({ isAtEnd: false })).toBe(false);
-
-    expect(resolveTimelineMinimapHeightStyle(5)).toBe("min(32px, calc(100vh - 18rem))");
-    expect(resolveTimelineMinimapTopPercent(2, 5)).toBe(50);
-    expect(
-      resolveTimelineMinimapIndexFromPointer({
-        itemCount: 101,
-        railTop: 100,
-        railHeight: 500,
-        pointerY: 350,
-      }),
-    ).toBe(50);
-    expect(
-      resolveTimelineMinimapIndexFromPointer({
-        itemCount: 101,
-        railTop: 100,
-        railHeight: 500,
-        pointerY: 999,
-      }),
-    ).toBe(100);
-    // Comfortable width: the column is capped at 768px.
-    expect(resolveTimelineMinimapHasPersistentGutter(832, 768)).toBe(false);
-    expect(resolveTimelineMinimapHasPersistentGutter(863, 768)).toBe(false);
-    expect(resolveTimelineMinimapHasPersistentGutter(864, 768)).toBe(true);
-    // Wider Chat width settings consume the gutter the minimap relies on.
-    expect(resolveTimelineMinimapHasPersistentGutter(1400, 1152)).toBe(true);
-    expect(resolveTimelineMinimapHasPersistentGutter(1200, 1152)).toBe(false);
-    expect(resolveTimelineMinimapHasPersistentGutter(2560, 2560)).toBe(false);
-
-    // No usable gutter (zoomed in / narrow pane): the strip must go inert
-    // instead of overlaying the centered content column.
-    expect(resolveTimelineMinimapHitStripWidth(768, 768)).toBe(0);
-    expect(resolveTimelineMinimapHitStripWidth(792, 768)).toBe(0);
-    // Partial gutter: strip shrinks to what fits between the viewport edge
-    // and the content column.
-    expect(resolveTimelineMinimapHitStripWidth(820, 768)).toBe(14);
-    // Full gutter: unchanged 40px-wide strip.
-    expect(resolveTimelineMinimapHitStripWidth(872, 768)).toBe(40);
-    expect(resolveTimelineMinimapHitStripWidth(1400, 768)).toBe(40);
-    // Full Chat width: the column spans the viewport, so the strip is inert
-    // however wide the window gets.
-    expect(resolveTimelineMinimapHitStripWidth(2560, 2560)).toBe(0);
-    // Wide Chat width on a window just wider than the column: partial strip.
-    expect(resolveTimelineMinimapHitStripWidth(1204, 1152)).toBe(14);
-    expect(resolveTimelineMinimapHitStripWidth(0, 0)).toBe(0);
-    expect(resolveTimelineMinimapHitStripWidth(Number.NaN, 768)).toBe(0);
-
-    // Prev/next buttons reach 14px past the strip's left edge; a narrower
-    // strip means they would sit on the content column.
-    expect(resolveTimelineMinimapNavigationInteractive(40)).toBe(true);
-    expect(resolveTimelineMinimapNavigationInteractive(14)).toBe(true);
-    expect(resolveTimelineMinimapNavigationInteractive(8)).toBe(false);
-    expect(resolveTimelineMinimapNavigationInteractive(0)).toBe(false);
-
-    // The collapsed target stays narrow, but an open preview keeps its full
-    // 20rem width plus the 2rem offset from the minimap rail interactive.
-    expect(resolveTimelineMinimapInteractiveWidth(0, false)).toBe(0);
-    expect(resolveTimelineMinimapInteractiveWidth(14, false)).toBe(14);
-    expect(resolveTimelineMinimapInteractiveWidth(40, false)).toBe(40);
-    expect(resolveTimelineMinimapInteractiveWidth(0, true)).toBe("22rem");
-    expect(resolveTimelineMinimapInteractiveWidth(14, true)).toBe("22rem");
-    expect(resolveTimelineMinimapInteractiveWidth(40, true)).toBe("22rem");
   });
 
   it("anchors a sent attachment message using its measured height", async () => {

@@ -1,6 +1,5 @@
 import { ProviderDriverKind } from "@elysiatools/contracts";
 import { describe, expect, it } from "vite-plus/test";
-
 import { resolveProviderInstanceAcpRegistryIconUrl } from "./ProviderInstanceIcon";
 
 describe("resolveProviderInstanceAcpRegistryIconUrl", () => {

@@ -1,13 +1,13 @@
 import { MessageId, RunId } from "@elysiatools/contracts";
 import { describe, expect, it } from "vite-plus/test";
-import type { TimelineEntry } from "../../session-logic";
+import { type TimelineEntry } from "../../session-logic";
 import {
   type CitedThreadSnapshot,
   citedThreadSnapshot,
   loadCitedHistory,
   resolveCitationPhase,
 } from "./citationProcedure";
-import type { MessagesTimelineRow } from "./MessagesTimeline.logic";
+import { type MessagesTimelineRow } from "./MessagesTimeline.logic";
 
 function scriptedHistory(snapshots: ReadonlyArray<CitedThreadSnapshot | null>) {
   const controller = new AbortController();
@@ -179,6 +179,23 @@ describe("resolveCitationPhase", () => {
       _tag: "ready",
       rowId: "cited-row",
     });
+  });
+
+  it("finds text an agent sent with send_to_user by its item id", () => {
+    const sent: TimelineEntry = {
+      kind: "sent-message",
+      id: messageId,
+      createdAt: at,
+      runId,
+      text: "Draft",
+    };
+    expect(phase({ entries: [sent] })).toEqual({ _tag: "expanding" });
+    expect(
+      phase({
+        entries: [sent],
+        rows: [{ kind: "sent-message", id: messageId, createdAt: at, text: "Draft" }],
+      }),
+    ).toEqual({ _tag: "ready", rowId: messageId });
   });
 
   it("fails for a citation that names a user message", () => {

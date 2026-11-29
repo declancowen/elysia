@@ -4,8 +4,7 @@ import {
   createArchivedThreadSnapshotsAtomFamily,
   makeArchivedThreadsEnvironmentKey,
 } from "@elysiatools/client-runtime/state/threads";
-import type { EnvironmentId } from "@elysiatools/contracts";
-
+import { type EnvironmentId } from "@elysiatools/contracts";
 import { orchestrationEnvironment } from "../state/orchestration";
 import { serverEnvironment } from "../state/server";
 import { environmentThreadShells } from "../state/threads";

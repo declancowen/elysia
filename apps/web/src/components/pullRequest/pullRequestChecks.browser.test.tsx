@@ -1,8 +1,7 @@
 import { act, render as renderUi } from "../../../test/render";
 import { EnvironmentId, ProjectId, SourceControlProviderKind } from "@elysiatools/contracts";
 import { expect, it, vi } from "vite-plus/test";
-
-import type { EnvironmentPullRequestEntry } from "./pullRequestList.logic";
+import { type EnvironmentPullRequestEntry } from "./pullRequestList.logic";
 import { PullRequestRow } from "./PullRequestRow";
 
 vi.mock(import("~/state/query"), async (original) => ({

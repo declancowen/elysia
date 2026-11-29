@@ -1,5 +1,16 @@
-import type { ScheduledTaskWebhookEndpoint } from "@elysiatools/contracts";
-import { isLocalLoopbackHost } from "@elysiatools/shared/hostClassification";
+import {
+  type ScheduledTaskWebhookEndpoint,
+} from "@elysiatools/contracts";
+import {
+  isLocalLoopbackHost,
+} from "@elysiatools/shared/hostClassification";
+import {
+  mFallback,
+  msg,
+} from "gt-i18n";
+import {
+  type MFunctionType,
+} from "gt-i18n/types";
 
 export interface WebhookAddress {
   readonly address: string;
@@ -10,6 +21,7 @@ export interface WebhookAddress {
 export function webhookAddress(
   endpoint: ScheduledTaskWebhookEndpoint,
   httpBaseUrl: string | null,
+  resolve: MFunctionType = mFallback,
 ): WebhookAddress {
   if (endpoint.url !== null) {
     return { address: endpoint.url, copyable: true, note: null };
@@ -18,7 +30,7 @@ export function webhookAddress(
     return {
       address: endpoint.path,
       copyable: false,
-      note: "Link this environment to Elysia Connect for a public URL.",
+      note: resolve(msg("Link this environment to Connections for a public URL.")),
     };
   }
   const url = new URL(endpoint.path, httpBaseUrl);
@@ -26,7 +38,11 @@ export function webhookAddress(
     address: url.href,
     copyable: true,
     note: isLocalLoopbackHost(url.hostname)
-      ? "Only this computer can call this address. Link Elysia Connect for a public URL."
-      : "Works wherever this environment's address is reachable, for example over Tailscale or your own proxy. Link Elysia Connect for a public URL.",
+      ? resolve(msg("Only this computer can call this address. Link Connections for a public URL."))
+      : resolve(
+          msg(
+            "Works wherever this environment's address is reachable, for example over Tailscale or your own proxy. Link Connections for a public URL.",
+          ),
+        ),
   };
 }

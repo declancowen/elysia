@@ -24,6 +24,7 @@ import { HttpClient } from "effect/http";
 import { ChildProcessSpawner } from "effect/process";
 import { makeClaudeTextGeneration } from "../../textGeneration/ClaudeTextGeneration.ts";
 import * as BackgroundPolicy from "../../background/BackgroundPolicy.ts";
+import * as ProviderInstallationGate from "../ProviderInstallationGate.ts";
 import { ServerConfig } from "../../config.ts";
 import { expandHomePath } from "@elysiatools/provider-core/server/pathExpansion";
 import { ServerSettingsService } from "../../serverSettings.ts";
@@ -31,6 +32,7 @@ import { ProviderDriverError } from "../Errors.ts";
 import {
   makeClaudeAdapterV2,
   ClaudeAgentSdkQueryRunner,
+  type ClaudeAdapterV2DriverEnv,
 } from "../../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
 import { IdAllocatorV2 } from "@elysiatools/provider-core/server/IdAllocator";
 import { ProviderContinuationRequests } from "@elysiatools/provider-core/server/ProviderContinuationRequests";
@@ -111,7 +113,15 @@ const retryCompression = {
   name: "Retry compression",
 };
 
-function compressionAuthMethods(compression?: { enabled: boolean; restartPending?: boolean }) {
+function compressionAuthMethods(compression?: {
+  enabled: boolean;
+  restartPending?: boolean;
+  required?: boolean;
+}) {
+  if (compression?.required) {
+    const repair = { ...enableCompression, name: "Repair compression" };
+    return compression.restartPending ? [repair, retryCompression] : [repair];
+  }
   if (compression?.restartPending) return [enableCompression, disableCompression, retryCompression];
   return [compression?.enabled ? disableCompression : enableCompression];
 }
@@ -208,6 +218,7 @@ const requestElysiaCredentials = Effect.fn("ElysiaDriver.requestCredentials")(fu
 });
 
 export type ElysiaDriverEnv =
+  | ClaudeAdapterV2DriverEnv
   | ClaudeAgentSdkQueryRunner
   | IdAllocatorV2
   | BackgroundPolicy.BackgroundPolicy
@@ -342,7 +353,9 @@ export const ElysiaDriver: ProviderDriver<ClaudeSettings, ElysiaDriverEnv> = {
           detail: "Select a model from the Elysia gateway catalog.",
         });
     });
+    const installationGate = yield* ProviderInstallationGate.ProviderInstallationGate;
     const orchestrationAdapter = yield* makeClaudeAdapterV2({
+      installationGate,
       instanceId,
       settings: effectiveConfig,
       environment: processEnv,
@@ -373,6 +386,7 @@ export const ElysiaDriver: ProviderDriver<ClaudeSettings, ElysiaDriverEnv> = {
       effectiveConfig,
       processEnv,
       modelCatalog,
+      undefined,
       elysia.modelEnvironment,
     );
     const textGeneration = {
@@ -735,7 +749,10 @@ export const ElysiaDriver: ProviderDriver<ClaudeSettings, ElysiaDriverEnv> = {
       displayName: "Elysia",
       accentColor,
       enabled,
-      snapshot,
+      snapshot: {
+        ...snapshot,
+        refresh: snapshot.refresh.pipe(Effect.tap(() => auth.refreshMethods ?? Effect.void)),
+      },
       snapshotForCwd: (workspaceCwd) =>
         !enabled
           ? snapshot.getSnapshot

@@ -1,12 +1,12 @@
 import { WORKING_EXIT_GRACE_MS } from "@elysiatools/client-runtime/state/thread-inbox";
-import type { AnyRouter } from "@tanstack/react-router";
+import { type AnyRouter } from "@tanstack/react-router";
 import { EnvironmentId } from "@elysiatools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
-
 import { fakeTimers, stubGlobal } from "../../test/render";
+import { startThreadNotifications } from "./ThreadNotificationCoordinator";
 
 const state = vi.hoisted(() => ({
   mode: "notifications",
@@ -62,8 +62,6 @@ vi.mock(import("../threadNotifications"), async (original) => ({
   unlockNotificationAudio: vi.fn(),
   setNotificationBadge: state.badge,
 }));
-
-import { startThreadNotifications } from "./ThreadNotificationCoordinator";
 
 let registry: AtomRegistry.AtomRegistry;
 const shellAtom = Atom.family((_id: string) => Atom.make<unknown>(null));

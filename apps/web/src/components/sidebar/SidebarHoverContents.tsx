@@ -54,7 +54,7 @@ import { useWorkspaceCollectionGrouping } from "../workspaceCollectionGrouping";
 import { ScheduledTaskEnvironmentSection } from "../settings/ScheduledTasksSettings";
 import { SettingsScopeProvider } from "../settings/SettingsScopeContext";
 import { SettingsScopeSentence } from "../settings/SettingsScopeSentence";
-import type { SettingsScopeSearch } from "../settings/settingsScope";
+import { type SettingsScopeSearch } from "../settings/settingsScope";
 import {
   SidebarGroup,
   SidebarContent,

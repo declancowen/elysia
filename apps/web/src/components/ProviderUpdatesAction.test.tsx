@@ -6,9 +6,14 @@ import {
   type ServerProvider,
 } from "@elysiatools/contracts";
 import { AsyncResult } from "effect/reactivity";
-
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, expect, it, vi } from "vite-plus/test";
+import { useProviderUpdates } from "./ProviderUpdatesAction";
+import {
+  getProviderUpdateRunOutcome,
+  providerUpdateTargetName,
+} from "./ProviderUpdateLaunchNotification.logic";
+import { describeUpdateEverything } from "./sidebar/updateEverything.logic";
 
 const state = vi.hoisted(() => ({
   providers: [] as ServerProvider[],
@@ -28,13 +33,6 @@ vi.mock("~/state/environments", () => ({
 }));
 vi.mock("~/state/use-atom-command", () => ({ useAtomCommand: () => state.update }));
 vi.mock("~/state/server", () => ({ serverEnvironment: { updateProvider: {} } }));
-
-import { useProviderUpdates } from "./ProviderUpdatesAction";
-import {
-  getProviderUpdateRunOutcome,
-  providerUpdateTargetName,
-} from "./ProviderUpdateLaunchNotification.logic";
-import { describeUpdateEverything } from "./sidebar/updateEverything.logic";
 
 const checkedAt = "2026-10-20T00:00:00Z";
 function nativeProvider(): ServerProvider {

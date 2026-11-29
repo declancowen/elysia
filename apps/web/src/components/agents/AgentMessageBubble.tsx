@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode } from "react";
 import { cn } from "~/lib/utils";
 import { ChannelIcon } from "~/icons";
 import { AgentAvatar, type AgentAvatarValue } from "./AgentAvatar";

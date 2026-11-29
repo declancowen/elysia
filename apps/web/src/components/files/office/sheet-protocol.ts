@@ -1,8 +1,14 @@
 // Adapted from opencode (MIT). Copyright (c) 2025 opencode. See LICENSE.opencode.
-import type { SheetInfo } from "@betteroffice/xlsx";
-import type { CellAddr, CellRange, GridMeta, HyperlinkRegion } from "@betteroffice/xlsx/headless";
-import type { Span } from "./sheet-cells";
-import type { Method } from "./worker-rpc";
+import { type SheetInfo } from "@betteroffice/xlsx";
+import {
+  type CellAddr,
+  type CellRange,
+  type GridMeta,
+  type HyperlinkRegion,
+} from "@betteroffice/xlsx/headless";
+import { type WorkbookView } from "../officePreviewProtocol";
+import { type Span } from "./sheet-cells";
+import { type Method } from "./worker-rpc";
 
 // What the Excel preview's window and its workbook worker say to each other. The window keeps the selection, the
 // headers and the scroll area; the engine, its recalculation, the display lists and the cells' painting live in the
@@ -70,11 +76,21 @@ export type SheetMethods = {
    * saved on a hidden sheet. Undefined when no sheet is visible.
    */
   readonly open: Method<
-    { readonly bytes: ArrayBuffer },
+    { readonly bytes: ArrayBuffer; readonly view: WorkbookView },
     { readonly tabs: readonly SheetTab[]; readonly layout: SheetLayout } | undefined
   >;
   /** Makes a sheet the active one; rejects, leaving the sheet before it active, when it cannot open. */
   readonly show: Method<{ readonly sheet: number }, SheetLayout>;
+  /** Preview-only size changes in CSS pixels; the source file is never saved. */
+  readonly resize: Method<
+    {
+      readonly sheet: number;
+      readonly axis: "row" | "column";
+      readonly index: number;
+      readonly delta: number;
+    },
+    Pick<SheetLayout, "info" | "chartWidth" | "chartHeight">
+  >;
   /** Paints a frame; undefined when even its smallest tiles cannot be drawn. */
   readonly frame: Method<SheetFrameRequest, SheetFrame | undefined>;
   /** Where a cell starts and where the cell past it starts, to scroll it into view. */

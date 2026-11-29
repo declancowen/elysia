@@ -1,8 +1,11 @@
-import { findProjectByPath } from "@elysiatools/client-runtime/state/projects";
-import type {
-  AgentSessionProjectCandidate,
-  EnvironmentId,
-  ProjectId,
+import {
+  findProjectByPath,
+  normalizeProjectPathForComparison,
+} from "@elysiatools/client-runtime/state/projects";
+import {
+  type AgentSessionProjectCandidate,
+  type EnvironmentId,
+  type ProjectId,
 } from "@elysiatools/contracts";
 
 const RECENT_PROJECT_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
@@ -103,6 +106,32 @@ export function resolveOnboardingProjectId(
   const currentRootMatch = findProjectByPath(environmentProjects, candidate.path);
   if (currentRootMatch !== undefined) return currentRootMatch.id;
   return null;
+}
+
+/**
+ * Whether a candidate is not a project yet, by the same rules as `resolveOnboardingProjectId`.
+ * It reads the project list once, so a long candidate list costs one pass, not one per candidate.
+ */
+export function isNewOnboardingProject(
+  projects: ReadonlyArray<{
+    readonly environmentId: EnvironmentId;
+    readonly workspaceRoot: string;
+  }>,
+) {
+  const roots = new Set(
+    projects.map(
+      (project) =>
+        `${project.environmentId}\u0000${normalizeProjectPathForComparison(project.workspaceRoot)}`,
+    ),
+  );
+  return (
+    environmentId: EnvironmentId,
+    candidate: Pick<AgentSessionProjectCandidate, "path" | "projectId">,
+  ) => {
+    if (candidate.projectId !== undefined) return false;
+    const path = normalizeProjectPathForComparison(candidate.path);
+    return path.length === 0 || !roots.has(`${environmentId}\u0000${path}`);
+  };
 }
 
 export function resolveOnboardingLandingProject<T>(

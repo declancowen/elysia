@@ -1,4 +1,4 @@
-import type { AnyRouter } from "@tanstack/react-router";
+import { type AnyRouter } from "@tanstack/react-router";
 import {
   EnvironmentId,
   ProjectId,
@@ -7,7 +7,6 @@ import {
 } from "@elysiatools/contracts";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
-
 import { guideRunKey, useGuideRunStore } from "./guideRunStore";
 import { startGuideRunNotifications } from "./PullRequestGuideRunCoordinator";
 

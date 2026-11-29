@@ -1,4 +1,4 @@
-import type { DesktopBridge } from "@elysiatools/contracts";
+import { type DesktopBridge } from "@elysiatools/contracts";
 
 const SNAP_SHOT_FOCUS_EVENT = "elysia:focus-composer";
 

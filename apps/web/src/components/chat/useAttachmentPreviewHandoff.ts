@@ -2,7 +2,7 @@ import { type EnvironmentId, type MessageId, type ThreadId } from "@elysiatools/
 import { useAtomValue } from "@effect/atom-react";
 import { type Dispatch, type SetStateAction, useEffect } from "react";
 import { selectHandoffImageResources } from "../../session-logic";
-import type { useQuietThreadVisibleTurnItems } from "../../state/entities";
+import { type useQuietThreadVisibleTurnItems } from "../../state/entities";
 import { useAssetUrls } from "../../assets/assetUrls";
 import {
   dropOptimisticHandoff,

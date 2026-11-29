@@ -1,4 +1,5 @@
 import {
+  SINGLE_PROVIDER_UI,
   ServerNpmReleaseError,
   ServerNpmReleaseInput,
   type ServerNpmRelease,
@@ -56,6 +57,9 @@ function toRelease(spec: string, json: string) {
 }
 
 export const make = Effect.fn("NpmRelease.make")(function* () {
+  if (SINGLE_PROVIDER_UI) {
+    return NpmRelease.of({ get: Effect.fn("NpmRelease.get")(() => Effect.succeed(null)) });
+  }
   const runner = yield* ProcessRunner.ProcessRunner;
   const http = yield* HttpClient.HttpClient;
   const lookupPublic = Effect.fn("NpmRelease.lookupPublic")(function* (spec: string) {

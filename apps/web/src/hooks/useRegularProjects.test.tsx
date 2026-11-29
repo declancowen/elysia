@@ -4,11 +4,11 @@ vi.mock("vite-plus/test/browser", () => ({
 }));
 import { render as renderUi } from "../../test/render";
 import { act } from "../../test/act";
-// @vitest-environment jsdom
 import { useEffect } from "react";
-
 import { expect, it, vi } from "vite-plus/test";
 import { useRegularProjects } from "./useRegularProjects";
+
+// @vitest-environment jsdom
 
 const state = vi.hoisted(() => ({
   projects: [

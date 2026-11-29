@@ -13,10 +13,15 @@ import {
 import * as Cause from "effect/Cause";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { applyServerSettingsPatch } from "@elysiatools/shared/serverSettings";
-import type { ReactNode } from "react";
+import { type ReactNode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
-
 import { act, render, type Screen } from "../../test/render";
+import { appAtomRegistry } from "~/rpc/atomRegistry";
+import {
+  ensureClientSettingsHydrated,
+  startModelPreferencesMigration,
+  useToggleEnvironmentModelFavorite,
+} from "./useSettings";
 
 const state = vi.hoisted(() => ({
   catalog: null as unknown as Atom.Writable<{
@@ -59,6 +64,7 @@ vi.mock("~/localApi", () => ({
 
 vi.mock(import("~/state/server"), async (original) => {
   const actual = await original();
+  const Effect = await import("effect/Effect");
   return {
     ...actual,
     serverEnvironment: {
@@ -66,7 +72,19 @@ vi.mock(import("~/state/server"), async (original) => {
       settingsValueAtom: ((id: EnvironmentId) => state.settings.get(id)) as never,
       updateSettings: {
         ...actual.serverEnvironment.updateSettings,
-        run: (_registry: unknown, input: unknown) => state.persist(input),
+        run: (_registry: unknown, input: unknown) =>
+          Effect.promise(
+            () =>
+              state.persist(input) as Promise<
+                AsyncResult.Success<ServerSettings> | AsyncResult.Failure<ServerSettings, Error>
+              >,
+          ).pipe(
+            Effect.flatMap((result) =>
+              result._tag === "Failure"
+                ? Effect.failCause(result.cause)
+                : Effect.succeed(result.value),
+            ),
+          ),
       } as never,
     },
   };
@@ -75,13 +93,6 @@ vi.mock(import("~/state/use-atom-command"), async (original) => ({
   ...(await original()),
   useAtomCommand: (() => state.persist) as never,
 }));
-
-import { appAtomRegistry } from "~/rpc/atomRegistry";
-import {
-  ensureClientSettingsHydrated,
-  startModelPreferencesMigration,
-  useToggleEnvironmentModelFavorite,
-} from "./useSettings";
 
 const primaryId = EnvironmentId.make("primary");
 const remoteId = EnvironmentId.make("remote");

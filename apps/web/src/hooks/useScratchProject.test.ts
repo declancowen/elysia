@@ -1,7 +1,6 @@
-import type { EnvironmentId } from "@elysiatools/contracts";
+import { type EnvironmentId } from "@elysiatools/contracts";
 import { AtomRegistry } from "effect/reactivity";
 import { describe, expect, it } from "vite-plus/test";
-
 import { createScratchProjectActions } from "./useScratchProject";
 
 const local = "local" as EnvironmentId;

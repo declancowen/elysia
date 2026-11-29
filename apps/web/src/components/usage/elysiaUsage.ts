@@ -1,6 +1,6 @@
 import { makeWindow } from "@elysiatools/shared/usageFormat";
-import type { ServerProviderModel, UsageBucket } from "@elysiatools/contracts";
-import type { DailyTotals } from "@elysiatools/shared/usageMerge";
+import { type ServerProviderModel, type UsageBucket } from "@elysiatools/contracts";
+import { type DailyTotals } from "@elysiatools/shared/usageMerge";
 import { formatModelSlugName } from "@elysiatools/shared/model";
 
 export type ElysiaUsageResolution = "day" | "week" | "month" | "year";

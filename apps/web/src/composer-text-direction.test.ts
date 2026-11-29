@@ -2,7 +2,6 @@ import { getSchemaByResolvedExtensions, resolveExtensions } from "@tiptap/core";
 import { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import StarterKit from "@tiptap/starter-kit";
 import { describe, expect, it } from "vite-plus/test";
-
 import {
   buildDocJson,
   ComposerBlockExtensions,

@@ -13,10 +13,9 @@ import {
 } from "@elysiatools/contracts";
 import { Trash2Icon, XIcon } from "~/icons";
 import { useEffect, useState } from "react";
-
 import { ComposerHandleContext } from "../../composerHandleContext";
 import { useClientSettings } from "../../hooks/useSettings";
-import type { SideChatParentPanel } from "../../lib/sideChatPane";
+import { type SideChatParentPanel } from "../../lib/sideChatPane";
 import { readLocalApi } from "../../localApi";
 import { hostRightPanel, useRightPanelStore } from "../../rightPanelStore";
 import { useQuietThreadProjection, useQuietThreadShell } from "../../state/entities";

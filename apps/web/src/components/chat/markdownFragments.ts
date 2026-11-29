@@ -1,5 +1,4 @@
-import type { MouseEvent as ReactMouseEvent } from "react";
-
+import { type MouseEvent as ReactMouseEvent } from "react";
 import { hastPlainTextDeep } from "./markdownHast.logic";
 
 const SANITIZED_FRAGMENT_PREFIX = "user-content-";
@@ -68,7 +67,7 @@ type HeadingHastNode = {
   children?: HeadingHastNode[];
 };
 
-function githubHeadingSlug(text: string): string {
+export function githubHeadingSlug(text: string): string {
   return text
     .trim()
     .toLowerCase()

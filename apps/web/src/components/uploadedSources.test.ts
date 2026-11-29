@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-
-import type { ChatAttachment, ChatImageAttachment } from "~/types";
-
+import { type ChatAttachment, type ChatImageAttachment } from "~/types";
 import { uploadedSources } from "./uploadedSources";
 
 describe("uploadedSources", () => {

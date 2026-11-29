@@ -1,8 +1,7 @@
 import { MessageId, ThreadId } from "@elysiatools/contracts";
 import { AtomRegistry } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
-
-import type { ChatMessage } from "../../types";
+import { type ChatMessage } from "../../types";
 import {
   applyOptimisticUserMessagesAction,
   createOptimisticBlobPreviews,

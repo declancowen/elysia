@@ -1,10 +1,10 @@
 import { create } from "zustand";
-import type {
-  CollectionView,
-  CollectionProperty,
-  CollectionCardSize,
+import {
+  type CollectionView,
+  type CollectionProperty,
+  type CollectionCardSize,
 } from "./WorkspaceCollectionView";
-import type { TaskGrouping } from "./tasks/taskViews";
+import { type TaskGrouping } from "./tasks/taskViews";
 
 // Collections and their navigation previews use the same session grouping preferences.
 export const useWorkspaceCollectionGrouping = create<{

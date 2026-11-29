@@ -1,9 +1,14 @@
 import { act } from "../../../test/act";
-import { SourceControlProviderKind } from "@elysiatools/contracts";
-import { EnvironmentId, ProjectId, type PullRequestDetailView } from "@elysiatools/contracts";
+import {
+  SourceControlProviderKind,
+  EnvironmentId,
+  ProjectId,
+  type PullRequestDetailView,
+} from "@elysiatools/contracts";
 import { type ReactNode } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { PullRequestSummaryTab } from "./PullRequestSummaryTab";
 
 vi.mock("~/state/use-atom-command", () => ({ useAtomCommand: () => vi.fn() }));
 vi.mock("~/state/pullRequests", () => ({ pullRequestEnvironment: {} }));
@@ -24,8 +29,6 @@ vi.mock("../ui/tooltip", () => ({
   TooltipTrigger: ({ children }: { children: ReactNode }) => children,
   TooltipPopup: () => null,
 }));
-
-import { PullRequestSummaryTab } from "./PullRequestSummaryTab";
 
 const detail: PullRequestDetailView = {
   provider: SourceControlProviderKind.make("github"),
@@ -101,6 +104,7 @@ afterEach(async () => {
 function render(value = detail) {
   return (
     <PullRequestSummaryTab
+      observedAt={0}
       scrollerRef={() => {}}
       environmentId={EnvironmentId.make("environment")}
       threadRef={null}

@@ -1,7 +1,6 @@
 import { act, render } from "../../../test/render";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
-
 import { deriveProjectIdentity } from "../../projectIdentity";
 import { ProjectIconPickerDialog } from "./ProjectIconPickerDialog";
 

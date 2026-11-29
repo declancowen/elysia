@@ -4,7 +4,6 @@ import {
   type ContextMenuItem,
   type DesktopBridge,
 } from "@elysiatools/contracts";
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const forkPolicy = vi.hoisted(() => ({ elysia: true }));

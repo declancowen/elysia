@@ -6,7 +6,6 @@ import {
   type HighlighterTypes,
   type SupportedLanguages,
 } from "@pierre/diffs";
-
 import { DIFF_THEME_NAMES } from "./diffRendering";
 
 // Highlights has no lexer for these dialects, so they use their base language's.

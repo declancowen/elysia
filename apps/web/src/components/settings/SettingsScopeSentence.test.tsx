@@ -7,11 +7,11 @@ import {
   ThreadId,
 } from "@elysiatools/contracts";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
-import type { Project } from "../../types";
+import { type Project } from "../../types";
 import { derivePhysicalProjectKey, selectProjectGroupingSettings } from "../../logicalProject";
-import type { SettingsScopeSearch } from "./settingsScope";
-import { resolveSettingsScope } from "./settingsScope";
+import { type SettingsScopeSearch, resolveSettingsScope } from "./settingsScope";
 import { useSettingsProjectGroups } from "./useSettingsProjectGroups";
+import { SettingsScopeSentence } from "./SettingsScopeSentence";
 
 const state = vi.hoisted(() => ({
   projects: [] as Project[],
@@ -58,7 +58,6 @@ vi.mock("./SettingsScopeContext", () => ({
     };
   },
 }));
-import { SettingsScopeSentence } from "./SettingsScopeSentence";
 
 const agent: Project = {
   environmentId,

@@ -6,7 +6,6 @@ import {
 } from "@elysiatools/client-runtime/connection";
 import { EnvironmentId } from "@elysiatools/contracts";
 import { describe, expect, it } from "vite-plus/test";
-
 import {
   resolveOnboardingSetup,
   resolveOnboardingTargetEnvironment,

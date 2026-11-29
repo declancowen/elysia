@@ -2,8 +2,8 @@ import { DeviceHostUnavailableError, EnvironmentId } from "@elysiatools/contract
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
-
 import { act, render } from "../../../test/render";
+import { useHostConnectionChecks } from "./useHostConnectionChecks";
 
 const state = vi.hoisted(() => ({ test: vi.fn() }));
 function setup() {
@@ -18,8 +18,6 @@ vi.mock(import("../../state/session"), async (original) => ({
   ...(await original()),
   readEnvironmentScope: (() => true) as never,
 }));
-
-import { useHostConnectionChecks } from "./useHostConnectionChecks";
 
 const environmentId = EnvironmentId.make("environment-1");
 const targets = [{ environmentId, label: "This Mac", connected: true }];

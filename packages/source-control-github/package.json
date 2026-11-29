@@ -18,15 +18,16 @@
     "generate": "graphqlgen"
   },
   "dependencies": {
+    "@effect/platform-node": "catalog:",
     "@elysiatools/contracts": "workspace:*",
     "@elysiatools/provider-core": "workspace:*",
     "@elysiatools/shared": "workspace:*",
     "@elysiatools/source-control-core": "workspace:*",
-    "effect": "catalog:"
+    "effect": "catalog:",
+    "yaml": "catalog:"
   },
   "devDependencies": {
     "@effect/graphql-generator": "catalog:",
-    "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
     "@elysiatools/source-control-testing": "workspace:*",
     "@types/node": "catalog:",

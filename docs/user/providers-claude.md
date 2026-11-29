@@ -18,7 +18,7 @@ You can send `/compact` in an existing conversation. The CLI and Claude Code own
 
 ## Updates
 
-Open **Settings → Providers → Elysia CLI** and choose **Update CLI**. To run the same native updater from a terminal, use **Copy Elysia CLI update command**. Both target the managed copy used by app sessions. A bare `elysia-code --update` in your shell targets whichever installation is on your PATH.
+Open **Settings → Providers → Elysia CLI** and choose **Update CLI**. To run the same native updater from a terminal, use **Copy Elysia CLI update command**. Both target the managed copy used by app sessions. The managed terminal launcher runs the same native updater as the app.
 
 Elysia checks the installed managed version after updating. A verified update applies its configuration to a fresh process on the next user turn. Finish or stop running work before replacing its process.
 
@@ -34,17 +34,11 @@ Elysia picks up profile changes automatically on the next turn. The cards show r
 
 ## Skills and commands
 
-You can also send `/compact` in an existing conversation. Web and desktop offer
-**Compact context** from the context meter. The meter is off by default; see
-[commands and skills](./composer.md#commands-and-skills) to enable it. Claude Code
-compacts automatically whether the meter is on or off.
+## Steering, usage limits, and tasks
 
-When you return to a large thread after Claude's prompt cache expires, a
-**Compact** chip with the thread's token count shows
-next to the send button. While it is on, Enter summarizes the history first, then
-sends your message. Click the chip to switch it to **Keep** and keep the full
-history for that message. The cache lasts about an hour on a Claude
-subscription and 5 minutes with an API key, Bedrock, or Vertex. See [commands and skills](./composer.md#commands-and-skills) for using
-composer commands.
+- **Steering**: Steered messages wait until Claude finishes its active tool calls, then enter the same turn (or queue for the next turn if Claude exits or drops them).
+- **Usage limits**: Mid-turn limit hits display the window and reset time; Claude holds the turn until reset, or you can stop and resume later.
+- **Task lists**: Add `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` in the instance's **Environment → Variables** to show Claude's task list progress in web and desktop threads.
+- **Auto mode**: Uses Claude Code's native auto mode (disabled if `disableAutoMode` is set in Claude's managed, user, or project settings). See [Permission modes](./permission-modes.md).
 
 Claude skills come from the CLI-configured settings and the project’s `.claude/skills` directory. Enabled native plugins can contribute namespaced skills. Use the composer’s skill picker and slash menu for the commands available to that session; Elysia leaves managed `elysia-*` commands under the CLI’s ownership.

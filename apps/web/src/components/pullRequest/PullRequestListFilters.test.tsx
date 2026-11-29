@@ -1,8 +1,7 @@
-import type { EnvironmentId, ProjectId } from "@elysiatools/contracts";
+import { type EnvironmentId, type ProjectId } from "@elysiatools/contracts";
 import { CircleIcon } from "~/icons";
 import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
-
 import { PullRequestFiltersMenu, pullRequestProjectKey } from "./PullRequestListFilters";
 
 function findValueChange(

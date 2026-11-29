@@ -13,7 +13,8 @@ import {
   type ServerProvider,
 } from "@elysiatools/contracts";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
-import type { Project } from "../../types";
+import { type Project } from "../../types";
+import { ScheduledTaskEditor } from "./ScheduledTaskEditor";
 
 const state = vi.hoisted(() => ({
   projects: [] as Project[],
@@ -117,8 +118,6 @@ vi.mock("@legendapp/list/react", () => ({
     </div>
   ),
 }));
-
-import { ScheduledTaskEditor } from "./ScheduledTaskEditor";
 
 const agent: Project = {
   environmentId,

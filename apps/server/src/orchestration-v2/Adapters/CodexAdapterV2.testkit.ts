@@ -14,6 +14,7 @@ import * as ServerConfig from "../../config.ts";
 import * as IdAllocator from "@elysiatools/provider-core/server/IdAllocator";
 import * as ProviderAdapter from "@elysiatools/provider-core/server/ProviderAdapter";
 import { ProviderAdapterDriverCreateError } from "@elysiatools/provider-core/server/adapterDriver";
+import * as PortScanner from "../../preview/PortScanner.ts";
 import * as ProviderAdapterRegistry from "../ProviderAdapterRegistry.ts";
 import {
   makeReplayServerConfig,
@@ -143,6 +144,7 @@ export function layer(input: {
         NodeServices.layer,
         NodeCrypto.layer,
         IdAllocator.layer,
+        PortScanner.layerTest,
       ),
     ),
   );
@@ -172,7 +174,7 @@ export const CodexOrchestratorReplayHarness: OrchestratorV2ProviderReplayHarness
           const clientInfo = frame.params.clientInfo;
           if (
             !Predicate.isObject(clientInfo) ||
-            !["T3 Code", "Elysia"].includes(String(clientInfo.name))
+            !["Elysia", "Elysia"].includes(String(clientInfo.name))
           )
             return entry;
           return {

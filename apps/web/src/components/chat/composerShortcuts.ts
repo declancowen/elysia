@@ -1,7 +1,7 @@
-import type { ComposerHandleRef } from "../../composerHandleContext";
-import type { BranchToolbarHandle } from "../BranchToolbar";
-import type { ChatComposerHandle } from "./ChatComposer";
-import type { ChatShortcutCommands } from "./useChatShortcuts";
+import { type ComposerHandleRef } from "../../composerHandleContext";
+import { type BranchToolbarHandle } from "../BranchToolbar";
+import { type ChatComposerHandle } from "./ChatComposer";
+import { type ChatShortcutCommands } from "./useChatShortcuts";
 
 const openControl =
   (composerRef: ComposerHandleRef, control: Parameters<ChatComposerHandle["openControl"]>[0]) =>

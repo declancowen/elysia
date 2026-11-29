@@ -3,16 +3,17 @@ import {
   withVisibleControlCharacters,
 } from "@elysiatools/client-runtime/work-log/command-label";
 import { Suspense, use } from "react";
-
 import { useRenderedAppearance } from "../../hooks/useTheme";
 import { RenderErrorBoundary } from "../RenderErrorBoundary";
 import { HighlightedTokens } from "./HighlightedTokens";
 
-const WORD_CLASS_NAME = "inline-block max-w-full [overflow-wrap:anywhere]";
+const WORD_CLASS_NAME = "[overflow-wrap:anywhere]";
 
-let embeddedScriptsModule: Promise<typeof import("../../lib/embeddedScripts")> | undefined;
+let embeddedScriptsModule:
+  | Promise<typeof import("@elysiatools/client-runtime/work-log/embedded-scripts")>
+  | undefined;
 function loadEmbeddedScripts() {
-  embeddedScriptsModule ??= import("../../lib/embeddedScripts");
+  embeddedScriptsModule ??= import("@elysiatools/client-runtime/work-log/embedded-scripts");
   return embeddedScriptsModule;
 }
 

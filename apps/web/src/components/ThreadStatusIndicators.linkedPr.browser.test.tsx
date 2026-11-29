@@ -1,6 +1,5 @@
 import { EnvironmentId, type ThreadPullRequestLink } from "@elysiatools/contracts";
 import { expect, it, vi } from "vite-plus/test";
-
 import { render } from "../../test/render";
 import { AppAtomRegistryProvider } from "../rpc/atomRegistry";
 import { makeThreadFixture } from "../test-fixtures";

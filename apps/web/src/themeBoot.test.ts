@@ -1,6 +1,5 @@
 import { DEFAULT_THEME, ELYSIA_THEMES, INITIAL_THEME_ID } from "@elysiatools/shared/themePalettes";
 import { describe, expect, it, vi } from "vite-plus/test";
-
 import indexHtml from "../index.html?raw";
 import migrationScript from "../public/browser-storage-migration.js?raw";
 import {
@@ -9,12 +8,14 @@ import {
   getDefaultThemeColors,
   getThemeColorsForMode,
   getThemeDefinition,
-  GROVE_THEME,
+  ENVIRONMENT_THEMES_STORAGE_KEY,
   invalidateCustomThemes,
-  IRIS_THEME,
   isKnownThemePreference,
-  OCEAN_THEME,
+  publishedThemeDefinitions,
   resolveThemeAppearance,
+  GROVE_THEME,
+  IRIS_THEME,
+  OCEAN_THEME,
   THEME_APPEARANCE_MODE_STORAGE_KEY,
   THEME_FOLLOW_SYSTEM_STORAGE_KEY,
   toCanonicalThemeColor,
@@ -355,6 +356,30 @@ describe("index.html boot script", () => {
     expect(boot.bootVariables["--boot-accent"]).toBe(colors.accent);
     expect(boot.backgroundColor).toBe(colors.chrome);
     expect(boot.metaContent).toBe(colors.chrome);
+  });
+
+  it("paints a published theme from its stored copy before the server connects", () => {
+    const [published] = publishedThemeDefinitions([
+      {
+        id: "nightfall",
+        name: "Nightfall",
+        appearance: "dark",
+        canvas: "#1a1b26",
+        accent: "#7aa2f7",
+      },
+    ]);
+    if (!published) throw new Error("expected the published theme");
+    const boot = runBootScript({
+      storage: {
+        [THEME_STORAGE_KEY]: "nightfall",
+        [ENVIRONMENT_THEMES_STORAGE_KEY]: JSON.stringify([published]),
+      },
+      prefersDark: true,
+    });
+
+    expect(boot.themeId).toBe("nightfall");
+    expect(boot.bootVariables["--boot-background"]).toBe(published.colors.canvas);
+    expect(boot.backgroundColor).toBe(published.colors.chrome);
   });
 
   it("keeps every built-in boot splash in sync with the real palettes", () => {

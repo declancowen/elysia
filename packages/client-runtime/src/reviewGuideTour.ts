@@ -3,16 +3,9 @@ import {
   type PullRequestReviewGuideExcerpt,
   type PullRequestReviewGuideStop,
 } from "@elysiatools/contracts";
-import {
-  quoteGitPatchPath,
-} from "@elysiatools/shared/gitPatchPath";
-import {
-  mFallback,
-  msg,
-} from "gt-i18n";
-import {
-  type MFunctionType,
-} from "gt-i18n/types";
+import { quoteGitPatchPath } from "@elysiatools/shared/gitPatchPath";
+import { mFallback, msg } from "gt-i18n";
+import { type MFunctionType } from "gt-i18n/types";
 
 export function stepTourPosition(current: number, delta: 1 | -1, stopCount: number): number {
   return Math.max(Math.min(current + delta, stopCount - 1), 0);

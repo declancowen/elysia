@@ -176,8 +176,8 @@ function ProjectIconPickerBody({
               type="text"
               role="searchbox"
               value={query}
-              aria-label="Search Hugeicons"
-              placeholder="Search Hugeicons"
+              aria-label={gt("Search Hugeicons")}
+              placeholder={gt("Search Hugeicons")}
               onChange={(event) => setQuery(event.currentTarget.value)}
               onKeyDown={(event) => {
                 if (

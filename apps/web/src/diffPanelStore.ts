@@ -2,6 +2,7 @@ import { type ThreadStructureVisibleTurnItem } from "@elysiatools/client-runtime
 import { turnItemDetailRevision } from "@elysiatools/client-runtime/work-log/item-detail";
 import { scopedThreadKey } from "@elysiatools/client-runtime/environment";
 import {
+  trimAsciiWhitespace,
   type RunId,
   type ScopedThreadRef,
   type ThreadId,
@@ -48,7 +49,7 @@ interface DiffPanelStoreState {
 }
 
 function normalizeBaseRef(baseRef: string | null): string | null {
-  const normalized = baseRef?.trim();
+  const normalized = baseRef === null ? null : trimAsciiWhitespace(baseRef);
   return normalized ? normalized : null;
 }
 

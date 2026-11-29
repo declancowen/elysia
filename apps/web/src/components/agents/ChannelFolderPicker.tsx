@@ -1,3 +1,4 @@
+import { T, useGT } from "gt-react";
 import { useState } from "react";
 import { type EnvironmentId } from "@elysiatools/contracts";
 import { filesystemEnvironment } from "../../state/filesystem";
@@ -27,6 +28,7 @@ export function ChannelFolderPicker({
   onChoose: (path: string) => void;
   onClose: () => void;
 }) {
+  const gt = useGT();
   const [path, setPath] = useState(initialPath ? `${initialPath.replace(/[\\/]+$/, "")}/` : "~/");
   const browse = useEnvironmentQuery(
     filesystemEnvironment.browse({
@@ -44,7 +46,9 @@ export function ChannelFolderPicker({
     >
       <DialogPopup>
         <DialogHeader>
-          <DialogTitle>Link folder</DialogTitle>
+          <DialogTitle>
+            <T>Link folder</T>
+          </DialogTitle>
         </DialogHeader>
         <DialogPanel>
           <div className="space-y-3">
@@ -52,13 +56,13 @@ export function ChannelFolderPicker({
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label="Parent folder"
+                aria-label={gt("Parent folder")}
                 disabled={!directory}
                 onClick={() => setPath(`${directory!.replace(/[\\/][^\\/]+[\\/]?$/, "") || "/"}/`)}
               >
                 <ArrowLeftIcon />
               </Button>
-              <Input aria-label="Folder path" value={path} onValueChange={setPath} />
+              <Input aria-label={gt("Folder path")} value={path} onValueChange={setPath} />
             </div>
             {browse.error ? (
               <p role="alert" className="text-sm text-destructive">
@@ -79,7 +83,9 @@ export function ChannelFolderPicker({
                   </button>
                 ))}
                 {browse.isPending ? (
-                  <p className="p-3 text-sm text-muted-foreground">Loading folders…</p>
+                  <p className="p-3 text-sm text-muted-foreground">
+                    <T>Loading folders…</T>
+                  </p>
                 ) : null}
               </ScrollArea>
             </div>
@@ -87,7 +93,7 @@ export function ChannelFolderPicker({
         </DialogPanel>
         <DialogFooter>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            <T>Cancel</T>
           </Button>
           <Button
             disabled={!directory || browse.isPending || !!browse.error}
@@ -98,7 +104,7 @@ export function ChannelFolderPicker({
               }
             }}
           >
-            Link this folder
+            <T>Link this folder</T>
           </Button>
         </DialogFooter>
       </DialogPopup>

@@ -1,4 +1,5 @@
-import { msg } from "gt-react";
+import { useGT, msg } from "gt-react";
+
 import { thrownErrorMessage } from "@elysiatools/client-runtime/errors";
 import { m } from "~/i18n/messages";
 import {
@@ -71,6 +72,7 @@ interface MultipleModelSendInput {
  * user has moved on, through a "Restore prompt" toast.
  */
 export function useMultipleModelSend(input: MultipleModelSendInput) {
+  const gt = useGT();
   const {
     environmentId,
     routeThreadKey,
@@ -172,6 +174,9 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
               routeThreadKey,
               target.selection.instanceId,
               target.selection.model,
+              sendSnapshot.messageText,
+              // Context IDs survive draft restoration and attachment re-uploads.
+              context?.records.map((record) => record.contextId) ?? [],
             ]),
             model: target.selection.model,
             uncertainSubmissions: uncertainSubmissionsRef.current,
@@ -185,7 +190,7 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
                   } catch (error) {
                     setThreadError(
                       targetThreadId,
-                      error instanceof Error ? error.message : "Could not link the new thread.",
+                      error instanceof Error ? error.message : gt("Could not link the new thread."),
                     );
                   }
                 }

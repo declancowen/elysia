@@ -79,7 +79,7 @@ export function SettingsScopeNotice({
                 secondary: member.environmentId,
               };
           return {
-            label: SINGLE_PROVIDER_UI ? "Elysia" : primary,
+            label: SINGLE_PROVIDER_UI ? gt("Elysia") : primary,
             secondary: [secondary, member.workspaceRoot].filter(Boolean).join(" · "),
             icon: environmentIcon(environment),
             search: {
@@ -115,7 +115,7 @@ export function SettingsScopeNotice({
               .map((entry) => {
                 const { primary, secondary } = settingsScopeEnvironmentLabels(entry, environments);
                 return {
-                  label: SINGLE_PROVIDER_UI ? "Elysia" : primary,
+                  label: SINGLE_PROVIDER_UI ? gt("Elysia") : primary,
                   secondary: secondary || settingsScopeEnvironmentAddress(entry),
                   icon: environmentIcon(entry),
                   search: { machine: entry.environmentId },
@@ -123,7 +123,7 @@ export function SettingsScopeNotice({
               })
           : [
               {
-                label: SINGLE_PROVIDER_UI ? "Open app settings" : "Open all environments",
+                label: SINGLE_PROVIDER_UI ? gt("Open app settings") : gt("Open all environments"),
                 icon: <LayersIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />,
                 search: {},
               },

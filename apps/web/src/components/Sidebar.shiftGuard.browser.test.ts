@@ -3,9 +3,6 @@ import { userEvent } from "vite-plus/test/browser";
 import { render } from "../../test/render";
 import { createSidebarShiftGuard } from "./Sidebar.shiftGuard";
 
-
-
-
 function mountList(container: HTMLElement, names: readonly string[]) {
   const list = document.createElement("ul");
   list.style.cssText = "position: relative; margin: 0; padding: 0; width: 200px; list-style: none";

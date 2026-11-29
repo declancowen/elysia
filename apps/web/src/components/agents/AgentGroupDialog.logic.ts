@@ -1,3 +1,5 @@
+import { m } from "~/i18n/messages";
+import { msg } from "gt-react";
 import { type AgentProfile, type EnvironmentId, type ProjectId } from "@elysiatools/contracts";
 import { type AgentRosterEntry } from "./useAgents";
 
@@ -54,7 +56,7 @@ export function makeAgentGroupProfile(
 ): AgentProfile {
   return {
     ...(existing ?? {
-      title: "Agent channel",
+      title: m(msg("Agent channel")),
       instructions:
         "Coordinate the agents in this channel to complete the user's request. Combine their findings into a clear, concise response.",
       avatar: lead.project.agentProfile!.avatar,

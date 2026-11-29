@@ -77,7 +77,8 @@ export class PortDiscovery extends Context.Service<
  * Agents launch with this set to their thread, and every job they start inherits it, so a
  * server stays attributed after its launching shell exits or the agent settles.
  */
-export const AGENT_THREAD_ENV = "T3CODE_THREAD_ID";
+export const AGENT_THREAD_ENV = "ELYSIA_THREAD_ID";
+const LEGACY_AGENT_THREAD_ENV = "T3CODE_THREAD_ID";
 
 export interface AgentCommandStopWatcher {
   /** The variable the CLI sets on each command it starts, naming that command. */
@@ -373,18 +374,22 @@ const lsofProcessIds = (raw: string): ReadonlyArray<number> => {
 };
 
 const AGENT_THREAD_ASSIGNMENT = new RegExp(`(?:^|\\s)${AGENT_THREAD_ENV}=(\\S+)`);
+const LEGACY_AGENT_THREAD_ASSIGNMENT = new RegExp(`(?:^|\\s)${LEGACY_AGENT_THREAD_ENV}=(\\S+)`);
 
 /** A browser an agent's tool drives listens only for DevTools, which is not a page to preview. */
 const DEVTOOLS_PORT_ARGUMENT = /(?:^|[\s\0])--remote-debugging-port=/;
 
 /** Reads `/proc/<pid>/environ`, whose entries are NUL-separated. */
 const parseProcEnvironThread = (raw: string): ThreadId | null => {
-  const prefix = `${AGENT_THREAD_ENV}=`;
-  const value = raw
-    .split("\0")
-    .find((entry) => entry.startsWith(prefix))
-    ?.slice(prefix.length)
-    .trim();
+  const entries = raw.split("\0");
+  const read = (name: string) => {
+    const prefix = `${name}=`;
+    return entries
+      .find((entry) => entry.startsWith(prefix))
+      ?.slice(prefix.length)
+      .trim();
+  };
+  const value = read(AGENT_THREAD_ENV) ?? read(LEGACY_AGENT_THREAD_ENV);
   return value ? ThreadId.make(value) : null;
 };
 
@@ -430,7 +435,9 @@ const parsePsEnvironmentThreads = (
   for (const line of raw.split("\n")) {
     const match = /^\s*(\d+)\s+(\d+)\s(.*)$/.exec(line);
     if (!match) continue;
-    const value = AGENT_THREAD_ASSIGNMENT.exec(match[3]!)?.[1];
+    const value =
+      AGENT_THREAD_ASSIGNMENT.exec(match[3]!)?.[1] ??
+      LEGACY_AGENT_THREAD_ASSIGNMENT.exec(match[3]!)?.[1];
     threads.set(
       Number(match[1]),
       value && !DEVTOOLS_PORT_ARGUMENT.test(match[3]!)

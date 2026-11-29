@@ -1,3 +1,4 @@
+import { useGT } from "gt-react";
 import { Fragment, type ReactNode } from "react";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { useTabOverflow } from "../../hooks/useTabOverflow";
@@ -22,6 +23,7 @@ export function WorkspaceTabStrip<T extends { id: string }>({
   label: string;
   renderTab: (tab: T, controls: WorkspaceTabControls) => ReactNode;
 }) {
+  const gt = useGT();
   const { tabListRef, attachTabList, tabScrollState, scrollTabs } = useTabOverflow(activeId);
   const moveTab = useStableCallback((index: number, direction: -1 | 1 | "first" | "last") => {
     const nextIndex =
@@ -71,14 +73,14 @@ export function WorkspaceTabStrip<T extends { id: string }>({
       {tabScrollState.hasOverflow ? (
         <div
           role="group"
-          aria-label={`Scroll ${label.toLowerCase()} tabs`}
+          aria-label={gt("Scroll {value} tabs", { value: label.toLowerCase() })}
           className="flex shrink-0 items-center gap-0.5"
         >
           <Button
             data-workspace-header-action=""
             variant="ghost"
             size="icon-sm"
-            aria-label={`Scroll ${label.toLowerCase()} tabs left`}
+            aria-label={gt("Scroll {value} tabs left", { value: label.toLowerCase() })}
             disabled={!tabScrollState.canScrollLeft}
             onClick={() => scrollTabs(-1)}
           >
@@ -88,7 +90,7 @@ export function WorkspaceTabStrip<T extends { id: string }>({
             data-workspace-header-action=""
             variant="ghost"
             size="icon-sm"
-            aria-label={`Scroll ${label.toLowerCase()} tabs right`}
+            aria-label={gt("Scroll {value} tabs right", { value: label.toLowerCase() })}
             disabled={!tabScrollState.canScrollRight}
             onClick={() => scrollTabs(1)}
           >
@@ -121,6 +123,7 @@ export function WorkspaceTab({
   title,
   icon,
 }: WorkspaceTabControls & { title: string; icon: ReactNode }) {
+  const gt = useGT();
   return (
     <div
       data-active-tab={active}
@@ -177,7 +180,7 @@ export function WorkspaceTab({
           data-workspace-header-action=""
           variant="ghost"
           size="icon-xs"
-          aria-label={`Close ${title} tab`}
+          aria-label={gt("Close {title} tab", { title: title })}
           onClick={onClose}
         >
           <X />

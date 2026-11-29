@@ -1,7 +1,8 @@
 import { RegistryContext } from "@effect/atom-react";
 import { AtomRegistry } from "effect/reactivity";
-import { act } from "react";
-import { create, type ReactTestRenderer } from "react-test-renderer";
+import { act } from "../../../test/act";
+import { GTProvider, initializeGT } from "gt-react";
+import { create, type ReactTestRenderer, type ReactTestInstance } from "react-test-renderer";
 import {
   USAGE_CONTRACT_VERSION,
   UsageDay,
@@ -11,8 +12,6 @@ import {
 } from "@elysiatools/contracts";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { ElysiaUsagePage } from "./ElysiaUsagePage";
-
-// eslint-disable-next-line elysia/require-disposable-render -- This React Test Renderer unit suite cannot import the browser harness; afterEach unmounts and disposes its registry.
 
 const state = vi.hoisted(() => ({
   load: vi.fn<() => Promise<ElysiaStatsSnapshot>>(),
@@ -75,8 +74,7 @@ const available: ElysiaStatsSnapshot = {
 };
 
 beforeEach(() => {
-  // eslint-disable-next-line elysia/require-disposable-render -- The unit renderer needs act state; afterEach restores it even if unmount fails.
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  initializeGT({ defaultLocale: "en", locales: ["en"] });
   registry = AtomRegistry.make();
   state.load.mockReset();
   state.load.mockResolvedValue(available);
@@ -169,16 +167,18 @@ afterEach(async () => {
 const mount = async () => {
   await act(async () => {
     renderer = create(
-      <RegistryContext.Provider value={registry}>
-        <ElysiaUsagePage />
-      </RegistryContext.Provider>,
+      <GTProvider locale="en" translations={{}}>
+        <RegistryContext.Provider value={registry}>
+          <ElysiaUsagePage />
+        </RegistryContext.Provider>
+      </GTProvider>,
     );
   });
 };
-const displayedValues = () =>
-  renderer!.root.findAllByType("dd").map((node) => node.children.join(""));
-const statusText = () =>
-  renderer!.root.findAllByProps({ role: "status" }).map((node) => node.children.join(""));
+const renderedText = (node: ReactTestInstance | string): string =>
+  typeof node === "string" ? node : node.children.map(renderedText).join("");
+const displayedValues = () => renderer!.root.findAllByType("dd").map(renderedText);
+const statusText = () => renderer!.root.findAllByProps({ role: "status" }).map(renderedText);
 const changeScope = async (scope: string) => {
   await act(async () =>
     renderer!.root.findByProps({ "aria-label": "Statistics scope" }).props.onValueChange([scope]),

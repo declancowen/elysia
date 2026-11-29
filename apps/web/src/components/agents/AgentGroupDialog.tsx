@@ -1,3 +1,4 @@
+import { T, useGT } from "gt-react";
 import { ChannelFolderPicker } from "./ChannelFolderPicker";
 import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
 import { settlePromise, squashAtomCommandFailure } from "@elysiatools/client-runtime/state/runtime";
@@ -44,6 +45,7 @@ export function AgentGroupDialog({
   page?: boolean;
   onClose: () => void;
 }) {
+  const gt = useGT();
   const draft = useAgentDialogStore((state) =>
     page && !existing ? state.channelCreationDraft : null,
   );
@@ -175,7 +177,9 @@ export function AgentGroupDialog({
       .then((result) => {
         if (result._tag === "Failure" && ownsResult()) {
           const cause = squashAtomCommandFailure(result);
-          setError(cause instanceof Error ? cause.message : "Could not save channel. Try again.");
+          setError(
+            cause instanceof Error ? cause.message : gt("Could not save channel. Try again."),
+          );
         }
       })
       .finally(() => {
@@ -203,17 +207,19 @@ export function AgentGroupDialog({
     >
       <Header className={page ? "space-y-2" : undefined}>
         <Title className={page ? "text-xl font-semibold" : undefined}>
-          {existing ? "Edit channel" : "New channel"}
+          {existing ? gt("Edit channel") : gt("New channel")}
         </Title>
         <Description className={page ? "text-sm text-muted-foreground" : undefined}>
-          Choose at least two agents and a lead. Each member uses its own selected model.
+          <T>Choose at least two agents and a lead. Each member uses its own selected model.</T>
         </Description>
       </Header>
       <Panel className={page ? "space-y-4" : undefined}>
         <label className="flex flex-col gap-2 text-sm">
-          <span>Name</span>
+          <span>
+            <T>Name</T>
+          </span>
           <Input
-            aria-label="Channel name"
+            aria-label={gt("Channel name")}
             autoFocus
             maxLength={80}
             value={name}
@@ -222,9 +228,11 @@ export function AgentGroupDialog({
           />
         </label>
         <label className="flex flex-col gap-2 text-sm">
-          <span>Channel description</span>
+          <span>
+            <T>Channel description</T>
+          </span>
           <Textarea
-            aria-label="Channel description"
+            aria-label={gt("Channel description")}
             maxLength={32000}
             value={description}
             onChange={(event) => setDescription(event.target.value)}
@@ -232,7 +240,9 @@ export function AgentGroupDialog({
           />
         </label>
         <label className="flex flex-col gap-2 text-sm">
-          <span>Linked project (optional)</span>
+          <span>
+            <T>Linked project (optional)</T>
+          </span>
           <Select
             value={linkedProjectId}
             onValueChange={(value) => {
@@ -241,14 +251,16 @@ export function AgentGroupDialog({
             }}
             disabled={pending}
           >
-            <SelectTrigger aria-label="Linked project">
+            <SelectTrigger aria-label={gt("Linked project")}>
               <SelectValue>
                 {projects.find((project) => project.id === linkedProjectId)?.title ??
-                  "No linked project"}
+                  gt("No linked project")}
               </SelectValue>
             </SelectTrigger>
             <SelectPopup>
-              <SelectItem value="">No linked project</SelectItem>
+              <SelectItem value="">
+                <T>No linked project</T>
+              </SelectItem>
               {projects.map((project) => (
                 <SelectItem key={project.id} value={project.id}>
                   {project.title}
@@ -259,11 +271,13 @@ export function AgentGroupDialog({
         </label>
         {!linkedProjectId ? (
           <label className="flex flex-col gap-2 text-sm">
-            <span>Linked folder (optional)</span>
+            <span>
+              <T>Linked folder (optional)</T>
+            </span>
             <div className="flex gap-2">
               <Input
-                aria-label="Linked folder"
-                placeholder="Absolute folder path on this computer"
+                aria-label={gt("Linked folder")}
+                placeholder={gt("Absolute folder path on this computer")}
                 value={workspaceRoot}
                 onValueChange={setWorkspaceRoot}
                 disabled={pending}
@@ -274,17 +288,19 @@ export function AgentGroupDialog({
                 disabled={pending}
                 onClick={() => setBrowsingFolder(true)}
               >
-                Browse
+                <T>Browse</T>
               </Button>
             </div>
           </label>
         ) : null}
         <fieldset disabled={pending} className="space-y-2">
-          <legend className="mb-2 text-sm">Agents</legend>
+          <legend className="mb-2 text-sm">
+            <T>Agents</T>
+          </legend>
           <div className="max-h-56 overflow-y-auto rounded-lg border border-border p-2">
             {candidates.length === 0 ? (
               <p className="px-2 py-3 text-sm text-muted-foreground">
-                Create individual agents first.
+                <T>Create individual agents first.</T>
               </p>
             ) : (
               candidates.map(({ project, busy }) => (
@@ -316,11 +332,13 @@ export function AgentGroupDialog({
             )}
           </div>
           {selectedIds.length < 2 ? (
-            <p className="text-xs text-muted-foreground">Select at least two agents.</p>
+            <p className="text-xs text-muted-foreground">
+              <T>Select at least two agents.</T>
+            </p>
           ) : selectedAgents.length !== selectedIds.length ? (
             <div className="space-y-2">
               <p className="text-xs text-muted-foreground">
-                Some members are unavailable. Select active individual agents.
+                <T>Some members are unavailable. Select active individual agents.</T>
               </p>
               <Button
                 type="button"
@@ -333,13 +351,15 @@ export function AgentGroupDialog({
                   if (!leadId || !ids.includes(leadId)) setLeadId(ids[0] ?? null);
                 }}
               >
-                Remove unavailable members
+                <T>Remove unavailable members</T>
               </Button>
             </div>
           ) : null}
         </fieldset>
         <label className="flex flex-col gap-2 text-sm">
-          <span>Lead agent</span>
+          <span>
+            <T>Lead agent</T>
+          </span>
           <Select
             value={leadId}
             onValueChange={(value) => {
@@ -348,7 +368,7 @@ export function AgentGroupDialog({
             }}
             disabled={pending}
           >
-            <SelectTrigger className="w-full" aria-label="Lead agent">
+            <SelectTrigger className="w-full" aria-label={gt("Lead agent")}>
               <SelectValue>
                 <span className="flex min-w-0 items-center gap-2">
                   {selectedLead?.agentProfile ? (
@@ -357,7 +377,7 @@ export function AgentGroupDialog({
                       className="size-5 shrink-0"
                     />
                   ) : null}
-                  <span className="truncate">{selectedLead?.title ?? "Choose lead agent"}</span>
+                  <span className="truncate">{selectedLead?.title ?? gt("Choose lead agent")}</span>
                 </span>
               </SelectValue>
             </SelectTrigger>
@@ -378,7 +398,7 @@ export function AgentGroupDialog({
         </label>
         {existing?.busy ? (
           <p role="status" className="text-sm text-muted-foreground">
-            Wait for this channel's current task to finish before editing.
+            <T>Wait for this channel's current task to finish before editing.</T>
           </p>
         ) : null}
         {error ? (
@@ -389,7 +409,7 @@ export function AgentGroupDialog({
       </Panel>
       <Footer className={page ? "flex justify-end gap-2 border-t border-border pt-5" : undefined}>
         <Button type="button" variant="ghost" disabled={pending} onClick={onClose}>
-          Cancel
+          <T>Cancel</T>
         </Button>
         <Button
           type="submit"
@@ -400,7 +420,7 @@ export function AgentGroupDialog({
             (!existing && !selection?.lead.project.defaultModelSelection)
           }
         >
-          {pending ? "Saving…" : existing ? "Save channel" : "Create channel"}
+          {pending ? gt("Saving…") : existing ? gt("Save channel") : gt("Create channel")}
         </Button>
       </Footer>
     </form>

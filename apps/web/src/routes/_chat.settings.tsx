@@ -158,7 +158,7 @@ function SettingsScopeBoundary({ pathname, children }: { pathname: string; child
       <SettingsPageContainer>
         <p className="text-sm text-muted-foreground">
           {SINGLE_PROVIDER_UI
-            ? "These settings are no longer available. Choose another project or Chats."
+            ? gt("These settings are no longer available. Choose another project or Chats.")
             : scope.message}
         </p>
       </SettingsPageContainer>
@@ -168,7 +168,7 @@ function SettingsScopeBoundary({ pathname, children }: { pathname: string; child
       <SettingsPageContainer>
         <p className="text-sm text-muted-foreground">
           {SINGLE_PROVIDER_UI ? (
-            "Reconnect Elysia to change its settings."
+            gt("Reconnect Elysia to change its settings.")
           ) : (
             <T>
               Reconnect <Var>{scope.label}</Var> to change its settings.

@@ -459,6 +459,25 @@ export function devPortProbeHosts(configuredHost: string | undefined): ReadonlyA
   return [...DEV_PORT_PROBE_HOSTS, host];
 }
 
+// Windows reserves port ranges (Hyper-V, WSL, Docker), so one port can be denied while binding
+// still works.
+const probePortSkippingReserved = (
+  net: NetService.NetServiceShape,
+  port: number,
+  host: string,
+): Effect.Effect<boolean, NetService.NetListenError> =>
+  net.probeListenOnHost(port, host).pipe(
+    Effect.catchTags({
+      NetListenError: (error) =>
+        error.code === "EACCES" || error.code === "EPERM"
+          ? net.probeListenOnHost(0, host).pipe(
+              Effect.as(false),
+              Effect.mapError(() => error),
+            )
+          : Effect.fail(error),
+    }),
+  );
+
 const makeDefaultCheckPortAvailability =
   (configuredHost: string | undefined): PortAvailabilityCheck<NetService.NetService> =>
   (port, role) =>
@@ -466,7 +485,7 @@ const makeDefaultCheckPortAvailability =
       const net = yield* NetService.NetService;
       const hosts = role === "web" ? DEV_PORT_PROBE_HOSTS : devPortProbeHosts(configuredHost);
       return yield* checkPortAvailabilityOnHosts(port, hosts, (candidatePort, host) =>
-        net.probeListenOnHost(candidatePort, host),
+        probePortSkippingReserved(net, candidatePort, host),
       );
     });
 
@@ -688,7 +707,9 @@ const prepareFirstStart = Effect.fn("dev-runner.prepareFirstStart")(function* (i
   if (input.mode !== "dev:web") {
     const crate = path.join(repoRoot, "native/resource-monitor");
     const binary =
-      (yield* HostProcess.Platform) === "win32" ? "elysia-resource-monitor.exe" : "elysia-resource-monitor";
+      (yield* HostProcess.Platform) === "win32"
+        ? "elysia-resource-monitor.exe"
+        : "elysia-resource-monitor";
     if (
       !(yield* exists(path.join(crate, "target/release", binary))) &&
       !(yield* exists(path.join(crate, "target/debug", binary)))

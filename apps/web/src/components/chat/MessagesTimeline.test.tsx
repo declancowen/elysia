@@ -833,6 +833,23 @@ describe("MessagesTimeline", () => {
                     detail: "Command output",
                   },
                 },
+                ...(toolLifecycleStatus === "completed"
+                  ? [
+                      {
+                        id: "completed-second-tool",
+                        kind: "work" as const,
+                        createdAt: MESSAGE_CREATED_AT,
+                        entry: {
+                          id: "completed-second-tool",
+                          createdAt: MESSAGE_CREATED_AT,
+                          label: "Run tests",
+                          tone: "tool" as const,
+                          toolLifecycleStatus,
+                          detail: "Test output",
+                        },
+                      },
+                    ]
+                  : []),
               ]}
             />
           </GTProvider>

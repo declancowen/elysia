@@ -1,3 +1,4 @@
+import { T, useGT } from "gt-react";
 import { useState } from "react";
 import { ChevronDownIcon, ChevronUpIcon, MessageCircleIcon } from "~/icons";
 import { Button } from "../ui/button";
@@ -21,6 +22,7 @@ export function ChannelReplyPreview({
   memberProjectId?: ProjectId | undefined;
   onCancel: () => void;
 }) {
+  const gt = useGT();
   const [expanded, setExpanded] = useState(false);
   const sender = useThreadShell(
     message.senderThreadId ? scopeThreadRef(threadRef.environmentId, message.senderThreadId) : null,
@@ -36,21 +38,23 @@ export function ChannelReplyPreview({
         density="comfortable"
         className="absolute inset-x-0 bottom-0 z-20 max-h-[50dvh]"
         role="region"
-        aria-label="Reply preview"
+        aria-label={gt("Reply preview")}
       >
         <ComposerBanner.Row>
           <ComposerBanner.Icon>
             <MessageCircleIcon />
           </ComposerBanner.Icon>
           <ComposerBanner.Content>
-            <span>Replying to</span>
+            <span>
+              <T>Replying to</T>
+            </span>
             {message.role === "assistant" && author?.agentProfile ? (
               <>
                 <AgentAvatar avatar={author.agentProfile.avatar} className="size-4 shrink-0" />
                 <span className="truncate">{author.title}</span>
               </>
             ) : (
-              <span>{message.role === "user" ? "your message" : "agent response"}</span>
+              <span>{message.role === "user" ? gt("your message") : gt("agent response")}</span>
             )}
           </ComposerBanner.Content>
           <ComposerBanner.Actions>
@@ -58,7 +62,7 @@ export function ChannelReplyPreview({
               type="button"
               variant="ghost"
               size="icon-xs"
-              aria-label={expanded ? "Collapse reply preview" : "Expand reply preview"}
+              aria-label={expanded ? gt("Collapse reply preview") : gt("Expand reply preview")}
               aria-expanded={expanded}
               onPointerDown={(event) => event.preventDefault()}
               onClick={() => setExpanded((value) => !value)}
@@ -72,7 +76,7 @@ export function ChannelReplyPreview({
             <ComposerBanner.Dismiss
               onPointerDown={(event) => event.preventDefault()}
               onClick={onCancel}
-              aria-label="Cancel reply"
+              aria-label={gt("Cancel reply")}
             />
           </ComposerBanner.Actions>
         </ComposerBanner.Row>

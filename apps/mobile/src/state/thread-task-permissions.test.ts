@@ -739,12 +739,12 @@ it.each(["cancelled", "expired"] as const)(
 describe("mobile handoff preview and submission", () => {
   it("follows project enablement and provider availability for the selected destination", async () => {
     state.grantedEnvironments.add("secondary");
-    const instanceId = ProviderInstanceId.make("antigravity");
+    const instanceId = ProviderInstanceId.make("elysia-secondary");
     const projectId = ProjectId.make(state.thread.projectId);
-    const selection = { instanceId, model: "gemini" };
+    const selection = { instanceId, model: "claude-sonnet-5-5" };
     const provider = {
       instanceId,
-      driver: ProviderDriverKind.make("antigravity"),
+      driver: ProviderDriverKind.make("claudeAgent"),
       enabled: false,
       installed: true,
       auth: { status: "authenticated" as const },
@@ -885,7 +885,7 @@ describe("mobile agent handoff attachment ownership", () => {
     ];
     state.grantedEnvironments.add(environmentId);
     state.draft.text = `${formatAgentMention(agent.id, agent.title)} investigate`;
-    return useThreadComposerState();
+    return useThreadComposerState(NO_SIDE_CHATS);
   }
 
   it("releases retained attachments before clearing an accepted handoff draft", async () => {

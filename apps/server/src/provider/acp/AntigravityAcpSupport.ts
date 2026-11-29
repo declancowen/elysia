@@ -30,8 +30,10 @@ import {
   type AcpRuntimePolicy,
 } from "@elysiatools/provider-acp/server/clientPolicy";
 import type { AcpSessionModeState } from "@elysiatools/provider-acp/server/runtimeModel";
+import { imageMimeTypeFromBytes } from "@elysiatools/shared/image";
 import { ELYSIA_MCP_TOOL_NAMES } from "@elysiatools/shared/elysiaMcpToolPresentation";
 import packageJson from "../../../package.json" with { type: "json" };
+import { TOOL_CALL, TOOL_SEARCH } from "../../mcp/McpToolExposure.ts";
 import { normalizeAntigravitySessionUpdate } from "./AntigravityProtocol.ts";
 
 export interface AntigravityAcpRuntimeInput extends Omit<
@@ -182,26 +184,41 @@ export function antigravitySessionMode(
 
 // Only calls that name Elysia's server: before agy 1.5.8 "Running <tool>" names no server, so another
 // MCP server's tool of the same name would pass.
-const ANTIGRAVITY_T3_MCP_TITLE = /^Run mcp_t3-code_(?<tool>[A-Za-z0-9_]+)\??$/;
+const ANTIGRAVITY_ELYSIA_MCP_TITLE = /^Run mcp_elysia_(?<tool>[A-Za-z0-9_]+)\??$/;
 
 // call_mcp_tool is the one call whose rawInput names a server and tool; in every other call
 // rawInput is the tool's own arguments.
 const ANTIGRAVITY_PROXIED_MCP_TITLE = /^MCP Tool (?<tool>[A-Za-z0-9_]+)\??$/;
 
-function isAntigravityT3McpRequest(request: EffectAcpSchema.RequestPermissionRequest): boolean {
+const isAntigravityElysiaMcpTool = (
+  tool: string,
+  toolArgs: Record<string, unknown> | undefined,
+): boolean => {
+  if (ELYSIA_MCP_TOOL_NAMES.has(tool) || tool === TOOL_SEARCH) return true;
+  if (tool !== TOOL_CALL) return false;
+  const target = typeof toolArgs?.name === "string" ? toolArgs.name.trim() : "";
+  return (
+    target.length > 0 &&
+    target !== TOOL_CALL &&
+    target !== TOOL_SEARCH &&
+    ELYSIA_MCP_TOOL_NAMES.has(target)
+  );
+};
+
+function isAntigravityElysiaMcpRequest(request: EffectAcpSchema.RequestPermissionRequest): boolean {
   const title = request.toolCall.title?.trim() ?? "";
   const rawInput = unknownRecord(request.toolCall.rawInput);
   const proxiedTool = ANTIGRAVITY_PROXIED_MCP_TITLE.exec(title)?.groups?.tool;
   if (proxiedTool !== undefined) {
     return (
-      rawInput?.ServerName === "t3-code" &&
+      rawInput?.ServerName === "elysia" &&
       rawInput.ToolName === proxiedTool &&
-      ELYSIA_MCP_TOOL_NAMES.has(proxiedTool)
+      isAntigravityElysiaMcpTool(proxiedTool, unknownRecord(rawInput.Arguments))
     );
   }
   if (typeof rawInput?.CommandLine === "string") return false;
-  const tool = ANTIGRAVITY_T3_MCP_TITLE.exec(title)?.groups?.tool;
-  return tool !== undefined && ELYSIA_MCP_TOOL_NAMES.has(tool);
+  const tool = ANTIGRAVITY_ELYSIA_MCP_TITLE.exec(title)?.groups?.tool;
+  return tool !== undefined && isAntigravityElysiaMcpTool(tool, rawInput);
 }
 
 export function antigravityPermissionDisposition(
@@ -210,11 +227,11 @@ export function antigravityPermissionDisposition(
 ) {
   const disposition = acpPermissionDisposition(policy, request);
   if (disposition === "deny") return "deny";
-  // T3 authorizes its own MCP server, so Auto and Auto-accept edits run it unasked, as Claude does.
+  // Elysia authorizes its own MCP server, so Auto and Auto-accept edits run it unasked, as Claude does.
   if (
     (policy.runtimeMode === "auto" || policy.runtimeMode === "auto-accept-edits") &&
     (policy.approvalPolicy === undefined || policy.approvalPolicy === "never") &&
-    isAntigravityT3McpRequest(request)
+    isAntigravityElysiaMcpRequest(request)
   ) {
     return "allow";
   }
@@ -514,7 +531,11 @@ export const buildAntigravityPrompt = Effect.fn("buildAntigravityPrompt")(functi
       );
     }
     if (image) {
-      blocks.push({ type: "image", data: Buffer.from(bytes).toString("base64"), mimeType });
+      blocks.push({
+        type: "image",
+        data: Buffer.from(bytes).toString("base64"),
+        mimeType: imageMimeTypeFromBytes(bytes) ?? mimeType,
+      });
     } else if (audio) {
       blocks.push({ type: "audio", data: Buffer.from(bytes).toString("base64"), mimeType });
     } else {

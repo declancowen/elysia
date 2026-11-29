@@ -530,13 +530,16 @@ export function useComposerCommandMenu({
     }
 
     if (trigger.kind === "path") {
-      const agents = composerAgentMentionItems({
-        projects,
-        threads,
-        environmentId,
-        sourceThreadId: hasThread ? sourceThreadId : null,
-        query: trigger.query,
-      });
+      const agents = composerAgentMentionItems(
+        {
+          projects,
+          threads,
+          environmentId,
+          sourceThreadId: hasThread ? sourceThreadId : null,
+          query: trigger.query,
+        },
+        messages,
+      );
       const threadItems = environmentId
         ? matchComposerThreadItems(
             {

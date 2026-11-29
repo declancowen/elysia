@@ -1,5 +1,4 @@
 // @effect-diagnostics nodeBuiltinImport:off - Effect has no incremental digest or free-space query.
-import * as EffectNodeStream from "@effect/platform-node/NodeStream";
 import {
   ProviderDriverKind,
   type ProviderInstallState,

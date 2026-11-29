@@ -42,6 +42,7 @@ import {
 import {
   lazy,
   Suspense,
+  use,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -83,6 +84,8 @@ import { PullRequestThreadLinks } from "./PullRequestThreadLinks";
 import { vcsEnvironment } from "~/state/vcs";
 import { RelativeTime } from "~/components/RelativeTime";
 import { useUiStateStore } from "~/uiStateStore";
+
+import { BackgroundThreadContext } from "../chat/backgroundThread";
 import { Alert, AlertAction, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
@@ -633,8 +636,16 @@ export function PullRequestDetailPanel({
         description: error.message,
       }),
   });
+  const backgroundThread = use(BackgroundThreadContext);
   const copyFromShortcut = useEffectEvent((event: KeyboardEvent) => {
-    if (!shortcutsEnabled || event.defaultPrevented || isCommandPaletteOpen()) return;
+    if (
+      !shortcutsEnabled ||
+      backgroundThread ||
+      event.defaultPrevented ||
+      isCommandPaletteOpen() ||
+      (event.target instanceof Element && event.target.closest("[data-keybinding-capture]"))
+    )
+      return;
     const command = resolveShortcutCommand(event, keybindings, {
       context: getShortcutContext(),
     });
@@ -653,10 +664,11 @@ export function PullRequestDetailPanel({
   });
   // oxlint-disable-next-line elysia/no-unreasoned-state-sync -- window keydown capture listener for the copy-number shortcut
   useEffect(() => {
+    if (!shortcutsEnabled || backgroundThread) return;
     const onKeyDown = (event: KeyboardEvent) => copyFromShortcut(event);
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, []);
+  }, [backgroundThread, shortcutsEnabled]);
   const autoMergeKey = `${pullRequestKey}:${detail?.autoMergeMethod ?? ""}`;
   const [seenAutoMergeKey, setSeenAutoMergeKey] = useState<string | null>(null);
   if (seenAutoMergeKey !== autoMergeKey) {
@@ -1148,14 +1160,19 @@ export function PullRequestDetailPanel({
     }
     const prepared = await prepareDraftCheckout(
       opened.draftId,
+      projectRef,
       prepareThread.run({
         reference: handoffSummary.url,
         mode,
         threadId: opened.threadId,
       }),
     );
+    setHandoff(null);
+    if (prepared._tag === "Cancelled") {
+      toastManager.close(toastId);
+      return;
+    }
     if (prepared._tag === "Failure") {
-      setHandoff(null);
       toastManager.update(toastId, {
         type: "error",
         title: m(
@@ -1170,7 +1187,6 @@ export function PullRequestDetailPanel({
       });
       return;
     }
-    setHandoff(null);
     if (task === null) {
       toastManager.update(
         toastId,

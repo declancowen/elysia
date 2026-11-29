@@ -1,3 +1,4 @@
+import { T } from "gt-react";
 import { scopedProjectKey } from "@elysiatools/client-runtime/environment";
 import { useEffect, useRef } from "react";
 import { type ScopedProjectRef } from "@elysiatools/contracts";
@@ -68,25 +69,31 @@ export function AgentsPage({ editingGroupRef }: { editingGroupRef?: ScopedProjec
             <BubblesIcon aria-hidden />
           </EmptyMedia>
           <EmptyHeader>
-            <EmptyTitle>No agents or channels</EmptyTitle>
-            <EmptyDescription>Create an agent or channel to start a conversation.</EmptyDescription>
+            <EmptyTitle>
+              <T>No agents or channels</T>
+            </EmptyTitle>
+            <EmptyDescription>
+              <T>Create an agent or channel to start a conversation.</T>
+            </EmptyDescription>
           </EmptyHeader>
           <div className="flex flex-wrap justify-center gap-2">
             <Button size="sm" onClick={() => openAgentDialog()}>
               <BubblesIcon />
-              Create agent
+              <T>Create agent</T>
             </Button>
             <Button size="sm" variant="outline" onClick={() => openChannelDialog()}>
               <ChannelIcon />
-              Create channel
+              <T>Create channel</T>
             </Button>
           </div>
         </Empty>
       ) : (
         <WorkspacePageContainer width="expanded">
-          <h1 className="text-xl font-medium">Agents</h1>
+          <h1 className="text-xl font-medium">
+            <T>Agents</T>
+          </h1>
           <p className="text-sm text-muted-foreground">
-            Choose an agent or channel from the sidebar.
+            <T>Choose an agent or channel from the sidebar.</T>
           </p>
         </WorkspacePageContainer>
       )}

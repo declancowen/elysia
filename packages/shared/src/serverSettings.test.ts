@@ -77,11 +77,12 @@ describe("fallbackTextGenerationModelSelection", () => {
         },
       },
     };
-    expect(isModelSelectionProviderEnabled(settings, { instanceId: generatorId, model: "model" })).toBe(false);
+    expect(
+      isModelSelectionProviderEnabled(settings, { instanceId: generatorId, model: "model" }),
+    ).toBe(false);
     expect(resolveTextGenerationSelectionEnabled(settings, null, generatorId)).toBe(false);
     expect(resolveTextGenerationSelectionEnabled(settings, projectId, generatorId)).toBe(false);
     expect(resolveTextGenerationSelectionEnabled(settings, null, nativeId)).toBe(true);
-
   });
   it("uses Big Pickle when only OpenCode is enabled", () => {
     expect(

@@ -1,3 +1,4 @@
+import { T, useGT, msg, useLocale, useMessages } from "gt-react";
 import { useAtomValue } from "@effect/atom-react";
 import { WebhookDeliveriesDialog } from "./ScheduledTaskWebhook";
 import { scheduledTabKey, type ScheduledTabTarget } from "../../scheduledTabsStore";
@@ -36,10 +37,8 @@ import {
 import { formatRelativeTime } from "../../timestampFormat";
 import { type EnvironmentPresentation } from "../../state/environments";
 
-import { msg, T, useGT, useLocale, useMessages } from "gt-react";
 import { m, type MessageResolver } from "../../i18n/messages";
 import { useClientSettings } from "../../hooks/useSettings";
-
 
 import { requestConfirmDialog } from "../../confirmDialog";
 
@@ -161,7 +160,7 @@ function LegacyScheduledTasksSettings(target: ScheduledTasksTarget) {
   return (
     <SettingsPageContainer>
       <SettingsSection
-        title="Scheduled"
+        title={gt("Scheduled")}
         variant="plain"
         headerAction={
           <Button
@@ -235,6 +234,7 @@ function LegacyScheduledTasksSettings(target: ScheduledTasksTarget) {
 }
 
 function ScheduledTasksWorkspace(target: ScheduledTasksTarget) {
+  const gt = useGT();
   const [search, setSearch] = useState("");
   const { scope, environments, connectedEnvironments, environment } = useSettingsScope();
   const { isMobile, setOpenMobile, setOpen } = useSidebar();
@@ -311,14 +311,14 @@ function ScheduledTasksWorkspace(target: ScheduledTasksTarget) {
     <>
       <WorkspaceSidebarContent>
         <CollectionSidebarHeader
-          title="Scheduled"
+          title={gt("Scheduled")}
           query={search}
           onQueryChange={setSearch}
           actions={
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label="Create scheduled task"
+              aria-label={gt("Create scheduled task")}
               disabled={!defaultEnvironment}
               onClick={createTask}
             >
@@ -335,11 +335,11 @@ function ScheduledTasksWorkspace(target: ScheduledTasksTarget) {
         >
           {scope.kind === "unavailable" ? (
             <p className="px-3 py-2 text-sm text-muted-foreground">
-              Choose another project or agent to view its tasks.
+              <T>Choose another project or agent to view its tasks.</T>
             </p>
           ) : environments.length === 0 ? (
             <p className="px-3 py-2 text-sm text-muted-foreground">
-              Reconnect Elysia to view scheduled tasks.
+              <T>Reconnect Elysia to view scheduled tasks.</T>
             </p>
           ) : (
             environments.map((entry) => (
@@ -399,11 +399,11 @@ function ScheduledTasksWorkspace(target: ScheduledTasksTarget) {
               <EmptyHeader>
                 <EmptyTitle>
                   {target.taskId && linkedTasks.data && !linkedTask
-                    ? "Task unavailable"
-                    : "Choose a scheduled task"}
+                    ? gt("Task unavailable")
+                    : gt("Choose a scheduled task")}
                 </EmptyTitle>
                 <EmptyDescription>
-                  Select a task from the sidebar to edit it, or create a new task.
+                  <T>Select a task from the sidebar to edit it, or create a new task.</T>
                 </EmptyDescription>
               </EmptyHeader>
               <Button
@@ -411,7 +411,7 @@ function ScheduledTasksWorkspace(target: ScheduledTasksTarget) {
                 size="sm"
                 onClick={() => (isMobile ? setOpenMobile(true) : setOpen(true))}
               >
-                Show tasks
+                <T>Show tasks</T>
               </Button>
             </Empty>
           )}
@@ -594,6 +594,7 @@ export function ScheduledTaskEnvironmentSection({
   readonly taskId?: ScheduledTaskId | undefined;
   readonly onEdit: (environmentId: EnvironmentId, task: ScheduledTask) => void;
 }) {
+  const gt = useGT();
   const { scope } = useSettingsScope();
   const connected =
     environment.connection.phase === "connected" && environment.serverConfig !== null;
@@ -625,12 +626,14 @@ export function ScheduledTaskEnvironmentSection({
       {!connected ? (
         compact ? (
           <p className="px-3 py-2 text-sm text-muted-foreground">
-            Reconnect Elysia to view its tasks.
+            <T>Reconnect Elysia to view its tasks.</T>
           </p>
         ) : (
           <SettingsRow
-            title="Environment disconnected"
-            description={`Reconnect ${environment.label} to view its scheduled tasks.`}
+            title={gt("Environment disconnected")}
+            description={gt("Reconnect {label} to view its scheduled tasks.", {
+              label: environment.label,
+            })}
           />
         )
       ) : tasksQuery.error ? (
@@ -639,38 +642,45 @@ export function ScheduledTaskEnvironmentSection({
             {tasksQuery.error}
           </p>
         ) : (
-          <SettingsRow title="Could not load scheduled tasks" description={tasksQuery.error} />
+          <SettingsRow
+            title={gt("Could not load scheduled tasks")}
+            description={tasksQuery.error}
+          />
         )
       ) : !tasks ? (
         compact ? (
           <p role="status" className="px-3 py-2 text-sm text-muted-foreground">
-            Loading scheduled tasks…
+            <T>Loading scheduled tasks…</T>
           </p>
         ) : (
-          <SettingsRow title="Loading scheduled tasks…" role="status" />
+          <SettingsRow title={gt("Loading scheduled tasks…")} role="status" />
         )
       ) : (
         <>
           {taskId && !linkedTask ? (
             compact ? (
               <p role="status" className="px-3 py-2 text-sm text-muted-foreground">
-                This task no longer exists or is outside this selection.
+                <T>This task no longer exists or is outside this selection.</T>
               </p>
             ) : (
               <SettingsRow
-                title="Task unavailable"
-                description="This task no longer exists or is outside the selected project scope."
+                title={gt("Task unavailable")}
+                description={gt(
+                  "This task no longer exists or is outside the selected project scope.",
+                )}
                 role="status"
               />
             )
           ) : null}
           {tasks.length === 0 ? (
             compact ? (
-              <p className="px-2.5 py-2 text-sm text-muted-foreground">No scheduled tasks</p>
+              <p className="px-2.5 py-2 text-sm text-muted-foreground">
+                <T>No scheduled tasks</T>
+              </p>
             ) : (
               <SettingsRow
-                title="No scheduled tasks"
-                description="No tasks match this environment and project selection."
+                title={gt("No scheduled tasks")}
+                description={gt("No tasks match this environment and project selection.")}
               />
             )
           ) : (
@@ -694,7 +704,7 @@ export function ScheduledTaskEnvironmentSection({
     </>
   );
   return compact ? (
-    <section aria-label="Scheduled tasks" className="space-y-1 px-2">
+    <section aria-label={gt("Scheduled tasks")} className="space-y-1 px-2">
       {rows}
     </section>
   ) : (
@@ -821,7 +831,7 @@ function ScheduledTaskRow({
           <Switch
             checked={task.enabled}
             disabled={busy || !canOperate}
-            aria-label={`Enable ${task.title}`}
+            aria-label={gt("Enable {title}", { title: task.title })}
             onCheckedChange={() => void act("toggle")}
           />
         )}
@@ -838,7 +848,7 @@ function ScheduledTaskRow({
                 size="icon-sm"
                 variant="ghost"
                 disabled={busy || !canOperate}
-                aria-label={`Actions for ${task.title}`}
+                aria-label={gt("Actions for {title}", { title: task.title })}
               />
             }
           >
@@ -857,22 +867,22 @@ function ScheduledTaskRow({
             {SINGLE_PROVIDER_UI && onEditInNewTab && !alreadyOpen ? (
               <MenuItem onClick={onEditInNewTab}>
                 <SquareArrowOutUpRightIcon />
-                Open in new tab
+                <T>Open in new tab</T>
               </MenuItem>
             ) : null}
             <MenuItem onClick={onEdit}>
               <Edit03Icon />
-              Edit
+              <T>Edit</T>
             </MenuItem>
             {isWebhook ? (
               <MenuItem onClick={() => setDeliveriesOpen(true)}>
                 <InboxIcon />
-                Deliveries
+                <T>Deliveries</T>
               </MenuItem>
             ) : (
               <MenuItem onClick={() => void act("run")}>
                 <PlayIcon />
-                Run now
+                <T>Run now</T>
               </MenuItem>
             )}
             <MenuSeparator />
@@ -909,14 +919,14 @@ function ScheduledTaskRow({
       >
         <button
           type="button"
-          aria-label={`Edit ${task.title}`}
+          aria-label={gt("Edit {title}", { title: task.title })}
           aria-current={selected ? "true" : undefined}
           {...conversationClick}
           className="flex min-w-0 flex-1 cursor-pointer flex-col gap-1 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         >
           <span className="truncate text-sm font-medium">{task.title}</span>
           <span className="truncate text-xs text-muted-foreground">
-            {task.enabled ? scheduleLabel(task.schedule, "locale") : "Paused"}
+            {task.enabled ? scheduleLabel(task.schedule, "locale") : gt("Paused")}
           </span>
           {task.lastRunStatus !== "never" ? (
             <span

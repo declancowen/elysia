@@ -1,3 +1,4 @@
+import { T, useGT } from "gt-react";
 import {
   ProjectId,
   type EnvironmentId,
@@ -31,6 +32,7 @@ export function AgentMentionChip({
   status?: AgentGetDelegationResult["status"] | undefined;
   onOpen?: (() => void) | undefined;
 }) {
+  const gt = useGT();
   const project = useProject(
     environmentId ? scopeProjectRef(environmentId, ProjectId.make(contextId)) : null,
   );
@@ -39,7 +41,7 @@ export function AgentMentionChip({
       <UnresolvedChip
         label={label}
         {...(copyMarkdown === undefined ? {} : { copyMarkdown })}
-        tooltip="This agent is no longer available."
+        tooltip={gt("This agent is no longer available.")}
       />
     );
   }
@@ -53,7 +55,7 @@ export function AgentMentionChip({
     return (
       <button
         type="button"
-        aria-label={`View ${project.title} responses`}
+        aria-label={gt("View {title} responses", { title: project.title })}
         onClick={onOpen}
         data-markdown-copy={copyMarkdown}
         className="inline-flex max-w-full cursor-pointer items-center gap-1 align-middle rounded-sm font-semibold text-inherit focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&>svg]:size-[1em]"
@@ -116,6 +118,7 @@ export function AgentMessageStatus({
   sourceMessageId: MessageId;
   agentProjectId?: ProjectId;
 }) {
+  const gt = useGT();
   const source = useThreadProjection(sourceThreadRef);
   const jobs = delegatedAgentsFromTurnItems(source?.projection.turnItems ?? []).filter(
     (job) =>
@@ -135,18 +138,18 @@ export function AgentMessageStatus({
       className={`inline-flex h-5 items-center justify-center gap-1.5 whitespace-nowrap text-xs [&>svg]:size-4 ${working ? "text-info-foreground" : "text-muted-foreground"}`}
       aria-label={
         working
-          ? "Agents working"
+          ? gt("Agents working")
           : completed
-            ? "Agents finished"
+            ? gt("Agents finished")
             : failed
-              ? "Agents need attention"
-              : "Agents stopped"
+              ? gt("Agents need attention")
+              : gt("Agents stopped")
       }
     >
       {working ? (
         <>
           <span aria-hidden className="size-1.5 rounded-full bg-current" />
-          Working
+          <T>Working</T>
         </>
       ) : completed ? (
         <CircleCheckIcon aria-hidden />

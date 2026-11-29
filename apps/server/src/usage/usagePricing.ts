@@ -294,8 +294,14 @@ function promptTokens(totals: UsageTokenTotals): number {
 }
 
 // A tier without the requested speed keeps the base tier's rate for that speed.
-function ratesAt(rate: ModelRate, speed: UsageSpeed, totals: UsageTokenTotals): TokenRates {
-  const prompt = promptTokens(totals);
+function ratesAt(
+  rate: ModelRate,
+  speed: UsageSpeed,
+  totals: UsageTokenTotals,
+  modelCalls?: number,
+): TokenRates {
+  // Tiers apply per request; a multi-call turn sums its calls, so compare the average.
+  const prompt = promptTokens(totals) / Math.max(1, modelCalls ?? 1);
   const tier = rate.contextTiers.find((tier) => prompt > tier.thresholdTokens)?.rate;
   if (speed === "standard") return tier ?? rate;
   return tier?.[speed] ?? rate[speed] ?? tier ?? rate;
@@ -373,6 +379,7 @@ export type PricedRecord = Pick<
   | "rateModel"
   | "totals"
   | "speed"
+  | "modelCalls"
   | "reportedCostUsd"
   | "inputContextTokens"
   | "cacheCreation1hTokens"
@@ -445,13 +452,14 @@ export function priceUsage(
     return reported === null ? unsplit(0, "unpriced") : unsplit(reported, "providerReported");
   }
 
-  const listCost = costByCategory(record, ratesAt(rate, record.speed, totals));
+  const listCost = costByCategory(record, ratesAt(rate, record.speed, totals, record.modelCalls));
   const listCostUsd = sumCategories(listCost);
   if (reported !== null && listCostUsd <= 0) return unsplit(reported, "providerReported");
   const premiumUsd =
     record.speed === "standard"
       ? 0
-      : listCostUsd - sumCategories(costByCategory(record, ratesAt(rate, "standard", totals)));
+      : listCostUsd -
+        sumCategories(costByCategory(record, ratesAt(rate, "standard", totals, record.modelCalls)));
   const scale = reported === null ? 1 : reported / listCostUsd;
   return {
     costUsd: reported ?? listCostUsd,
@@ -474,6 +482,6 @@ export function cacheSavingsUsd(
   const found = overrides?.get(record.model.trim()) ?? recordRate(table, record);
   const rate = found === null ? null : requestRate(found, record);
   if (rate === null) return 0;
-  const rates = ratesAt(rate, record.speed, record.totals);
+  const rates = ratesAt(rate, record.speed, record.totals, record.modelCalls);
   return record.totals.cachedInputTokens * (rates.inputCostPerToken - rates.cacheReadCostPerToken);
 }

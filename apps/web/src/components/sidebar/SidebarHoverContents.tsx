@@ -1,3 +1,4 @@
+import { T, useGT } from "gt-react";
 import { WorkspaceSidebarContentHost } from "./WorkspaceSidebarContent";
 import { PullRequestsHoverSidebar } from "../pullRequest/PullRequestsHoverSidebar";
 import {
@@ -145,6 +146,7 @@ function CollectionSection({
 }
 
 export function CollectionSidebar({ kind }: { kind: "tasks" | "pages" }) {
+  const gt = useGT();
   const environmentId = usePrimaryEnvironmentId();
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
@@ -262,7 +264,7 @@ export function CollectionSidebar({ kind }: { kind: "tasks" | "pages" }) {
             toastManager.add(
               stackedThreadToast({
                 type: "error",
-                title: "Could not move pages",
+                title: gt("Could not move pages"),
                 description: failures.join("\n"),
               }),
             );
@@ -274,7 +276,7 @@ export function CollectionSidebar({ kind }: { kind: "tasks" | "pages" }) {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: "Could not move pages",
+          title: gt("Could not move pages"),
           description: error instanceof Error ? error.message : String(error),
         }),
       );
@@ -395,7 +397,7 @@ export function CollectionSidebar({ kind }: { kind: "tasks" | "pages" }) {
   return (
     <>
       <CollectionSidebarHeader
-        title={kind === "tasks" ? "Tasks" : "Pages"}
+        title={kind === "tasks" ? gt("Tasks") : gt("Pages")}
         query={search}
         onQueryChange={setSearch}
         actions={
@@ -403,7 +405,7 @@ export function CollectionSidebar({ kind }: { kind: "tasks" | "pages" }) {
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label="Create task"
+              aria-label={gt("Create task")}
               disabled={!environmentId}
               onClick={() => void navigate({ to: "/tasks", search: { create: true } })}
             >
@@ -416,7 +418,7 @@ export function CollectionSidebar({ kind }: { kind: "tasks" | "pages" }) {
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label="Create page or folder"
+                    aria-label={gt("Create page or folder")}
                     disabled={!environmentId}
                   />
                 }
@@ -428,13 +430,13 @@ export function CollectionSidebar({ kind }: { kind: "tasks" | "pages" }) {
                   onClick={() => void navigate({ to: "/pages", search: { create: "folder" } })}
                 >
                   <FolderFileStorageIcon />
-                  Folder
+                  <T>Folder</T>
                 </MenuItem>
                 <MenuItem
                   onClick={() => void navigate({ to: "/pages", search: { create: "page" } })}
                 >
                   <Files01Icon />
-                  Page
+                  <T>Page</T>
                 </MenuItem>
               </MenuPopup>
             </Menu>
@@ -448,7 +450,8 @@ export function CollectionSidebar({ kind }: { kind: "tasks" | "pages" }) {
         <div className="space-y-4 p-2">
           {!environmentId ? (
             <p role="status" className="px-3 py-2 text-sm">
-              Connect to an environment to see {kind}.
+              <T>Connect to an environment to see </T>
+              {kind}.
             </p>
           ) : query.error ? (
             <p role="status" className="px-3 py-2 text-sm">
@@ -456,18 +459,23 @@ export function CollectionSidebar({ kind }: { kind: "tasks" | "pages" }) {
             </p>
           ) : !query.data ? (
             <p role="status" className="px-3 py-2 text-sm">
-              Loading {kind}…
+              <T>Loading </T>
+              {kind}…
             </p>
           ) : kind === "tasks" ? (
             taskRows.length ? (
               taskGroups.map((group) => renderTaskGroup(group))
             ) : (
-              <p className="px-3 py-2 text-sm text-sidebar-muted-foreground">No tasks yet.</p>
+              <p className="px-3 py-2 text-sm text-sidebar-muted-foreground">
+                <T>No tasks yet.</T>
+              </p>
             )
           ) : pageGroups.some((group) => group.pages.length) ? (
             pageGroups.map((group) => renderPageGroup(group))
           ) : (
-            <p className="px-3 py-2 text-sm text-sidebar-muted-foreground">No pages yet.</p>
+            <p className="px-3 py-2 text-sm text-sidebar-muted-foreground">
+              <T>No pages yet.</T>
+            </p>
           )}
         </div>
       </SidebarContent>
@@ -476,6 +484,7 @@ export function CollectionSidebar({ kind }: { kind: "tasks" | "pages" }) {
 }
 
 function ScheduledSidebar() {
+  const gt = useGT();
   const [scopeSearch, setScopeSearch] = useState<SettingsScopeSearch>({});
   const hover = useSidebarHoverPreview();
   const { environments } = useEnvironments();
@@ -485,14 +494,14 @@ function ScheduledSidebar() {
   return (
     <SettingsScopeProvider search={scopeSearch} onChange={setScopeSearch}>
       <CollectionSidebarHeader
-        title="Scheduled"
+        title={gt("Scheduled")}
         query={search}
         onQueryChange={setSearch}
         actions={
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label="Create scheduled task"
+            aria-label={gt("Create scheduled task")}
             disabled={!environment}
             onClick={() => {
               if (!environment) return;

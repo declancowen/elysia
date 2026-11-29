@@ -1,7 +1,14 @@
-import { ThreadId, type DesktopPreviewTabState } from "@elysiatools/contracts";
+import {
+  PreviewReportStatusInput,
+  ThreadId,
+  type DesktopPreviewTabState,
+} from "@elysiatools/contracts";
+import { Schema } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 import { useBrowserSurfaceStore } from "~/browser/browserSurfaceStore";
 import { buildReportInput, createCaptureActivity, projectDesktopState } from "./usePreviewBridge";
+
+const isPreviewReportStatusInput = Schema.is(PreviewReportStatusInput);
 
 const favicon = {
   dataUrl: "data:image/png;base64,AAAA",
@@ -60,6 +67,21 @@ describe("buildReportInput", () => {
         updatedAt: "2026-08-09T00:00:01.000Z",
       }),
     ).toBeNull();
+  });
+
+  it("reports a long emoji title as a valid status cut before a whole emoji", () => {
+    const longTitle = `a${"😀".repeat(300)}`;
+    const result = buildReportInput({
+      threadId: ThreadId.make("thread-1"),
+      tabId: "tab-1",
+      state: state({ kind: "Success", url: "http://localhost:3000/app", title: longTitle }),
+      lastReportedUrl: null,
+      lastReportedKind: null,
+      lastReportedTitle: null,
+    });
+
+    expect(isPreviewReportStatusInput(result!.input)).toBe(true);
+    expect(result!.input.navStatus).toMatchObject({ title: `a${"😀".repeat(255)}` });
   });
 });
 

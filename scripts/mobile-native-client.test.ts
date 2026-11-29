@@ -1,9 +1,15 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as HostProcess from "@elysiatools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import * as Layer from "effect/Layer";
+import { HttpClient } from "effect/http";
+import * as Sink from "effect/Sink";
+import * as Stream from "effect/Stream";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import {
   androidSdk,
@@ -11,6 +17,7 @@ import {
   NativeClientError,
   prebuildAndroid,
   remoteBuildState,
+  resolveArtifact,
 } from "./mobile-native-client.ts";
 
 const caches = [".gradle/history", "app/.cxx/object"];
@@ -149,5 +156,103 @@ it("finds a Blacksmith build by its run title and reads its state", () => {
   assert.strictEqual(
     remoteBuildState([run("2026-11-09T12:01:00Z", "completed", "cancelled")], title, since),
     "failed",
+  );
+});
+
+it.layer(
+  Layer.mergeAll(
+    NodeServices.layer,
+    NodeCrypto.layer,
+    Layer.succeed(
+      HttpClient.HttpClient,
+      HttpClient.make(() =>
+        Effect.die("Mobile identity fixtures must never contact a remote service"),
+      ),
+    ),
+  ),
+)("Elysia native artifacts", (it) => {
+  it.effect(
+    "uses only the Elysia artifact cache when an upstream client has the same fingerprint",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const home = yield* fs.makeTempDirectoryScoped({ prefix: "elysia-native-home-" });
+        const fingerprint = "a".repeat(40);
+        const key = `ios/development/${fingerprint}`;
+        const own = path.join(home, ".cache/elysia/native-clients/artifacts", key, "Elysia.app");
+        const upstream = path.join(
+          home,
+          ".cache/t3code/native-clients/artifacts",
+          key,
+          "T3CodeDev.app",
+        );
+        for (const [file, value] of [
+          [own, "elysia-client"],
+          [upstream, "upstream-client-sentinel"],
+        ] as const) {
+          yield* fs.makeDirectory(path.dirname(file), { recursive: true });
+          yield* fs.writeFileString(file, value);
+        }
+        const resolved = yield* resolveArtifact(home, "ios", null, fingerprint);
+        assert.strictEqual(resolved.file, own);
+        assert.strictEqual(resolved.source, "local");
+        assert.strictEqual(yield* fs.readFileString(upstream), "upstream-client-sentinel");
+      }),
+  );
+  it.effect("refuses unconfigured cloud builds without reading upstream cache credentials", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "elysia-native-home-" });
+      const reads: string[] = [];
+      const commands: string[] = [];
+      const spawner = ChildProcessSpawner.make((command) => {
+        if (ChildProcess.isStandardCommand(command)) commands.push(command.command);
+        return Effect.succeed(
+          ChildProcessSpawner.makeHandle({
+            pid: ChildProcessSpawner.ProcessId(1),
+            exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(0)),
+            isRunning: Effect.succeed(false),
+            kill: () => Effect.void,
+            unref: Effect.succeed(Effect.void),
+            stdin: Sink.drain,
+            stdout: Stream.empty,
+            stderr: Stream.empty,
+            all: Stream.empty,
+            getInputFd: () => Sink.drain,
+            getOutputFd: () => Stream.empty,
+          }),
+        );
+      });
+      const error = yield* resolveArtifact(home, "ios", null, "b".repeat(40)).pipe(
+        Effect.provideService(FileSystem.FileSystem, {
+          ...fs,
+          readFileString: (file, encoding) => {
+            reads.push(file);
+            if (file.endsWith(".task-cache.json"))
+              return Effect.succeed('{"endpoint":"https://upstream-cache.invalid"}');
+            if (file.endsWith("credentials.json"))
+              return Effect.succeed(
+                '{"https://upstream-cache.invalid":{"name":"sentinel","token":"upstream-credential-sentinel"}}',
+              );
+            return fs.readFileString(file, encoding);
+          },
+        }),
+        Effect.provideService(HostProcess.Environment, {
+          HOME: home,
+          T3_NATIVE_CLIENT_REPOSITORY: "pingdotgg/t3code",
+        }),
+        Effect.provideService(HostProcess.Platform, "linux"),
+        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+        Effect.flip,
+      );
+      assert.instanceOf(error, NativeClientError);
+      assert.match(error.message, /No Elysia EAS project is configured/);
+      assert.deepStrictEqual(commands, ["git"]);
+      assert.strictEqual(
+        reads.some((file) => /task-cache|credentials/.test(file)),
+        false,
+      );
+    }),
   );
 });

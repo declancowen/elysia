@@ -1,3 +1,4 @@
+import { RelayConnectionTarget } from "@elysiatools/client-runtime/connection";
 import { act, fakeTimers, render as renderUi } from "../../../test/render";
 import { type Discovery } from "@elysiatools/client-runtime/relay";
 import { type AtomCommandResult } from "@elysiatools/client-runtime/state/runtime";
@@ -370,11 +371,10 @@ describe("cloud onboarding discovery", () => {
           {
             environmentId: newMachineId,
             entry: {
-              target: {
-                _tag: "RelayConnectionTarget",
+              target: new RelayConnectionTarget({
                 environmentId: newMachineId,
                 label: "Work laptop",
-              },
+              }),
             },
             connection: { phase: "connected", error: null, traceId: null },
             relayManaged: true,

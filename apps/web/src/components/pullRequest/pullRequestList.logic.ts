@@ -192,6 +192,61 @@ export function selectedPullRequestLabels(
   });
 }
 
+/**
+ * The host's answers across a picker's searches, one per key with the newest answer first, so a
+ * choice found by an earlier search keeps its color or avatar. Returns `seen` itself when nothing
+ * changed.
+ */
+function rememberHostAnswers<Item>(
+  seen: ReadonlyArray<Item>,
+  hosted: ReadonlyArray<Item>,
+  key: (item: Item) => string | null,
+  same: (left: Item, right: Item) => boolean,
+): ReadonlyArray<Item> {
+  if (hosted.length === 0) return seen;
+  const answered = new Map<string | null, Item>();
+  for (const item of hosted) {
+    const itemKey = key(item);
+    if (!answered.has(itemKey)) answered.set(itemKey, item);
+  }
+  const next = [...answered.values(), ...seen.filter((held) => !answered.has(key(held)))];
+  const unchanged =
+    next.length === seen.length &&
+    next.every((item, index) => {
+      const held = seen[index];
+      return held !== undefined && same(item, held);
+    });
+  return unchanged ? seen : next;
+}
+
+export function rememberPullRequestLabels(
+  seen: ReadonlyArray<PullRequestLabel>,
+  hosted: ReadonlyArray<PullRequestLabel>,
+): ReadonlyArray<PullRequestLabel> {
+  return rememberHostAnswers(
+    seen,
+    hosted,
+    (label) => normalize(label.name),
+    (left, right) => left.name === right.name && left.color === right.color,
+  );
+}
+
+export function rememberPullRequestAuthors(
+  seen: ReadonlyArray<PullRequestActor>,
+  hosted: ReadonlyArray<PullRequestActor>,
+): ReadonlyArray<PullRequestActor> {
+  return rememberHostAnswers(
+    seen,
+    hosted,
+    (actor) => normalize(actor.login),
+    (left, right) =>
+      left.login === right.login &&
+      left.name === right.name &&
+      left.avatarUrl === right.avatarUrl &&
+      left.isBot === right.isBot,
+  );
+}
+
 export function pullRequestLabelChoices(
   facets: ReadonlyArray<PullRequestLabelFacet>,
   hosted: ReadonlyArray<PullRequestLabel>,
@@ -275,6 +330,9 @@ export function matchesPullRequestFilters(
       (filters.review === "none"
         ? entry.reviewDecision === undefined
         : entry.reviewDecision === filters.review)) &&
+    (filters.checks === undefined ||
+      entry.checksState === undefined ||
+      entry.checksState === filters.checks) &&
     (filters.labels === undefined || filters.labels.every((group) => group.some(holds))) &&
     (filters.excludedLabels === undefined || !filters.excludedLabels.some(holds)) &&
     (filters.author === undefined ||
@@ -317,6 +375,7 @@ export interface PullRequestStatsTarget {
   readonly input: {
     readonly refs: ReadonlyArray<{
       readonly projectId: ProjectId;
+      readonly host: string;
       readonly repository: string;
       readonly number: number;
     }>;
@@ -346,7 +405,7 @@ export function pullRequestStatsKeysToRequest(
         entry.additions === 0 &&
         entry.deletions === 0 &&
         !requested.has(key) &&
-        !statsByRow.has(pullRequestDiffStatKey(entry))
+        readPullRequestDiffStat(statsByRow, entry) === undefined
       );
     }),
   );
@@ -370,6 +429,7 @@ export function pullRequestStatsBatches(
       key,
       ref: {
         projectId: entry.projectId,
+        host: entry.host,
         repository: entry.repository,
         number: entry.number,
       },
@@ -508,6 +568,7 @@ export function mergePullRequestDiffStats(
   stats: ReadonlyArray<{
     readonly environmentId: string;
     readonly projectId: string;
+    readonly host?: string | undefined;
     readonly repository: string;
     readonly number: number;
     readonly additions: number;
@@ -527,9 +588,19 @@ export function mergePullRequestDiffStats(
 export const pullRequestDiffStatKey = (row: {
   readonly environmentId: string;
   readonly projectId: string;
+  readonly host?: string | undefined;
   readonly repository: string;
   readonly number: number;
-}) => `${row.environmentId} ${row.projectId} ${row.repository.toLowerCase()} ${row.number}`;
+}) =>
+  `${row.environmentId} ${row.projectId} ${row.host?.toLowerCase() ?? ""} ${row.repository.toLowerCase()} ${row.number}`;
+
+/** Older servers send counts without a host; those stand for the repository on any host. */
+export const readPullRequestDiffStat = <Stat>(
+  statsByRow: ReadonlyMap<string, Stat>,
+  row: Parameters<typeof pullRequestDiffStatKey>[0],
+) =>
+  statsByRow.get(pullRequestDiffStatKey(row)) ??
+  statsByRow.get(pullRequestDiffStatKey({ ...row, host: undefined }));
 
 export interface MergedPullRequestList {
   readonly viewers: PullRequestViewers;
@@ -837,13 +908,8 @@ export function withDiffStat<
   >,
 ): Entry {
   if (entry.additions !== 0 || entry.deletions !== 0) return entry;
-  const stat = statsByRow.get(pullRequestDiffStatKey(entry));
-  return stat === undefined
-    ? entry
-    : {
-        ...entry,
-        ...stat,
-      };
+  const stat = readPullRequestDiffStat(statsByRow, entry);
+  return stat === undefined ? entry : { ...entry, ...stat };
 }
 export interface PullRequestListOverride {
   readonly state: PullRequestState;

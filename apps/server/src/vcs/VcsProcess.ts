@@ -70,9 +70,12 @@ const VCS_PROCESS_CONCURRENCY = 8;
 const NON_GIT_PROCESS_CONCURRENCY = VCS_PROCESS_CONCURRENCY / 2;
 
 /** Background non-git calls, such as the pull request sync sweep's, leave one slot for the rest. */
-export const Background = Context.Reference<boolean>("t3/vcs/VcsProcess/Background", {
-  defaultValue: () => false,
-});
+export const Background = Context.Reference<boolean>(
+  "@elysiatools/server/vcs/VcsProcess/Background",
+  {
+    defaultValue: () => false,
+  },
+);
 
 /** Shown to users when a Git command fails because another process holds the index lock. */
 export const GIT_INDEX_LOCKED_DETAIL =

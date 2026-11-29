@@ -1,3 +1,4 @@
+import { T, useGT } from "gt-react";
 import { lazy, Suspense, useLayoutEffect, useRef, useState } from "react";
 import { useAtomValue } from "@effect/atom-react";
 import {
@@ -49,6 +50,7 @@ export function useWorkspaceSideChat({
   projectId: ProjectId | null;
   onOpen: () => void;
 }) {
+  const gt = useGT();
   const query = useEnvironmentQuery(
     environmentId && target
       ? serverEnvironment.workspaceChats({ environmentId, input: target })
@@ -195,7 +197,7 @@ export function useWorkspaceSideChat({
       .then((result) => {
         if (result._tag === "Failure" && currentTargetKey.current === key) {
           const cause = squashAtomCommandFailure(result);
-          setError(cause instanceof Error ? cause.message : "Could not open chat.");
+          setError(cause instanceof Error ? cause.message : gt("Could not open chat."));
         }
       })
       .finally(() => setBusy(false));
@@ -209,7 +211,7 @@ export function useWorkspaceSideChat({
             <Button
               variant="ghost-muted"
               size="icon-sm"
-              aria-label="Linked chats"
+              aria-label={gt("Linked chats")}
               disabled={busy || !ready}
             />
           }
@@ -225,14 +227,14 @@ export function useWorkspaceSideChat({
           {chats.length ? <MenuSeparator /> : null}
           <MenuItem onClick={() => void start()} disabled={busy || !ready}>
             <PlusIcon />
-            New chat
+            <T>New chat</T>
           </MenuItem>
         </MenuPopup>
       </Menu>
       <Button
         variant="ghost-muted"
         size="icon-sm"
-        aria-label="New linked chat"
+        aria-label={gt("New linked chat")}
         disabled={busy || !ready}
         onClick={() => void start()}
       >
@@ -270,13 +272,13 @@ export function useWorkspaceSideChat({
             size="sm"
             onClick={() => (query.error ? query.refresh() : void start())}
           >
-            Retry
+            <T>Retry</T>
           </Button>
         </div>
       ) : null}
       {panelPresence.present && panelThreadId && environmentId ? (
         <section
-          aria-label="Side chat"
+          aria-label={gt("Side chat")}
           inert={!open}
           className={cn(
             "floating-panel-glass absolute right-6 bottom-6 z-30 flex min-h-0 flex-col overflow-hidden rounded-3xl workspace-panel-outline [--chat-content-max-width:100%] [&_.messages-timeline-scroll]:px-4!",
@@ -294,17 +296,19 @@ export function useWorkspaceSideChat({
             <Button
               variant="ghost-muted"
               size="icon-sm"
-              aria-label="Minimise side chat"
+              aria-label={gt("Minimise side chat")}
               onClick={() => setOpen(false)}
             >
               <MinusIcon />
             </Button>
-            <span className="min-w-0 flex-1 truncate text-sm">{active?.title ?? "New chat"}</span>
+            <span className="min-w-0 flex-1 truncate text-sm">
+              {active?.title ?? gt("New chat")}
+            </span>
             {controls}
             <Button
               variant="ghost-muted"
               size="icon-sm"
-              aria-label={expanded ? "Normal side chat" : "Expand side chat"}
+              aria-label={expanded ? gt("Normal side chat") : gt("Expand side chat")}
               aria-pressed={expanded}
               onClick={() => setExpanded((value) => !value)}
             >
@@ -314,7 +318,7 @@ export function useWorkspaceSideChat({
           <Suspense
             fallback={
               <p role="status" className="p-4 text-sm">
-                Loading chat…
+                <T>Loading chat…</T>
               </p>
             }
           >
@@ -338,7 +342,7 @@ export function useWorkspaceSideChat({
           <Button
             variant="floating"
             size="icon-xl"
-            aria-label="Open side chat"
+            aria-label={gt("Open side chat")}
             disabled={busy || !ready}
             onClick={() => (activeId ? show(activeId) : void start())}
           >

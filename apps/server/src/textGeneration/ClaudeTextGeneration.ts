@@ -16,6 +16,7 @@ import {
 } from "@elysiatools/contracts";
 import { resolveSpawnCommand } from "@elysiatools/shared/shell";
 import { deepMerge } from "@elysiatools/shared/Struct";
+import { imageMimeTypeFromBytes } from "@elysiatools/shared/image";
 
 import * as TextGenerationOperations from "@elysiatools/provider-core/server/textGenerationOperations";
 import {
@@ -204,7 +205,7 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
         type: "image",
         source: {
           type: "base64",
-          media_type: attachment.mimeType,
+          media_type: imageMimeTypeFromBytes(bytes) ?? attachment.mimeType,
           data: Buffer.from(bytes).toString("base64"),
         },
       });
@@ -225,15 +226,16 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
     TextGenerationError,
     S["DecodingServices"] | Scope.Scope
   > {
+    // One fixed folder: Claude Code keeps a ~/.claude/projects entry for every cwd it runs in.
+    const titleDirectory = path.join(serverConfig.providerStatusCacheDir, "claude-title");
     const workingDirectory =
       operation === "generateThreadTitle"
-        ? yield* fileSystem
-            .makeTempDirectoryScoped({ prefix: "elysia-claude-title-" })
-            .pipe(
-              Effect.mapError((cause) =>
-                normalizeCliError("claude", operation, cause, "Failed to create title directory"),
-              ),
-            )
+        ? yield* fileSystem.makeDirectory(titleDirectory, { recursive: true }).pipe(
+            Effect.as(titleDirectory),
+            Effect.mapError((cause) =>
+              normalizeCliError("claude", operation, cause, "Failed to create title directory"),
+            ),
+          )
         : cwd;
     const catalog = yield* routeModelCatalog(yield* scopedModelCatalog, workingDirectory);
     const model = resolveClaudeCatalogApiModelId(catalog, modelSelection);

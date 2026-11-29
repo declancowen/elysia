@@ -1,3 +1,5 @@
+import { m } from "../i18n/messages";
+import { msg } from "gt-react-native";
 import type { CommandId, MessageId, OrchestrationMessageContext } from "@elysiatools/contracts";
 import type { DraftComposerAttachment } from "./composerImages";
 
@@ -8,7 +10,7 @@ export interface AgentMentionDraft {
 }
 
 export function agentMentionInputError(text: string): string | null {
-  return text.length > 64_000 ? "Keep the message at or below 64000 characters." : null;
+  return text.length > 64_000 ? m(msg("Keep the message at or below 64000 characters.")) : null;
 }
 
 /** Upload bookkeeping and composer settings do not change the message being delegated. */

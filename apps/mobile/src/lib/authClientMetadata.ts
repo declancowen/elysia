@@ -1,3 +1,5 @@
+import { m } from "../i18n/messages";
+import { msg } from "gt-react-native";
 import type { AuthClientPresentationMetadata } from "@elysiatools/contracts";
 import * as Device from "expo-device";
 import { Platform } from "react-native";
@@ -7,7 +9,7 @@ export function authClientMetadata(appVersion?: string): AuthClientPresentationM
   const deviceModel = Device.modelName?.trim();
 
   return {
-    label: "Elysia Mobile",
+    label: m(msg("{app} Mobile", { app: "Elysia" })),
     deviceType:
       Device.deviceType === Device.DeviceType.TABLET
         ? "tablet"

@@ -6,13 +6,6 @@ import { act, render } from "../../../test/render";
 import { SidebarUpdatePill } from "./SidebarUpdatePill";
 import { type UpdateEverythingRow } from "./updateEverything.logic";
 
-
-
-
-
-
-
-
 const mocks = vi.hoisted(() => {
   const listeners = new Set<() => void>();
   return {
@@ -167,7 +160,7 @@ describe("SidebarUpdatePill update everything", () => {
 
     const table = page.getByRole("table");
     await expect.element(table.getByRole("columnheader", { name: "Machine" })).toBeVisible();
-    await expect.element(table.getByRole("columnheader", { name: "T3 Code" })).toBeVisible();
+    await expect.element(table.getByRole("columnheader", { name: "Elysia" })).toBeVisible();
     await expect.element(table.getByRole("columnheader", { name: "Providers" })).toBeVisible();
     const row = table.getByRole("row", { name: new RegExp(label) });
     await expect.element(row.getByRole("cell", { name: label, exact: true })).toBeVisible();

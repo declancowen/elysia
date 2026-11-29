@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   htmlRenderFileName,
+  htmlRenderFrameHeight,
   injectHtmlRenderBootstrap,
   readHtmlRenderImageRequest,
   readHtmlRenderLinkRequest,
@@ -16,6 +17,25 @@ describe("htmlRenderFileName", () => {
     const crosses = "a".repeat(119);
     expect(htmlRenderFileName(`${fits}🚀 report`)).toBe(`${fits}🚀.html`);
     expect(htmlRenderFileName(`${crosses}🚀 report`)).toBe(`${crosses}.html`);
+  });
+});
+
+describe("htmlRenderFrameHeight", () => {
+  const responsive = {
+    attachmentId: "a",
+    title: "Report",
+    height: 600,
+    heights: [
+      [728, 350],
+      [1000, 700],
+      [1144, 250],
+    ],
+  } as const;
+
+  it("uses the last measured height at and above the widest sampled width", () => {
+    expect(
+      [1143, 1144, 1145, 1300].map((width) => htmlRenderFrameHeight(responsive, width)),
+    ).toEqual([700, 250, 250, 250]);
   });
 });
 
@@ -42,7 +62,7 @@ describe("injectHtmlRenderBootstrap", () => {
     const content = `${head ? "" : "<title>Report</title></head>"}<body><p>Report</p></body></html>`;
     const injected = injectHtmlRenderBootstrap(prefix + content);
     expect(injected.startsWith(`${prefix}${head}<meta charset="utf-8">`)).toBe(true);
-    expect(injected.indexOf('<style id="t3-theme">')).toBeGreaterThan(prefix.length);
+    expect(injected.indexOf('<style id="elysia-theme">')).toBeGreaterThan(prefix.length);
     expect(injected).toContain("<script>");
     expect(injected.endsWith(content)).toBe(true);
   });
@@ -55,6 +75,31 @@ describe("injectHtmlRenderBootstrap", () => {
     expect(injected.match(/charset/g)).toHaveLength(1);
     expect(injected.match(/name="viewport"/g)).toHaveLength(1);
     expect(injected.endsWith("<p>hi</p>")).toBe(true);
+  });
+
+  it.each([
+    '<meta data-name="viewport" content="card">',
+    '<meta name="viewport-fit" content="cover">',
+    "<meta name=viewport-fit content=cover>",
+  ])("injects a default viewport when metadata is only viewport-like: %s", (fragment) => {
+    const injected = injectHtmlRenderBootstrap(fragment);
+    expect(injected).toContain(
+      '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    );
+    expect(injected.endsWith(fragment)).toBe(true);
+  });
+
+  it.each([
+    "<meta name='viewport' content='width=600'>",
+    "<meta name=viewport />",
+    '<meta data-x="1"name="viewport" content="width=600">',
+    '<meta data-if="a>b" name="viewport" content="width=600">',
+  ])("preserves a genuine viewport declaration: %s", (fragment) => {
+    const injected = injectHtmlRenderBootstrap(fragment);
+    expect(injected).not.toContain(
+      '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    );
+    expect(injected.endsWith(fragment)).toBe(true);
   });
 
   it.each(["textarea", "title", "xmp", "iframe", "noembed", "noframes", "noscript", "plaintext"])(
@@ -78,7 +123,9 @@ describe("injectHtmlRenderBootstrap", () => {
   ])("keeps the bootstrap outside inert template content: %s", (fragment) => {
     const injected = injectHtmlRenderBootstrap(fragment);
     expect(injected.startsWith("<!doctype html><head>")).toBe(true);
-    expect(injected.indexOf('<style id="elysia-theme">')).toBeLessThan(injected.indexOf("<template"));
+    expect(injected.indexOf('<style id="elysia-theme">')).toBeLessThan(
+      injected.indexOf("<template"),
+    );
     expect(injected).toContain('<meta name="viewport" content="width=device-width');
     expect(injected.endsWith(fragment)).toBe(true);
   });
@@ -177,7 +224,7 @@ describe("readHtmlRenderImageRequest", () => {
     const request = (overrides: object) =>
       readHtmlRenderImageRequest({
         jsonrpc: "2.0",
-        method: "t3/notifications/open-image",
+        method: "elysia/notifications/open-image",
         params: { ...params, ...overrides },
       });
     expect(request({})).toEqual({
@@ -203,7 +250,7 @@ describe("htmlRenderFromToolItem", () => {
       ["execute", JSON.stringify(result)],
       // Antigravity runs the `acp-mcp-call` terminal fallback and wraps its stdout.
       [
-        "t3-code.html_render",
+        "elysia-direct.html_render",
         {
           output: `Created At: 2026-11-19T02:54:02Z\nCompleted At: 2026-11-19T02:54:02Z\nCommand exited with code 0.\n\nCommand output:\n${JSON.stringify({ content: [], structuredContent: result, isError: false })}\r\n`,
           exit_code: 0,

@@ -1134,6 +1134,37 @@ describe("PiAdapterV2", () => {
     }).pipe(Effect.scoped, Effect.provide(layerTest)),
   );
 
+  it.effect("sends an image with the media type its bytes have, not the declared one", () =>
+    Effect.gen(function* () {
+      const host = yield* ProviderHost.ProviderHost;
+      const fileSystem = yield* FileSystem.FileSystem;
+      const attachment: ChatAttachment = {
+        id: ChatAttachmentId.make("mislabelled"),
+        type: "image",
+        name: "screenshot.jpg",
+        mimeType: "image/jpeg",
+        sizeBytes: 8,
+      };
+      const path = host.resolveAttachmentPath(attachment)!;
+      yield* fileSystem.writeFile(
+        path,
+        new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      );
+      const fake = yield* makeFakePi;
+      const { runtime } = yield* openRuntime(fake);
+      const providerThread = yield* runtime.ensureThread({
+        threadId: THREAD_ID,
+        modelSelection: modelSelection("default"),
+        runtimePolicy,
+      });
+      yield* startTurn(runtime, providerThread, "default", [attachment]);
+      const prompt = yield* fake.takeRequest("prompt");
+      assert.deepEqual(prompt["images"], [
+        { type: "image", data: "iVBORw0KGgo=", mimeType: "image/png" },
+      ]);
+    }).pipe(Effect.scoped, Effect.provide(layerTest)),
+  );
+
   it.effect("lists unavailable attachments alongside resolvable files in the native prompt", () =>
     Effect.gen(function* () {
       const host = yield* ProviderHost.ProviderHost;
@@ -2236,7 +2267,7 @@ describe("PiAdapterV2", () => {
       // A thread's long-lived process keeps Pi's startup model refresh unless the user opts out.
       assert.notInclude(spawn.args, "--offline");
       assert.isUndefined(spawn.env.PI_OFFLINE);
-      assert.isTrue(extensions.some((path) => path?.endsWith("pi-t3-mcp-extension.ts")));
+      assert.isTrue(extensions.some((path) => path?.endsWith("pi-elysia-mcp-extension.ts")));
       assert.equal(spawn.env.ELYSIA_MCP_URL, "http://127.0.0.1:43123/mcp");
       assert.equal(spawn.env.ELYSIA_MCP_BEARER_TOKEN, "secret-pi-token");
       assert.equal(spawn.env.ELYSIA_PI_RUNTIME_MODE, "full-access");
@@ -2685,8 +2716,8 @@ describe("PiAdapterV2", () => {
           nativeContextEstimate: 307_543,
           modelContextWindow: runtime.getModelContextWindow?.(modelSelection(model)),
         });
-      assert.equal(budget("default"), 16_000);
-      assert.equal(budget("anthropic/large"), 16_000);
+      assert.equal(budget("default"), 64_000);
+      assert.equal(budget("anthropic/large"), 64_000);
       assert.equal(runtime.getModelContextWindow?.(modelSelection("anthropic/small")), 32_000);
       assert.equal(budget("anthropic/small"), 0);
       assert.isUndefined(runtime.getModelContextWindow?.(modelSelection("anthropic/unknown")));

@@ -30,9 +30,9 @@ it("cancels an unbounded response and rejects the document rather than parsing a
     "fetch",
     vi.fn(async () => new Response(body)),
   );
-  await expect(readBoundedDocument("document", new AbortController().signal, 4)).rejects.toThrow(
-    "too large",
-  );
+  await expect(
+    readBoundedDocument("document", new AbortController().signal, 4),
+  ).rejects.toMatchObject({ _tag: "PreviewError", code: "document-too-large" });
   expect(cancelled).toBe(true);
   expect(pulls).toBeLessThanOrEqual(3);
 });
@@ -47,9 +47,9 @@ it("rejects an oversized declared body without consuming it", async () => {
       body: { cancel: async () => cancel(), getReader },
     })),
   );
-  await expect(readBoundedDocument("document", new AbortController().signal, 4)).rejects.toThrow(
-    "too large",
-  );
+  await expect(
+    readBoundedDocument("document", new AbortController().signal, 4),
+  ).rejects.toMatchObject({ _tag: "PreviewError", code: "document-unavailable-or-too-large" });
   expect(getReader).not.toHaveBeenCalled();
   expect(cancel).toHaveBeenCalledOnce();
 });

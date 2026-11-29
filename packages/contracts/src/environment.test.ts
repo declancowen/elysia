@@ -28,7 +28,11 @@ describe("ExecutionEnvironmentDescriptor", () => {
         }).capabilities.serverInstallation,
       ).toEqual(installation);
     }
-    const spaced = { kind: "elysia-launcher", launcher: "/opt/bin/elysia ", baseDir: " /data/elysia " };
+    const spaced = {
+      kind: "elysia-launcher",
+      launcher: "/opt/bin/elysia ",
+      baseDir: " /data/elysia ",
+    };
     expect(
       decodeDescriptor({
         ...descriptor,

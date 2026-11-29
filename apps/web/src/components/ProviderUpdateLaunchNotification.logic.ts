@@ -84,9 +84,9 @@ export function providerUpdateTargetName(
   provider: Pick<ProviderUpdateSnapshot, "driver" | "updateTarget">,
 ): string {
   return provider.updateTarget === "runtime"
-    ? "Claude CLI"
+    ? m(msg("{provider} CLI", { provider: "Claude" }))
     : provider.driver === "claudeAgent"
-      ? "Elysia CLI"
+      ? m(msg("{provider} CLI", { provider: "Elysia" }))
       : (PROVIDER_DISPLAY_NAMES[provider.driver] ?? provider.driver);
 }
 export type ProviderUpdateCandidate = ProviderUpdateSnapshot & {
@@ -398,15 +398,15 @@ export function getProviderUpdateInitialToastView(input: {
       ? describeInitialUpdates(input)
       : input.oneClickProviders.length > 0
         ? version
-        : `${version} Update in provider settings.`,
+        : m(msg("{version} Update in provider settings.", { version })),
   };
 }
 function getProviderUpdateRunningToastView(providerCount: number): ProviderUpdateToastView {
   return {
     phase: "running",
     type: "loading",
-    title: providerCount === 1 ? "Updating provider" : "Updating providers",
-    description: "Running provider update command.",
+    title: providerCount === 1 ? m(msg("Updating provider")) : m(msg("Updating providers")),
+    description: m(msg("Running provider update command.")),
   };
 }
 function getProviderUpdateRejectedToastView(
@@ -416,7 +416,8 @@ function getProviderUpdateRejectedToastView(
   return {
     phase: "failed",
     type: "error",
-    title: providerCount === 1 ? "Provider update failed" : "Provider updates failed",
+    title:
+      providerCount === 1 ? m(msg("Provider update failed")) : m(msg("Provider updates failed")),
     description: message,
   };
 }
@@ -430,7 +431,10 @@ export function getProviderUpdateProgressToastView(input: {
     return {
       phase: "failed",
       type: "error",
-      title: failedProviders.length === 1 ? "Provider update failed" : "Provider updates failed",
+      title:
+        failedProviders.length === 1
+          ? m(msg("Provider update failed"))
+          : m(msg("Provider updates failed")),
       description: getFailedProviderUpdateDescription(failedProviders),
     };
   }
@@ -443,9 +447,14 @@ export function getProviderUpdateProgressToastView(input: {
       type: "warning",
       title:
         unchangedProviders.length === 1
-          ? "Provider still needs an update"
-          : "Providers still need updates",
-      description: `${formatProviderList(unchangedProviders)} ${unchangedProviders.length === 1 ? "still appears" : "still appear"} outdated. Check provider settings for details.`,
+          ? m(msg("Provider still needs an update"))
+          : m(msg("Providers still need updates")),
+      description: m(
+        msg(
+          "{providers} {count, plural, one {still appears} other {still appear}} outdated. Check provider settings for details.",
+          { providers: formatProviderList(unchangedProviders), count: unchangedProviders.length },
+        ),
+      ),
     };
   }
   if (providers.some(isProviderUpdateActive)) {
@@ -462,7 +471,10 @@ export function getProviderUpdateProgressToastView(input: {
     return {
       phase: "succeeded",
       type: "success",
-      title: input.providerCount === 1 ? "Provider updated" : "Provider updates finished",
+      title:
+        input.providerCount === 1
+          ? m(msg("Provider updated"))
+          : m(msg("Provider updates finished")),
       description: getProviderUpdatedDescription(input.providerCount),
       dismissAfterVisibleMs: PROVIDER_UPDATE_SUCCESS_VISIBLE_MS,
     };
@@ -811,7 +823,7 @@ function getProviderUpdateInitialToastTitle(
     const providerName = providerUpdateTargetName(provider);
     return `${providerName} update`;
   }
-  return "Updates available";
+  return m(msg("Updates available"));
 }
 function getFailedProviderUpdateDescription(
   providers: ReadonlyArray<ProviderUpdateSnapshot>,
@@ -853,7 +865,9 @@ export function firstRejectedProviderUpdateMessage(
   if (!rejected) {
     return null;
   }
-  return rejected.reason instanceof Error ? rejected.reason.message : "Provider update failed.";
+  return rejected.reason instanceof Error
+    ? rejected.reason.message
+    : m(msg("Provider update failed."));
 }
 export function collectProviderUpdateOutcomeSnapshots(
   results: ReadonlyArray<PromiseSettledResult<LocalProviderUpdateOutcome>>,
@@ -962,13 +976,16 @@ export interface ProviderUpdateRowStatus {
 function environmentProviderNames(group: LocalEnvironmentUpdateGroup): string {
   return group.candidates.map(providerUpdateTargetName).join(", ");
 }
-export function resolveEnvironmentUpdateRowStatus(input: {
-  readonly group: LocalEnvironmentUpdateGroup;
-  readonly error: string | undefined;
-  readonly result: ProviderUpdateToastView | undefined;
-  readonly pill: ProviderUpdateSidebarPillView | null;
-  readonly isPending: boolean;
-}): ProviderUpdateRowStatus {
+export function resolveEnvironmentUpdateRowStatus(
+  input: {
+    readonly group: LocalEnvironmentUpdateGroup;
+    readonly error: string | undefined;
+    readonly result: ProviderUpdateToastView | undefined;
+    readonly pill: ProviderUpdateSidebarPillView | null;
+    readonly isPending: boolean;
+  },
+  resolve: MessageResolver = m,
+): ProviderUpdateRowStatus {
   if (input.error) {
     return {
       kind: "failed",
@@ -980,7 +997,7 @@ export function resolveEnvironmentUpdateRowStatus(input: {
       case "succeeded":
         return {
           kind: "success",
-          text: "Updated",
+          text: resolve(msg("Updated")),
         };
       case "failed":
         return {
@@ -999,7 +1016,7 @@ export function resolveEnvironmentUpdateRowStatus(input: {
       case "success":
         return {
           kind: "success",
-          text: "Updated",
+          text: resolve(msg("Updated")),
         };
       case "error":
         return {
@@ -1014,14 +1031,14 @@ export function resolveEnvironmentUpdateRowStatus(input: {
       default:
         return {
           kind: "loading",
-          text: "Updating…",
+          text: resolve(msg("Updating…")),
         };
     }
   }
   if (input.result || input.isPending) {
     return {
       kind: "loading",
-      text: "Updating…",
+      text: resolve(msg("Updating…")),
     };
   }
   return {

@@ -1,7 +1,22 @@
-import { MenuRadioItemIndicator } from "../ui/menu";
-import { Tooltip } from "../ui/tooltip";
-import { TooltipTrigger } from "../ui/tooltip";
-import { TooltipPopup } from "../ui/tooltip";
+import { T, msg, useGT, useMessages } from "gt-react";
+import {
+  MenuRadioItemIndicator,
+  Menu,
+  MenuCheckboxItem,
+  MenuGroupLabel,
+  MenuItem,
+  MenuPopup,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuSearchInput,
+  MenuSeparator,
+  MenuSub,
+  MenuSubPopup,
+  MenuSubTrigger,
+  MenuTrigger,
+} from "../ui/menu";
+import { Tooltip, TooltipTrigger, TooltipPopup } from "../ui/tooltip";
+
 import {
   SINGLE_PROVIDER_UI,
   type EnvironmentId,
@@ -11,6 +26,8 @@ import {
   type PullRequestListFilters,
   type PullRequestListState,
   type SourceControlProviderKind,
+  type PullRequestActor,
+  type PullRequestLabel,
 } from "@elysiatools/contracts";
 import { Spinner } from "~/components/ui/spinner";
 import {
@@ -26,7 +43,7 @@ import {
   TagIcon,
   UserRoundIcon,
 } from "~/icons";
-import { msg, T, useGT, useMessages } from "gt-react";
+
 import { type ElementType, useState } from "react";
 import { getSourceControlPresentationForKind } from "~/sourceControlPresentation";
 import { useDebouncedValue } from "~/state/queries";
@@ -34,27 +51,15 @@ import { type EnvironmentQueryTarget, usePullRequestFilterOptions } from "~/stat
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
 import { Button } from "../ui/button";
-import {
-  Menu,
-  MenuCheckboxItem,
-  MenuGroupLabel,
-  MenuItem,
-  MenuPopup,
-  MenuRadioGroup,
-  MenuRadioItem,
-  MenuSearchInput,
-  MenuSeparator,
-  MenuSub,
-  MenuSubPopup,
-  MenuSubTrigger,
-  MenuTrigger,
-} from "../ui/menu";
+
 import {
   pullRequestAuthorChoices,
   selectedPullRequestAuthor,
   selectedPullRequestLabels,
   pullRequestLabelChoices,
   pullRequestLabelColor,
+  rememberPullRequestAuthors,
+  rememberPullRequestLabels,
   type PullRequestAuthorFacet,
   type PullRequestLabelFacet,
 } from "./pullRequestList.logic";
@@ -320,8 +325,11 @@ function PullRequestAuthorChoices({
   const gt = useGT();
   const [query, setQuery] = useState("");
   const hosted = useHostedFilterOptions(scope, "authors", query);
+  const [seen, setSeen] = useState<ReadonlyArray<PullRequestActor>>([]);
+  const remembered = rememberPullRequestAuthors(seen, hosted.authors);
+  if (remembered !== seen) setSeen(remembered);
   const login = value?.toLowerCase() ?? "";
-  const selected = selectedPullRequestAuthor(options, hosted.authors, value);
+  const selected = selectedPullRequestAuthor(options, remembered, value);
   const visible = [
     ...(selected ? [selected] : []),
     ...pullRequestAuthorChoices(options, hosted.authors, query).filter(
@@ -422,10 +430,13 @@ function PullRequestLabelChoices({
   const gt = useGT();
   const [query, setQuery] = useState("");
   const hosted = useHostedFilterOptions(scope, "labels", query);
+  const [seen, setSeen] = useState<ReadonlyArray<PullRequestLabel>>([]);
+  const remembered = rememberPullRequestLabels(seen, hosted.labels);
+  if (remembered !== seen) setSeen(remembered);
   const selected = new Set(value.map((name) => name.toLowerCase()));
   const choices = pullRequestLabelChoices(options, hosted.labels, query);
   const visible = [
-    ...selectedPullRequestLabels(options, hosted.labels, value).filter(
+    ...selectedPullRequestLabels(options, remembered, value).filter(
       (label) => !choices.some((option) => option.name.toLowerCase() === label.name.toLowerCase()),
     ),
     ...choices,
@@ -625,14 +636,18 @@ export function PullRequestFiltersMenu({
             <MenuTrigger
               render={
                 <Button
-                  aria-label="Filters"
+                  aria-label={gt("Filters")}
                   variant={iconOnly ? "ghost" : SINGLE_PROVIDER_UI ? "secondary" : "outline"}
                   size={iconOnly ? "icon-xs" : SINGLE_PROVIDER_UI ? "sm" : "default"}
                 />
               }
             >
               <ListFilterIcon className="size-4" />
-              {!iconOnly && <span>Filters</span>}
+              {!iconOnly && (
+                <span>
+                  <T>Filters</T>
+                </span>
+              )}
               {filterCount > 0 && !iconOnly ? (
                 <span className="rounded-full bg-muted px-1.5 text-xs text-muted-foreground tabular-nums">
                   {filterCount}
@@ -641,7 +656,9 @@ export function PullRequestFiltersMenu({
             </MenuTrigger>
           }
         />
-        <TooltipPopup>Filters</TooltipPopup>
+        <TooltipPopup>
+          <T>Filters</T>
+        </TooltipPopup>
       </Tooltip>
       <MenuPopup align="end" side="bottom">
         <PullRequestFilterRadioSubmenu

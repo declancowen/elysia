@@ -103,6 +103,13 @@ describe("Elysia device instructions", () => {
       elysiaAcpPromptWithInstructions({ prompt: "Hi.", state }),
       "## Elysia devices",
     );
+    const withProxy = elysiaAcpPromptWithInstructions({
+      prompt: "Render a chart.",
+      state: { ...state, toolExposure: "deferred-proxy" },
+    });
+    assert.include(withProxy, "including `delegate_task`");
+    assert.include(withProxy, "tool_call({ name, arguments })");
+    assert.notInclude(elysiaAcpPromptWithInstructions({ prompt: "Hi.", state }), "tool_call(");
   });
 });
 

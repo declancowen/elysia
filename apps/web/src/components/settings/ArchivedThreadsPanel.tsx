@@ -1,3 +1,4 @@
+import { T, msg, useGT, useMessages } from "gt-react";
 import { scopeThreadRef, scopedThreadKey } from "@elysiatools/client-runtime/environment";
 import { isScratchProject } from "@elysiatools/client-runtime/state/projects";
 import { thrownErrorMessage } from "@elysiatools/client-runtime/errors";
@@ -30,7 +31,7 @@ import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsL
 import { sortArchivedThreads, type ArchivedThreadSort } from "./SettingsPanels.logic";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { useSearchableSetting } from "./settingsSearch";
-import { msg, T, useGT, useMessages } from "gt-react";
+
 import { observeIntersection } from "~/lib/observeIntersection";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
@@ -204,7 +205,7 @@ export function ArchivedThreadsPanel() {
             {
               key: "chats",
               project: null,
-              title: "Chats",
+              title: gt("Chats"),
               threads: sortArchivedThreads(
                 sortedGroups.flatMap((group) => group.threads),
                 sort,
@@ -229,16 +230,26 @@ export function ArchivedThreadsPanel() {
         if (value === "project" || value === "created" || value === "archived") setSort(value);
       }}
     >
-      <SelectTrigger size="sm" aria-label="Sort archived chats by">
+      <SelectTrigger size="sm" aria-label={gt("Sort archived chats by")}>
         <SelectValue>
-          Sort by:{" "}
-          {sort === "project" ? "Project" : sort === "created" ? "Date created" : "Date archived"}
+          <T>Sort by:</T>{" "}
+          {sort === "project"
+            ? gt("Project")
+            : sort === "created"
+              ? gt("Date created")
+              : gt("Date archived")}
         </SelectValue>
       </SelectTrigger>
       <SelectPopup align="end" alignItemWithTrigger={false}>
-        <SelectItem value="project">Project</SelectItem>
-        <SelectItem value="created">Date created</SelectItem>
-        <SelectItem value="archived">Date archived</SelectItem>
+        <SelectItem value="project">
+          <T>Project</T>
+        </SelectItem>
+        <SelectItem value="created">
+          <T>Date created</T>
+        </SelectItem>
+        <SelectItem value="archived">
+          <T>Date archived</T>
+        </SelectItem>
       </SelectPopup>
     </Select>
   );
@@ -386,9 +397,9 @@ export function ArchivedThreadsPanel() {
             description={
               isLoadingArchive
                 ? SINGLE_PROVIDER_UI
-                  ? "Loading archived chats."
-                  : "Checking connected environments."
-                : (archiveError ?? "Archived threads will appear here.")
+                  ? gt("Loading archived chats.")
+                  : gt("Checking connected environments.")
+                : (archiveError ?? gt("Archived threads will appear here."))
             }
           />
         </SettingsSection>
@@ -397,7 +408,7 @@ export function ArchivedThreadsPanel() {
           <SettingsSection
             key={key}
             id={index === 0 ? searchableSetting("archive").id : undefined}
-            title={!project || isChatProject(project) ? "Chats" : title}
+            title={!project || isChatProject(project) ? gt("Chats") : title}
             icon={
               project && !isChatProject(project) ? (
                 SINGLE_PROVIDER_UI ? (

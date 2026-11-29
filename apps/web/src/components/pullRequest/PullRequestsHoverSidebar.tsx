@@ -1,3 +1,4 @@
+import { T, useGT } from "gt-react";
 import { useDebouncedValue } from "~/state/queries";
 import { parsePullRequestQuery } from "@elysiatools/client-runtime/pull-request-query";
 import { useState } from "react";
@@ -39,6 +40,7 @@ import { PullRequestRow, type PullRequestRowTarget } from "./PullRequestRow";
 import { PullRequestSidebarGroup } from "./PullRequestSidebarGroup";
 
 export function PullRequestsHoverSidebar() {
+  const gt = useGT();
   const { environments } = useEnvironments();
   const navigate = useNavigate();
   const navigateTab = useConversationTabNavigation();
@@ -93,7 +95,7 @@ export function PullRequestsHoverSidebar() {
   const hosts = query.data?.providers ?? [];
   const hostActionsOf = pullRequestHostActions(hosts);
   const hostOptions = [
-    { value: "", label: "All", Icon: Plug2Icon },
+    { value: "", label: gt("All"), Icon: Plug2Icon },
     ...hosts.map((entry) => ({
       value: entry.host,
       label: pullRequestHostLabel(hosts, entry),
@@ -101,7 +103,7 @@ export function PullRequestsHoverSidebar() {
     })),
   ];
   const serverOptions = [
-    { value: "", label: "All servers", Icon: LayersIcon },
+    { value: "", label: gt("All servers"), Icon: LayersIcon },
     ...environments.map((environment) => ({
       value: environment.environmentId,
       label: environment.label,
@@ -129,12 +131,14 @@ export function PullRequestsHoverSidebar() {
   return (
     <>
       <div className="flex h-11 shrink-0 items-center justify-between px-3">
-        <h2 className="min-w-0 truncate pl-1.5 text-base font-medium">Pull requests</h2>
+        <h2 className="min-w-0 truncate pl-1.5 text-base font-medium">
+          <T>Pull requests</T>
+        </h2>
         <div className="flex shrink-0 items-center gap-1">
           <CompactFilterMenu
-            label="Sort pull requests"
+            label={gt("Sort pull requests")}
             triggerIcon={<ArrowDownUpIcon aria-hidden className="size-4" />}
-            triggerLabel="Sort"
+            triggerLabel={gt("Sort")}
             iconOnly
             outlined
             value={preferences.sort ?? "ready"}
@@ -190,10 +194,10 @@ export function PullRequestsHoverSidebar() {
             }
           />
           <CompactFilterMenu
-            label="Filter by provider"
+            label={gt("Filter by provider")}
             outlined
             iconOnly
-            triggerLabel="All"
+            triggerLabel={gt("All")}
             value={preferences.host ?? ""}
             options={hostOptions}
             onChange={(host) => update({ host: host || undefined })}
@@ -207,8 +211,8 @@ export function PullRequestsHoverSidebar() {
       </div>
       <div className="shrink-0 px-3 pt-2 pb-4">
         <PullRequestSearchInput
-          label="Search pull requests"
-          placeholder="Search pull requests"
+          label={gt("Search pull requests")}
+          placeholder={gt("Search pull requests")}
           value={preferences.q ?? ""}
           busy={query.isPending}
           onChange={(q) => update({ q: q || undefined })}
@@ -236,7 +240,7 @@ export function PullRequestsHoverSidebar() {
           {!groups.length ? (
             <p role="status" className="px-2.5 py-2 text-sm text-muted-foreground">
               {(typeof query.error === "string" ? query.error : query.error?.message) ??
-                (query.isPending ? "Loading pull requests…" : "No pull requests.")}
+                (query.isPending ? gt("Loading pull requests…") : gt("No pull requests."))}
             </p>
           ) : null}
         </div>

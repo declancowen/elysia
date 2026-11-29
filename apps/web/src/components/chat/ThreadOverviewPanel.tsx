@@ -1,5 +1,6 @@
+import { T, useGT } from "gt-react";
 import { useAtomValue } from "@effect/atom-react";
-import { type EnvironmentId } from "@elysiatools/contracts";
+import type { EnvironmentId, ProjectId, ScopedThreadRef } from "@elysiatools/contracts";
 import {
   vcsEnvironment,
   workingTreeTotalsAtom,
@@ -19,8 +20,11 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useThreadOverviewStore } from "./threadOverviewStore";
+import { filesystemEnvironment } from "../../state/filesystem";
+import { useEnvironmentQuery } from "../../state/query";
+import { ThreadRepositorySections } from "./ThreadRepositorySections";
 import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
-import { type ScopedThreadRef } from "@elysiatools/contracts";
+
 import { type DelegatedAgent } from "@elysiatools/shared/agentMentions";
 import { type RuntimeSubagent } from "@elysiatools/client-runtime/state/subagentRuntime";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
@@ -68,6 +72,12 @@ export interface ThreadOverviewPanelProps {
   showAgents?: boolean;
   changes: { additions: number; deletions: number } | null;
   changesTarget?: { environmentId: EnvironmentId; cwd: string } | null;
+  repositories?: {
+    projectId: ProjectId;
+    worktreePath: string | null;
+    cwd: string | null;
+    tracksFolders: boolean;
+  };
   agents: { working: number; done: number };
   sources: ReadonlyArray<ChatAttachment>;
   onToggleChanges: () => void;
@@ -102,6 +112,7 @@ function OverviewPopover({
   onDockedChange,
   changes: incomingChanges,
   changesTarget,
+  repositories,
   showGit: showGitOverride,
   showAgents = true,
   agents,
@@ -117,6 +128,7 @@ function OverviewPopover({
   composerElement,
   wide,
 }: ThreadOverviewPanelProps & { wide: boolean }) {
+  const gt = useGT();
   const codeWorkspace = useCodeWorkspace();
   const liveChanges = useAtomValue(
     changesTarget
@@ -208,6 +220,19 @@ function OverviewPopover({
   const landedView = useRef<typeof view>(null);
   const [availableSize, setAvailableSize] = useState({ x: 0, y: 0, height: 320, width: 320 });
   const showChanges = codeWorkspace && showGit;
+  const repositorySectionsVisible = showChanges && open && !hidden && view === null && gitExpanded;
+  const taskFolderQuery = useEnvironmentQuery(
+    repositorySectionsVisible &&
+      sourceThreadRef &&
+      repositories &&
+      repositories.worktreePath !== null
+      ? filesystemEnvironment.taskFolder({
+          environmentId: sourceThreadRef.environmentId,
+          input: { worktreePath: repositories.worktreePath },
+        })
+      : null,
+  );
+  const taskFolder = taskFolderQuery.data?.taskFolder ?? null;
   const selectedAgent =
     view?.kind === "agent" ? grouped.find(({ job }) => job.agentProjectId === view.id) : null;
   const selectedSubagent =
@@ -341,7 +366,7 @@ function OverviewPopover({
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label="Thread overview"
+            aria-label={gt("Thread overview")}
             data-thread-overview-trigger
             data-overview-docked={wide}
             data-pressed={open ? "" : undefined}
@@ -395,7 +420,9 @@ function OverviewPopover({
                   variant="ghost"
                   size="icon-xs"
                   aria-label={
-                    view.kind === "subagent" ? "Back to subagents" : "Back to thread overview"
+                    view.kind === "subagent"
+                      ? gt("Back to subagents")
+                      : gt("Back to thread overview")
                   }
                   onClick={() => {
                     setExpanded(false);
@@ -411,7 +438,7 @@ function OverviewPopover({
                   params={buildThreadRouteParams(
                     scopeThreadRef(sourceThreadRef.environmentId, selectedAgent.job.agentThreadId),
                   )}
-                  aria-label={`Open ${selectedAgent.name} chat`}
+                  aria-label={gt("Open {name} chat", { name: selectedAgent.name })}
                   onClick={() => setOpen(false)}
                   className="flex min-w-0 flex-1 items-center gap-2 rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 >
@@ -440,7 +467,7 @@ function OverviewPopover({
                     >
                       {selectedAgent?.name ??
                         selectedSubagent?.title ??
-                        (view?.kind === "subagents" ? "Subagents" : "Workspace")}
+                        (view?.kind === "subagents" ? gt("Subagents") : gt("Workspace"))}
                     </span>
                   </PopoverTitle>
                 </>
@@ -450,18 +477,20 @@ function OverviewPopover({
                   className="flex items-center gap-1 text-xs text-muted-foreground"
                   role="status"
                 >
-                  {selectedAgent.working ? <Spinner size="xs" aria-label="Agent working" /> : null}
+                  {selectedAgent.working ? (
+                    <Spinner size="xs" aria-label={gt("Agent working")} />
+                  ) : null}
                   {selectedAgent.working
                     ? selectedAgent.data?.status === "waiting"
-                      ? "Needs input"
-                      : "Working"
+                      ? gt("Needs input")
+                      : gt("Working")
                     : selectedAgent.data?.status === "completed"
-                      ? "Finished"
+                      ? gt("Finished")
                       : selectedAgent.data?.status === "error"
-                        ? "Failed"
+                        ? gt("Failed")
                         : selectedAgent.data?.status === "interrupted"
-                          ? "Stopped"
-                          : "Unavailable"}
+                          ? gt("Stopped")
+                          : gt("Unavailable")}
                 </span>
               ) : null}
               {view && (expanded || expandedWidth > collapsedWidth) ? (
@@ -471,11 +500,11 @@ function OverviewPopover({
                   aria-label={
                     view
                       ? expanded
-                        ? "Collapse agent responses"
-                        : "Expand agent responses"
+                        ? gt("Collapse agent responses")
+                        : gt("Expand agent responses")
                       : gitExpanded
-                        ? "Hide Git"
-                        : "Show Git"
+                        ? gt("Hide Git")
+                        : gt("Show Git")
                   }
                   aria-expanded={view ? expanded : gitExpanded}
                   onClick={() => (view ? setExpanded(!expanded) : setGitExpanded(!gitExpanded))}
@@ -510,7 +539,9 @@ function OverviewPopover({
                   ) : null}
                   {memberIds ? (
                     <section>
-                      <h3 className="mb-2 text-xs text-muted-foreground">Members</h3>
+                      <h3 className="mb-2 text-xs text-muted-foreground">
+                        <T>Members</T>
+                      </h3>
                       <ul className="space-y-2">
                         {channelMembers.map(({ project }) => (
                           <li key={project.id} className="flex items-center gap-2.5 text-sm">
@@ -524,14 +555,16 @@ function OverviewPopover({
                   {showAgents && grouped.length > 0 ? (
                     <section>
                       <h3 className="mb-1 flex justify-between text-xs text-muted-foreground">
-                        <span>Agents and channels</span>
+                        <span>
+                          <T>Agents and channels</T>
+                        </span>
                         {grouped.some((agent) => agent.working) ? (
                           <span>{grouped.filter((agent) => agent.working).length} working</span>
                         ) : null}
                       </h3>
                       <div
                         className="flex items-center gap-2 overflow-x-auto"
-                        aria-label="Agents and channels"
+                        aria-label={gt("Agents and channels")}
                       >
                         {grouped.map((agent) => (
                           <Tooltip key={agent.job.agentProjectId}>
@@ -540,7 +573,7 @@ function OverviewPopover({
                                 <button
                                   type="button"
                                   className="flex shrink-0 cursor-pointer items-center gap-2 rounded-lg p-1 hover:bg-accent/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                                  aria-label={`View ${agent.name} responses`}
+                                  aria-label={gt("View {name} responses", { name: agent.name })}
                                   onClick={() => {
                                     setExpanded(false);
                                     setView({ kind: "agent", id: agent.job.agentProjectId });
@@ -563,7 +596,7 @@ function OverviewPopover({
                             </TooltipTrigger>
                             <TooltipPopup>
                               {agent.name}
-                              {agent.working ? " · Working" : ""}
+                              {agent.working ? gt(" · Working") : ""}
                             </TooltipPopup>
                           </Tooltip>
                         ))}
@@ -572,7 +605,9 @@ function OverviewPopover({
                   ) : null}
                   {showAgents ? (
                     <section>
-                      <h3 className="mb-1 text-xs text-muted-foreground">Subagents</h3>
+                      <h3 className="mb-1 text-xs text-muted-foreground">
+                        <T>Subagents</T>
+                      </h3>
                       <button
                         type="button"
                         className={rowClassName}
@@ -589,11 +624,11 @@ function OverviewPopover({
                       <button
                         type="button"
                         aria-expanded={gitExpanded}
-                        aria-label={gitExpanded ? "Hide Git" : "Show Git"}
+                        aria-label={gitExpanded ? gt("Hide Git") : gt("Show Git")}
                         className="mb-1 flex w-full cursor-pointer items-center justify-between text-xs text-muted-foreground"
                         onClick={() => setGitExpanded(!gitExpanded)}
                       >
-                        Version Control
+                        <T>Version Control</T>
                         <ChevronDownIcon
                           aria-hidden
                           className={cn("size-3", !gitExpanded && "-rotate-90")}
@@ -613,7 +648,9 @@ function OverviewPopover({
                             onClick={() => openView(onToggleChanges)}
                           >
                             <FileDiffIcon aria-hidden className="size-4 shrink-0" />
-                            <span className="flex-1 text-sm">Changes</span>
+                            <span className="flex-1 text-sm">
+                              <T>Changes</T>
+                            </span>
                             <span className="text-xs tabular-nums text-success">
                               +{(changes?.additions ?? 0).toLocaleString()}
                             </span>
@@ -621,6 +658,27 @@ function OverviewPopover({
                               −{(changes?.deletions ?? 0).toLocaleString()}
                             </span>
                           </button>
+                        ) : null}
+                        {repositorySectionsVisible &&
+                        sourceThreadRef &&
+                        repositories &&
+                        (repositories.worktreePath === null || taskFolderQuery.data !== null) ? (
+                          <ThreadRepositorySections
+                            environmentId={sourceThreadRef.environmentId}
+                            threadId={sourceThreadRef.threadId}
+                            projectId={repositories.projectId}
+                            isServerThread
+                            threadCwd={repositories.cwd}
+                            taskFolder={taskFolder}
+                            reachesTracked={
+                              repositories.worktreePath === null
+                                ? repositories.tracksFolders
+                                : taskFolder !== null
+                            }
+                            onTaskFolderChange={taskFolderQuery.refresh}
+                            explainsEmpty={changesTarget == null}
+                            showActions
+                          />
                         ) : null}
                       </div>
                     </section>
@@ -635,11 +693,11 @@ function OverviewPopover({
                       <button
                         type="button"
                         aria-expanded={sourcesExpanded}
-                        aria-label={sourcesExpanded ? "Collapse sources" : "Expand sources"}
+                        aria-label={sourcesExpanded ? gt("Collapse sources") : gt("Expand sources")}
                         className="flex cursor-pointer items-center gap-1.5 rounded-sm text-xs text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                         onClick={() => setSourcesExpanded((expanded) => !expanded)}
                       >
-                        Sources
+                        <T>Sources</T>
                         {!sourcesExpanded ? (
                           <span className="text-muted-foreground">{` · ${sources.length}`}</span>
                         ) : null}
@@ -654,14 +712,16 @@ function OverviewPopover({
                       <Button
                         variant="ghost"
                         size="icon-xs"
-                        aria-label="Add sources"
+                        aria-label={gt("Add sources")}
                         onClick={() => openView(onAddSources)}
                       >
                         <PlusIcon className="size-3.5" />
                       </Button>
                     </div>
                     {!sourcesExpanded ? null : visibleSources.length === 0 ? (
-                      <p className="py-2 text-xs text-muted-foreground">No uploaded sources yet.</p>
+                      <p className="py-2 text-xs text-muted-foreground">
+                        <T>No uploaded sources yet.</T>
+                      </p>
                     ) : (
                       visibleSources.map((source) => (
                         <Tooltip key={source.id}>
@@ -703,7 +763,7 @@ function OverviewPopover({
                         onClick={() => openView(onOpenSources)}
                       >
                         <LinkIcon aria-hidden className="size-4 shrink-0" />
-                        View all
+                        <T>View all</T>
                       </button>
                     )}
                   </section>
@@ -748,7 +808,7 @@ function OverviewPopover({
                           avatar={responder?.agentProfile?.avatar}
                           working={working}
                         >
-                          <div aria-label="Task summary">
+                          <div aria-label={gt("Task summary")}>
                             {ask ? (
                               <ChatMarkdown
                                 text={ask}
@@ -758,8 +818,8 @@ function OverviewPopover({
                             ) : (
                               <p className="text-sm text-muted-foreground">
                                 {working
-                                  ? "Summarising the request…"
-                                  : "No task summary was recorded for this earlier response."}
+                                  ? gt("Summarising the request…")
+                                  : gt("No task summary was recorded for this earlier response.")}
                               </p>
                             )}
                           </div>
@@ -771,7 +831,10 @@ function OverviewPopover({
                               working={working}
                               bubble={false}
                             >
-                              <div className="flex min-w-0 flex-col gap-3" aria-label="Result">
+                              <div
+                                className="flex min-w-0 flex-col gap-3"
+                                aria-label={gt("Result")}
+                              >
                                 {results.map((message) => (
                                   <ChatMarkdown
                                     key={message.id}
@@ -793,21 +856,21 @@ function OverviewPopover({
                             </AgentMessageBubble>
                           </div>
                         ) : (
-                          <p className="text-sm text-muted-foreground" aria-label="Result">
+                          <p className="text-sm text-muted-foreground" aria-label={gt("Result")}>
                             {working
                               ? data?.status === "waiting"
-                                ? "Needs input in the agent chat."
-                                : "Working…"
+                                ? gt("Needs input in the agent chat.")
+                                : gt("Working…")
                               : data?.status === "error"
-                                ? "This task failed."
+                                ? gt("This task failed.")
                                 : data?.status === "completed"
-                                  ? "Task finished."
-                                  : "Response unavailable."}
+                                  ? gt("Task finished.")
+                                  : gt("Response unavailable.")}
                           </p>
                         )}
                         {data?.truncated ? (
                           <p className="mt-2 text-xs text-muted-foreground">
-                            Showing the latest 32 response messages for this task.
+                            <T>Showing the latest 32 response messages for this task.</T>
                           </p>
                         ) : null}
                       </section>
@@ -818,13 +881,13 @@ function OverviewPopover({
                 <div className="flex flex-col gap-3">
                   <div
                     className="rounded-2xl bg-message text-message-foreground p-3"
-                    aria-label="Ask"
+                    aria-label={gt("Ask")}
                   >
                     <ChatMarkdown text={selectedSubagent.title} cwd={undefined} />
                   </div>
                   <div
                     className="flex items-start gap-2 rounded-2xl bg-background/30 p-3"
-                    aria-label="Result"
+                    aria-label={gt("Result")}
                   >
                     <BubblesIcon aria-hidden className="mt-1 size-5 shrink-0" />
                     <div className="min-w-0 flex-1">
@@ -834,7 +897,7 @@ function OverviewPopover({
                           selectedSubagent.result ??
                           selectedSubagent.error ??
                           selectedSubagent.progress ??
-                          "Working…"
+                          gt("Working…")
                         }
                       />
                     </div>
@@ -856,7 +919,9 @@ function OverviewPopover({
                       </button>
                     ))
                   ) : (
-                    <p className="text-sm text-muted-foreground">No subagents yet.</p>
+                    <p className="text-sm text-muted-foreground">
+                      <T>No subagents yet.</T>
+                    </p>
                   )}
                   {hiddenSubagentCount > 0 ? (
                     <button
@@ -864,12 +929,17 @@ function OverviewPopover({
                       className={rowClassName}
                       onClick={() => setVisibleSubagentCount((count) => count + 12)}
                     >
-                      <span className="text-sm">Show {Math.min(hiddenSubagentCount, 12)} more</span>
+                      <span className="text-sm">
+                        <T>Show </T>
+                        {Math.min(hiddenSubagentCount, 12)} more
+                      </span>
                     </button>
                   ) : null}
                 </div>
               ) : (
-                <p className="text-sm text-muted-foreground">This agent is unavailable.</p>
+                <p className="text-sm text-muted-foreground">
+                  <T>This agent is unavailable.</T>
+                </p>
               )}
             </div>
           </PopoverPrimitive.Popup>

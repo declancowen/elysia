@@ -8,6 +8,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   pullRequestLayerParams,
   pullRequestStackMerge,
+  pullRequestStackMergeLabel,
   savedPullRequestStack,
   singlePullRequestMergeAllowed,
 } from "./pullRequestStack";
@@ -104,6 +105,14 @@ describe("mobile stack merge scope", () => {
     expect(
       pullRequestStackMerge(stack, 99, sourceControlClients.get("gitlab").changeRequest).reason,
     ).toBe("This merge request is no longer in the stack. Refresh it.");
+  });
+  it("names one stack layer in the singular in the merge button label", () => {
+    expect(pullRequestStackMergeLabel("Squash and merge", 1, 1)).toBe(
+      "Squash and merge, 1 stack layer through #1",
+    );
+    expect(pullRequestStackMergeLabel("Squash and merge", 2, 2)).toBe(
+      "Squash and merge, 2 stack layers through #2",
+    );
   });
   it("waits for successful discovery before allowing a single PR merge on modern servers", () => {
     expect(

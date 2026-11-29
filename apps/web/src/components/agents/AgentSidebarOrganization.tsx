@@ -1,3 +1,4 @@
+import { T, useGT } from "gt-react";
 import { FolderClosedIcon, Edit03Icon, MoreHorizontalIcon, PinIcon, Trash2Icon } from "../../icons";
 import { randomUUID } from "../../lib/utils";
 import { useState, type ReactNode } from "react";
@@ -45,6 +46,7 @@ export function AgentSectionDialog({
   section?: AgentSection;
   onClose: () => void;
 }) {
+  const gt = useGT();
   const [name, setName] = useState(section?.name ?? "");
   const save = () => {
     if (!name.trim()) return;
@@ -70,14 +72,16 @@ export function AgentSectionDialog({
           }}
         >
           <DialogHeader>
-            <DialogTitle>{section ? "Rename section" : "New section"}</DialogTitle>
+            <DialogTitle>{section ? gt("Rename section") : gt("New section")}</DialogTitle>
           </DialogHeader>
           <DialogPanel>
             <label className="flex flex-col gap-2 text-sm">
-              <span>Section name</span>
+              <span>
+                <T>Section name</T>
+              </span>
               <Input
                 autoFocus
-                aria-label="Section name"
+                aria-label={gt("Section name")}
                 maxLength={80}
                 value={name}
                 onValueChange={setName}
@@ -86,10 +90,10 @@ export function AgentSectionDialog({
           </DialogPanel>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={onClose}>
-              Cancel
+              <T>Cancel</T>
             </Button>
             <Button type="submit" disabled={!name.trim()}>
-              {section ? "Save" : "Create section"}
+              {section ? gt("Save") : gt("Create section")}
             </Button>
           </DialogFooter>
         </form>
@@ -98,13 +102,14 @@ export function AgentSectionDialog({
   );
 }
 export function AgentOrganizationMenuItems({ agent }: { agent: AgentRosterEntry }) {
+  const gt = useGT();
   const key = agentSidebarKey(agent);
   const prefs = useAgentSidebarPreferences();
   return (
     <>
       <MenuItem onClick={() => toggleAgentPinned(key)}>
         <PinIcon />
-        {prefs.pinned.includes(key) ? "Unpin" : "Pin"}{" "}
+        {prefs.pinned.includes(key) ? gt("Unpin") : gt("Pin")}{" "}
         {agent.project.agentProfile?.group ? "channel" : "agent"}
       </MenuItem>
       {prefs.sections.length ? (
@@ -120,7 +125,7 @@ export function AgentOrganizationMenuItems({ agent }: { agent: AgentRosterEntry 
           >
             <MenuRadioItem value="">
               <FolderClosedIcon />
-              No section
+              <T>No section</T>
             </MenuRadioItem>
             {prefs.sections.map((section) => (
               <MenuRadioItem value={section.id} key={section.id}>
@@ -143,6 +148,7 @@ export function AgentSidebarSections({
   renderRow: (agent: AgentRosterEntry, pinned: boolean) => ReactNode;
   updatedAt?: (agent: AgentRosterEntry) => string;
 }) {
+  const gt = useGT();
   const prefs = useAgentSidebarPreferences();
   const [editing, setEditing] = useState<AgentSection | null>(null);
   const [menuSection, setMenuSection] = useState<string | null>(null);
@@ -167,7 +173,7 @@ export function AgentSidebarSections({
     );
     if (!rows.length && !section.name) return null;
     return (
-      <section className="space-y-1" aria-label={section.name || "Agents"}>
+      <section className="space-y-1" aria-label={section.name || gt("Agents")}>
         {section.name ? (
           <Menu
             open={menuSection === section.id}
@@ -191,7 +197,11 @@ export function AgentSidebarSections({
               />
               <MenuTrigger
                 render={
-                  <Button variant="ghost" size="icon-xs" aria-label={`Manage ${section.name}`} />
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={gt("Manage {name}", { name: section.name })}
+                  />
                 }
               >
                 <MoreHorizontalIcon />
@@ -213,12 +223,12 @@ export function AgentSidebarSections({
                   }
                 >
                   <Edit03Icon />
-                  Rename section
+                  <T>Rename section</T>
                 </MenuItem>
                 <MenuSeparator />
                 <MenuItem variant="destructive" onClick={() => removeAgentSection(section.id)}>
                   <Trash2Icon />
-                  Delete section
+                  <T>Delete section</T>
                 </MenuItem>
               </MenuPopup>
             </div>
@@ -241,7 +251,7 @@ export function AgentSidebarSections({
           layout="grid"
         >
           <section
-            aria-label="Pinned agents and channels"
+            aria-label={gt("Pinned agents and channels")}
             role="list"
             className="@container/agent-pins flex flex-wrap justify-center gap-y-2 pt-2"
           >

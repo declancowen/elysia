@@ -1,3 +1,4 @@
+import { T, useGT } from "gt-react";
 import { scopeProjectRef } from "@elysiatools/client-runtime/environment";
 import { observeResize } from "~/lib/observeResize";
 import { type ScopedProjectRef } from "@elysiatools/contracts";
@@ -34,6 +35,7 @@ export function AgentDetailsPopover({
   wide?: boolean;
   threadBoundaryRef?: RefObject<HTMLElement | null>;
 }) {
+  const gt = useGT();
   const { active: animated, durationMs } = usePanelAnimationSettings();
   const agents = useAgents();
   const current = agents.find(
@@ -89,8 +91,8 @@ export function AgentDetailsPopover({
             size="icon-sm"
             variant="ghost"
             data-agent-details-trigger
-            aria-label={`Manage ${current.project.title}`}
-            title="Agents"
+            aria-label={gt("Manage {title}", { title: current.project.title })}
+            title={gt("Agents")}
           />
         }
       >
@@ -134,7 +136,9 @@ export function AgentDetailsPopover({
               }}
             >
               <ArchiveX />
-              {current.project.agentProfile?.group ? "Archived channels" : "Archived agents"}
+              {current.project.agentProfile?.group
+                ? gt("Archived channels")
+                : gt("Archived agents")}
             </Button>
           </div>
         </div>
@@ -144,6 +148,7 @@ export function AgentDetailsPopover({
 }
 
 function AgentDetails({ agent, onClose }: { agent: AgentRosterEntry; onClose: () => void }) {
+  const gt = useGT();
   const { project, busy } = agent;
   const profile = project.agentProfile!;
   const members = useAgents().filter(
@@ -192,7 +197,9 @@ function AgentDetails({ agent, onClose }: { agent: AgentRosterEntry; onClose: ()
       </div>
       {profile.group ? (
         <div className="space-y-2">
-          <p className="text-xs text-muted-foreground">Members</p>
+          <p className="text-xs text-muted-foreground">
+            <T>Members</T>
+          </p>
           <ul className="space-y-2">
             {members.map(({ project: member }) => (
               <li key={member.id} className="flex items-center gap-2 text-sm">
@@ -204,13 +211,15 @@ function AgentDetails({ agent, onClose }: { agent: AgentRosterEntry; onClose: ()
         </div>
       ) : project.defaultModelSelection ? (
         <div className="space-y-1">
-          <p className="text-xs text-muted-foreground">Default model</p>
+          <p className="text-xs text-muted-foreground">
+            <T>Default model</T>
+          </p>
           <p className="break-words text-sm">{project.defaultModelSelection.model}</p>
         </div>
       ) : null}
       <div className="space-y-1">
         <p className="text-xs text-muted-foreground">
-          {profile.group ? "Channel description" : "Instructions"}
+          {profile.group ? gt("Channel description") : gt("Instructions")}
         </p>
         <p className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words text-sm">
           {profile.instructions}
@@ -227,7 +236,7 @@ function AgentDetails({ agent, onClose }: { agent: AgentRosterEntry; onClose: ()
           }}
         >
           <Edit03Icon />
-          {profile.group ? "Edit channel" : "Edit agent"}
+          {profile.group ? gt("Edit channel") : gt("Edit agent")}
         </Button>
         <Button
           size="sm"
@@ -240,7 +249,7 @@ function AgentDetails({ agent, onClose }: { agent: AgentRosterEntry; onClose: ()
           }}
         >
           <ArchiveIcon />
-          {pending ? "Archiving…" : profile.group ? "Archive channel" : "Archive agent"}
+          {pending ? gt("Archiving…") : profile.group ? gt("Archive channel") : gt("Archive agent")}
         </Button>
       </div>
       <div className="flex items-center gap-2">
@@ -260,7 +269,7 @@ function AgentDetails({ agent, onClose }: { agent: AgentRosterEntry; onClose: ()
           }}
         >
           <ClockIcon />
-          Scheduled
+          <T>Scheduled</T>
         </Button>
         {agent.thread ? (
           <ClearAgentChatButton
@@ -276,7 +285,7 @@ function AgentDetails({ agent, onClose }: { agent: AgentRosterEntry; onClose: ()
       </div>
       {busy ? (
         <p className="text-xs text-muted-foreground">
-          Wait for the current task to finish before making changes.
+          <T>Wait for the current task to finish before making changes.</T>
         </p>
       ) : null}
     </>

@@ -1,3 +1,4 @@
+import { T, useGT } from "gt-react";
 import { useLocation, useParams, useCanGoBack } from "@tanstack/react-router";
 import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { ArrowLeftIcon, ArrowRightIcon } from "~/icons";
@@ -33,6 +34,7 @@ export function useAppTopbarHost() {
 }
 
 export function AppTopbar({ sidebarControl }: { sidebarControl: ReactNode }) {
+  const gt = useGT();
   const location = useLocation();
   // oxlint-disable-next-line elysia/no-unreasoned-state-sync -- Reconcile browser-route transitions with the shared conversation tab store.
   useEffect(() => {
@@ -83,7 +85,7 @@ export function AppTopbar({ sidebarControl }: { sidebarControl: ReactNode }) {
             <TooltipTrigger
               render={
                 <Button
-                  aria-label="Back"
+                  aria-label={gt("Back")}
                   data-workspace-header-action=""
                   disabled={!canGoBack}
                   variant="ghost-muted"
@@ -94,13 +96,15 @@ export function AppTopbar({ sidebarControl }: { sidebarControl: ReactNode }) {
                 </Button>
               }
             />
-            <TooltipPopup side="bottom">Back</TooltipPopup>
+            <TooltipPopup side="bottom">
+              <T>Back</T>
+            </TooltipPopup>
           </Tooltip>
           <Tooltip>
             <TooltipTrigger
               render={
                 <Button
-                  aria-label="Forward"
+                  aria-label={gt("Forward")}
                   data-workspace-header-action=""
                   variant="ghost-muted"
                   size="icon-sm"
@@ -110,7 +114,9 @@ export function AppTopbar({ sidebarControl }: { sidebarControl: ReactNode }) {
                 </Button>
               }
             />
-            <TooltipPopup side="bottom">Forward</TooltipPopup>
+            <TooltipPopup side="bottom">
+              <T>Forward</T>
+            </TooltipPopup>
           </Tooltip>
         </div>
       </div>

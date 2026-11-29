@@ -58,7 +58,6 @@
       "entry": [
         "src/bin.ts!",
         "src/claude-history-worker.ts!",
-        "src/process-launcher.ts!",
         "scripts/cli.ts",
         "scripts/fetch-expo-schema.ts",
         "scripts/probe-claude-fork-local-rollback-replay.ts",
@@ -110,6 +109,7 @@
     },
     "apps/web": {
       "entry": [
+        "src/epubPreviewMain.tsx!",
         // Worktree setup (scripts/setup-worktree.ts) runs this directly.
         "scripts/warm-dep-cache.ts",
         "test/fixtures/**/*.mjs",
@@ -123,12 +123,18 @@
         "src/components/settings/UsageProviderSettings.tsx",
         "src/state/auth.ts",
         "src/components/NightlyMobileBeta.tsx",
+        // Stable-only updates and disabled support triage retain their upstream owners.
+        "src/components/settings/UpdateTrackSwitchDialog.tsx",
+        "src/components/chat/TriageDraftHero.tsx",
+        "src/hooks/useStartTriage.ts",
       ],
       // UI component modules are copied and adapted as cohesive sets. Keep their
       // named subcomponents even before they have callers; the file audit still
       // reports an entire component module when nothing imports it.
       "ignoreIssues": {
         "src/components/ui/*.tsx": ["exports", "nsExports", "duplicates"],
+        // The Hugeicons facade intentionally provides upstream semantic aliases.
+        "src/icons.tsx": ["duplicates"],
       },
     },
     "apps/marketing": {
@@ -160,7 +166,7 @@
         "src/state/usage.ts": ["files"],
       },
     },
-    "apps/mobile/modules/t3-highlights": {
+    "apps/mobile/modules/elysia-highlights": {
       // Nitrogen discovers HybridObject specifications by filename.
       "entry": ["src/*.nitro.ts!"],
     },

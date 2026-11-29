@@ -1,3 +1,4 @@
+import { useGT, msg } from "gt-react";
 import { thrownErrorMessage } from "@elysiatools/client-runtime/errors";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import {
@@ -20,7 +21,7 @@ import {
   type ContextMenuSource,
 } from "@elysiatools/contracts";
 import { AsyncResult } from "effect/reactivity";
-import { msg } from "gt-react";
+
 import { useRef, useState, type ReactElement } from "react";
 import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
 import { readLocalApi } from "../../localApi";
@@ -125,6 +126,7 @@ export function MediaActions({
   children: ReactElement;
   showTooltip?: boolean;
 }) {
+  const gt = useGT();
   const { save, copyImage, canReadMedia, assertCanReadMedia } = useMediaActions(source);
   const [tooltipOpen, setTooltipOpen] = useState(false);
   const menuOpen = useRef(false);
@@ -160,7 +162,7 @@ export function MediaActions({
       if (source.onOpenFile)
         items.push({
           id: "open-file",
-          label: "Open in file viewer",
+          label: gt("Open in file viewer"),
           icon: "workspace-page",
           separatorBefore: true,
           disabled: !canReadMedia,
@@ -175,7 +177,7 @@ export function MediaActions({
       if (source.kind === "image") {
         items.push({
           id: "copy-image",
-          label: "Copy image",
+          label: gt("Copy image"),
           icon: "copy",
           disabled: unavailable || !canCopyImage,
         });

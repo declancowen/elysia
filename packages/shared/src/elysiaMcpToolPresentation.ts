@@ -61,6 +61,8 @@ export type ElysiaMcpToolSummaryAction =
   | "project-delete"
   | "project-clone"
   | "environment-read"
+  | "mcp-servers-read"
+  | "mcp-server-update"
   | "environment-links"
   | "environment-link"
   | "environment-unlink"
@@ -441,6 +443,14 @@ const ELYSIA_MCP_TOOLS: Readonly<Record<string, ElysiaMcpToolDefinition>> = {
   elysia_worktree_list: tool(["List", "Listing", "Listed", "workspace branches"], "worktree-list"),
   elysia_preview_list: tool(["List", "Listing", "Listed", "preview tabs"], "browser", "browser"),
   elysia_preview_close: tool(["Close", "Closing", "Closed", "a preview tab"], "browser", "browser"),
+  elysia_mcp_servers_read: tool(
+    ["Read", "Reading", "Read", "MCP server configuration"],
+    "mcp-servers-read",
+  ),
+  elysia_mcp_server_update: tool(
+    ["Update", "Updating", "Updated", "an MCP server"],
+    "mcp-server-update",
+  ),
   elysia_environment_read: tool(
     ["Read", "Reading", "Read", "environment preferences"],
     "environment-read",
@@ -463,10 +473,16 @@ const ELYSIA_MCP_TOOLS: Readonly<Record<string, ElysiaMcpToolDefinition>> = {
   ),
   elysia_theme_read: tool(["Read", "Reading", "Read", "themes"], "theme-read"),
   elysia_theme_set: tool(["Set", "Setting", "Set", "the theme"], "theme-set"),
-  elysia_thread_launch: tool(["Launch", "Launching", "Launched", "a project thread"], "thread-create"),
+  elysia_thread_launch: tool(
+    ["Launch", "Launching", "Launched", "a project thread"],
+    "thread-create",
+  ),
   elysia_project_list: tool(["List", "Listing", "Listed", "projects"], "project-list"),
   elysia_project_read: tool(["Read", "Reading", "Read", "a project"], "project-read"),
-  elysia_project_create: tool(["Register", "Registering", "Registered", "a project"], "project-create"),
+  elysia_project_create: tool(
+    ["Register", "Registering", "Registered", "a project"],
+    "project-create",
+  ),
   elysia_project_update: tool(["Update", "Updating", "Updated", "a project"], "project-update"),
   elysia_project_delete: tool(["Delete", "Deleting", "Deleted", "a project"], "project-delete"),
   elysia_project_clone: tool(["Clone", "Cloning", "Cloned", "a repository"], "project-clone"),

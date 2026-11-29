@@ -297,7 +297,7 @@ describe("shouldShowEnvironmentIndicator", () => {
 });
 
 describe("shouldShowComposerContextStrip", () => {
-  it("hides an empty non-Git strip for the sole primary environment", () => {
+  it("shows the primary-environment strip when a plain project has tracked Git folders", () => {
     const environment = {
       activeEnvironment: { isPrimary: true },
       canPickEnvironment: false,
@@ -324,6 +324,26 @@ describe("shouldShowComposerContextStrip", () => {
         hostsRestingComposerControls: false,
       }),
     ).toBe(false);
+    const trackedProject = {
+      isDraftHeroState: true,
+      persistInActiveThreads: false,
+      hasActiveProject: true,
+      showGitControls: false,
+      tracksGitRepositories: true,
+      showEnvironmentIndicator,
+      hostsRestingComposerControls: false,
+    };
+    expect(shouldShowComposerContextStrip(trackedProject)).toBe(true);
+    expect(shouldShowComposerContextStrip({ ...trackedProject, isDraftHeroState: false })).toBe(
+      false,
+    );
+    expect(
+      shouldShowComposerContextStrip({
+        ...trackedProject,
+        isDraftHeroState: false,
+        persistInActiveThreads: true,
+      }),
+    ).toBe(true);
   });
 
   it.each([false, true])(
@@ -426,6 +446,9 @@ describe("offersWorkspaceModes", () => {
     expect(offersWorkspaceModes({ ...folder, isScratchProject: true, isGitRepo: true })).toBe(
       false,
     );
+    expect(
+      offersWorkspaceModes({ ...folder, isScratchProject: true, tracksGitRepositories: true }),
+    ).toBe(false);
   });
 });
 

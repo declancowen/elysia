@@ -23,6 +23,8 @@
 - [Multi-repository projects](./user/multi-repo-projects.md)
 - [Diffs and files](./user/diffs.md)
 - [Subagents](./user/subagents.md)
+- [MCP servers and skills](./user/tools.md)
+- [Workflows](./user/workflows.md)
 
 ---
 

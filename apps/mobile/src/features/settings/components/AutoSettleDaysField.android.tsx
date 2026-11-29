@@ -1,3 +1,4 @@
+import { useGT } from "gt-react-native";
 import {
   MAX_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
   MIN_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
@@ -9,6 +10,7 @@ import { IconButton } from "../../../components/ui/IconButton";
 import type { AutoSettleDaysFieldProps } from "./AutoSettleDaysField";
 
 export function AutoSettleDaysField(props: AutoSettleDaysFieldProps) {
+  const gt = useGT();
   const adjust = (amount: number) => {
     if (props.disabled) return;
     const next = Math.max(
@@ -28,21 +30,24 @@ export function AutoSettleDaysField(props: AutoSettleDaysFieldProps) {
       />
       <IconButton
         icon="minus"
-        accessibilityLabel="Decrease days before auto-settle"
+        accessibilityLabel={gt("Decrease days before auto-settle")}
         disabled={props.disabled || props.value <= MIN_SIDEBAR_AUTO_SETTLE_AFTER_DAYS}
         onPress={() => adjust(-1)}
       />
       <AppText
         className="min-w-8 text-center text-base"
         style={{ fontVariant: ["tabular-nums"] }}
-        accessibilityLabel={`${props.value} ${props.value === 1 ? "day" : "days"} before auto-settle`}
+        accessibilityLabel={gt(
+          "{count, plural, one {{count} day} other {{count} days}} before auto-settle",
+          { count: props.value },
+        )}
         accessibilityLiveRegion="polite"
       >
         {props.value}
       </AppText>
       <IconButton
         icon="plus"
-        accessibilityLabel="Increase days before auto-settle"
+        accessibilityLabel={gt("Increase days before auto-settle")}
         disabled={props.disabled || props.value >= MAX_SIDEBAR_AUTO_SETTLE_AFTER_DAYS}
         onPress={() => adjust(1)}
       />

@@ -51,7 +51,7 @@ const logElysiaProjectFileLoadError = (error: ElysiaProjectFileLoadError) =>
   );
 
 /** Only a missing new file permits using the legacy repository configuration. */
-export const readProjectFile = Effect.fn("ElysiaProjectFileLoader.readProjectFile")(function* (
+const readProjectFile = Effect.fn("ElysiaProjectFileLoader.readProjectFile")(function* (
   workspaceRoot: string,
 ) {
   const fileSystem = yield* FileSystem.FileSystem;

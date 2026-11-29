@@ -1,3 +1,4 @@
+import { T, useGT } from "gt-react";
 import { useRegularProjects } from "../hooks/useRegularProjects";
 import { CONNECTIONS_ENABLED } from "@elysiatools/contracts";
 import { APP_DISPLAY_NAME } from "../branding";
@@ -7,7 +8,7 @@ import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { scopeProjectRef } from "@elysiatools/client-runtime/environment";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { LinkIcon, PlusIcon } from "~/icons";
-import { T } from "gt-react";
+
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { isElectron } from "../env";
 import { AgentsPage } from "../components/agents/AgentsPage";
@@ -124,6 +125,7 @@ export const Route = createFileRoute("/_chat/")({
 });
 
 function HostedStaticOnboardingState() {
+  const gt = useGT();
   const cloudEnabled = hasCloudPublicConfig();
   const localEnvironmentOff = isLocalEnvironmentDisabled();
   const description = !CONNECTIONS_ENABLED
@@ -153,19 +155,21 @@ function HostedStaticOnboardingState() {
               </div>
               <EmptyTitle>
                 {CONNECTIONS_ENABLED
-                  ? "Connect to a computer running Elysia"
-                  : "Start Elysia on this computer"}
+                  ? gt("Connect to a computer running Elysia")
+                  : gt("Start Elysia on this computer")}
               </EmptyTitle>
               <EmptyDescription>
-                This app connects to Elysia running on your computer or a server. Start the Elysia
-                desktop app or command-line server on that machine and keep it running.
+                <T>
+                  This app connects to Elysia running on your computer or a server. Start the Elysia
+                  desktop app or command-line server on that machine and keep it running.
+                </T>
               </EmptyDescription>
               <EmptyDescription>{description}</EmptyDescription>
               {CONNECTIONS_ENABLED ? (
                 <div className="mt-6 flex justify-center">
                   <Button render={<Link to="/settings/connections" />} size="sm">
                     <PlusIcon className="size-4" />
-                    Open Connections
+                    <T>Open Connections</T>
                   </Button>
                 </div>
               ) : null}

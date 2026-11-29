@@ -1,3 +1,4 @@
+import { T, useGT } from "gt-react-native";
 import { threadRuntimeIsActive } from "@elysiatools/client-runtime/state/models";
 import type { EnvironmentThreadShell } from "@elysiatools/client-runtime/state/shell";
 import type { EnvironmentId } from "@elysiatools/contracts";
@@ -16,6 +17,7 @@ export function AgentRoster(props: {
   readonly selectedThreadKey?: string | null;
   readonly onSelectThread: (thread: EnvironmentThreadShell) => void;
 }) {
+  const gt = useGT();
   const query = props.searchQuery.trim().toLocaleLowerCase();
   const agents = props.agents.filter(
     ({ project }) =>
@@ -33,7 +35,7 @@ export function AgentRoster(props: {
         accessibilityRole="header"
         className="px-3 pb-2 pt-3 text-sm font-semibold text-muted-foreground"
       >
-        Agents
+        <T>Agents</T>
       </AppText>
       {agents.map(({ project, conversation }) => {
         const selected =
@@ -43,7 +45,7 @@ export function AgentRoster(props: {
           <Pressable
             key={scopedProjectKey(project.environmentId, project.id)}
             accessibilityRole="button"
-            accessibilityLabel={`Open ${project.title}`}
+            accessibilityLabel={gt("Open {title}", { title: project.title })}
             accessibilityState={{ selected, disabled: conversation === null }}
             disabled={conversation === null}
             onPress={() => {
@@ -77,7 +79,7 @@ export function AgentRoster(props: {
                     selected ? "text-thread-selected-foreground-muted" : "text-muted-foreground",
                   )}
                 >
-                  Conversation unavailable
+                  <T>Conversation unavailable</T>
                 </AppText>
               ) : null}
             </View>

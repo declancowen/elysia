@@ -1,3 +1,5 @@
+import { msg } from "gt-react";
+import { m } from "../i18n/messages";
 import { useNavigate } from "@tanstack/react-router";
 import { useAtomValue } from "@effect/atom-react";
 import { useEffect, useRef, type ReactNode } from "react";
@@ -50,16 +52,20 @@ function buildUpdatePrompt(input: {
   readonly update: () => void;
   readonly dismiss: () => void;
 }) {
-  const settingsAction = { children: "Settings", onClick: input.openSettings };
+  const settingsAction = { children: m(msg("Settings")), onClick: input.openSettings };
   return stackedThreadToast({
     type: input.view.type,
     title: input.view.title,
     description: input.canManageProviders
       ? input.view.description
-      : "This connection cannot manage provider accounts. View provider settings for update details.",
+      : m(
+          msg(
+            "This connection cannot manage provider accounts. View provider settings for update details.",
+          ),
+        ),
     timeout: 0,
     actionProps: input.canUpdate
-      ? { children: "Update", disabled: !input.canManageProviders, onClick: input.update }
+      ? { children: m(msg("Update")), disabled: !input.canManageProviders, onClick: input.update }
       : settingsAction,
     actionVariant: "outline",
     data: {
@@ -105,7 +111,7 @@ function addProviderUpdateToast(input: {
       description: input.view.description,
       timeout: 0,
       actionProps: {
-        children: "Settings",
+        children: m(msg("Settings")),
         onClick: () => input.openSettings(toastId),
       },
       actionVariant: "outline",

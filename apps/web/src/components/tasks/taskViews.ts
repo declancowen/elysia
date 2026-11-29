@@ -1,3 +1,5 @@
+import { m, type MessageResolver } from "~/i18n/messages";
+import { msg } from "gt-react";
 import {
   ComposerContextId,
   type WorkTaskSummary,
@@ -40,18 +42,29 @@ export function taskResponses(
     .filter((message) => message.role === "assistant" && message.runId === request.runId);
 }
 export const TASK_STATUS_LABELS: Record<WorkTaskStatus, string> = {
-  backlog: "Backlog",
-  todo: "Todo",
-  in_progress: "In progress",
-  done: "Done",
-  canceled: "Canceled",
+  backlog: msg("Backlog"),
+  todo: msg("Todo"),
+  in_progress: msg("In progress"),
+  done: msg("Done"),
+  canceled: msg("Canceled"),
 };
-export function taskActivity(status: WorkTaskStatus) {
-  if (status === "done") return { label: "Completed", description: "has completed this task" };
+export function taskActivity(status: WorkTaskStatus, resolve: MessageResolver = m) {
+  if (status === "done")
+    return {
+      label: resolve(msg("Completed")),
+      description: resolve(msg("has completed this task")),
+    };
   if (status === "in_progress")
-    return { label: "In progress", description: "is working on this task" };
-  if (status === "canceled") return { label: "Canceled", description: "has canceled this task" };
-  return { label: "Waiting", description: "is waiting to work on this task" };
+    return {
+      label: resolve(msg("In progress")),
+      description: resolve(msg("is working on this task")),
+    };
+  if (status === "canceled")
+    return { label: resolve(msg("Canceled")), description: resolve(msg("has canceled this task")) };
+  return {
+    label: resolve(msg("Waiting")),
+    description: resolve(msg("is waiting to work on this task")),
+  };
 }
 export type TaskGrouping = "none" | "status" | "project" | "parent";
 export type TaskView = import("../WorkspaceCollectionView").CollectionView;
@@ -72,17 +85,20 @@ export function groupTasks(
   parents: readonly Pick<WorkTaskSummary, "id" | "title">[] = tasks.filter(
     (task) => !task.parentTaskId,
   ),
+  resolve: MessageResolver = m,
 ): TaskGroup[] {
   if (grouping === "none")
-    return [{ key: "all", label: "All tasks", tasks: [...tasks], children: [], drop: {} }];
+    return [
+      { key: "all", label: resolve(msg("All tasks")), tasks: [...tasks], children: [], drop: {} },
+    ];
   const projectIds = new Set(projects.map((project) => project.id));
   const parentIds = new Set(parents.map((task) => task.id));
   const options =
     grouping === "status"
-      ? Object.entries(TASK_STATUS_LABELS)
+      ? Object.entries(TASK_STATUS_LABELS).map(([value, label]) => [value, resolve(label)])
       : grouping === "parent"
-        ? [...parents.map((task) => [task.id, task.title]), ["", "No Parent"]]
-        : [...projects.map((p) => [p.id!, p.title]), ["", "No Project"]];
+        ? [...parents.map((task) => [task.id, task.title]), ["", resolve(msg("No Parent"))]]
+        : [...projects.map((p) => [p.id!, p.title]), ["", resolve(msg("No Project"))]];
   return options.flatMap(([value, label]) => {
     const members = tasks.filter(
       (task) =>
@@ -104,7 +120,7 @@ export function groupTasks(
         tasks: members,
         children:
           subGrouping !== "none" && subGrouping !== grouping
-            ? groupTasks(members, subGrouping, "none", projects, hideEmpty, parents)
+            ? groupTasks(members, subGrouping, "none", projects, hideEmpty, parents, resolve)
             : [],
         drop:
           grouping === "status"
@@ -138,16 +154,19 @@ export function taskMetadata(
   group: TaskGroup["drop"],
   projects: readonly { id: WorkTaskSummary["projectId"]; title: string }[],
   parents: readonly Pick<WorkTaskSummary, "id" | "title">[],
+  resolve: MessageResolver = m,
 ) {
   return {
-    status: group.status === undefined ? TASK_STATUS_LABELS[task.status] : null,
+    status: group.status === undefined ? resolve(TASK_STATUS_LABELS[task.status]) : null,
     project:
       group.projectId === undefined
-        ? (projects.find((project) => project.id === task.projectId)?.title ?? "No Project")
+        ? (projects.find((project) => project.id === task.projectId)?.title ??
+          resolve(msg("No Project")))
         : null,
     parent:
       group.parentTaskId === undefined && task.parentTaskId
-        ? (parents.find((parent) => parent.id === task.parentTaskId)?.title ?? "No Parent")
+        ? (parents.find((parent) => parent.id === task.parentTaskId)?.title ??
+          resolve(msg("No Parent")))
         : null,
   };
 }

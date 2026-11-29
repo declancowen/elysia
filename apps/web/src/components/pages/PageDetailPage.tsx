@@ -1,8 +1,9 @@
-import { namedClipboardTarget } from "../../hooks/useCopyToClipboard";
+import { T, useGT } from "gt-react";
+import { namedClipboardTarget, useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { formatCalendarDateTime } from "@elysiatools/shared/dateFormat";
 import { useBlocker, useNavigate } from "@tanstack/react-router";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
+
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { PageId, ProjectId, type EnvironmentId, type Page } from "@elysiatools/contracts";
 import {
@@ -58,7 +59,7 @@ export function PageDetailPage({ pageId }: { readonly pageId: string }) {
   ) : (
     <SidebarInset variant="standalone">
       <p role="status" className="p-6 text-sm text-muted-foreground">
-        Connecting…
+        <T>Connecting…</T>
       </p>
     </SidebarInset>
   );
@@ -70,6 +71,7 @@ function PageDetail({
   readonly environmentId: EnvironmentId;
   readonly pageId: string;
 }) {
+  const gt = useGT();
   const validId = /^page-[0-9a-f-]{36}$/.test(pageId);
   const query = useEnvironmentQuery(
     validId ? serverEnvironment.page({ environmentId, input: { id: PageId.make(pageId) } }) : null,
@@ -228,16 +230,19 @@ function PageDetail({
   const leaveDeletedPage = async () => {
     try {
       if (
-        !(await ensureLocalApi().dialogs.confirm("Leave this page and discard the unsaved draft?", {
-          variant: "destructive",
-        }))
+        !(await ensureLocalApi().dialogs.confirm(
+          gt("Leave this page and discard the unsaved draft?"),
+          {
+            variant: "destructive",
+          },
+        ))
       )
         return;
       leaving.current = true;
       await navigate({ to: "/pages" });
     } catch {
       leaving.current = false;
-      setError("Could not return to Pages. Your draft is still here.");
+      setError(gt("Could not return to Pages. Your draft is still here."));
     }
   };
   return (
@@ -264,28 +269,28 @@ function PageDetail({
             }}
           >
             <ArrowLeftIcon />
-            Pages
+            <T>Pages</T>
           </Button>
         }
         actions={
           <div className="flex shrink-0 items-center gap-2">
             <span role="status" className="text-xs text-muted-foreground">
               {pending
-                ? "Saving…"
+                ? gt("Saving…")
                 : error || (newer && dirty)
-                  ? "Not saved"
+                  ? gt("Not saved")
                   : dirty
-                    ? "Waiting to save…"
+                    ? gt("Waiting to save…")
                     : saved
-                      ? "Saved"
+                      ? gt("Saved")
                       : ""}
             </span>
             <Menu>
               <MenuTrigger
                 render={<Button variant="ghost-muted" size="sm" />}
-                aria-label="Page canvas width"
+                aria-label={gt("Page canvas width")}
               >
-                {width === "surface" ? "Full width" : "Centered"}
+                {width === "surface" ? gt("Full width") : gt("Centered")}
               </MenuTrigger>
               <MenuPopup align="end">
                 <MenuRadioGroup
@@ -299,15 +304,19 @@ function PageDetail({
                     );
                   }}
                 >
-                  <MenuRadioItem value="readable">Centered</MenuRadioItem>
-                  <MenuRadioItem value="surface">Full width</MenuRadioItem>
+                  <MenuRadioItem value="readable">
+                    <T>Centered</T>
+                  </MenuRadioItem>
+                  <MenuRadioItem value="surface">
+                    <T>Full width</T>
+                  </MenuRadioItem>
                 </MenuRadioGroup>
               </MenuPopup>
             </Menu>
             <Button
               variant="ghost-muted"
               size="icon"
-              aria-label="Page details"
+              aria-label={gt("Page details")}
               aria-expanded={panelOpen}
               ref={detailsAnchor}
               onClick={() => {
@@ -325,11 +334,11 @@ function PageDetail({
         <div className="min-w-0 flex-1">
           {!validId || ((query.error || removed) && !draft) ? (
             <p role="alert" className="p-6 text-sm text-destructive">
-              {query.error ?? "Page not found."}
+              {query.error ?? gt("Page not found.")}
             </p>
           ) : !draft ? (
             <p role="status" className="p-6 text-sm text-muted-foreground">
-              Loading page…
+              <T>Loading page…</T>
             </p>
           ) : (
             <WorkspacePageContainer width={width}>
@@ -337,8 +346,8 @@ function PageDetail({
                 <div className="space-y-2 text-sm">
                   <p role="alert" className="text-destructive">
                     {dirty
-                      ? "This page was deleted. Your unsaved draft is still visible here."
-                      : "This page was deleted."}
+                      ? gt("This page was deleted. Your unsaved draft is still visible here.")
+                      : gt("This page was deleted.")}
                   </p>
                   {dirty ? (
                     <div className="flex flex-wrap gap-2">
@@ -351,10 +360,10 @@ function PageDetail({
                           copyToClipboard(`${heading.outerHTML}\n${draft.content}`, undefined);
                         }}
                       >
-                        {isCopied ? "Copied" : "Copy draft as HTML"}
+                        {isCopied ? gt("Copied") : gt("Copy draft as HTML")}
                       </Button>
                       <Button size="sm" variant="outline" onClick={() => void leaveDeletedPage()}>
-                        Leave page
+                        <T>Leave page</T>
                       </Button>
                     </div>
                   ) : null}
@@ -364,9 +373,11 @@ function PageDetail({
                   role="status"
                   className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border p-3 text-sm"
                 >
-                  <span>This page has newer edits. Your draft has been preserved.</span>
+                  <span>
+                    <T>This page has newer edits. Your draft has been preserved.</T>
+                  </span>
                   <Button size="sm" variant="outline" onClick={() => setReloadOpen(true)}>
-                    Reload latest
+                    <T>Reload latest</T>
                   </Button>
                 </div>
               ) : null}
@@ -382,7 +393,7 @@ function PageDetail({
                         void save();
                       }}
                     >
-                      Retry save
+                      <T>Retry save</T>
                     </Button>
                   ) : null}
                 </p>
@@ -391,8 +402,8 @@ function PageDetail({
                 <input
                   type="text"
                   className="w-full min-w-0 rounded-sm bg-transparent text-3xl font-medium text-foreground outline-none placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-                  aria-label="Page title"
-                  placeholder="Page title"
+                  aria-label={gt("Page title")}
+                  placeholder={gt("Page title")}
                   maxLength={200}
                   disabled={removed}
                   value={draft.title}
@@ -420,17 +431,19 @@ function PageDetail({
           )}
         </div>
         <WorkspaceDetailsPanel
-          label="Page details"
+          label={gt("Page details")}
           open={panelOpen}
           onOpenChange={setPanelOpen}
           anchor={detailsAnchor}
         >
-          <h2 className="mb-5 text-base font-medium">Page details</h2>
+          <h2 className="mb-5 text-base font-medium">
+            <T>Page details</T>
+          </h2>
           {draft ? (
             <div className="space-y-6">
               <div className="flex flex-col gap-2">
                 <label id="page-project-label" className="text-sm">
-                  Project
+                  <T>Project</T>
                 </label>
                 <Select
                   value={
@@ -454,11 +467,13 @@ function PageDetail({
                   <SelectTrigger aria-labelledby="page-project-label">
                     <SelectValue>
                       {projects.find((project) => project.id === draft.projectId)?.title ??
-                        "No Project"}
+                        gt("No Project")}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectPopup alignItemWithTrigger={false}>
-                    <SelectItem value="none">No Project</SelectItem>
+                    <SelectItem value="none">
+                      <T>No Project</T>
+                    </SelectItem>
                     {projects.map((project) => (
                       <SelectItem key={project.id} value={project.id}>
                         {project.title}
@@ -469,11 +484,15 @@ function PageDetail({
               </div>
               <dl className="space-y-4 text-sm">
                 <div>
-                  <dt className="text-muted-foreground">Created</dt>
+                  <dt className="text-muted-foreground">
+                    <T>Created</T>
+                  </dt>
                   <dd className="mt-1">{formatCalendarDateTime(draft.createdAt)}</dd>
                 </div>
                 <div>
-                  <dt className="text-muted-foreground">Updated</dt>
+                  <dt className="text-muted-foreground">
+                    <T>Updated</T>
+                  </dt>
                   <dd className="mt-1">
                     {formatCalendarDateTime(saved?.updatedAt ?? draft.updatedAt)}
                   </dd>
@@ -486,7 +505,7 @@ function PageDetail({
                   onClick={() => setDeleteOpen(true)}
                 >
                   <Trash2Icon />
-                  Delete page
+                  <T>Delete page</T>
                 </Button>
               </div>
             </div>
@@ -501,14 +520,16 @@ function PageDetail({
       >
         <AlertDialogPopup>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete page?</AlertDialogTitle>
+            <AlertDialogTitle>
+              <T>Delete page?</T>
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              This permanently removes this page and its content from Elysia.
+              <T>This permanently removes this page and its content from Elysia.</T>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <Button variant="outline" disabled={pending} onClick={() => setDeleteOpen(false)}>
-              Cancel
+              <T>Cancel</T>
             </Button>
             <Button
               variant="destructive"
@@ -517,7 +538,7 @@ function PageDetail({
                 void remove();
               }}
             >
-              {pending ? "Deleting…" : "Delete page"}
+              {pending ? gt("Deleting…") : gt("Delete page")}
             </Button>
           </AlertDialogFooter>
         </AlertDialogPopup>
@@ -525,17 +546,19 @@ function PageDetail({
       <AlertDialog open={reloadOpen} onOpenChange={setReloadOpen}>
         <AlertDialogPopup>
           <AlertDialogHeader>
-            <AlertDialogTitle>Reload this page?</AlertDialogTitle>
+            <AlertDialogTitle>
+              <T>Reload this page?</T>
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              Your unsaved edits will be replaced by the latest saved version.
+              <T>Your unsaved edits will be replaced by the latest saved version.</T>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <Button variant="outline" onClick={() => setReloadOpen(false)}>
-              Keep editing
+              <T>Keep editing</T>
             </Button>
             <Button variant="outline" onClick={reload}>
-              Reload latest
+              <T>Reload latest</T>
             </Button>
           </AlertDialogFooter>
         </AlertDialogPopup>

@@ -1,3 +1,5 @@
+import { m } from "../../i18n/messages";
+import { msg } from "gt-react-native";
 export interface UpdatesLogEntryLike {
   readonly timestamp: number;
   readonly message: string;
@@ -52,7 +54,7 @@ export function formatStartupCrashReport(
   app: { readonly version: string; readonly build: string },
 ): string {
   const header = `Elysia ${app.version} (${app.build})`;
-  if (records.length === 0) return `${header}\nNo startup crashes recorded.`;
+  if (records.length === 0) return m(msg("{header}\nNo startup crashes recorded.", { header }));
   return [
     header,
     ...records.map(

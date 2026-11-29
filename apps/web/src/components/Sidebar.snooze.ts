@@ -1,23 +1,18 @@
 import { type EnvironmentId } from "@elysiatools/contracts";
 import { type TimestampFormat } from "@elysiatools/contracts/settings";
 import { msg } from "gt-react";
-import { pickSnoozePreset as pickSharedSnoozePreset, resolveSnoozePresets as resolveSharedSnoozePresets, snoozeWakeLabel, type SnoozePreset } from "@elysiatools/client-runtime/state/thread-settled";
+import {
+  pickSnoozePreset as pickSharedSnoozePreset,
+  resolveSnoozePresets as resolveSharedSnoozePresets,
+  snoozeWakeLabel,
+  type SnoozePreset,
+} from "@elysiatools/client-runtime/state/thread-settled";
 import { m, type MessageResolver } from "../i18n/messages";
 import { getFormattingLocale } from "../i18n/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { serverEnvironment } from "../state/server";
 import { formatShortTimestamp } from "../timestampFormat";
 import { toastManager } from "./ui/toast";
-
-
-
-
-
-
-
-
-
-
 
 export { snoozeWakeLabel, type SnoozePreset };
 

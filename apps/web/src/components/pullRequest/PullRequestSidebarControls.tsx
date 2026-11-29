@@ -1,3 +1,4 @@
+import { T, useGT } from "gt-react";
 import { SINGLE_PROVIDER_UI } from "@elysiatools/contracts";
 import { type ReactNode } from "react";
 import { ChevronDownIcon } from "~/icons";
@@ -22,6 +23,7 @@ export function PullRequestRefreshControl({
   refreshing: boolean;
   onRefresh: () => void;
 }) {
+  const gt = useGT();
   return (
     <Tooltip>
       <TooltipTrigger
@@ -29,7 +31,7 @@ export function PullRequestRefreshControl({
           <Button
             size={SINGLE_PROVIDER_UI && compact ? "icon-xs" : compact ? "icon-sm" : "icon"}
             variant={SINGLE_PROVIDER_UI || compact ? "ghost" : "outline"}
-            aria-label="Refresh pull requests"
+            aria-label={gt("Refresh pull requests")}
             onClick={onRefresh}
             disabled={refreshing}
           >
@@ -37,7 +39,9 @@ export function PullRequestRefreshControl({
           </Button>
         }
       />
-      <TooltipPopup>Refresh pull requests</TooltipPopup>
+      <TooltipPopup>
+        <T>Refresh pull requests</T>
+      </TooltipPopup>
     </Tooltip>
   );
 }

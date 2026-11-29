@@ -1,5 +1,4 @@
 export {
-  getLatestThreadForProject,
   getThreadSortTimestamp,
   sortThreads,
   toSortableTimestamp,

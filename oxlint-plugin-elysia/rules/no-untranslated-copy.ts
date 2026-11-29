@@ -105,10 +105,15 @@ const WHOLE_TEXT_NAMES = new Set([
   // navigator.platform values.
   "Win32",
   "MacIntel",
+  // Exact build-stage and icon-export identifiers.
+  "Dev",
+  "Message01Icon",
 ]);
 
 // Names shown as-is in every language. Removed from the text before looking for words.
 const PROPER_NOUNS = [
+  "Elysia",
+  "Elysia Connect",
   "T3 Code",
   "T3 Connect",
   "T3 Chat",

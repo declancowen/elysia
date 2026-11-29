@@ -1,3 +1,4 @@
+import { T, msg, useGT, useMessages } from "gt-react";
 import { useNavigate } from "@tanstack/react-router";
 import {
   SINGLE_PROVIDER_UI,
@@ -13,7 +14,7 @@ import {
   resolveReviewGuideModelSelection,
   resolveSourceControlWriterModelSelection,
 } from "@elysiatools/shared/serverSettings";
-import { msg, T, useGT, useMessages } from "gt-react";
+
 import {
   useScopedSettings,
   useScopedSettingsMixed,
@@ -203,7 +204,7 @@ export function SourceControlWritingSettingsSection() {
   );
 
   return (
-    <SettingsSection id="source-control-text-generation" title="Text generation">
+    <SettingsSection id="source-control-text-generation" title={gt("Text generation")}>
       <BranchNamingSettings />
       <SettingsRow
         serverScoped
@@ -270,13 +271,13 @@ export function SourceControlWritingSettingsSection() {
                   rows={4}
                   aria-label={
                     SINGLE_PROVIDER_UI
-                      ? "Custom source control instructions"
-                      : "Custom source control instructions for all selected environments"
+                      ? gt("Custom source control instructions")
+                      : gt("Custom source control instructions for all selected environments")
                   }
                   placeholder={
                     SINGLE_PROVIDER_UI
-                      ? "Write the source control instructions Elysia should use."
-                      : "Write the instructions each selected environment should use."
+                      ? gt("Write the source control instructions Elysia should use.")
+                      : gt("Write the instructions each selected environment should use.")
                   }
                 />
                 <Button
@@ -337,12 +338,14 @@ export function SourceControlWritingSettingsSection() {
         settingKeys={["sourceControlWritingStyle"]}
         mixed={templatesMixed}
         {...setting("follow-change-request-templates")}
-        description="Use the repository's template for change request descriptions when available."
+        description={gt(
+          "Use the repository's template for change request descriptions when available.",
+        )}
         resetAction={
           templatesMixed ||
           style.followChangeRequestTemplates !== defaults.followChangeRequestTemplates ? (
             <SettingResetButton
-              ariaLabel="Reset change request templates to default"
+              ariaLabel={gt("Reset change request templates to default")}
               onClick={() =>
                 updateSettings({
                   sourceControlWritingStyle: {
@@ -364,7 +367,7 @@ export function SourceControlWritingSettingsSection() {
                 },
               })
             }
-            aria-label="Follow change request templates"
+            aria-label={gt("Follow change request templates")}
           />
         }
       />
@@ -375,19 +378,23 @@ export function SourceControlWritingSettingsSection() {
         {...setting("source-control-writer-model")}
         description={
           SINGLE_PROVIDER_UI
-            ? "Model for source control text and branch names. Off uses Elysia's text generation model."
-            : "Model for source control text and branch or bookmark names. Off uses the environment's text generation model."
+            ? gt(
+                "Model for source control text and branch names. Off uses Elysia's text generation model.",
+              )
+            : gt(
+                "Model for source control text and branch or bookmark names. Off uses the environment's text generation model.",
+              )
         }
         control={
           !hasServerTargets ? (
             <span className="text-sm text-muted-foreground">
-              Connect an environment to choose its source control writer model.
+              <T>Connect an environment to choose its source control writer model.</T>
             </span>
           ) : (
             <div className="flex flex-wrap items-center justify-end gap-2">
               {usesDedicatedModel && !canEnableDedicatedModel ? (
                 <span className="text-sm text-muted-foreground">
-                  No text generation providers available.
+                  <T>No text generation providers available.</T>
                 </span>
               ) : null}
               {usesDedicatedModel && canEnableDedicatedModel ? (
@@ -399,8 +406,8 @@ export function SourceControlWritingSettingsSection() {
                   instanceEntries={instanceEntries}
                   modelOptionsByInstance={modelOptionsByInstance}
                   triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
-                  triggerAriaLabel="Source control writer model"
-                  {...(mixedWriterModel ? { triggerLabel: "Mixed" } : {})}
+                  triggerAriaLabel={gt("Source control writer model")}
+                  {...(mixedWriterModel ? { triggerLabel: gt("Mixed") } : {})}
                   {...(environmentId
                     ? {
                         onOpenProviderSetup: (instanceId: ProviderInstanceId) => {
@@ -417,7 +424,7 @@ export function SourceControlWritingSettingsSection() {
                     if (reason) {
                       toastManager.add({
                         type: "error",
-                        title: "Source control writer model not saved",
+                        title: gt("Source control writer model not saved"),
                         description: reason,
                       });
                       return;
@@ -467,7 +474,7 @@ export function SourceControlWritingSettingsSection() {
                       : null,
                   })
                 }
-                aria-label="Use a separate source control writer model"
+                aria-label={gt("Use a separate source control writer model")}
               />
             </div>
           )

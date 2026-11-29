@@ -1,3 +1,6 @@
+import { useMessages, msg, T, useGT } from "gt-react";
+import { m } from "~/i18n/messages";
+
 import { createPortal } from "react-dom";
 import { formatComposerContextReference } from "@elysiatools/shared/composerContextReferences";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
@@ -129,13 +132,13 @@ import {
   type TaskGroup,
 } from "./taskViews";
 
-const TASK_PROPERTIES = [
-  { id: "status", label: "Task status" },
-  { id: "project", label: "Project" },
-  { id: "parent", label: "Parent" },
-  { id: "createdAt", label: "Created at" },
-  { id: "updatedAt", label: "Edited at" },
-  { id: "completedAt", label: "Completed at" },
+const TASK_PROPERTY_LABELS = [
+  { id: "status", label: msg("Task status") },
+  { id: "project", label: msg("Project") },
+  { id: "parent", label: msg("Parent") },
+  { id: "createdAt", label: msg("Created at") },
+  { id: "updatedAt", label: msg("Edited at") },
+  { id: "completedAt", label: msg("Completed at") },
 ] as const;
 
 function TaskSelect({
@@ -195,32 +198,48 @@ function TaskSelect({
     </Select>
   );
 }
-const statusOptions = Object.entries(TASK_STATUS_LABELS).map(([value, label]) => ({
-  value,
-  label: (
-    <span className="flex items-center gap-2">
-      <TaskStatusIcon status={value as WorkTaskStatus} />
-      {label}
-    </span>
-  ),
-}));
-const groupingOptions = [
-  { value: "none", label: "No grouping" },
-  { value: "status", label: "Status" },
-  { value: "project", label: "Project" },
-  { value: "parent", label: "Parent" },
+function useTaskStatusOptions() {
+  const messages = useMessages();
+  return Object.entries(TASK_STATUS_LABELS).map(([value, label]) => ({
+    value,
+    label: (
+      <span className="flex items-center gap-2">
+        <TaskStatusIcon status={value as WorkTaskStatus} />
+        {messages(label)}
+      </span>
+    ),
+  }));
+}
+
+const GROUPING_OPTION_LABELS = [
+  { value: "none", label: msg("No grouping") },
+  { value: "status", label: msg("Status") },
+  { value: "project", label: msg("Project") },
+  { value: "parent", label: msg("Parent") },
 ];
 function report(error: unknown) {
   toastManager.add(
     stackedThreadToast({
       type: "error",
-      title: "Could not save task",
-      description: error instanceof Error ? error.message : "Try again.",
+      title: m(msg("Could not save task")),
+      description: error instanceof Error ? error.message : m(msg("Try again.")),
     }),
   );
 }
 
 export function TasksPage() {
+  const messages = useMessages();
+  const statusOptions = useTaskStatusOptions();
+  const TASK_PROPERTIES = TASK_PROPERTY_LABELS.map((property) => ({
+    ...property,
+    label: messages(property.label),
+  }));
+  const groupingOptions = GROUPING_OPTION_LABELS.map((option) => ({
+    ...option,
+    label: messages(option.label),
+  }));
+
+  const gt = useGT();
   const environmentId = usePrimaryEnvironmentId();
   const environment = usePrimaryEnvironment();
   const allProjects = useProjects();
@@ -277,7 +296,11 @@ export function TasksPage() {
   const { copyToClipboard } = useCopyToClipboard({
     onError: (error) =>
       toastManager.add(
-        stackedThreadToast({ type: "error", title: "Could not copy", description: error.message }),
+        stackedThreadToast({
+          type: "error",
+          title: gt("Could not copy"),
+          description: error.message,
+        }),
       ),
   });
   const [draggedTask, setDraggedTask] = useState<WorkTaskSummary | null>(null);
@@ -339,9 +362,10 @@ export function TasksPage() {
     projects,
     hideEmpty,
     parents,
+    messages,
   );
   const parentOptions = [
-    { value: "none", label: "No Parent" },
+    { value: "none", label: gt("No Parent") },
     ...(tasksQuery.data?.tasks ?? [])
       .filter((task) => task.id !== selectedId && !task.parentTaskId)
       .map((task) => ({ value: task.id, label: task.title })),
@@ -357,11 +381,11 @@ export function TasksPage() {
         : []),
     ]);
   const projectOptions = [
-    { value: "none", label: "No Project" },
+    { value: "none", label: gt("No Project") },
     ...projects.map((project) => ({ value: project.id, label: project.title })),
   ];
   const agentOptions = [
-    { value: "none", label: "No agent or channel" },
+    { value: "none", label: gt("No agent or channel") },
     ...agents.map((project) => ({
       value: project.id,
       label: (
@@ -404,7 +428,7 @@ export function TasksPage() {
     if (
       !environment ||
       !(await ensureLocalApi().dialogs.confirm(
-        `Permanently delete “${task.title}”? This cannot be undone.`,
+        gt("Permanently delete “{title}”? This cannot be undone.", { title: task.title }),
         { variant: "destructive" },
       ))
     )
@@ -430,17 +454,17 @@ export function TasksPage() {
     const selectedTasks = selectedId ? [task] : taskRows.filter((row) => ids.has(row.id));
     const action = await showContextMenuFallback(
       [
-        { id: "open", label: "Open task", icon: "workspace-task" },
-        { id: "open-new-tab", label: "Open in new tab", icon: "open-new-tab" },
-        { id: "copy-id", label: "Copy ID", icon: "hash", separatorBefore: true },
-        { id: "copy-reference", label: "Copy reference", icon: "link" },
+        { id: "open", label: gt("Open task"), icon: "workspace-task" },
+        { id: "open-new-tab", label: gt("Open in new tab"), icon: "open-new-tab" },
+        { id: "copy-id", label: gt("Copy ID"), icon: "hash", separatorBefore: true },
+        { id: "copy-reference", label: gt("Copy reference"), icon: "link" },
         {
           id: "assignee",
-          label: "Change assigned",
+          label: gt("Change assigned"),
           icon: "workspace-assigned",
           separatorBefore: true,
           children: [
-            { id: "assignee:none", label: "No agent or channel", icon: "workspace-assigned" },
+            { id: "assignee:none", label: gt("No agent or channel"), icon: "workspace-assigned" },
             ...agents.map((agent) => ({
               id: `assignee:${agent.id}`,
               label: agent.title,
@@ -452,7 +476,7 @@ export function TasksPage() {
         },
         {
           id: "project",
-          label: "Change project",
+          label: gt("Change project"),
           icon: "workspace-project",
           children: projectOptions.map((project) => ({
             id: `project:${project.value}`,
@@ -462,20 +486,20 @@ export function TasksPage() {
         },
         {
           id: "status",
-          label: "Change status",
+          label: gt("Change status"),
           icon: "task-todo",
           children: Object.entries(TASK_STATUS_LABELS).map(([status, label]) => ({
             id: `status:${status}`,
-            label,
+            label: messages(label),
             icon: `task-${status}`,
           })),
         },
         ...(selectedTasks.length === 1 && !task.parentTaskId
-          ? [{ id: "add-subtask", label: "Add subtask", icon: "plus", separatorBefore: true }]
+          ? [{ id: "add-subtask", label: gt("Add subtask"), icon: "plus", separatorBefore: true }]
           : []),
         {
           id: "delete",
-          label: `Delete (${selectedTasks.length})`,
+          label: gt("Delete ({length})", { length: selectedTasks.length }),
           separatorBefore: true,
           destructive: true,
           icon: "workspace-delete",
@@ -513,7 +537,9 @@ export function TasksPage() {
     if (
       action === "delete" &&
       !(await ensureLocalApi().dialogs.confirm(
-        `Permanently delete ${selectedTasks.length} selected tasks? This cannot be undone.`,
+        gt("Permanently delete {length} selected tasks? This cannot be undone.", {
+          length: selectedTasks.length,
+        }),
         { variant: "destructive" },
       ))
     )
@@ -557,17 +583,17 @@ export function TasksPage() {
         view={view}
         header={false}
         cardSize={cardSize}
-        label="Tasks"
+        label={gt("Tasks")}
         columns={[
-          { id: "title", label: "Title" },
-          { id: "agent", label: "Assigned agent" },
-          { id: "agentStatus", label: "Agent status" },
+          { id: "title", label: gt("Title") },
+          { id: "agent", label: gt("Assigned agent") },
+          { id: "agentStatus", label: gt("Agent status") },
           ...propertyColumns,
-          { id: "actions", label: "Actions" },
+          { id: "actions", label: gt("Actions") },
         ]}
       >
         {displayRows(rows).map(({ task, depth }) => {
-          const metadata = taskMetadata(task, drop, projects, allTasks);
+          const metadata = taskMetadata(task, drop, projects, allTasks, messages);
           const values = {
             ...metadata,
             createdAt: properties.includes("createdAt") ? formatCalendarDate(task.createdAt) : null,
@@ -582,7 +608,7 @@ export function TasksPage() {
           );
           const selectionControl = (
             <Checkbox
-              aria-label={`Select ${task.title}`}
+              aria-label={gt("Select {title}", { title: task.title })}
               checked={selection.has(task.id)}
               disabled={bulkPending}
               onCheckedChange={(checked) =>
@@ -639,7 +665,7 @@ export function TasksPage() {
               ) : null}
               {view === "card" ? (
                 <WorkspaceItemLink
-                  aria-label={`Open ${task.title}`}
+                  aria-label={gt("Open {title}", { title: task.title })}
                   onOpen={(newTab) => openTask(task, newTab)}
                   className="h-40 shrink-0 overflow-hidden bg-muted/20 p-5 pr-20 text-left text-sm text-muted-foreground"
                 >
@@ -707,14 +733,14 @@ export function TasksPage() {
                         {task.assigneeProjectId ? (
                           <span className="min-w-0 truncate text-sm">
                             {agentOptions.find((option) => option.value === task.assigneeProjectId)
-                              ?.label ?? "Unavailable agent"}
+                              ?.label ?? gt("Unavailable agent")}
                           </span>
                         ) : null}
                       </CollectionTableCell>
                       <CollectionTableCell view={view}>
                         {task.assigneeProjectId ? (
                           <CollectionPropertyPill
-                            label={`Change agent status for ${task.title}`}
+                            label={gt("Change agent status for {title}", { title: task.title })}
                             value={task.status}
                             options={statusOptions}
                             disabled={bulkPending}
@@ -726,7 +752,7 @@ export function TasksPage() {
                               })
                             }
                           >
-                            {taskActivity(task.status).label}
+                            {taskActivity(task.status, messages).label}
                           </CollectionPropertyPill>
                         ) : null}
                       </CollectionTableCell>
@@ -741,10 +767,10 @@ export function TasksPage() {
                     >
                       <span className="min-w-0 truncate text-sm">
                         {agentOptions.find((option) => option.value === task.assigneeProjectId)
-                          ?.label ?? "Unavailable agent"}
+                          ?.label ?? gt("Unavailable agent")}
                       </span>
                       <CollectionPropertyPill
-                        label={`Change agent status for ${task.title}`}
+                        label={gt("Change agent status for {title}", { title: task.title })}
                         value={task.status}
                         options={statusOptions}
                         disabled={bulkPending}
@@ -756,7 +782,7 @@ export function TasksPage() {
                           })
                         }
                       >
-                        {taskActivity(task.status).label}
+                        {taskActivity(task.status, messages).label}
                       </CollectionPropertyPill>
                     </div>
                   ) : null}
@@ -780,7 +806,10 @@ export function TasksPage() {
                             </Badge>
                           ) : (
                             <CollectionPropertyPill
-                              label={`Change ${kind} for ${task.title}`}
+                              label={gt("Change {kind} for {title}", {
+                                kind: kind,
+                                title: task.title,
+                              })}
                               value={
                                 kind === "status"
                                   ? task.status
@@ -793,7 +822,7 @@ export function TasksPage() {
                                   : kind === "project"
                                     ? projectOptions
                                     : [
-                                        { value: "none", label: "No Parent" },
+                                        { value: "none", label: gt("No Parent") },
                                         ...parents
                                           .filter((parent) => parent.id !== task.id)
                                           .map((parent) => ({
@@ -843,7 +872,7 @@ export function TasksPage() {
                   <ContextMenuButton
                     variant="ghost-muted"
                     size="icon-xs"
-                    aria-label={`Options for ${task.title}`}
+                    aria-label={gt("Options for {title}", { title: task.title })}
                     disabled={bulkPending}
                     onOpen={(position) => showSelectionMenu(task, position).catch(report)}
                   >
@@ -887,8 +916,8 @@ export function TasksPage() {
     const showGroupMenu = async (position: { x: number; y: number }) => {
       const action = await showContextMenuFallback(
         [
-          { id: "earlier", label: "Move earlier", icon: "arrow-up" },
-          { id: "later", label: "Move later", icon: "arrow-down" },
+          { id: "earlier", label: gt("Move earlier"), icon: "arrow-up" },
+          { id: "later", label: gt("Move later"), icon: "arrow-down" },
         ],
         position,
       );
@@ -940,7 +969,7 @@ export function TasksPage() {
           <ContextMenuButton
             variant="ghost-muted"
             size="icon-xs"
-            aria-label={`Options for ${group.label}`}
+            aria-label={gt("Options for {label}", { label: group.label })}
             onOpen={(position) => showGroupMenu(position).catch(report)}
           >
             <MoreHorizontalIcon className="size-4" />
@@ -971,7 +1000,12 @@ export function TasksPage() {
                     title: summary.title,
                   }
                 : null
-              : { kind: "task", environmentId: environment.environmentId, id: null, title: "Tasks" }
+              : {
+                  kind: "task",
+                  environmentId: environment.environmentId,
+                  id: null,
+                  title: gt("Tasks"),
+                }
             : null
         }
       />
@@ -982,14 +1016,14 @@ export function TasksPage() {
             <Button
               variant="ghost-muted"
               size="sm"
-              aria-label="Back to tasks"
+              aria-label={gt("Back to tasks")}
               onClick={() => void navigate({ to: "/tasks", search: {} })}
             >
               <ArrowLeftIcon />
-              Tasks
+              <T>Tasks</T>
             </Button>
           ) : (
-            "Tasks"
+            gt("Tasks")
           )
         }
         actions={
@@ -999,7 +1033,7 @@ export function TasksPage() {
                 ref={panelAnchor}
                 variant="ghost-muted"
                 size="icon-sm"
-                aria-label="Task details"
+                aria-label={gt("Task details")}
                 aria-expanded={panelOpen}
                 onClick={() => {
                   sideChat.close();
@@ -1011,7 +1045,7 @@ export function TasksPage() {
             ) : null}
             <Button
               variant="outline"
-              aria-label="Create task"
+              aria-label={gt("Create task")}
               disabled={!environment || environment.connection.phase !== "connected"}
               onClick={() => {
                 setCreatingParent(null);
@@ -1019,7 +1053,7 @@ export function TasksPage() {
               }}
             >
               <PlusIcon />
-              Create task
+              <T>Create task</T>
             </Button>
           </>
         }
@@ -1071,8 +1105,8 @@ export function TasksPage() {
             ) : (
               <p className="text-sm text-muted-foreground">
                 {selectedQuery.isPending || !tasksQuery.data
-                  ? "Loading task…"
-                  : "This task is unavailable."}
+                  ? gt("Loading task…")
+                  : gt("This task is unavailable.")}
               </p>
             )
           ) : (
@@ -1080,8 +1114,8 @@ export function TasksPage() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="w-56 max-w-full">
                   <Input
-                    aria-label="Search tasks"
-                    placeholder="Search tasks"
+                    aria-label={gt("Search tasks")}
+                    placeholder={gt("Search tasks")}
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
                   />
@@ -1096,15 +1130,17 @@ export function TasksPage() {
                   <Popover>
                     <PopoverTrigger render={<Button variant="outline" size="compact" />}>
                       <Columns2Icon />
-                      Group
+                      <T>Group</T>
                     </PopoverTrigger>
                     <PopoverPopup align="start" width="md">
-                      <p className="mb-3 text-xs font-medium text-foreground/70">Group</p>
+                      <p className="mb-3 text-xs font-medium text-foreground/70">
+                        <T>Group</T>
+                      </p>
                       <div className="grid grid-cols-2 gap-4">
                         <label className="flex flex-col gap-2 text-xs text-foreground/70">
-                          Group by
+                          <T>Group by</T>
                           <TaskSelect
-                            label="Group by"
+                            label={gt("Group by")}
                             value={grouping}
                             options={groupingOptions}
                             onChange={(value) => {
@@ -1114,9 +1150,9 @@ export function TasksPage() {
                           />
                         </label>
                         <label className="flex flex-col gap-2 text-xs text-foreground/70">
-                          Subgroup by
+                          <T>Subgroup by</T>
                           <TaskSelect
-                            label="Subgroup by"
+                            label={gt("Subgroup by")}
                             value={subGrouping}
                             options={groupingOptions.filter(
                               (item) => item.value !== grouping || item.value === "none",
@@ -1130,38 +1166,41 @@ export function TasksPage() {
                   <TaskSelect
                     compact
                     icon={<ArrowUpDownIcon />}
-                    label="Sort tasks"
+                    label={gt("Sort tasks")}
                     value={sort}
                     options={[
-                      { value: "updated", label: "Updated" },
-                      { value: "created", label: "Created" },
-                      { value: "title", label: "Title" },
+                      { value: "updated", label: gt("Updated") },
+                      { value: "created", label: gt("Created") },
+                      { value: "title", label: gt("Title") },
                     ]}
                     onChange={(value) => setSort(value as TaskSort)}
                   />
                   <Popover>
                     <PopoverTrigger render={<Button variant="outline" size="compact" />}>
                       <ListFilterIcon />
-                      Filters{statusFilter || projectFilter ? " ·" : ""}
+                      <T>Filters</T>
+                      {statusFilter || projectFilter ? " ·" : ""}
                     </PopoverTrigger>
                     <PopoverPopup align="end" width="sm">
-                      <p className="mb-3 text-xs font-medium text-foreground/70">Filters</p>
+                      <p className="mb-3 text-xs font-medium text-foreground/70">
+                        <T>Filters</T>
+                      </p>
                       <div className="flex flex-col gap-4">
                         <label className="flex flex-col gap-2 text-xs text-foreground/70">
-                          Status
+                          <T>Status</T>
                           <TaskSelect
-                            label="Status filter"
+                            label={gt("Status filter")}
                             value={statusFilter}
-                            options={[{ value: "", label: "All statuses" }, ...statusOptions]}
+                            options={[{ value: "", label: gt("All statuses") }, ...statusOptions]}
                             onChange={setStatusFilter}
                           />
                         </label>
                         <label className="flex flex-col gap-2 text-xs text-foreground/70">
-                          Project
+                          <T>Project</T>
                           <TaskSelect
-                            label="Project filter"
+                            label={gt("Project filter")}
                             value={projectFilter}
-                            options={[{ value: "", label: "All projects" }, ...projectOptions]}
+                            options={[{ value: "", label: gt("All projects") }, ...projectOptions]}
                             onChange={setProjectFilter}
                           />
                         </label>
@@ -1171,21 +1210,27 @@ export function TasksPage() {
                   <Menu>
                     <MenuTrigger
                       render={
-                        <Button variant="outline" size="icon-sm" aria-label="Task view settings" />
+                        <Button
+                          variant="outline"
+                          size="icon-sm"
+                          aria-label={gt("Task view settings")}
+                        />
                       }
                     >
                       <SlidersHorizontalIcon />
                     </MenuTrigger>
                     <MenuPopup align="end">
                       <MenuGroup>
-                        <MenuGroupLabel>Settings</MenuGroupLabel>
+                        <MenuGroupLabel>
+                          <T>Settings</T>
+                        </MenuGroupLabel>
                         <MenuCheckboxItem
                           checked={hideEmpty}
                           onCheckedChange={setHideEmpty}
                           closeOnClick={false}
                         >
                           <ListFilterIcon />
-                          Hide empty groups
+                          <T>Hide empty groups</T>
                         </MenuCheckboxItem>
                         <MenuCheckboxItem
                           checked={showSubTasks}
@@ -1193,7 +1238,7 @@ export function TasksPage() {
                           closeOnClick={false}
                         >
                           <TaskEdit02Icon />
-                          Show subtasks
+                          <T>Show subtasks</T>
                         </MenuCheckboxItem>
                       </MenuGroup>
                       {view === "card" || view === "board" ? (
@@ -1204,7 +1249,9 @@ export function TasksPage() {
                 </div>
               </div>
               {tasksQuery.isPending && !tasksQuery.data ? (
-                <p className="text-muted-foreground">Loading tasks…</p>
+                <p className="text-muted-foreground">
+                  <T>Loading tasks…</T>
+                </p>
               ) : null}
               <DndContext
                 sensors={sensors}
@@ -1234,14 +1281,14 @@ export function TasksPage() {
                     ref={cardLayoutRef}
                     view={view}
                     columns={[
-                      { id: "title", label: "Title" },
-                      { id: "agent", label: "Assigned agent" },
-                      { id: "agentStatus", label: "Agent status" },
+                      { id: "title", label: gt("Title") },
+                      { id: "agent", label: gt("Assigned agent") },
+                      { id: "agentStatus", label: gt("Agent status") },
                       ...TASK_PROPERTIES.filter(
                         (p) =>
                           properties.includes(p.id) && p.id !== grouping && p.id !== subGrouping,
                       ),
-                      { id: "actions", label: "Actions" },
+                      { id: "actions", label: gt("Actions") },
                     ]}
                   >
                     {orderGroups(groups, groupOrder).map((group) => renderGroup(group))}
@@ -1265,12 +1312,12 @@ export function TasksPage() {
                   </EmptyMedia>
                   <EmptyHeader>
                     <EmptyTitle>
-                      {tasksQuery.data.tasks.length ? "No matching tasks" : "No tasks"}
+                      {tasksQuery.data.tasks.length ? gt("No matching tasks") : gt("No tasks")}
                     </EmptyTitle>
                     <EmptyDescription>
                       {tasksQuery.data.tasks.length
-                        ? "Try a different search or widen your filters."
-                        : "Tasks from every project in this workspace appear here."}
+                        ? gt("Try a different search or widen your filters.")
+                        : gt("Tasks from every project in this workspace appear here.")}
                     </EmptyDescription>
                   </EmptyHeader>
                 </Empty>
@@ -1315,21 +1362,24 @@ function TaskProperties({
   parentOptions: { value: string; label: ReactNode }[];
   onChange: (patch: WorkTaskSaveInput) => void;
 }) {
+  const statusOptions = useTaskStatusOptions();
+
+  const gt = useGT();
   return (
     <div className="flex flex-col gap-4">
       <label className="flex flex-col gap-2 text-sm">
-        Status
+        <T>Status</T>
         <TaskSelect
-          label="Task status"
+          label={gt("Task status")}
           value={value.status ?? "todo"}
           options={statusOptions}
           onChange={(status) => onChange({ status: status as WorkTaskStatus })}
         />
       </label>
       <label className="flex flex-col gap-2 text-sm">
-        Project
+        <T>Project</T>
         <TaskSelect
-          label="Task project"
+          label={gt("Task project")}
           value={value.projectId ?? "none"}
           options={projectOptions}
           onChange={(id) => onChange({ projectId: id === "none" ? null : (id as ProjectId) })}
@@ -1337,9 +1387,9 @@ function TaskProperties({
       </label>
       {agentOptions.length > 1 ? (
         <label className="flex flex-col gap-2 text-sm">
-          Agent or channel
+          <T>Agent or channel</T>
           <TaskSelect
-            label="Assigned agent or channel"
+            label={gt("Assigned agent or channel")}
             value={value.assigneeProjectId ?? "none"}
             options={agentOptions}
             onChange={(id) =>
@@ -1351,9 +1401,9 @@ function TaskProperties({
         </label>
       ) : null}
       <label className="flex flex-col gap-2 text-sm">
-        Parent task
+        <T>Parent task</T>
         <TaskSelect
-          label="Parent task"
+          label={gt("Parent task")}
           value={value.parentTaskId ?? "none"}
           options={parentOptions}
           onChange={(id) =>
@@ -1375,7 +1425,9 @@ function TaskAssigneeActivity({
   status: WorkTaskStatus;
   sidebar?: boolean;
 }) {
-  const activity = taskActivity(status);
+  const messages = useMessages();
+
+  const activity = taskActivity(status, messages);
   return (
     <span
       className={cn(
@@ -1425,6 +1477,9 @@ function TaskEditor({
   onSave: (input: WorkTaskSaveInput) => Promise<WorkTask>;
   onDelete: () => void;
 }) {
+  const messages = useMessages();
+
+  const gt = useGT();
   const [title, setTitle] = useState(task.title);
   const [description, setDescription] = useState(task.description);
   const [ready, setReady] = useState(task.revision >= initialRevision);
@@ -1458,7 +1513,9 @@ function TaskEditor({
       (draft.current.description !== old.description && task.description !== old.description)
     ) {
       setError(
-        "This task has newer edits. Your draft is preserved. Reload the latest version to continue.",
+        gt(
+          "This task has newer edits. Your draft is preserved. Reload the latest version to continue.",
+        ),
       );
       setConflicted(true);
       return;
@@ -1474,7 +1531,7 @@ function TaskEditor({
     setTitle(next.title);
     setDescription(next.description);
     saved.current = task;
-  }, [task, initialRevision]);
+  }, [task, initialRevision, gt]);
   const flush = useStableCallback(async function flush(): Promise<boolean> {
     if (submitting.current) {
       if (!(await submitting.current)) return false;
@@ -1485,7 +1542,7 @@ function TaskEditor({
     if (current.title === baseline.title && current.description === baseline.description)
       return true;
     if (!current.title.trim()) {
-      setError("A task title is required.");
+      setError(gt("A task title is required."));
       return false;
     }
     submitting.current = onSave({
@@ -1505,7 +1562,9 @@ function TaskEditor({
       })
       .catch((error: unknown) => {
         setError(
-          error instanceof Error ? error.message : "Could not save task. Your draft is preserved.",
+          error instanceof Error
+            ? error.message
+            : gt("Could not save task. Your draft is preserved."),
         );
         return false;
       });
@@ -1545,13 +1604,18 @@ function TaskEditor({
       }
     });
   };
-  if (!ready) return <p className="text-sm text-muted-foreground">Loading task…</p>;
+  if (!ready)
+    return (
+      <p className="text-sm text-muted-foreground">
+        <T>Loading task…</T>
+      </p>
+    );
   return (
     <div className="relative flex min-w-0 items-start gap-6">
       <div className="min-w-0 flex-1">
         <div className="mx-auto flex w-full max-w-4xl flex-col gap-5">
           <input
-            aria-label="Task title"
+            aria-label={gt("Task title")}
             maxLength={200}
             value={title}
             onChange={(event) => {
@@ -1567,7 +1631,7 @@ function TaskEditor({
               {task.startedThreadId ? (
                 <button
                   type="button"
-                  aria-label="Agent task response"
+                  aria-label={gt("Agent task response")}
                   aria-expanded={responseOpen}
                   onClick={() => setResponseOpen(!responseOpen)}
                   className="flex w-fit items-center gap-2 rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
@@ -1595,7 +1659,7 @@ function TaskEditor({
             </div>
           ) : null}
           <WorkspaceRichTextEditor
-            label="Task"
+            label={gt("Task")}
             value={taskEditorContent(description)}
             onChange={(content) => {
               draft.current = { ...draft.current, description: content };
@@ -1605,7 +1669,7 @@ function TaskEditor({
           />
           {!task.parentTaskId ? (
             <section
-              aria-label="Subtasks"
+              aria-label={gt("Subtasks")}
               className="mt-3 overflow-hidden rounded-lg border border-border bg-card/20"
             >
               <div className="relative flex h-12 items-center gap-3 px-4">
@@ -1620,18 +1684,18 @@ function TaskEditor({
                   ) : (
                     <ChevronRightIcon className="size-4" />
                   )}
-                  Subtasks
+                  <T>Subtasks</T>
                 </button>
                 <span className="text-xs text-muted-foreground">
                   {subtasks.length
                     ? `${completedSubtasks}/${subtasks.length} completed`
-                    : "None yet"}
+                    : gt("None yet")}
                 </span>
                 <div className="ml-auto">
                   <Button
                     variant="ghost-muted"
                     size="icon-xs"
-                    aria-label="Add subtask"
+                    aria-label={gt("Add subtask")}
                     onClick={onAddSubtask}
                   >
                     <PlusIcon />
@@ -1666,14 +1730,14 @@ function TaskEditor({
                         <TaskStatusIcon status={subtask.status} />
                         <span className="min-w-0 flex-1 truncate">{subtask.title}</span>
                         <span className="shrink-0 text-xs text-muted-foreground">
-                          {TASK_STATUS_LABELS[subtask.status]}
+                          {messages(TASK_STATUS_LABELS[subtask.status])}
                         </span>
                       </WorkspaceItemLink>
                       <div className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
                         <ContextMenuButton
                           variant="ghost-muted"
                           size="icon-xs"
-                          aria-label={`Options for ${subtask.title}`}
+                          aria-label={gt("Options for {title}", { title: subtask.title })}
                           onOpen={(position) => onSubtaskMenu(subtask, position)}
                         >
                           <MoreHorizontalIcon className="size-4" />
@@ -1698,7 +1762,7 @@ function TaskEditor({
                   onClick={() => {
                     void ensureLocalApi()
                       .dialogs.confirm(
-                        "Reload the latest task? This replaces your preserved local draft.",
+                        gt("Reload the latest task? This replaces your preserved local draft."),
                         { variant: "destructive" },
                       )
                       .then((confirmed) => {
@@ -1715,11 +1779,11 @@ function TaskEditor({
                       });
                   }}
                 >
-                  Reload latest
+                  <T>Reload latest</T>
                 </Button>
               ) : (
                 <Button variant="outline" size="sm" onClick={() => void flush()}>
-                  Retry
+                  <T>Retry</T>
                 </Button>
               )}
             </div>
@@ -1732,7 +1796,7 @@ function TaskEditor({
         </div>
       </div>
       <WorkspaceDetailsPanel
-        label="Task details"
+        label={gt("Task details")}
         open={panelOpen}
         onOpenChange={onPanelChange}
         anchor={panelAnchor}
@@ -1762,7 +1826,7 @@ function TaskEditor({
           </dl>
           <Button variant="outline" onClick={onDelete}>
             <Trash2Icon />
-            Delete task
+            <T>Delete task</T>
           </Button>
         </div>
       </WorkspaceDetailsPanel>
@@ -1786,6 +1850,9 @@ function TaskCreateDialog({
   parentTaskId: WorkTaskId | null;
   onSave: (input: WorkTaskSaveInput) => Promise<void>;
 }) {
+  const statusOptions = useTaskStatusOptions();
+
+  const gt = useGT();
   const [draft, setDraft] = useState<WorkTaskSaveInput>({
     title: "",
     description: "",
@@ -1804,9 +1871,11 @@ function TaskCreateDialog({
     >
       <DialogPopup className="max-w-2xl overflow-hidden">
         <DialogHeader className="sr-only">
-          <DialogTitle>New task</DialogTitle>
+          <DialogTitle>
+            <T>New task</T>
+          </DialogTitle>
           <DialogDescription>
-            Add a title and description, then choose a status and optional project or agent.
+            <T>Add a title and description, then choose a status and optional project or agent.</T>
           </DialogDescription>
         </DialogHeader>
         <form
@@ -1829,10 +1898,12 @@ function TaskCreateDialog({
           }}
         >
           <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-6 pt-5 pb-4">
-            <p className="text-xs text-muted-foreground">New task</p>
+            <p className="text-xs text-muted-foreground">
+              <T>New task</T>
+            </p>
             <input
-              aria-label="New task title"
-              placeholder="Task title"
+              aria-label={gt("New task title")}
+              placeholder={gt("Task title")}
               autoFocus
               required
               maxLength={200}
@@ -1841,14 +1912,14 @@ function TaskCreateDialog({
               className="w-full bg-transparent text-xl font-medium text-foreground outline-none placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
             />
             <WorkspaceRichTextEditor
-              label="New task"
+              label={gt("New task")}
               value={draft.description ?? ""}
               onChange={(description) => setDraft((draft) => ({ ...draft, description }))}
             />
             <div className="flex flex-wrap items-center gap-2">
               <TaskSelect
                 compact
-                label="Task status"
+                label={gt("Task status")}
                 value={draft.status ?? "todo"}
                 options={statusOptions}
                 onChange={(status) => setDraft({ ...draft, status: status as WorkTaskStatus })}
@@ -1856,7 +1927,7 @@ function TaskCreateDialog({
               <TaskSelect
                 compact
                 icon={<FolderClosedIcon />}
-                label="Task project"
+                label={gt("Task project")}
                 value={draft.projectId ?? "none"}
                 options={projectOptions}
                 onChange={(id) =>
@@ -1869,7 +1940,7 @@ function TaskCreateDialog({
               {agentOptions.length > 1 ? (
                 <TaskSelect
                   compact
-                  label="Assigned agent or channel"
+                  label={gt("Assigned agent or channel")}
                   value={draft.assigneeProjectId ?? "none"}
                   options={agentOptions}
                   onChange={(id) =>
@@ -1882,7 +1953,7 @@ function TaskCreateDialog({
               ) : null}
               <TaskSelect
                 compact
-                label="Parent task"
+                label={gt("Parent task")}
                 value={draft.parentTaskId ?? "none"}
                 options={parentOptions}
                 onChange={(id) =>
@@ -1901,10 +1972,10 @@ function TaskCreateDialog({
               disabled={saving}
               onClick={() => onOpenChange(false)}
             >
-              Cancel
+              <T>Cancel</T>
             </Button>
             <Button variant="outline" type="submit" disabled={saving || !draft.title?.trim()}>
-              {saving ? "Creating…" : "Create task"}
+              {saving ? gt("Creating…") : gt("Create task")}
             </Button>
           </DialogFooter>
         </form>

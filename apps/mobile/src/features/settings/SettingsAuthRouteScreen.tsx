@@ -1,3 +1,4 @@
+import { msg, useMessages } from "gt-react-native";
 import { useAuth } from "@clerk/expo";
 import {
   AuthView,
@@ -14,7 +15,7 @@ import { ElysiaConnectProfilePage } from "../cloud/ElysiaConnectProfilePage";
 const USER_PROFILE_CUSTOM_PAGES = [
   {
     path: "t3-connect",
-    label: "Connections",
+    label: msg("Connections"),
     icon: "globe",
     content: <ElysiaConnectProfilePage />,
   },
@@ -26,6 +27,7 @@ export function SettingsAuthRouteScreen() {
 }
 
 function ConfiguredSettingsAuthRouteScreen() {
+  const messages = useMessages();
   const { isLoaded, isSignedIn } = useAuth({ treatPendingAsSignedOut: false });
   const navigation = useNavigation();
   const handleHostBack = () => navigation.goBack();
@@ -48,7 +50,10 @@ function ConfiguredSettingsAuthRouteScreen() {
       {isLoaded ? (
         hasBeenSignedIn ? (
           <UserProfileView
-            customPages={USER_PROFILE_CUSTOM_PAGES}
+            customPages={USER_PROFILE_CUSTOM_PAGES.map((page) => ({
+              ...page,
+              label: messages(page.label),
+            }))}
             isDismissible={false}
             onHostBack={handleHostBack}
           />

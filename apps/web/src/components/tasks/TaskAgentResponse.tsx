@@ -1,3 +1,4 @@
+import { T, useGT } from "gt-react";
 import { delegatedAgentsFromTurnItems } from "@elysiatools/shared/agentMentions";
 import { useDelegatedAgents } from "../agents/useDelegatedAgents";
 import { WorkspaceItemContextChip } from "../WorkspaceItemContextChip";
@@ -26,6 +27,7 @@ export function TaskAgentResponse({
   taskId: WorkTaskId;
   taskTitle: string;
 }) {
+  const gt = useGT();
   const ref = scopeThreadRef(environmentId, threadId);
   const source = useThreadProjection(ref);
   const shell = useThreadShell(ref);
@@ -58,8 +60,8 @@ export function TaskAgentResponse({
       {!responses.length ? (
         <p className="text-sm text-muted-foreground">
           {history.loading || !source
-            ? "Loading response…"
-            : "No response available for this task yet."}
+            ? gt("Loading response…")
+            : gt("No response available for this task yet.")}
         </p>
       ) : null}
       {responses.length ? (
@@ -83,7 +85,7 @@ export function TaskAgentResponse({
             disabled={history.loading}
             onClick={() => void loadEarlier({ environmentId, input: { threadId } })}
           >
-            Load earlier responses
+            <T>Load earlier responses</T>
           </Button>
         </div>
       ) : null}

@@ -1,3 +1,4 @@
+import { T, useGT } from "gt-react";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { Link } from "@tanstack/react-router";
 import { useContext, useEffect, useState } from "react";
@@ -75,6 +76,7 @@ function SavingsSummary({
 }
 
 export function ElysiaUsagePage() {
+  const gt = useGT();
   useEscapeToGoBack();
   const registry = useContext(RegistryContext);
   const environmentId = usePrimaryEnvironmentId();
@@ -185,7 +187,7 @@ export function ElysiaUsagePage() {
   return (
     <SidebarInset variant="standalone" className="min-h-0 overflow-hidden">
       <WorkspaceSurfaceHeader
-        title="Stats"
+        title={gt("Stats")}
         actions={
           <Button
             variant="secondary"
@@ -195,7 +197,9 @@ export function ElysiaUsagePage() {
             }
             onClick={refresh}
           >
-            {query.isPending || usage.isPending || account.isPending ? "Refreshing…" : "Refresh"}
+            {query.isPending || usage.isPending || account.isPending
+              ? gt("Refreshing…")
+              : gt("Refresh")}
           </Button>
         }
       />
@@ -205,17 +209,21 @@ export function ElysiaUsagePage() {
             <div className="flex flex-wrap items-center gap-3">
               <ToggleGroup
                 value={[metric]}
-                aria-label="Chart metric"
+                aria-label={gt("Chart metric")}
                 onValueChange={(value) => {
                   if (value[0] === "cost" || value[0] === "tokens") setMetric(value[0]);
                 }}
               >
-                <ToggleGroupItem value="cost">Cost</ToggleGroupItem>
-                <ToggleGroupItem value="tokens">Tokens</ToggleGroupItem>
+                <ToggleGroupItem value="cost">
+                  <T>Cost</T>
+                </ToggleGroupItem>
+                <ToggleGroupItem value="tokens">
+                  <T>Tokens</T>
+                </ToggleGroupItem>
               </ToggleGroup>
               <ToggleGroup
                 value={[scope === "lifetime" ? "lifetime" : range]}
-                aria-label="Statistics scope"
+                aria-label={gt("Statistics scope")}
                 onValueChange={(value) => {
                   if (!value[0]) return;
                   setNow(new Date());
@@ -226,9 +234,9 @@ export function ElysiaUsagePage() {
                 {["7", "30", "90", "lifetime", "custom"].map((value) => (
                   <ToggleGroupItem key={value} value={value}>
                     {value === "lifetime"
-                      ? "Lifetime"
+                      ? gt("Lifetime")
                       : value === "custom"
-                        ? "Custom"
+                        ? gt("Custom")
                         : `${value}d`}
                   </ToggleGroupItem>
                 ))}
@@ -237,19 +245,21 @@ export function ElysiaUsagePage() {
           </div>
           {query.isPending || usage.isPending || account.isPending ? (
             <p role="status" className="text-sm text-muted-foreground">
-              Reading statistics…
+              <T>Reading statistics…</T>
             </p>
           ) : null}
           <div className="flex min-w-0 flex-col gap-6">
             <div className="flex min-w-0 flex-col gap-6">
               <section className="flex flex-col gap-3 rounded-xl border border-border/60 bg-card/40 p-5 shadow-xs/5">
-                <h2 className="text-sm font-medium">Account API usage</h2>
+                <h2 className="text-sm font-medium">
+                  <T>Account API usage</T>
+                </h2>
                 <p className="text-sm tabular-nums">
                   {accountTotals
                     ? `${savingsFormat.format(accountTotals.usedUsd)} / ${savingsFormat.format(accountTotals.limitUsd)}`
                     : account.isPending
-                      ? "Reading CLI account usage…"
-                      : "Unavailable"}
+                      ? gt("Reading CLI account usage…")
+                      : gt("Unavailable")}
                 </p>
                 {accountTotals ? (
                   <Tooltip>
@@ -258,7 +268,7 @@ export function ElysiaUsagePage() {
                         <div
                           role="meter"
                           tabIndex={0}
-                          aria-label="Account API usage"
+                          aria-label={gt("Account API usage")}
                           aria-valuemin={0}
                           aria-valuemax={accountTotals.limitUsd}
                           aria-valuenow={Math.min(accountTotals.limitUsd, accountTotals.usedUsd)}
@@ -285,7 +295,7 @@ export function ElysiaUsagePage() {
                       {savingsFormat.format(accountTotals.limitUsd)}
                       {accountTotals.resetPeriod?.toLowerCase() === "monthly" ? (
                         <div className="text-muted-foreground">
-                          The line shows the month's elapsed time.
+                          <T>The line shows the month's elapsed time.</T>
                         </div>
                       ) : null}
                     </TooltipPopup>
@@ -304,19 +314,23 @@ export function ElysiaUsagePage() {
                       ]
                         .filter(Boolean)
                         .join(" · ")
-                    : "Account totals could not be read from the Elysia CLI. Use Refresh to try again."}
+                    : gt(
+                        "Account totals could not be read from the Elysia CLI. Use Refresh to try again.",
+                      )}
                 </p>
                 {account.error ? (
                   <p role="status" className="text-sm text-muted-foreground">
                     {accountTotals
-                      ? "Account usage could not be refreshed. Showing the last CLI totals."
-                      : "Account usage could not be read. Use Refresh to try again."}
+                      ? gt("Account usage could not be refreshed. Showing the last CLI totals.")
+                      : gt("Account usage could not be read. Use Refresh to try again.")}
                   </p>
                 ) : null}
               </section>
               <section className="flex flex-col gap-4 rounded-xl border border-border/60 bg-card/40 p-5 shadow-xs/5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h2 className="text-base font-medium">Usage</h2>
+                  <h2 className="text-base font-medium">
+                    <T>Usage</T>
+                  </h2>
                   <div className="flex flex-wrap items-center gap-2">
                     <Select
                       value={resolution}
@@ -330,7 +344,7 @@ export function ElysiaUsagePage() {
                           setResolution(value);
                       }}
                     >
-                      <SelectTrigger size="sm" aria-label="Chart interval">
+                      <SelectTrigger size="sm" aria-label={gt("Chart interval")}>
                         {
                           { day: "Daily", week: "Weekly", month: "Monthly", year: "Yearly" }[
                             resolution
@@ -356,7 +370,7 @@ export function ElysiaUsagePage() {
                 {scope === "current" && range === "custom" ? (
                   <div className="flex flex-wrap gap-3">
                     <label className="flex items-center gap-2 text-sm">
-                      From
+                      <T>From</T>
                       <Input
                         type="date"
                         value={dates.since}
@@ -365,7 +379,7 @@ export function ElysiaUsagePage() {
                       />
                     </label>
                     <label className="flex items-center gap-2 text-sm">
-                      To
+                      <T>To</T>
                       <Input
                         type="date"
                         value={dates.until}
@@ -379,11 +393,11 @@ export function ElysiaUsagePage() {
                 <dl>
                   <dt className="text-sm text-muted-foreground">
                     {metric === "tokens"
-                      ? "Processed tokens"
+                      ? gt("Processed tokens")
                       : unpricedRecords
-                        ? "Known usage cost"
-                        : "Total usage cost"}{" "}
-                    · {metric === "cost" ? "API estimate" : "Elysia"}
+                        ? gt("Known usage cost")
+                        : gt("Total usage cost")}{" "}
+                    · {metric === "cost" ? gt("API estimate") : "Elysia"}
                   </dt>
                   <dd className="text-4xl font-semibold tabular-nums">
                     {metric === "tokens" && coverage
@@ -391,8 +405,8 @@ export function ElysiaUsagePage() {
                       : coverage && (pricedRecords > 0 || buckets.length === 0)
                         ? savingsFormat.format(cost)
                         : missingUsageHistory
-                          ? "No usage yet"
-                          : "Unavailable"}
+                          ? gt("No usage yet")
+                          : gt("Unavailable")}
                   </dd>
                 </dl>
                 {periods.length ? (
@@ -412,13 +426,15 @@ export function ElysiaUsagePage() {
                 ) : (
                   <p className="text-sm text-muted-foreground">
                     {missingUsageHistory
-                      ? "No usage history for this Elysia profile yet. Start a chat, then refresh to see its usage."
-                      : "No dated Elysia usage records in this range."}
+                      ? gt(
+                          "No usage history for this Elysia profile yet. Start a chat, then refresh to see its usage.",
+                        )
+                      : gt("No dated Elysia usage records in this range.")}
                   </p>
                 )}
                 <div
                   className="flex items-center justify-center gap-2 text-sm"
-                  aria-label="Usage legend"
+                  aria-label={gt("Usage legend")}
                 >
                   <span
                     aria-hidden
@@ -429,27 +445,36 @@ export function ElysiaUsagePage() {
                   Elysia
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  Estimates use Elysia CLI model rates; reported costs and custom prices take
-                  precedence. Cache discounts are not included in model-rate estimates. Monthly
-                  account spend above comes directly from Elysia. History covers retained CLI
-                  records.
+                  <T>
+                    Estimates use Elysia CLI model rates; reported costs and custom prices take
+                    precedence. Cache discounts are not included in model-rate estimates. Monthly
+                    account spend above comes directly from Elysia. History covers retained CLI
+                    records.
+                  </T>
                 </p>
                 {unpricedRecords > 0 ? (
                   <p role="status" className="text-sm text-muted-foreground">
-                    {numberFormat.format(unpricedRecords)} responses lack model rates or request
-                    details and are excluded from cost.
+                    {numberFormat.format(unpricedRecords)}
+                    <T>
+                      {" "}
+                      responses lack model rates or request details and are excluded from cost.
+                    </T>
                   </p>
                 ) : null}
                 {usage.error ? (
                   <p role="status" className="text-sm text-muted-foreground">
                     {summary
-                      ? "Usage could not be refreshed. Showing the last available records. Use Refresh to try again."
-                      : "Usage records could not be read. Use Refresh to try again."}
+                      ? gt(
+                          "Usage could not be refreshed. Showing the last available records. Use Refresh to try again.",
+                        )
+                      : gt("Usage records could not be read. Use Refresh to try again.")}
                   </p>
                 ) : null}
               </section>
               <section className="flex flex-col gap-3 rounded-xl border border-border/60 bg-card/40 p-5 shadow-xs/5">
-                <h2 className="text-base font-medium">Estimated cost by model</h2>
+                <h2 className="text-base font-medium">
+                  <T>Estimated cost by model</T>
+                </h2>
                 <dl className="flex flex-col gap-2">
                   {[...models]
                     .sort(([, a], [, b]) => b.cost - a.cost)
@@ -470,15 +495,19 @@ export function ElysiaUsagePage() {
                         </dt>
                         <dd className="shrink-0 text-sm tabular-nums">
                           {value.records === value.unpriced
-                            ? "Unpriced"
+                            ? gt("Unpriced")
                             : savingsFormat.format(value.cost)}
-                          {value.unpriced && value.records !== value.unpriced ? " · partial" : ""}
+                          {value.unpriced && value.records !== value.unpriced
+                            ? gt(" · partial")
+                            : ""}
                         </dd>
                       </div>
                     ))}
                 </dl>
                 {!models.size ? (
-                  <p className="text-sm text-muted-foreground">No model usage in this range.</p>
+                  <p className="text-sm text-muted-foreground">
+                    <T>No model usage in this range.</T>
+                  </p>
                 ) : null}
               </section>
             </div>
@@ -486,7 +515,9 @@ export function ElysiaUsagePage() {
               {totals ? (
                 <SavingsSummary
                   title={
-                    scope === "lifetime" ? "Lifetime compression" : "Current compression session"
+                    scope === "lifetime"
+                      ? gt("Lifetime compression")
+                      : gt("Current compression session")
                   }
                   totals={totals}
                 />
@@ -494,20 +525,24 @@ export function ElysiaUsagePage() {
                 <p role="status" className="text-sm text-muted-foreground">
                   {snapshot?.status === "unavailable"
                     ? unavailableMessages[snapshot.reason]
-                    : "Compression statistics are unavailable."}
+                    : gt("Compression statistics are unavailable.")}
                 </p>
               )}
               {query.error && (
                 <p role="status" className="text-sm text-muted-foreground">
-                  Compression statistics could not be refreshed. Use Refresh to try again.
+                  <T>Compression statistics could not be refreshed. Use Refresh to try again.</T>
                 </p>
               )}
               <p className="text-sm text-muted-foreground">
-                Compression sessions are CLI activity windows, shared across chats. Savings are
-                independent of the usage range.
+                <T>
+                  Compression sessions are CLI activity windows, shared across chats. Savings are
+                  independent of the usage range.
+                </T>
               </p>
               {!provider ? (
-                <Button render={<Link to="/settings/providers" />}>Open Providers</Button>
+                <Button render={<Link to="/settings/providers" />}>
+                  <T>Open Providers</T>
+                </Button>
               ) : null}
             </div>
           </div>

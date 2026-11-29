@@ -47,7 +47,6 @@ const dependencies = Layer.mergeAll(
   stores,
   EventSink.layerFromStores.pipe(Layer.provide(stores)),
   NodeServices.layer,
-  NodeCrypto.layer,
   ServerConfig.layerTest(process.cwd(), { prefix: "agent-preview-test-" }).pipe(
     Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
   ),
@@ -56,7 +55,7 @@ const dependencies = Layer.mergeAll(
   Layer.mock(ProjectService.ProjectService)({}),
   Layer.mock(Threads.ThreadManagementService)({}),
   Layer.mock(ProviderSessions.ProviderSessionManagerV2)({}),
-);
+).pipe(Layer.provideMerge(NodeCrypto.layer));
 const testLayer = layer.pipe(Layer.provideMerge(dependencies), Layer.provide(ThreadViewers.layer));
 
 it.effect(

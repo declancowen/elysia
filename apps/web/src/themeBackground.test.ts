@@ -1,4 +1,5 @@
 import { EnvironmentId } from "@elysiatools/contracts";
+import { BUILT_IN_THEMES } from "@elysiatools/shared/themePalettes";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { applyThemeBackground, startThemeBackground } from "./themeBackground";
 import {
@@ -6,6 +7,7 @@ import {
   getThemeDefinition,
   invalidateCustomThemes,
   THEME_PREVIEW_ID,
+  applyThemeColorPreview,
 } from "./themePalette";
 
 const query = vi.hoisted(() => vi.fn());
@@ -60,6 +62,7 @@ function setup(storage: Record<string, string> = {}) {
   vi.stubGlobal("document", {
     documentElement: {
       dataset: { themeId: "nightfall" },
+      classList: { toggle: () => false },
       style: {
         setProperty: (name: string, value: string) => properties.set(name, value),
         removeProperty: (name: string) => properties.delete(name),
@@ -141,6 +144,19 @@ describe("theme backgrounds", () => {
     t.browser.dispatchEvent(new Event("online"));
     await vi.advanceTimersByTimeAsync(0);
     expect(t.properties.get(BACKGROUND)).toBe(shown);
+  });
+
+  it("shows no background under a draft of a theme without one", async () => {
+    using t = setup();
+    t.fetchBackground.mockImplementation(loaded);
+    applyThemeBackground("nightfall");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(t.properties.get(BACKGROUND)).toMatch(/^url\("blob:/);
+
+    const [plain] = BUILT_IN_THEMES;
+    applyThemeColorPreview(plain!.colors, plain!.appearance);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(t.properties.has(BACKGROUND)).toBe(false);
   });
 
   it.each(["theme change", "disposal"])("stops retrying after %s", async (reason) => {

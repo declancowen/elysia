@@ -1,16 +1,17 @@
 import { CONNECTIONS_ENABLED, type ProviderInteractionMode } from "@elysiatools/contracts";
+import type { McpToolExposureMode } from "./mcpSession.ts";
 
-/**
- * Authored as self-contained sections so a provider that limits the size of
- * each instruction entry can deliver every one whole. Codex cuts the middle out
- * of any entry over 4,000 bytes, so start a new section before one gets close.
- */
-export const ELYSIA_ORCHESTRATION_SECTIONS: ReadonlyArray<string> = [
+// Codex truncates entries over 4,000 bytes; keep each section self-contained and below that limit.
+export const elysiaOrchestrationSections = (nativeSubagents = true): ReadonlyArray<string> => [
   `## Elysia orchestration
 
 Ordinary coding tasks need no Elysia tools.
 
-- Subagents: use your native tool when the child uses your provider, a model it offers and no settings beyond yours (Claude \`Agent\`, \`run_in_background:false\`; Codex \`spawn_agent\`, then wait). Use \`delegate_task\` for another provider's model, user-asked settings, a separate checkout (\`isolation:"worktree"\`), or \`delegate_task\` by name. A native type on another provider's model counts too. Background agent: \`delegate_task\`, never a background \`Agent\`. Workflow only when asked.
+- ${
+    nativeSubagents
+      ? `Subagents: use your native tool when the child uses your provider, a model it offers and no settings beyond yours (Claude \`Agent\`, \`run_in_background:false\`; Codex \`spawn_agent\`, then wait). Use \`delegate_task\` for another provider's model, user-asked settings, a separate checkout (\`isolation:"worktree"\`), or \`delegate_task\` by name. A native type on another provider's model counts too. Background agent: \`delegate_task\`, never a background \`Agent\`.`
+      : `Use \`delegate_task\` for subagents, including when the child uses your provider and model. Set \`isolation:"worktree"\` for a separate checkout.`
+  } Workflow only when asked.
 - Call \`orchestrator_capabilities\` once per thread, before the first \`delegate_task\`. Again only after an error or a user-named provider change. Settings go in \`target.options\`. Provider or model unavailable: say so. Never switch unasked or fall back to native tools, Workflow or CLIs. Never make a child's checkout in the shell or in \`task\`.
 - Every new delegate review or re-check is a new \`delegate_task\` (brief, findings, objections), never a \`elysia_thread_send\`. Fix small review findings yourself; start no delegate for them. When told to proceed without a delegate, or to run fewer, \`task_cancel\` the extras. Start no replacement.
 - Follow a running delegate's \`next\`. Don't poll it (\`task_status\`, \`sleep\`, watchers, Monitor, ScheduleWakeup). Stop a delegate run you replace or no longer need with \`task_cancel\`, never \`elysia_thread_interrupt\` on a \`childThreadId\`.
@@ -25,6 +26,7 @@ ${
 }
 - In your reply, mention a thread by its \`link\`, verbatim, never a plain title or bare id.
 - A login, token, PIN, pairing code or sudo password only the user can give: call \`request_secret\`, not a chat ask or a handoff. Not for access you have. Sudo: if \`sudo -n <cmd>\` needs a password, use \`delivery: "file"\` and run \`sudo -S -p '' <cmd> < "$file"\`; the password takes stdin, so give other input as a file argument. Asked only to schedule: \`schedule_task\` without running its prompt.
+- Adding or changing an MCP server for Elysia's agents: \`elysia_mcp_server_update\`, never settings.json.
 - Elysia tools may load late. Try the name once before you call it absent.`,
   `### Visuals and preview
 
@@ -34,7 +36,7 @@ ${
 
 export const ELYSIA_ORCHESTRATION_INSTRUCTIONS = `
 
-${ELYSIA_ORCHESTRATION_SECTIONS.join("\n\n")}
+${elysiaOrchestrationSections().join("\n\n")}
 `;
 
 export const ELYSIA_BROWSER_TOOL_INSTRUCTIONS = `
@@ -63,6 +65,9 @@ export const ELYSIA_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH = deviceToolInstru
   ` Load them with ToolSearch \`select:${ELYSIA_DEVICE_TOOLS.map((tool) => `mcp__elysia__${tool}`).join(",")}\`.`,
 );
 
+const ELYSIA_ACP_DEFERRED_PROXY_INSTRUCTIONS =
+  "Deferred Elysia tools: only core orchestration tools, `tool_search`, and `tool_call` are declared directly. For any Elysia tool not declared directly (including `delegate_task` if omitted, or optional tools like `preview_*`, `device_*`, `html_preview`, `html_render`, `elysia_thread_*`, `elysia_project_*`, `elysia_worktree_*`, pull requests, `schedule_task`, `request_secret`, etc.), call `tool_search` to get its schema and `tool_call({ name, arguments })` to run it.";
+
 // ACP only: some ACP agents accept the injected MCP server but never expose
 // its tools, so they need the terminal transport other harnesses never use.
 const ELYSIA_ACP_MCP_FALLBACK_INSTRUCTIONS = `ACP fallback: if the Elysia tools are absent and \`ELYSIA_ACP_MCP_NODE\` is present, call them through the terminal: \`ELECTRON_RUN_AS_NODE=1 "$ELYSIA_ACP_MCP_NODE" \${ELYSIA_ACP_MCP_ENTRYPOINT:+"$ELYSIA_ACP_MCP_ENTRYPOINT"} acp-mcp-call orchestrator_capabilities '{}'\` (\`ELYSIA_ACP_MCP_ENTRYPOINT\` is unset for a standalone executable). Delegate with \`acp-mcp-call delegate_task '{"task":"...","target":{"providerInstanceId":"...","model":"..."},"mode":"async","clientRequestId":"..."}'\`. On Windows, run \`ELYSIA_ACP_MCP_CALL\` instead and pipe the JSON to stdin, as in PowerShell \`'{}' | & $env:ELYSIA_ACP_MCP_CALL orchestrator_capabilities -\`, writing non-ASCII characters as \`\\uXXXX\` escapes.`;
@@ -79,6 +84,7 @@ export interface ElysiaAcpInstructionState {
   readonly interactionMode: ProviderInteractionMode;
   readonly hasElysiaMcp: boolean;
   readonly hasDeviceTools: boolean;
+  readonly toolExposure?: McpToolExposureMode | undefined;
 }
 
 /**
@@ -95,7 +101,8 @@ export function elysiaAcpPromptWithInstructions(input: {
   if (
     input.previousState?.interactionMode === input.state.interactionMode &&
     input.previousState.hasElysiaMcp === input.state.hasElysiaMcp &&
-    input.previousState.hasDeviceTools === input.state.hasDeviceTools
+    input.previousState.hasDeviceTools === input.state.hasDeviceTools &&
+    input.previousState.toolExposure === input.state.toolExposure
   ) {
     return input.prompt;
   }
@@ -108,6 +115,9 @@ export function elysiaAcpPromptWithInstructions(input: {
           ELYSIA_BROWSER_TOOL_INSTRUCTIONS.trim(),
           ...(input.state.hasDeviceTools ? [ELYSIA_DEVICE_TOOL_INSTRUCTIONS] : []),
           ELYSIA_ORCHESTRATION_INSTRUCTIONS.trim(),
+          ...(input.state.toolExposure === "deferred-proxy"
+            ? [ELYSIA_ACP_DEFERRED_PROXY_INSTRUCTIONS]
+            : []),
           ELYSIA_ACP_MCP_FALLBACK_INSTRUCTIONS,
         ]
       : []),

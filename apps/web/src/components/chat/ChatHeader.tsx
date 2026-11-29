@@ -49,10 +49,8 @@ import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import GitActionsControl from "../GitActionsControl";
 import { ProjectFavicon } from "../ProjectFavicon";
 import ProjectScriptsControl from "../ProjectScriptsControl";
-import {
-  type NewProjectScriptInput,
-  type ProjectScriptActionResult,
-} from "../ProjectScriptsControl";
+import type { NewProjectScriptInput, ProjectScriptActionResult } from "../ProjectScriptsControl";
+
 import {
   WorkspaceBreadcrumb,
   WorkspaceBreadcrumbItem,
@@ -333,7 +331,7 @@ export const ChatHeader = memo(function ChatHeader({
         [
           {
             id: "project-settings",
-            label: projectless ? "Chat settings" : "Project settings",
+            label: projectless ? gt("Chat settings") : gt("Project settings"),
             icon: "settings",
           },
         ],
@@ -455,7 +453,7 @@ export const ChatHeader = memo(function ChatHeader({
           <ConversationTabs />
         ) : (
           <WorkspaceBreadcrumb
-            ariaLabel="Thread breadcrumb"
+            ariaLabel={gt("Thread breadcrumb")}
             className={cn(
               "flex-1 overflow-clip [overflow-clip-margin:2px]",
               mainColumnHidden && "hidden",
@@ -469,7 +467,9 @@ export const ChatHeader = memo(function ChatHeader({
                       render={
                         <button
                           type="button"
-                          aria-label={`Open parent thread: ${parentThreadLink.title}`}
+                          aria-label={gt("Open parent thread: {title}", {
+                            title: parentThreadLink.title,
+                          })}
                           onClick={() => onOpenThread(parentThreadLink.threadId)}
                           className="inline-flex min-w-0 max-w-full cursor-pointer items-center rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                         />
@@ -514,7 +514,7 @@ export const ChatHeader = memo(function ChatHeader({
                   <input
                     autoFocus
                     dir="auto"
-                    aria-label="Thread title"
+                    aria-label={gt("Thread title")}
                     className="min-w-0 flex-1 rounded-sm bg-transparent text-sm font-medium text-foreground outline-none ring-1 ring-ring/50 focus:ring-ring"
                     defaultValue={renamingTitle}
                     onBlur={(event) => {
@@ -538,7 +538,9 @@ export const ChatHeader = memo(function ChatHeader({
                         <button
                           ref={titleButtonRef}
                           type="button"
-                          aria-label={`Thread actions for ${activeThreadTitle}`}
+                          aria-label={gt("Thread actions for {activeThreadTitle}", {
+                            activeThreadTitle: activeThreadTitle,
+                          })}
                           aria-haspopup="menu"
                           onClick={openMenuFromTitle}
                           onDoubleClick={canOperateThread ? handleTitleDoubleClick : undefined}

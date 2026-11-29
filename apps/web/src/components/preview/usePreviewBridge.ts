@@ -1,10 +1,12 @@
-import {
-  type DesktopPreviewTabState,
-  type PreviewReportStatusInput,
-  type PreviewSessionSnapshot,
-  type ScopedThreadRef,
-  type ThreadId,
+import { truncatePreviewTitle } from "@elysiatools/contracts";
+import type {
+  DesktopPreviewTabState,
+  PreviewReportStatusInput,
+  PreviewSessionSnapshot,
+  ScopedThreadRef,
+  ThreadId,
 } from "@elysiatools/contracts";
+
 import { useEffect, useEffectEvent, useRef } from "react";
 import { recordFaviconForThread } from "~/browserFaviconStore";
 import { useBrowserPointerStore } from "~/browser/browserPointerStore";
@@ -190,7 +192,7 @@ export function buildReportInput(args: {
   return {
     input: {
       ...base,
-      navStatus: projectDesktopNavStatus(status),
+      navStatus: projectDesktopNavStatus({ ...status, title: truncatePreviewTitle(status.title) }),
     },
     lastReportedUrl: status.url,
     lastReportedKind: status.kind,

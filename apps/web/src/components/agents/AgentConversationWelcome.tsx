@@ -1,8 +1,10 @@
+import { useGT } from "gt-react";
 import { type Project } from "../../types";
 import { AgentAvatar } from "./AgentAvatar";
 import { useAgents } from "./useAgents";
 
 export function AgentConversationWelcome({ project }: { project: Project }) {
+  const gt = useGT();
   const agents = useAgents();
   const profile = project.agentProfile!;
   const members = profile.group
@@ -18,7 +20,7 @@ export function AgentConversationWelcome({ project }: { project: Project }) {
     <div className="flex flex-col items-center gap-5 p-6 text-center">
       <div
         className="flex flex-wrap justify-center gap-3"
-        aria-label={profile.group ? "Channel members" : "Agent"}
+        aria-label={profile.group ? gt("Channel members") : gt("Agent")}
       >
         {members.map((member) => (
           <AgentAvatar key={member.id} avatar={member.agentProfile!.avatar} className="size-12" />

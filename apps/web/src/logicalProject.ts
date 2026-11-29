@@ -1,8 +1,6 @@
 export {
-  buildProjectGroups,
   deriveLogicalProjectKeyFromSettings,
   derivePhysicalProjectKey,
-  derivePhysicalProjectKeyFromPath,
   getProjectOrderKey,
   selectProjectGroupingSettings,
   type ProjectGroupingMode,

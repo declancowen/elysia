@@ -34,6 +34,18 @@ describe("summarizeElysiaToolCalls", () => {
         completed({ threadId: "input-thread" }),
       ]).label,
     ).toBe("Sent 2 messages to 1 thread");
+    const secret = "fixture-mcp-secret-do-not-display";
+    for (const action of ["mcp-servers-read", "mcp-server-update"] as const) {
+      const summary = summarizeElysiaToolCalls(action, [
+        completed(
+          { name: "linear", server: { env: { TOKEN: secret } } },
+          { servers: { linear: { env: { TOKEN: secret } } } },
+        ),
+      ]);
+      expect(summary.label).toContain("MCP servers");
+      expect(summary.label).not.toContain(secret);
+      expect(summary.label).not.toContain("environment preferences");
+    }
   });
 
   it("counts the pull requests batch link and unlink calls changed", () => {

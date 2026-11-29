@@ -1,3 +1,4 @@
+import { useGT } from "gt-react";
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { CommandId, ThreadId, type ProjectId, type ScopedThreadRef } from "@elysiatools/contracts";
@@ -30,6 +31,7 @@ export function ClearAgentChatButton({
   iconOnly?: boolean;
   onCleared?: () => void;
 }) {
+  const gt = useGT();
   const reset = useAtomCommand(projectEnvironment.resetAgent, { reportFailure: false });
   const navigate = useNavigate();
   const [pending, setPending] = useState(false);
@@ -43,7 +45,17 @@ export function ClearAgentChatButton({
     setPending(true);
     await settlePromise(async () => {
       const confirmed = await api.dialogs.confirm(
-        `Reset ${target.channel ? "channel" : "agent"} ${target.name}?\n\nThis removes the ${target.channel ? "channel" : "agent"}'s conversation and saved memory and starts it over. This cannot be undone.${target.channel ? " Member agents keep their separate chats and memories." : ""}`,
+        gt(
+          "Reset {value} {name}?\n\nThis removes the {valueValue}''s conversation and saved memory and starts it over. This cannot be undone.{valueValueValue}",
+          {
+            value: target.channel ? "channel" : "agent",
+            name: target.name,
+            valueValue: target.channel ? "channel" : "agent",
+            valueValueValue: target.channel
+              ? " Member agents keep their separate chats and memories."
+              : "",
+          },
+        ),
         { variant: "destructive" },
       );
       if (!confirmed) return;
@@ -80,8 +92,8 @@ export function ClearAgentChatButton({
           const error = squashAtomCommandFailure(result);
           toastManager.add({
             type: "error",
-            title: `Could not reset ${target.channel ? "channel" : "agent"}`,
-            description: error instanceof Error ? error.message : "Try again.",
+            title: gt("Could not reset {value}", { value: target.channel ? "channel" : "agent" }),
+            description: error instanceof Error ? error.message : gt("Try again."),
           });
         }
       })
@@ -99,7 +111,7 @@ export function ClearAgentChatButton({
       onClick={() => void clear()}
     >
       <Trash2Icon className="size-4" />
-      {iconOnly ? null : pending ? "Resetting…" : label}
+      {iconOnly ? null : pending ? gt("Resetting…") : label}
     </Button>
   );
   return iconOnly ? (

@@ -1,3 +1,4 @@
+import { useGT } from "gt-react";
 import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
 import { settlePromise, squashAtomCommandFailure } from "@elysiatools/client-runtime/state/runtime";
 import { useNavigate } from "@tanstack/react-router";
@@ -12,6 +13,7 @@ import { toastManager } from "../ui/toast";
 import { type AgentRosterEntry } from "./useAgents";
 
 export function useAgentActions({ project, thread, busy }: AgentRosterEntry) {
+  const gt = useGT();
   const navigate = useNavigate();
   const updateProject = useAtomCommand(projectEnvironment.update, { reportFailure: false });
   const unarchiveThread = useAtomCommand(threadEnvironment.unarchive, { reportFailure: false });
@@ -29,7 +31,7 @@ export function useAgentActions({ project, thread, busy }: AgentRosterEntry) {
         toastManager.add({
           type: "error",
           title,
-          description: cause instanceof Error ? cause.message : "Try again.",
+          description: cause instanceof Error ? cause.message : gt("Try again."),
         });
         return false;
       })

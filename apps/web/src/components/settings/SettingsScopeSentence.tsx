@@ -1,8 +1,9 @@
-import { resolveEnvironmentMachineKind } from "@elysiatools/contracts";
+import { T, useGT, useMessages, Var } from "gt-react";
+import { resolveEnvironmentMachineKind, SINGLE_PROVIDER_UI } from "@elysiatools/contracts";
 import { fileDisplayName } from "@elysiatools/shared/path";
 import { CheckIcon, ChevronDownIcon, FolderIcon, LayersIcon, MessageCircleIcon } from "~/icons";
 import { Fragment, useState, type ReactNode } from "react";
-import { T, useGT, useMessages, Var } from "gt-react";
+
 import { type SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { useEnvironments, type EnvironmentPresentation } from "../../state/environments";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
@@ -47,7 +48,7 @@ import {
 } from "./settingsScopeAxis";
 import { useRenderedSettingsPathname } from "./useRenderedSettingsPathname";
 import { scopeProjectRef } from "@elysiatools/client-runtime/environment";
-import { SINGLE_PROVIDER_UI } from "@elysiatools/contracts";
+
 import { isScratchProject } from "@elysiatools/client-runtime/state/projects";
 import { AgentAvatar } from "../agents/AgentAvatar";
 import { AgentDetailsPopover } from "../agents/AgentDetailsPopover";
@@ -80,6 +81,7 @@ export function SettingsScopeSentence({
 }: {
   compact?: boolean;
 } = {}) {
+  const gt = useGT();
   const scope = useOptionalSettingsScope();
   const pathname = useRenderedSettingsPathname();
   const { environments } = useEnvironments();
@@ -97,8 +99,15 @@ export function SettingsScopeSentence({
   if (SINGLE_PROVIDER_UI || compact)
     return (
       <div className="flex min-w-0 items-center gap-1.5 px-3 text-base text-muted-foreground sm:px-4">
-        {compact ? null : <span className="shrink-0">Applying settings for</span>}
-        <ProjectScopeMenu {...props} allProjectsLabel={compact ? "All tasks" : "App defaults"} />
+        {compact ? null : (
+          <span className="shrink-0">
+            <T>Applying settings for</T>
+          </span>
+        )}
+        <ProjectScopeMenu
+          {...props}
+          allProjectsLabel={compact ? gt("All tasks") : gt("App defaults")}
+        />
         {selectedAgent ? (
           <AgentDetailsPopover
             key={selectedAgent.projectKey}
@@ -118,52 +127,52 @@ export function SettingsScopeSentence({
     <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 px-3 text-sm text-muted-foreground sm:px-4">
       {onEnvironment && hasCheckouts ? (
         <T context="settings scope sentence; each variable is a menu">
-          <span className="flex min-w-0 items-center gap-1.5">
+          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
             <span className="shrink-0">Applying settings for</span>
             <Var>{project}</Var>
           </span>
-          <span className="flex min-w-0 items-center gap-1.5">
+          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
             <span className="shrink-0">on</span>
             <Var>{environment}</Var>
           </span>
-          <span className="flex min-w-0 items-center gap-1.5">
+          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
             <span className="shrink-0">in</span>
             <Var>{checkout}</Var>
           </span>
         </T>
       ) : onEnvironment ? (
         <T context="settings scope sentence; each variable is a menu">
-          <span className="flex min-w-0 items-center gap-1.5">
+          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
             <span className="shrink-0">Applying settings for</span>
             <Var>{project}</Var>
           </span>
-          <span className="flex min-w-0 items-center gap-1.5">
+          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
             <span className="shrink-0">on</span>
             <Var>{environment}</Var>
           </span>
         </T>
       ) : hasCheckouts ? (
         <T context="settings scope sentence; each variable is a menu">
-          <span className="flex min-w-0 items-center gap-1.5">
+          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
             <span className="shrink-0">Applying settings for</span>
             <Var>{project}</Var>
           </span>
-          <span className="flex min-w-0 items-center gap-1.5">
+          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
             <span className="shrink-0">across</span>
             <Var>{environment}</Var>
           </span>
-          <span className="flex min-w-0 items-center gap-1.5">
+          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
             <span className="shrink-0">in</span>
             <Var>{checkout}</Var>
           </span>
         </T>
       ) : (
         <T context="settings scope sentence; each variable is a menu">
-          <span className="flex min-w-0 items-center gap-1.5">
+          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
             <span className="shrink-0">Applying settings for</span>
             <Var>{project}</Var>
           </span>
-          <span className="flex min-w-0 items-center gap-1.5">
+          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
             <span className="shrink-0">across</span>
             <Var>{environment}</Var>
           </span>
@@ -233,7 +242,7 @@ function ScopeMenu({
           <InlineButton tone="picker" />
         )
       }
-      className="min-w-0 max-w-72"
+      className="min-w-0 max-w-[min(100%,18rem)]"
     >
       {icon}
       <span className="min-w-0 truncate">{label}</span>

@@ -1,8 +1,9 @@
 import { PlayIcon, WrapTextIcon, CheckIcon, CopyIcon } from "~/icons";
 import { useGT } from "gt-react";
 import { toHtml } from "hast-util-to-html";
-import React from "react";
-import { use, useEffect, useState, type ReactNode } from "react";
+import React, { use, useEffect, useState } from "react";
+import type { ReactNode } from "react";
+
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { useClientSettings } from "../../hooks/useSettings";
 import { type DiffThemeName } from "../../lib/diffRendering";
@@ -218,7 +219,7 @@ export function MarkdownCodeBlock({
       language={language}
       fenceTitle={fenceTitle}
       theme={theme}
-      wrapped={wrapped}
+      wrapped={canWrap && wrapped}
       headerProps={THREAD_FIND_IGNORE_PROPS}
       actions={
         <span

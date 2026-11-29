@@ -1,3 +1,4 @@
+import { T, Var, useGT, useMessages } from "gt-react-native";
 import { useDelegatedWork } from "./useDelegatedAgents";
 import type { AgentGetDelegationResult, EnvironmentId, ThreadId } from "@elysiatools/contracts";
 import { isAgentDelegationActive, type DelegatedAgent } from "@elysiatools/shared/agentMentions";
@@ -17,6 +18,7 @@ function DelegatedAvatar(props: {
   onStatus: (activityId: string, status: AgentGetDelegationResult["status"]) => void;
   single: boolean;
 }) {
+  const messages = useMessages();
   const project = useProject({
     environmentId: props.environmentId,
     projectId: props.delegation.agentProjectId,
@@ -42,7 +44,9 @@ function DelegatedAvatar(props: {
       {props.single ? (
         <Text className="min-w-0 flex-1 text-sm text-foreground" numberOfLines={1}>
           {name}{" "}
-          <Text className="text-foreground-muted">· {delegatedAgentStatusLabel(status)}</Text>
+          <Text className="text-foreground-muted">
+            · {delegatedAgentStatusLabel(status, messages)}
+          </Text>
         </Text>
       ) : null}
     </View>
@@ -55,7 +59,9 @@ export function AgentDelegationResponseSheet(props: {
   delegation: DelegatedAgent;
   onClose: () => void;
 }) {
+  const gt = useGT();
   const result = useDelegatedWork(props.environmentId, props.sourceThreadId, props.delegation);
+  const messages = useMessages();
   const project = useProject({
     environmentId: props.environmentId,
     projectId: props.delegation.agentProjectId,
@@ -73,7 +79,7 @@ export function AgentDelegationResponseSheet(props: {
         {Platform.OS === "android" ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Close agent response"
+            accessibilityLabel={gt("Close agent response")}
             onPress={props.onClose}
             className="absolute inset-0"
           />
@@ -102,16 +108,20 @@ export function AgentDelegationResponseSheet(props: {
                 {project?.title ?? props.delegation.agentName}
               </Text>
               <Text className="text-xs text-foreground-muted">
-                {delegatedAgentStatusLabel(status)} · Delegated response
+                <T>
+                  <Var>{delegatedAgentStatusLabel(status, messages)}</Var> · Delegated response
+                </T>
               </Text>
             </View>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Close agent response"
+              accessibilityLabel={gt("Close agent response")}
               onPress={props.onClose}
               className="p-3"
             >
-              <Text className="text-foreground">Done</Text>
+              <Text className="text-foreground">
+                <T>Done</T>
+              </Text>
             </Pressable>
           </View>
           <ScrollView
@@ -123,14 +133,16 @@ export function AgentDelegationResponseSheet(props: {
           >
             {result.data?.truncated ? (
               <Text className="text-xs text-foreground-muted">
-                Showing the latest 32 responses for this task.
+                <T>Showing the latest 32 responses for this task.</T>
               </Text>
             ) : null}
             {result.error ? (
               <>
                 <Text className="text-danger">{result.error}</Text>
                 <Pressable accessibilityRole="button" onPress={result.refresh}>
-                  <Text className="text-primary-text">Retry</Text>
+                  <Text className="text-primary-text">
+                    <T>Retry</T>
+                  </Text>
                 </Pressable>
               </>
             ) : result.data?.messages.length ? (
@@ -142,10 +154,10 @@ export function AgentDelegationResponseSheet(props: {
             ) : (
               <Text className="text-foreground-muted">
                 {result.isPending
-                  ? "Loading response…"
+                  ? gt("Loading response…")
                   : isAgentDelegationActive(status)
-                    ? "The agent has received this task. Its response will appear here."
-                    : "No response is available for this task."}
+                    ? gt("The agent has received this task. Its response will appear here.")
+                    : gt("No response is available for this task.")}
               </Text>
             )}
           </ScrollView>
@@ -160,6 +172,8 @@ export function DelegatedAgentWork(props: {
   sourceThreadId: ThreadId;
   delegations: ReadonlyArray<DelegatedAgent>;
 }) {
+  const gt = useGT();
+  const messages = useMessages();
   const [selected, setSelected] = useState<DelegatedAgent | null>(null);
   const [statuses, setStatuses] = useState<Record<string, AgentGetDelegationResult["status"]>>({});
   const onStatus = useCallback(
@@ -175,7 +189,9 @@ export function DelegatedAgentWork(props: {
           <Pressable
             key={delegation.activityId}
             accessibilityRole="button"
-            accessibilityLabel={`View ${delegation.agentName}'s delegated response`}
+            accessibilityLabel={gt("View {name}'s delegated response", {
+              name: delegation.agentName,
+            })}
             className={single ? "min-w-0 flex-1" : undefined}
             onPress={() => setSelected(delegation)}
           >
@@ -191,6 +207,7 @@ export function DelegatedAgentWork(props: {
           <Text className="text-sm text-foreground-muted">
             {delegatedAgentsStatusLabel(
               props.delegations.map((delegation) => statuses[delegation.activityId] ?? "queued"),
+              messages,
             )}
           </Text>
         ) : null}

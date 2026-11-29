@@ -1,3 +1,5 @@
+import { m } from "~/i18n/messages";
+import { msg } from "gt-react";
 import { SINGLE_PROVIDER_UI, type ScopedProjectRef } from "@elysiatools/contracts";
 import { showContextMenuFallback } from "../../contextMenuFallback";
 import { readLocalApi } from "../../localApi";
@@ -17,9 +19,13 @@ export async function showAgentContextMenu(
     const action = await show(
       [
         ...(SINGLE_PROVIDER_UI && onOpenInNewTab
-          ? [{ id: "open-new-tab", label: "Open in new tab", icon: "open-new-tab" }]
+          ? [{ id: "open-new-tab", label: m(msg("Open in new tab")), icon: "open-new-tab" }]
           : []),
-        { id: "edit-agent", label: channel ? "Edit channel" : "Edit agent", icon: "edit-03" },
+        {
+          id: "edit-agent",
+          label: channel ? m(msg("Edit channel")) : m(msg("Edit agent")),
+          icon: "edit-03",
+        },
       ],
       position,
     );
@@ -31,8 +37,8 @@ export async function showAgentContextMenu(
   } catch {
     toastManager.add({
       type: "error",
-      title: "Could not open agent actions",
-      description: "Try again.",
+      title: m(msg("Could not open agent actions")),
+      description: m(msg("Try again.")),
     });
   }
   return false;

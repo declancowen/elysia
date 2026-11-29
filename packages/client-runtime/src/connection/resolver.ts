@@ -1,12 +1,6 @@
-import {
-  CONNECTIONS_ENABLED,
-} from "@elysiatools/contracts";
-import {
-  msg,
-} from "gt-i18n";
-import {
-  translatableDetail,
-} from "../errors/translatable.ts";
+import { CONNECTIONS_ENABLED } from "@elysiatools/contracts";
+import { msg } from "gt-i18n";
+import { translatableDetail } from "../errors/translatable.ts";
 import type {
   AuthClientPresentationMetadata,
   ExecutionEnvironmentDescriptor,

@@ -2,9 +2,6 @@ import { type EnvironmentCloudLinkStateResult } from "@elysiatools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 import { cloudChangeReplacesLink } from "./elysiaConnectState";
 
-
-
-
 function linkState(input: {
   readonly linked: boolean;
   readonly tunnel: boolean;

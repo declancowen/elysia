@@ -1,3 +1,4 @@
+import { T, useGT, useMessages, msg } from "gt-react";
 import { readFilePreviewBytes } from "@elysiatools/client-runtime/file-preview";
 import {
   OFFICE_PREVIEW_MAX_BYTES,
@@ -18,6 +19,8 @@ export default function LegacyOfficeFilePreview(props: {
   format: Extract<OfficePreviewFormat, "xls">;
   refresh?: () => Promise<string | null>;
 }) {
+  const gt = useGT();
+  const messages = useMessages();
   const [frameDocument, setFrameDocument] = useState<Document | null>(null);
   const [document, setDocument] = useState<Awaited<ReturnType<typeof loadOfficePreview>> | null>(
     null,
@@ -51,7 +54,9 @@ export default function LegacyOfficeFilePreview(props: {
       if (!controller.signal.aborted) setDocument(result);
     })().catch((cause: unknown) => {
       if (!controller.signal.aborted)
-        setError(cause instanceof Error ? cause.message : "Could not preview this Office file.");
+        setError(
+          cause instanceof Error ? cause.message : msg("Could not preview this Office file."),
+        );
     });
     return () => controller.abort();
   }, [src, format, refresh, revision]);
@@ -77,7 +82,9 @@ export default function LegacyOfficeFilePreview(props: {
       })
       .catch((cause: unknown) => {
         if (!cancelled)
-          setError(cause instanceof Error ? cause.message : "Could not render this Office file.");
+          setError(
+            cause instanceof Error ? cause.message : msg("Could not render this Office file."),
+          );
       });
     return () => {
       cancelled = true;
@@ -89,11 +96,11 @@ export default function LegacyOfficeFilePreview(props: {
       {document && document.sheetNames.length > 0 ? (
         <>
           <FileSurfaceNotice>
-            Read-only preview of saved values. Up to 500 rows and 50 columns per sheet.
+            <T>Read-only preview of saved values. Up to 500 rows and 50 columns per sheet.</T>
           </FileSurfaceNotice>
           <div
             className="flex shrink-0 gap-1 overflow-x-auto border-b px-3 py-1"
-            aria-label="Worksheets"
+            aria-label={gt("Worksheets")}
           >
             {document.sheetNames.map((name, index) => (
               <Button
@@ -119,7 +126,10 @@ export default function LegacyOfficeFilePreview(props: {
         hidden={error !== null}
       />
       {error ? (
-        <FileSurfaceFailure message={error} onRetry={() => setRevision((value) => value + 1)} />
+        <FileSurfaceFailure
+          message={messages(error)}
+          onRetry={() => setRevision((value) => value + 1)}
+        />
       ) : !document || !rendered ? (
         <div className="absolute inset-0 flex bg-background">
           <FileSurfaceLoading />

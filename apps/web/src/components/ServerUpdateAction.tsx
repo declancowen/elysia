@@ -396,7 +396,7 @@ export function ServerUpdateAction({
           void openLink(manualUrl).catch((error) =>
             toastManager.add({
               type: "error",
-              title: "Could not open Elysia release",
+              title: gt("Could not open Elysia release"),
               description: updateFailureMessage(error),
             }),
           )

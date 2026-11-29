@@ -1,22 +1,27 @@
-import { APP_VERSION } from "../../branding";
-import { type SidebarProjectGroupingMode } from "@elysiatools/contracts";
+import { T, useGT, msg, useMessages } from "gt-react";
+import { APP_VERSION, HOSTED_APP_CHANNEL } from "../../branding";
+import {
+  IDLE_COMPACTION_MODES,
+  globalIdleCompaction,
+  ProviderDriverKind,
+  SINGLE_PROVIDER_UI,
+} from "@elysiatools/contracts";
+import type {
+  SidebarProjectGroupingMode,
+  IdleCompactionMode,
+  ProviderInstanceId,
+} from "@elysiatools/contracts";
+
 import { thrownErrorMessage } from "@elysiatools/client-runtime/errors";
 import { m as resolveMessage } from "~/i18n/messages";
 
 import { NotificationSettings } from "./NotificationSettings";
 import { PRIVACY_POLICY_URL } from "../../legalLinks";
 import { CheckIcon, RotateCcwIcon } from "~/icons";
-import { msg, T, useGT, useMessages } from "gt-react";
+
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useRef, useState, type ReactNode } from "react";
-import {
-  IDLE_COMPACTION_MODES,
-  type IdleCompactionMode,
-  globalIdleCompaction,
-  ProviderDriverKind,
-  type ProviderInstanceId,
-  SINGLE_PROVIDER_UI,
-} from "@elysiatools/contracts";
+
 import { resolvePastedPath } from "@elysiatools/shared/path";
 import { AboutVersionTitle } from "./AboutVersionTitle";
 import { useOptionalSettingsScope, useSettingsScope } from "./SettingsScopeContext";
@@ -41,7 +46,7 @@ import { managedUpdatesDenial } from "@elysiatools/client-runtime/contract-label
 import { desktopUpdateChannelOf } from "@elysiatools/shared/cliRelease";
 import * as Equal from "effect/Equal";
 import * as Schema from "effect/Schema";
-import { HOSTED_APP_CHANNEL } from "../../branding";
+
 import {
   canCheckForUpdate,
   getDesktopUpdateActionError,
@@ -716,24 +721,25 @@ function AutoSettleDaysInput({
 }
 
 function WorkspacePreferencesSection() {
+  const gt = useGT();
   const searchableSetting = useSearchableSetting();
   const hasAgents = useAgents().some(({ project }) => !project.agentProfile?.archived);
   const hideEmptySection = useAgentSidebarPreferences((s) => s.hideEmptySection);
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   return (
-    <SettingsSection id="legacy-features" title="Workspace preferences">
+    <SettingsSection id="legacy-features" title={gt("Workspace preferences")}>
       {SINGLE_PROVIDER_UI ? (
         <SettingsRow
-          title="Hide agents section"
+          title={gt("Hide agents section")}
           description={
             hasAgents
-              ? "Archive your agents before hiding the section in Home."
-              : "Hide the empty agents section in Home. Creating an agent shows it again."
+              ? gt("Archive your agents before hiding the section in Home.")
+              : gt("Hide the empty agents section in Home. Creating an agent shows it again.")
           }
           control={
             <Switch
-              aria-label="Hide agents section"
+              aria-label={gt("Hide agents section")}
               checked={hideEmptySection && !hasAgents}
               disabled={hasAgents}
               onCheckedChange={(checked) => {
@@ -746,40 +752,42 @@ function WorkspacePreferencesSection() {
       ) : null}
       <SettingsRow
         {...searchableSetting("legacy-plan-mode")}
-        description="Restore Build/Plan, /plan, /default, and Shift+Tab. Off uses build mode."
+        description={gt("Restore Build/Plan, /plan, /default, and Shift+Tab. Off uses build mode.")}
         control={
           <Switch
             checked={settings.planModeEnabled}
             onCheckedChange={(checked) => {
               updateSettings({ planModeEnabled: Boolean(checked) });
             }}
-            aria-label="Plan mode"
+            aria-label={gt("Plan mode")}
           />
         }
       />
       <SettingsRow
         {...searchableSetting("legacy-context-window-indicator")}
-        description="Shows context window usage as a circular indicator in the composer."
+        description={gt("Shows context window usage as a circular indicator in the composer.")}
         control={
           <Switch
             checked={settings.contextWindowMeterEnabled}
             onCheckedChange={(checked) =>
               updateSettings({ contextWindowMeterEnabled: Boolean(checked) })
             }
-            aria-label="Context window indicator"
+            aria-label={gt("Context window indicator")}
           />
         }
       />
       <SettingsRow
         {...searchableSetting("legacy-sidebar")}
-        description="Group chats beneath each project in Project view, or show them together in Thread view."
+        description={gt(
+          "Group chats beneath each project in Project view, or show them together in Thread view.",
+        )}
         control={
           <Switch
             checked={settings.legacySidebarEnabled}
             onCheckedChange={(checked) =>
               updateSettings({ legacySidebarEnabled: Boolean(checked) })
             }
-            aria-label="Project view"
+            aria-label={gt("Project view")}
           />
         }
       />
@@ -803,7 +811,7 @@ export function GeneralSettingsPanel() {
           onClick={() => void restoreDefaults()}
         >
           <RotateCcwIcon className="mx-1 size-3.5" />
-          Restore device defaults
+          <T>Restore device defaults</T>
         </Button>
       }
     />
@@ -1199,35 +1207,36 @@ function GeneralSettingsContent({ scopeActions }: { scopeActions: ReactNode }) {
 }
 
 export function LegacyFeaturesSection() {
+  const gt = useGT();
   const searchableSetting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
 
   return (
-    <SettingsSection id="legacy-features" title="Legacy">
+    <SettingsSection id="legacy-features" title={gt("Legacy")}>
       <SettingsRow
         {...searchableSetting("legacy-plan-mode")}
-        description="Restore Build/Plan, /plan, /default, and Shift+Tab. Off uses build mode."
+        description={gt("Restore Build/Plan, /plan, /default, and Shift+Tab. Off uses build mode.")}
         control={
           <Switch
             checked={settings.planModeEnabled}
             onCheckedChange={(checked) => {
               updateSettings({ planModeEnabled: Boolean(checked) });
             }}
-            aria-label="Plan mode (legacy)"
+            aria-label={gt("Plan mode (legacy)")}
           />
         }
       />
       <SettingsRow
         {...searchableSetting("legacy-context-window-indicator")}
-        description="Shows context window usage as a circular indicator in the composer."
+        description={gt("Shows context window usage as a circular indicator in the composer.")}
         control={
           <Switch
             checked={settings.contextWindowMeterEnabled}
             onCheckedChange={(checked) =>
               updateSettings({ contextWindowMeterEnabled: Boolean(checked) })
             }
-            aria-label="Context window indicator (legacy)"
+            aria-label={gt("Context window indicator (legacy)")}
           />
         }
       />
@@ -2578,8 +2587,8 @@ export function AboutSettingsPanel() {
           {...setting("privacy-policy")}
           description={
             telemetryOff === undefined
-              ? "How your data is handled."
-              : `How we handle your data. ${telemetryOff}`
+              ? gt("How your data is handled.")
+              : gt("How we handle your data. {telemetryOff}", { telemetryOff })
           }
           control={
             <Button

@@ -140,8 +140,11 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
         !options?.some((option) => option.slug === model && !option.isUnavailable)
       ) {
         return SINGLE_PROVIDER_UI
-          ? "This model is unavailable in Elysia."
-          : `This model is unavailable on ${environment?.label ?? "a selected environment"}. Select that environment to choose its model separately.`;
+          ? gt("This model is unavailable in Elysia.")
+          : gt(
+              "This model is unavailable on {value}. Select that environment to choose its model separately.",
+              { value: environment?.label ?? "a selected environment" },
+            );
       }
     }
     return null;
@@ -399,11 +402,11 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
       title={
         category === "general" || category === "project"
           ? isChatScope
-            ? "New chats"
-            : "New threads"
+            ? gt("New chats")
+            : gt("New threads")
           : category === "integrations"
-            ? "Browser"
-            : "Repositories"
+            ? gt("Browser")
+            : gt("Repositories")
       }
     >
       {category === "project" ? (
@@ -423,10 +426,10 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
             {...searchableSetting("default-permissions")}
             description={
               isChatScope
-                ? "Permissions for new chats."
+                ? gt("Permissions for new chats.")
                 : isProjectScope
-                  ? "Permissions for new threads in this project."
-                  : "Default permissions for new threads. Projects can override them."
+                  ? gt("Permissions for new threads in this project.")
+                  : gt("Default permissions for new threads. Projects can override them.")
             }
             resetAction={
               settings.defaultRuntimeMode !== DEFAULT_SERVER_SETTINGS.defaultRuntimeMode ? (
@@ -629,19 +632,21 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
             settingKeys={["enableAgentBrowserAccess"]}
             mixed={mixedBrowser}
             id={searchableSetting("agent-browser-access").id}
-            title="Agent browser access"
+            title={gt("Agent browser access")}
             description={
               isChatScope
-                ? "Allow chats to use the shared browser. Applies when the session next starts."
+                ? gt("Allow chats to use the shared browser. Applies when the session next starts.")
                 : isProjectScope
-                  ? "Allow agents in this project to use the shared browser. Applies when the agent session next starts."
-                  : "Allow agents to use the shared browser. Projects can override it."
+                  ? gt(
+                      "Allow agents in this project to use the shared browser. Applies when the agent session next starts.",
+                    )
+                  : gt("Allow agents to use the shared browser. Projects can override it.")
             }
             resetAction={
               settings.enableAgentBrowserAccess !==
               DEFAULT_SERVER_SETTINGS.enableAgentBrowserAccess ? (
                 <SettingResetButton
-                  ariaLabel="Reset default browser access to default"
+                  ariaLabel={gt("Reset default browser access to default")}
                   onClick={() =>
                     updateSettings({
                       enableAgentBrowserAccess: DEFAULT_SERVER_SETTINGS.enableAgentBrowserAccess,
@@ -652,7 +657,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
             }
             control={
               <Switch
-                aria-label="Agent browser access"
+                aria-label={gt("Agent browser access")}
                 mixed={mixedBrowser}
                 checked={mixedBrowser ? false : settings.enableAgentBrowserAccess}
                 onCheckedChange={(enabled) =>

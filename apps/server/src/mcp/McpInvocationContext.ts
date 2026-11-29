@@ -1,4 +1,4 @@
-import { CONNECTIONS_ENABLED } from "@elysiatools/contracts";
+import { CONNECTIONS_ENABLED, UPSTREAM_ANALYTICS_ENABLED } from "@elysiatools/contracts";
 import {
   type AgentFeedbackMode,
   type AuthMcpClientAccess,
@@ -16,6 +16,7 @@ import * as Context from "effect/Context";
 import type * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import type { McpToolExposureMode } from "@elysiatools/provider-core/server/mcpSession";
 import { formatThreadLink, hostedThreadLink } from "@elysiatools/shared/threadLinks";
 
 const ALL_MCP_CAPABILITIES = [
@@ -170,6 +171,8 @@ export interface McpInvocationScope {
   readonly origin?: string | undefined;
   /** False when the calling thread's project is on no forge T3 reads; `/mcp` reads it per request. */
   readonly forge?: boolean;
+  /** Set from `t3-tool-exposure` when an ACP client defers optional T3 MCP tools. */
+  readonly toolExposure?: McpToolExposureMode | undefined;
 }
 
 /**
@@ -242,6 +245,7 @@ export const hiddenWhileLinksOff = (): boolean => {
 
 /** `McpSchema.EnabledWhen` for agent feedback tools, for every client including `t3 feedback`. */
 export const hiddenWhileFeedbackOff = (): boolean => {
+  if (!UPSTREAM_ANALYTICS_ENABLED) return false;
   const fiber = Fiber.getCurrent();
   const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
   return scope?.agentFeedback !== undefined && scope.agentFeedback !== "off";

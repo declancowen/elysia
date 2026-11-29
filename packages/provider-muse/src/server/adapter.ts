@@ -25,6 +25,7 @@ import {
   type ThreadId,
 } from "@elysiatools/contracts";
 import type { MuseSettings } from "../settings.ts";
+import { imageMimeTypeFromBytes } from "@elysiatools/shared/image";
 import { AgentScope } from "@elysiatools/shared/AgentScope";
 import { getModelSelectionStringOptionValue } from "@elysiatools/shared/model";
 import { formatDuration } from "@elysiatools/shared/orchestrationTiming";
@@ -2071,7 +2072,7 @@ export const makeMuseAdapterV2 = Effect.fn("makeMuseAdapterV2")(function* (
             parts.push({
               type: "image",
               base64Data: Buffer.from(bytes).toString("base64"),
-              mediaType: attachment.mimeType,
+              mediaType: imageMimeTypeFromBytes(bytes) ?? attachment.mimeType,
             });
           }
         if (!parts.length) return yield* protocolError("Muse needs text or an image");

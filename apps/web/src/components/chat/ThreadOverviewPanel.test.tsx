@@ -12,7 +12,11 @@ import {
   ThreadId,
   TurnId,
   EnvironmentId,
+  type TaskFolder,
 } from "@elysiatools/contracts";
+import * as Effect from "effect/Effect";
+import { AsyncResult, Atom } from "effect/reactivity";
+import { GTProvider, initializeGT } from "gt-react";
 import { type DelegatedAgentView } from "../agents/useDelegatedAgents";
 import {
   createMemoryHistory,
@@ -34,6 +38,9 @@ import { type ChatAttachment } from "~/types";
 const state = vi.hoisted(() => ({
   wide: false,
   code: true,
+  taskFolder: null as TaskFolder | null,
+  taskFolderAtom: null as unknown,
+  projectFoldersAtom: null as unknown,
   delegated: [] as DelegatedAgentView[],
   roster: [] as { project: NonNullable<DelegatedAgentView["project"]> }[],
 }));
@@ -48,6 +55,61 @@ vi.mock("../agents/useDelegatedAgents", async (importOriginal) => ({
   useDelegatedAgents: () => state.delegated,
 }));
 vi.mock("../agents/useAgents", () => ({ useAgents: () => state.roster }));
+vi.mock("~/state/entities", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/state/entities")>()),
+  useQuietThreadProjection: () => null,
+}));
+vi.mock("../GitActionsControl", () => ({ GitActionsControl: () => null }));
+vi.mock("~/state/filesystem", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("~/state/filesystem")>();
+  const permission = Atom.make(true);
+  return {
+    ...actual,
+    useFilesystemReadAccess: () => ({ canReadFiles: true }),
+    filesystemEnvironment: {
+      ...actual.filesystemEnvironment,
+      taskFolder: (() => state.taskFolderAtom) as never,
+      listFolders: (() => state.projectFoldersAtom) as never,
+      addTaskFolderRepository: {
+        ...actual.filesystemEnvironment.addTaskFolderRepository,
+        permissionAtom: () => permission,
+        run: (
+          _registry: unknown,
+          target: { environmentId: string; input: { threadId: string; repositoryPath: string } },
+        ) =>
+          Effect.sync(() => {
+            if (
+              target.environmentId !== "local" ||
+              target.input.threadId !== "source" ||
+              state.taskFolder === null
+            )
+              throw new Error("Repository added outside its thread");
+            const name = target.input.repositoryPath.split("/").at(-1)!;
+            state.taskFolder = {
+              ...state.taskFolder,
+              repositories: [
+                ...state.taskFolder.repositories,
+                {
+                  name,
+                  repositoryPath: target.input.repositoryPath,
+                  worktreePath: `${state.taskFolder.root}/${name}`,
+                },
+              ],
+            };
+            return state.taskFolder;
+          }),
+      } as never,
+    },
+  };
+});
+vi.mock("~/state/vcs", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("~/state/vcs")>();
+  const status = Atom.make(AsyncResult.success(null));
+  return {
+    ...actual,
+    vcsEnvironment: { ...actual.vcsEnvironment, status: (() => status) as never },
+  };
+});
 vi.mock("../ChatMarkdown", () => ({ default: ({ text }: { text: string }) => <p>{text}</p> }));
 
 let root: Screen;
@@ -85,15 +147,19 @@ const props: ThreadOverviewPanelProps = {
 async function render(overrides: Partial<ThreadOverviewPanelProps> = {}) {
   await act(async () =>
     root.rerender(
-      <RouterContextProvider router={router}>
-        <ThreadOverviewPanel {...props} {...overrides} />
-      </RouterContextProvider>,
+      <GTProvider locale="en" translations={{}}>
+        <RouterContextProvider router={router}>
+          <ThreadOverviewPanel {...props} {...overrides} />
+        </RouterContextProvider>
+      </GTProvider>,
     ),
   );
 }
 
 async function click(label: string) {
-  const button = Array.from(document.querySelectorAll("button")).find(
+  const button = Array.from(
+    document.querySelectorAll<HTMLElement>('button, [role="menuitem"]'),
+  ).find(
     (element) =>
       element.getAttribute("aria-label") === label || element.textContent?.trim() === label,
   );
@@ -110,6 +176,7 @@ async function outsidePress() {
 }
 
 async function setup() {
+  initializeGT({ defaultLocale: "en", locales: ["en"] });
   const resources = new AsyncDisposableStack();
   resources.defer(async () => {
     vi.restoreAllMocks();
@@ -120,6 +187,24 @@ async function setup() {
   await router.load();
   state.wide = false;
   state.code = true;
+  state.taskFolder = {
+    root: "/tasks/source",
+    projectId: ProjectId.make("project"),
+    projectRoot: "/work/project",
+    anchor: "/work",
+    projectPath: "/tasks/source/project",
+    projectIsWorktree: false,
+    repositories: [{ name: "web", repositoryPath: "/work/web", worktreePath: "/tasks/source/web" }],
+  };
+  state.taskFolderAtom = Atom.make(() => AsyncResult.success({ taskFolder: state.taskFolder }));
+  state.projectFoldersAtom = Atom.make(
+    AsyncResult.success({
+      folders: [
+        { name: "web", path: "/work/web", state: "git" },
+        { name: "api", path: "/work/api", state: "git" },
+      ],
+    }),
+  );
   state.delegated = [];
   state.roster = [];
   useThreadOverviewStore.setState({ target: null, toggle: null });
@@ -186,8 +271,21 @@ it("uses a dismissible overlay when another sidebar occupies the wide screen", a
 it("closes on Escape and navigation, and keeps sources and agents visible in Work mode", async () => {
   await using _fixture = await setup();
   state.code = false;
-  await render();
+  const repositoryContext = {
+    sourceThreadRef: {
+      environmentId: EnvironmentId.make("local"),
+      threadId: ThreadId.make("source"),
+    },
+    repositories: {
+      projectId: ProjectId.make("project"),
+      worktreePath: "/tasks/source/project",
+      cwd: "/tasks/source/project",
+      tracksFolders: true,
+    },
+  };
+  await render(repositoryContext);
   await click("Thread overview");
+  expect(document.body.textContent).not.toContain("Other repositories...");
   expect(document.body.textContent).not.toContain("Changes");
   expect(document.body.textContent).toContain("1 working");
   expect(document.body.textContent).toContain("recent.pdf");
@@ -196,8 +294,24 @@ it("closes on Escape and navigation, and keeps sources and agents visible in Wor
   });
   expect(document.querySelector('[role="dialog"]')).toBeNull();
   await click("Thread overview");
-  await render({ threadKey: "thread-two" });
+  await render({ ...repositoryContext, threadKey: "thread-two" });
   expect(document.querySelector('[role="dialog"]')).toBeNull();
+  state.code = true;
+  await render({ ...repositoryContext, threadKey: "thread-two" });
+  expect(document.querySelector('[aria-label="Repository web"]')).toBeNull();
+  await click("Thread overview");
+  expect(document.querySelector('[aria-label="Repository web"]')).not.toBeNull();
+  await click("Other repositories...");
+  await click("api");
+  expect(document.querySelector('[aria-label="Repository api"]')).not.toBeNull();
+  await click("Hide Git");
+  expect(document.querySelector('[aria-label="Repository api"]')).toBeNull();
+  await click("Show Git");
+  expect(document.querySelector('[aria-label="Repository api"]')).not.toBeNull();
+  await act(async () => {
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  });
+  expect(document.querySelector('[aria-label="Repository api"]')).toBeNull();
 });
 
 it("opens the full Sources view and dismisses the narrow overlay", async () => {

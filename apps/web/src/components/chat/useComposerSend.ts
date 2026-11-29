@@ -1,12 +1,15 @@
+import { useGT, msg } from "gt-react";
 import { resolvePlanFollowUpSubmission } from "../../proposedPlan";
 import { type LatestProposedPlanState } from "../../session-logic";
 import { type usePlanFollowUpSend } from "./useProposedPlanSend";
-import { parseStandaloneComposerSlashCommand } from "../../composer-logic";
-import { restorePlanFollowUpComposer } from "../ChatView.logic";
-import { UPSTREAM_ANALYTICS_ENABLED } from "@elysiatools/contracts";
-import { AsyncResult } from "effect/reactivity";
-import * as Cause from "effect/Cause";
 import {
+  parseStandaloneComposerSlashCommand,
+  collapseExpandedComposerCursor,
+} from "../../composer-logic";
+import type { ComposerSubmissionIntent } from "../../composer-logic";
+
+import {
+  restorePlanFollowUpComposer,
   agentDelegationDraftKey,
   mergeDirectPreviewAnnotation,
   resolveBackgroundDraftWorkspaceOptions,
@@ -22,6 +25,31 @@ import {
   withMessageContext,
   makeThreadErrorSetter,
 } from "../ChatView.logic";
+import {
+  UPSTREAM_ANALYTICS_ENABLED,
+  CommandId,
+  ComposerContextId,
+  AuthOrchestrationOperateScope,
+  DEFAULT_MODEL,
+  ProviderInteractionMode,
+  RuntimeMode,
+  SINGLE_PROVIDER_UI,
+} from "@elysiatools/contracts";
+import type {
+  MessageId,
+  ProjectId,
+  EnvironmentId,
+  ModelSelection,
+  PreviewAnnotationPayload,
+  ResponseContextRecord,
+  ScopedThreadRef,
+  ThreadContextRecord,
+  ThreadId,
+} from "@elysiatools/contracts";
+
+import { AsyncResult } from "effect/reactivity";
+import * as Cause from "effect/Cause";
+
 import { agentGroupResponder, agentHandoffTargets } from "@elysiatools/shared/agentMentions";
 import { channelReplyTarget, withChannelReply } from "@elysiatools/shared/channelReplies";
 import {
@@ -38,27 +66,11 @@ import {
 import { useProjects } from "../../state/entities";
 import { projectEnvironment } from "../../state/projects";
 import { useAtomCommand } from "../../state/use-atom-command";
-import {
-  CommandId,
-  ComposerContextId,
-  type MessageId,
-  type ProjectId,
-  AuthOrchestrationOperateScope,
-  DEFAULT_MODEL,
-  type EnvironmentId,
-  type ModelSelection,
-  type PreviewAnnotationPayload,
-  type ResponseContextRecord,
-  type ScopedThreadRef,
-  type ThreadContextRecord,
-  type ThreadId,
-  ProviderInteractionMode,
-  RuntimeMode,
-  SINGLE_PROVIDER_UI,
-} from "@elysiatools/contracts";
+import { isSkillReloadCommand } from "@elysiatools/client-runtime/providerSkills";
+
 import { randomUUID, newMessageId, newThreadId } from "~/lib/utils";
 import * as Equal from "effect/Equal";
-import { msg } from "gt-react";
+
 import { thrownErrorMessage, wasBootstrapThreadDeleted } from "@elysiatools/client-runtime/errors";
 import { m } from "~/i18n/messages";
 import { isClearComposerCommand, parseSideChatCommand } from "@elysiatools/shared/composerTrigger";
@@ -89,10 +101,7 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@elysiatools/client-runtime/state/runtime";
-import {
-  type ComposerSubmissionIntent,
-  collapseExpandedComposerCursor,
-} from "../../composer-logic";
+
 import { type ChatMessage, type SessionPhase } from "../../types";
 import { recordPromptSent } from "../GitHubStarPrompt";
 import { stackedThreadToast, toastManager } from "../ui/toast";
@@ -123,7 +132,8 @@ import {
   previewAnnotationContextReference,
   responseContextReference,
 } from "../../lib/composerContextRecords";
-import { environmentServerConfigsAtom } from "../../state/server";
+import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
+
 import { threadEnvironment } from "../../state/threads";
 import { runMobileComposerTransition } from "./draftHeroTransition";
 import { useClientSettingsHydrated } from "../../hooks/useSettings";
@@ -345,6 +355,7 @@ interface ComposerSendInput {
  * when it fails.
  */
 export function useComposerSend(input: ComposerSendInput) {
+  const gt = useGT();
   const {
     environmentId,
     workspaceContext,
@@ -445,6 +456,9 @@ export function useComposerSend(input: ComposerSendInput) {
     reportFailure: false,
   });
   const uploadThreadFeedback = useOrchestrationCommand(threadEnvironment.uploadFeedback, {
+    reportFailure: false,
+  });
+  const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
     reportFailure: false,
   });
   const setComposerDraftPrompt = useComposerDraftStore((store) => store.setPrompt);
@@ -917,13 +931,13 @@ export function useComposerSend(input: ComposerSendInput) {
       setThreadError(
         activeThread.id,
         group
-          ? "Choose an agent who belongs to this channel."
-          : "Send work to one channel and its members at a time.",
+          ? gt("Choose an agent who belongs to this channel.")
+          : gt("Send work to one channel and its members at a time."),
       );
       return;
     }
     if (agentTargets.length > 0 && promptForSend.length > 64_000) {
-      setThreadError(activeThread.id, "Agent task prompts must be 64,000 characters or fewer.");
+      setThreadError(activeThread.id, gt("Agent task prompts must be 64,000 characters or fewer."));
       return;
     }
     if (
@@ -933,8 +947,8 @@ export function useComposerSend(input: ComposerSendInput) {
       setThreadError(
         activeThread.id,
         !isServerThread
-          ? "Start this chat before delegating a task to an agent."
-          : "Send agent tasks separately from queued edits or multiple models.",
+          ? gt("Start this chat before delegating a task to an agent.")
+          : gt("Send agent tasks separately from queued edits or multiple models."),
       );
       return;
     }
@@ -1021,6 +1035,8 @@ export function useComposerSend(input: ComposerSendInput) {
           },
           clearDraft: () => {
             clearComposerDraftContent(composerDraftTarget);
+            // The reply waits in the bar for the next message.
+            if (replyTo) useComposerDraftStore.getState().setReplyTo(composerDraftTarget, replyTo);
             if (currentRouteThreadKeyRef.current === routeThreadKey) {
               promptRef.current = "";
               composerRef.current?.resetCursorState();
@@ -1602,6 +1618,7 @@ export function useComposerSend(input: ComposerSendInput) {
       setSetupQueueSendThreadKey(activeThreadKey);
     } else if (isCurrentRouteThread()) {
       beginLocalDispatch({
+        providerInstanceId: ctxSelectedModelSelection.instanceId,
         preparingWorktree: multipleModelSelections !== null || Boolean(baseBranchForWorktree),
         submissionIntent:
           submissionIntent === "background" && !isLocalDraftThread
@@ -1688,7 +1705,7 @@ export function useComposerSend(input: ComposerSendInput) {
             threadIdForSend,
             error instanceof Error
               ? error.message
-              : "The agent could not accept this task. Your draft has been kept.",
+              : gt("The agent could not accept this task. Your draft has been kept."),
           );
         })
         .finally(() => {
@@ -1945,11 +1962,21 @@ export function useComposerSend(input: ComposerSendInput) {
           } catch (error) {
             setThreadError(
               threadIdForSend,
-              error instanceof Error ? error.message : "Could not link this chat.",
+              error instanceof Error ? error.message : gt("Could not link this chat."),
             );
           }
         }
         clearChannelReply();
+        if (isSkillReloadCommand(trimmed)) {
+          void refreshProviders({
+            environmentId,
+            input: {
+              instanceId: ctxSelectedModelSelection.instanceId,
+              cwd: activeThread.worktreePath ?? activeProject.workspaceRoot,
+              fresh: true,
+            },
+          });
+        }
         if (checkoutPullRequestUrl) {
           linkCheckoutPullRequest(
             scopeThreadRef(environmentId, threadIdForSend),
@@ -2112,6 +2139,13 @@ export function useComposerSend(input: ComposerSendInput) {
   };
 
   const onSendLatest = useStableCallback(onSend);
+  const reportDraftChangedBeforeSend = () => {
+    if (currentRouteThreadKeyRef.current !== routeThreadKey || !activeThread) return;
+    setThreadError(
+      activeThread.id,
+      m(msg("Draft changed while preparing this message. Review it and send again.")),
+    );
+  };
   const waitBeforeSend = async <T>(pending: Promise<T>) => {
     const finishWatching = watchComposerSendEdits(composerDraftTarget);
     const fanoutSelectionsAtom = draftFanoutSelectionsAtom(routeThreadKey);
@@ -2132,12 +2166,7 @@ export function useComposerSend(input: ComposerSendInput) {
         ? "edited"
         : watchedStatus;
     const sameRoute = currentRouteThreadKeyRef.current === routeThreadKey;
-    if (draftStatus === "edited" && sameRoute && activeThread) {
-      setThreadError(
-        activeThread.id,
-        m(msg("Draft changed while preparing this message. Review it and send again.")),
-      );
-    }
+    if (draftStatus === "edited") reportDraftChangedBeforeSend();
     return { result, draftReady: draftStatus === "ready", sameRoute };
   };
   const sendWithEnvironmentRefresh = async (...args: Parameters<typeof onSend>) => {
@@ -2155,8 +2184,9 @@ export function useComposerSend(input: ComposerSendInput) {
     const workspaceDefault =
       draftId && !sendInFlightRef.current ? readPendingWorkspaceDefault(draftId) : null;
     if (workspaceDefault === null) return sendWithEnvironmentRefresh(...args);
-    const { draftReady, sameRoute } = await waitBeforeSend(workspaceDefault);
-    if (!draftReady || !sameRoute) return;
+    const { result, draftReady, sameRoute } = await waitBeforeSend(workspaceDefault);
+    if (result === "moved") reportDraftChangedBeforeSend();
+    if (result === false || result === "moved" || !draftReady || !sameRoute) return;
     return sendWithEnvironmentRefreshLatest(...args);
   };
   // No load-balancing refresh: it bails once the draft is no longer displayed, which is the

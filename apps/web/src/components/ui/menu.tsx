@@ -6,9 +6,16 @@ import { buttonVariants } from "./button";
 import { renderClosingPositioner } from "./closing-positioner";
 import { Input, type InputProps } from "./input";
 import { Spinner } from "./spinner";
+import { OpenPopupRegistration, PopupActionsProvider, usePopupActionsRef } from "./open-popups";
 
-function Menu({ modal = false, ...props }: MenuPrimitive.Root.Props) {
-  return <MenuPrimitive.Root modal={modal} {...props} />;
+function Menu<Payload>(props: MenuPrimitive.Root.Props<Payload>) {
+  const { modal = false, ...rootProps } = props;
+  const actionsRef = usePopupActionsRef(props.actionsRef);
+  return (
+    <PopupActionsProvider value={actionsRef}>
+      <MenuPrimitive.Root {...rootProps} modal={modal} actionsRef={actionsRef} />
+    </PopupActionsProvider>
+  );
 }
 
 function MenuTrigger({ className, children, ...props }: MenuPrimitive.Trigger.Props) {
@@ -43,6 +50,8 @@ function MenuPopup({
 }) {
   return (
     <MenuPrimitive.Portal keepMounted={keepMounted}>
+      {/* A kept-mounted portal stays mounted while closed, so it cannot tell when it is open. */}
+      {keepMounted ? null : <OpenPopupRegistration />}
       <MenuPrimitive.Positioner
         align={align}
         alignOffset={alignOffset}

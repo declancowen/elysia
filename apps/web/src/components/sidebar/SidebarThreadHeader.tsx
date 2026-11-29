@@ -1,5 +1,6 @@
-import { SearchIcon, SquarePenIcon, XIcon } from "~/icons";
 import { useGT } from "gt-react";
+import { SearchIcon, SquarePenIcon, XIcon } from "~/icons";
+
 import {
   type ComponentProps,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -51,6 +52,7 @@ export function SidebarThreadSearch({
   activeSearchResultIndex,
   onClearSearch,
 }: SidebarThreadSearchProps) {
+  const gt = useGT();
   const resultsVisible = isSearching && searchResultCount > 0;
   // Shrinking results can remove the active option; never leave aria-activedescendant pointing at it.
   const activeResultExists = resultsVisible && activeSearchResultIndex < searchResultCount;
@@ -59,7 +61,7 @@ export function SidebarThreadSearch({
       <SidebarCommandShortcut shortcutLabel={shortcutLabel} />
       <Popover>
         <PopoverTrigger
-          render={<Button variant="ghost" size="icon-sm" aria-label="Search threads" />}
+          render={<Button variant="ghost" size="icon-sm" aria-label={gt("Search threads")} />}
         >
           <SearchIcon />
         </PopoverTrigger>
@@ -72,8 +74,8 @@ export function SidebarThreadSearch({
               value={searchQuery}
               onChange={(event) => onSearchQueryChange(event.currentTarget.value)}
               onKeyDown={onSearchKeyDown}
-              placeholder="Search"
-              aria-label="Search threads"
+              placeholder={gt("Search")}
+              aria-label={gt("Search threads")}
               role="combobox"
               aria-autocomplete="list"
               aria-expanded={resultsVisible}
@@ -89,7 +91,7 @@ export function SidebarThreadSearch({
                 size="icon-micro"
                 variant="ghost"
                 className="shrink-0"
-                aria-label="Clear thread search"
+                aria-label={gt("Clear thread search")}
                 onClick={() => {
                   onClearSearch();
                   searchInputRef.current?.focus();

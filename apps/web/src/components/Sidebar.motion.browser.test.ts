@@ -2,8 +2,6 @@ import { describe, expect, it } from "vite-plus/test";
 import { render } from "../../test/render";
 import { createSidebarListMotion } from "./Sidebar.motion";
 
-
-
 describe("sidebar list motion", () => {
   it("slides rows above a removal at the bottom instead of jumping with the scroll clamp", async () => {
     await using screen = await render(null);

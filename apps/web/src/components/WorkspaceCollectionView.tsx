@@ -1,3 +1,4 @@
+import { T, useGT } from "gt-react";
 import { type CSSProperties, type ReactNode, type Ref } from "react";
 import {
   Columns2Icon,
@@ -58,15 +59,20 @@ export function CollectionPropertiesPicker({
   value: readonly CollectionProperty[];
   onChange: (value: CollectionProperty[]) => void;
 }) {
+  const gt = useGT();
   return (
     <Menu>
-      <MenuTrigger render={<Button variant="outline" size="compact" aria-label="Properties" />}>
+      <MenuTrigger
+        render={<Button variant="outline" size="compact" aria-label={gt("Properties")} />}
+      >
         <SlidersHorizontalIcon />
-        Properties
+        <T>Properties</T>
       </MenuTrigger>
       <MenuPopup align="start">
         <MenuGroup>
-          <MenuGroupLabel>Properties</MenuGroupLabel>
+          <MenuGroupLabel>
+            <T>Properties</T>
+          </MenuGroupLabel>
           {options.map((option) => {
             const Icon = PROPERTY_ICONS[option.id];
             return (
@@ -143,9 +149,10 @@ export function CollectionViewPicker({
   onChange: (view: CollectionView) => void;
   pages?: boolean;
 }) {
+  const gt = useGT();
   return (
     <Menu>
-      <MenuTrigger render={<Button variant="outline" size="compact" aria-label="View" />}>
+      <MenuTrigger render={<Button variant="outline" size="compact" aria-label={gt("View")} />}>
         {view === "wall" ? (
           <DashboardSquare02Icon />
         ) : view === "board" ? (
@@ -158,18 +165,20 @@ export function CollectionViewPicker({
           <ListIcon />
         )}
         {view === "wall"
-          ? "Wall"
+          ? gt("Wall")
           : view === "card"
-            ? "Cards"
+            ? gt("Cards")
             : view === "board"
-              ? "Board"
+              ? gt("Board")
               : view === "table"
-                ? "Table"
-                : "List"}
+                ? gt("Table")
+                : gt("List")}
       </MenuTrigger>
       <MenuPopup align="start">
         <MenuGroup>
-          <MenuGroupLabel>View</MenuGroupLabel>
+          <MenuGroupLabel>
+            <T>View</T>
+          </MenuGroupLabel>
           <MenuRadioGroup
             value={view}
             onValueChange={(value) => {
@@ -185,25 +194,25 @@ export function CollectionViewPicker({
           >
             <MenuRadioItem value="list">
               <ListIcon />
-              List
+              <T>List</T>
             </MenuRadioItem>
             <MenuRadioItem value="table">
               <Table2 />
-              Table
+              <T>Table</T>
             </MenuRadioItem>
             <MenuRadioItem value="board">
               <Columns2Icon />
-              Board
+              <T>Board</T>
             </MenuRadioItem>
             <MenuRadioItem value="card">
               <BlocksIcon />
-              Cards
+              <T>Cards</T>
             </MenuRadioItem>
             {pages ? (
               <>
                 <MenuRadioItem value="wall">
                   <DashboardSquare02Icon />
-                  Wall
+                  <T>Wall</T>
                 </MenuRadioItem>
               </>
             ) : null}
@@ -333,7 +342,9 @@ export function CollectionCardSizePicker({
 }) {
   return (
     <MenuGroup>
-      <MenuGroupLabel>Card size</MenuGroupLabel>
+      <MenuGroupLabel>
+        <T>Card size</T>
+      </MenuGroupLabel>
       <MenuRadioGroup
         value={value}
         onValueChange={(size) => {
@@ -342,15 +353,15 @@ export function CollectionCardSizePicker({
       >
         <MenuRadioItem value="small" closeOnClick={false}>
           <BlocksIcon />
-          Small
+          <T>Small</T>
         </MenuRadioItem>
         <MenuRadioItem value="medium" closeOnClick={false}>
           <BlocksIcon />
-          Medium
+          <T>Medium</T>
         </MenuRadioItem>
         <MenuRadioItem value="large" closeOnClick={false}>
           <BlocksIcon />
-          Large
+          <T>Large</T>
         </MenuRadioItem>
       </MenuRadioGroup>
     </MenuGroup>

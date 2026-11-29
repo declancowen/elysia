@@ -1,4 +1,23 @@
-import { SINGLE_PROVIDER_UI } from "@elysiatools/contracts";
+import {
+  SINGLE_PROVIDER_UI,
+  isProviderDriverKind,
+  resolveProviderInstanceEnabled,
+  disallowedProviderMessage,
+  isManagedDriverAllowed,
+} from "@elysiatools/contracts";
+import type {
+  ProviderInstanceConfig,
+  AcpRegistryUrlAuthAction,
+  EnvironmentId,
+  ProjectId,
+  ProviderInstanceEnvironmentVariable,
+  ProviderInstanceId,
+  ProviderDriverKind,
+  ServerProvider,
+  ServerProviderModel,
+  SecretReference,
+} from "@elysiatools/contracts";
+
 import { ProviderPackageIcon } from "../chat/ProviderPackageIcon";
 import { Spinner } from "~/components/ui/spinner";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
@@ -20,22 +39,7 @@ import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
 import { Fragment, useState, type ReactElement, type ReactNode } from "react";
 import { T, useGT, useMessages, Var } from "gt-react";
-import {
-  isProviderDriverKind,
-  resolveProviderInstanceEnabled,
-  type ProviderInstanceConfig,
-  type AcpRegistryUrlAuthAction,
-  type EnvironmentId,
-  type ProjectId,
-  type ProviderInstanceEnvironmentVariable,
-  type ProviderInstanceId,
-  type ProviderDriverKind,
-  type ServerProvider,
-  type ServerProviderModel,
-  type SecretReference,
-  disallowedProviderMessage,
-  isManagedDriverAllowed,
-} from "@elysiatools/contracts";
+
 import {
   type CustomModelDefinition,
   readCustomModelEntries,
@@ -71,6 +75,8 @@ import { providerInstanceInitials } from "@elysiatools/client-runtime/state/prov
 import { ClaudeAI } from "../Icons";
 import { ProviderAccentColorPicker } from "./ProviderAccentColorPicker";
 import { RedactedSensitiveText } from "./RedactedSensitiveText";
+import { PROVIDER_PRESENTATION } from "../usage/usageProviders";
+import { UsageAccessReads } from "../usage/UsageAccessReads";
 import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
 import { ElysiaCompressionSection } from "./ElysiaCompressionSection";
 import { AcpSessionManagementSection } from "./AcpSessionManagementSection";
@@ -84,6 +90,7 @@ import {
 } from "./customModelSaves.logic";
 import { getProviderRestartNotice } from "../ProviderUpdateLaunchNotification.logic";
 import {
+  getProviderReinstallCommand,
   getProviderVersionAdvisoryPresentation,
   PROVIDER_STATUS_STYLES,
   getProviderStatusKey,
@@ -131,6 +138,15 @@ function makeEnvironmentDraftRow(
     sensitive: variable.sensitive,
     ...(variable.valueRedacted !== undefined ? { valueRedacted: variable.valueRedacted } : {}),
   };
+}
+
+// A freshly added row is skipped until it is touched; any other row with a bad name holds back every edit.
+function environmentRowBlocksPublish(row: EnvironmentDraftRow): boolean {
+  const name = row.name.trim();
+  if (ENVIRONMENT_VARIABLE_NAME_PATTERN.test(name)) return false;
+  return (
+    name.length > 0 || row.value !== "" || row.sensitive !== true || row.valueRedacted !== undefined
+  );
 }
 
 const toEnvironmentDraftRows = (environment: ReadonlyArray<ProviderInstanceEnvironmentVariable>) =>
@@ -221,6 +237,59 @@ function ProviderAuthEmail(props: { readonly email: string | undefined }) {
       hideTooltip={gt("Click to hide email")}
       className="max-w-full truncate"
     />
+  );
+}
+
+type ProviderVersionAdvisory = NonNullable<
+  ReturnType<typeof getProviderVersionAdvisoryPresentation>
+>;
+
+// The popover and the Status row both offer the same update action, so the
+// label, busy state and progress line live in one place.
+function ProviderVersionUpdateAction(props: {
+  readonly advisory: ProviderVersionAdvisory;
+  readonly isReinstall: boolean;
+  readonly isUpdating: boolean;
+  readonly progress: string | null;
+  readonly problem: string | null;
+  readonly stretch: boolean;
+  readonly onRun: () => void;
+}) {
+  const { advisory, isReinstall, isUpdating, progress, problem, stretch, onRun } = props;
+  const gt = useGT();
+  return (
+    <>
+      <Button
+        type="button"
+        size="xs"
+        variant="outline"
+        className={cn(stretch ? "w-full" : "w-fit")}
+        disabled={isUpdating}
+        onClick={onRun}
+      >
+        {isUpdating ? <Spinner /> : <DownloadIcon />}
+        {isUpdating
+          ? gt("Updating")
+          : advisory.targetVersion
+            ? gt("Install {version}", {
+                version: getProviderVersionLabel(advisory.targetVersion),
+              })
+            : isReinstall
+              ? gt("Reinstall")
+              : gt("Update now")}
+      </Button>
+      {progress || problem ? (
+        <p
+          aria-live="polite"
+          className={cn(
+            "text-xs leading-snug [overflow-wrap:anywhere]",
+            problem ? "text-warning" : "text-muted-foreground",
+          )}
+        >
+          {progress ?? problem}
+        </p>
+      ) : null}
+    </>
   );
 }
 
@@ -390,18 +459,9 @@ export function ProviderEnvironmentSection(props: {
   const publishRows = (nextRows: ReadonlyArray<EnvironmentDraftRow>) => {
     const published: ProviderInstanceEnvironmentVariable[] = [];
     for (const row of nextRows) {
+      if (environmentRowBlocksPublish(row)) return;
       const name = row.name.trim();
-      if (!ENVIRONMENT_VARIABLE_NAME_PATTERN.test(name)) {
-        if (
-          name.length > 0 ||
-          row.value !== "" ||
-          row.sensitive !== true ||
-          row.valueRedacted !== undefined
-        ) {
-          return;
-        }
-        continue;
-      }
+      if (!ENVIRONMENT_VARIABLE_NAME_PATTERN.test(name)) continue;
       const { id: _id, ...rest } = row;
       published.push({ ...rest, name });
     }
@@ -487,6 +547,10 @@ export function ProviderEnvironmentSection(props: {
                 placeholder={ENVIRONMENT_VARIABLE_NAME_PLACEHOLDER}
                 spellCheck={false}
                 aria-label={gt("Environment variable name {number}", { number: index + 1 })}
+                aria-invalid={
+                  (variable.valueRedacted !== true && environmentRowBlocksPublish(variable)) ||
+                  undefined
+                }
               />
             );
             const removeButton = (
@@ -828,7 +892,7 @@ export function ProviderInstanceCard({
       ? (providerAuthLabel(liveProvider.auth, m) ?? null)
       : null;
   const versionLabel = getProviderVersionLabel(liveProvider?.version);
-  const versionAdvisory = getProviderVersionAdvisoryPresentation(
+  const updateAdvisory = getProviderVersionAdvisoryPresentation(
     liveProvider?.versionAdvisory,
     liveProvider?.runtimeVersion !== undefined ? undefined : liveProvider?.compatibilityAdvisory,
     enabled,
@@ -846,6 +910,22 @@ export function ProviderInstanceCard({
       ? liveProvider.runtimeVersionAdvisory.canInstallVersion
       : compatibility?.latestVersionStatus !== "broken" &&
         compatibility?.latestVersionStatus !== "unsupported");
+  const reinstallCommand =
+    enabled && !updateAdvisory ? getProviderReinstallCommand(liveProvider) : null;
+  const isReinstall = reinstallCommand !== null;
+  const versionAdvisory =
+    updateAdvisory ??
+    (isReinstall
+      ? {
+          title: gt("Reinstall needed"),
+          detail: gt(
+            "This installation is missing files it needs to start. Reinstall it to fix it.",
+          ),
+          updateCommand: reinstallCommand,
+          emphasis: "strong" as const,
+          targetVersion: null,
+        }
+      : null);
   const updateCommand = versionAdvisory?.updateCommand ?? null;
   const nativeUpdateCommand = liveProvider?.versionAdvisory?.updateCommand;
   const updateState = liveProvider?.updateState;
@@ -865,7 +945,8 @@ export function ProviderInstanceCard({
     compatibility !== undefined &&
     compatibility.status !== "supported" &&
     compatibility.status !== "unknown";
-  const VersionAdvisoryIcon = hasCompatibilityWarning ? AlertTriangleIcon : ArrowUpCircleIcon;
+  const VersionAdvisoryIcon =
+    hasCompatibilityWarning || isReinstall ? AlertTriangleIcon : ArrowUpCircleIcon;
   const onRunVersionAction = readOnly
     ? undefined
     : versionAdvisory?.targetVersion
@@ -954,6 +1035,13 @@ export function ProviderInstanceCard({
       enabled: value,
     });
   };
+
+  const readsUsage = Object.values(PROVIDER_PRESENTATION).some(
+    (presentation) => presentation.driverKind === instance.driver,
+  );
+  const updateUsageAccess = (allowed: boolean) =>
+    onUpdate({ ...instance, usageAccess: allowed ? "allowed" : "denied" });
+
   const updateAccentColor = (value: string) => {
     const normalized = normalizeProviderAccentColor(value);
     const { accentColor: _omit, ...rest } = instance;
@@ -1114,7 +1202,7 @@ export function ProviderInstanceCard({
                   <VersionAdvisoryIcon
                     className={cn(
                       mode === "list" && "size-3.5",
-                      hasCompatibilityWarning && "text-warning",
+                      (hasCompatibilityWarning || isReinstall) && "text-warning",
                     )}
                   />
                 )}
@@ -1140,34 +1228,15 @@ export function ProviderInstanceCard({
             </p>
           </div>
           {onRunVersionAction ? (
-            <Button
-              type="button"
-              size="xs"
-              variant="outline"
-              className="w-full"
-              disabled={isUpdating}
-              onClick={onRunVersionAction}
-            >
-              {isUpdating ? <Spinner /> : <DownloadIcon />}
-              {isUpdating
-                ? gt("Updating")
-                : versionAdvisory.targetVersion
-                  ? gt("Install {version}", {
-                      version: getProviderVersionLabel(versionAdvisory.targetVersion),
-                    })
-                  : gt("Update now")}
-            </Button>
-          ) : null}
-          {updateProgress || updateProblem ? (
-            <p
-              aria-live="polite"
-              className={cn(
-                "text-xs leading-snug [overflow-wrap:anywhere]",
-                updateProblem ? "text-warning" : "text-muted-foreground",
-              )}
-            >
-              {updateProgress ?? updateProblem}
-            </p>
+            <ProviderVersionUpdateAction
+              advisory={versionAdvisory}
+              isReinstall={isReinstall}
+              isUpdating={isUpdating}
+              progress={updateProgress}
+              problem={updateProblem}
+              stretch
+              onRun={onRunVersionAction}
+            />
           ) : null}
           {onRunVersionAction && updateCommand ? (
             <div className="flex items-center gap-2 text-3xs font-medium uppercase tracking-wider text-muted-foreground">
@@ -1337,6 +1406,19 @@ export function ProviderInstanceCard({
           {restartNotice}
         </p>
       ) : null}
+      {versionAdvisory && onRunVersionAction ? (
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          <ProviderVersionUpdateAction
+            advisory={versionAdvisory}
+            isReinstall={isReinstall}
+            isUpdating={isUpdating}
+            progress={updateProgress}
+            problem={updateProblem}
+            stretch={false}
+            onRun={onRunVersionAction}
+          />
+        </div>
+      ) : null}
       {urlAuthAction && onAcceptUrlAuth ? (
         <div className="grid max-w-xl gap-1.5 pt-1 text-xs">
           <p>{urlAuthAction.message}</p>
@@ -1420,7 +1502,7 @@ export function ProviderInstanceCard({
                   <span className="text-xs text-muted-foreground">
                     {liveProvider?.runtimeVersion
                       ? `Claude Code v${liveProvider.runtimeVersion}`
-                      : "Not installed"}
+                      : gt("Not installed")}
                   </span>
                   {onCheckUpdates ? (
                     <Button
@@ -1428,12 +1510,12 @@ export function ProviderInstanceCard({
                       size="xs"
                       variant="outline"
                       disabled={readOnly || isUpdating || isCheckingUpdates}
-                      aria-label="Check Claude Code for updates"
+                      aria-label={gt("Check Claude Code for updates")}
                       aria-busy={isCheckingUpdates}
                       onClick={onCheckUpdates}
                     >
                       <RefreshIcon refreshing={isCheckingUpdates} />
-                      {isCheckingUpdates ? "Checking…" : "Check for updates"}
+                      {isCheckingUpdates ? gt("Checking…") : gt("Check for updates")}
                     </Button>
                   ) : null}
                   {onRunRuntimeUpdate && runtimeAdvisory && canUpdateRuntime ? (
@@ -1452,8 +1534,10 @@ export function ProviderInstanceCard({
                         <DownloadIcon />
                       )}
                       {runtimeAdvisory.targetVersion
-                        ? `Install ${getProviderVersionLabel(runtimeAdvisory.targetVersion)}`
-                        : "Update runtime"}
+                        ? gt("Install {value}", {
+                            value: getProviderVersionLabel(runtimeAdvisory.targetVersion),
+                          })
+                        : gt("Update runtime")}
                     </Button>
                   ) : null}
                 </>
@@ -1471,7 +1555,7 @@ export function ProviderInstanceCard({
                     className="min-w-0 flex-1 @min-[32rem]/settings-row:w-56"
                     value={instance.displayName ?? ""}
                     onCommit={updateDisplayName}
-                    placeholder={driverOption?.label ?? "Instance label"}
+                    placeholder={driverOption?.label ?? gt("Instance label")}
                     spellCheck={false}
                   />
                 </>
@@ -1479,17 +1563,31 @@ export function ProviderInstanceCard({
             </div>
           }
         />
+        {readsUsage ? (
+          <SettingsRow
+            title={gt("Usage access")}
+            description={<UsageAccessReads driver={instance.driver} />}
+            control={
+              <Switch
+                checked={instance.usageAccess === "allowed"}
+                disabled={readOnly}
+                onCheckedChange={(checked) => updateUsageAccess(Boolean(checked))}
+                aria-label={gt("Usage access for {provider}", { provider: displayName })}
+              />
+            }
+          />
+        ) : null}
       </SettingsSection>
       {instance.driver === "claudeAgent" ? (
-        <SettingsSection title="Elysia CLI" icon={titleIconNode} headerAction={titleTailNode}>
+        <SettingsSection title={gt("Elysia CLI")} icon={titleIconNode} headerAction={titleTailNode}>
           <SettingsRow
-            title="Version"
+            title={gt("Version")}
             description={liveProvider?.updateState?.message ?? versionAdvisory?.detail}
             status={needsAttention ? editorStatusNode : undefined}
             control={
               <div className="flex items-center gap-2">
                 <span className="text-xs text-muted-foreground">
-                  {versionLabel ?? "Not installed"}
+                  {versionLabel ?? gt("Not installed")}
                 </span>
                 {onCheckUpdates ? (
                   <Button
@@ -1497,12 +1595,12 @@ export function ProviderInstanceCard({
                     size="xs"
                     variant="outline"
                     disabled={readOnly || isUpdating || isCheckingUpdates}
-                    aria-label="Check Elysia CLI for updates"
+                    aria-label={gt("Check Elysia CLI for updates")}
                     aria-busy={isCheckingUpdates}
                     onClick={onCheckUpdates}
                   >
                     <RefreshIcon refreshing={isCheckingUpdates} />
-                    {isCheckingUpdates ? "Checking…" : "Check for updates"}
+                    {isCheckingUpdates ? gt("Checking…") : gt("Check for updates")}
                   </Button>
                 ) : null}
                 {onRunUpdate ? (
@@ -1514,7 +1612,7 @@ export function ProviderInstanceCard({
                     onClick={onRunUpdate}
                   >
                     {isUpdating ? <Spinner /> : <DownloadIcon />}
-                    {isUpdating ? "Updating" : "Update CLI"}
+                    {isUpdating ? gt("Updating") : gt("Update CLI")}
                   </Button>
                 ) : null}
                 {nativeUpdateCommand && onRunUpdate ? (
@@ -1522,7 +1620,7 @@ export function ProviderInstanceCard({
                     type="button"
                     size="icon-xs"
                     variant="ghost-muted"
-                    aria-label="Copy Elysia CLI update command"
+                    aria-label={gt("Copy Elysia CLI update command")}
                     onClick={() =>
                       copyToClipboard(nativeUpdateCommand, { providerName: displayName })
                     }
@@ -1546,7 +1644,7 @@ export function ProviderInstanceCard({
         />
       ) : null}
       {instance.driver !== "claudeAgent" && (setup || environmentFields.length > 0) ? (
-        <SettingsSection title="Setup">
+        <SettingsSection title={gt("Setup")}>
           {setup}
           {environmentFields.length > 0 ? (
             <div
@@ -1644,15 +1742,17 @@ export function ProviderInstanceCard({
 
       {driverOption !== undefined ? (
         <SettingsSection
-          title="Models"
+          title={gt("Models")}
           inert={readOnly}
           aria-disabled={readOnly || undefined}
           className={readOnly ? "opacity-50 select-none" : undefined}
         >
           {instance.driver === "claudeAgent" ? (
             <SettingsRow
-              title="Default model"
-              description="Used by new Elysia threads and the managed CLI. Existing threads keep their selected model."
+              title={gt("Default model")}
+              description={gt(
+                "Used by new Elysia threads and the managed CLI. Existing threads keep their selected model.",
+              )}
               control={
                 <Select
                   value={modelsForDisplay.find((model) => model.isDefault)?.slug ?? null}
@@ -1681,8 +1781,12 @@ export function ProviderInstanceCard({
           <div className="px-3 py-3 sm:px-4">
             <p className="mb-3 text-xs text-muted-foreground">
               {instance.driver === "claudeAgent"
-                ? "Reorder models and choose which appear in the picker. Model names and IDs are managed by Elysia."
-                : "Model preferences and custom models are saved on the selected environment and shared across connected devices."}
+                ? gt(
+                    "Reorder models and choose which appear in the picker. Model names and IDs are managed by Elysia.",
+                  )
+                : gt(
+                    "Model preferences and custom models are saved on the selected environment and shared across connected devices.",
+                  )}
             </p>
             <ProviderModelsSection
               canManageCustomModels={!readOnly}

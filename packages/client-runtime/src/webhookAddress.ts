@@ -1,16 +1,7 @@
-import {
-  type ScheduledTaskWebhookEndpoint,
-} from "@elysiatools/contracts";
-import {
-  isLocalLoopbackHost,
-} from "@elysiatools/shared/hostClassification";
-import {
-  mFallback,
-  msg,
-} from "gt-i18n";
-import {
-  type MFunctionType,
-} from "gt-i18n/types";
+import { type ScheduledTaskWebhookEndpoint } from "@elysiatools/contracts";
+import { isLocalLoopbackHost } from "@elysiatools/shared/hostClassification";
+import { mFallback, msg } from "gt-i18n";
+import { type MFunctionType } from "gt-i18n/types";
 
 export interface WebhookAddress {
   readonly address: string;

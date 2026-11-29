@@ -1,5 +1,7 @@
 import { thrownErrorMessage } from "@elysiatools/client-runtime/errors";
 import { m as resolveMessage } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
+
 import { ProcessSignalActions } from "./ProcessSignalActions";
 import { resolveUsageAccess } from "@elysiatools/client-runtime/state/usage-access";
 import { environmentSession, readEnvironmentScope, useEnvironmentScope } from "../../state/session";
@@ -25,7 +27,7 @@ import {
 } from "@elysiatools/client-runtime/state/runtime";
 import { useRef, useState, type ReactNode } from "react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
-import { type MessageResolver } from "../../i18n/messages";
+
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { formatBytes } from "../../lib/formatBytes";

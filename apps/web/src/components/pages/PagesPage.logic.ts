@@ -1,3 +1,5 @@
+import { m, type MessageResolver } from "~/i18n/messages";
+import { msg } from "gt-react";
 import { type PageSummary, type ProjectId, type PageId } from "@elysiatools/contracts";
 export type PageGroup = {
   key: string;
@@ -20,6 +22,7 @@ export function groupPages(
     readonly groupDescending?: boolean;
     readonly hideEmpty?: boolean;
   },
+  resolve: MessageResolver = m,
 ): PageGroup[] {
   const search = options.search.trim().toLocaleLowerCase();
   const projectsById = new Map(projects.map((project) => [project.id, project]));
@@ -40,13 +43,13 @@ export function groupPages(
     groups = [
       {
         key: "type:page",
-        title: "Pages",
+        title: resolve(msg("Pages")),
         pages: roots.filter((page) => page.kind !== "folder"),
         children: [],
       },
       {
         key: "type:folder",
-        title: "Folders",
+        title: resolve(msg("Folders")),
         pages: roots.filter((page) => page.kind === "folder"),
         children: [],
       },
@@ -67,7 +70,7 @@ export function groupPages(
       byProject.set("none", {
         key: "none",
         projectId: null,
-        title: "No Project",
+        title: resolve(msg("No Project")),
         pages: [],
         children: [],
       });
@@ -78,7 +81,7 @@ export function groupPages(
       const group = byProject.get(key) ?? {
         key,
         projectId: project?.id ?? null,
-        title: project?.title ?? "No Project",
+        title: project?.title ?? resolve(msg("No Project")),
         pages: [],
         children: [],
       };
@@ -103,14 +106,19 @@ export function groupPages(
     !(subgroup === "type" && options.groupByType)
   ) {
     for (const group of groups) {
-      group.children = groupPages(group.pages, projects, {
-        ...options,
-        search: "",
-        groupByProject: subgroup === "project",
-        groupByType: subgroup === "type",
-        includeNested: true,
-        subgroup: "none",
-      }).map((child) => ({ ...child, key: `${group.key}/${child.key}` }));
+      group.children = groupPages(
+        group.pages,
+        projects,
+        {
+          ...options,
+          search: "",
+          groupByProject: subgroup === "project",
+          groupByType: subgroup === "type",
+          includeNested: true,
+          subgroup: "none",
+        },
+        resolve,
+      ).map((child) => ({ ...child, key: `${group.key}/${child.key}` }));
     }
   }
   return groups;

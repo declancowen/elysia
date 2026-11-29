@@ -1,5 +1,6 @@
-import type * as React from "react";
 import { useState } from "react";
+import type * as React from "react";
+
 import "~/icons";
 import {
   type EnvironmentId,
@@ -194,7 +195,12 @@ export function PullRequestChecksPopover({
           <span className="min-w-0 truncate tabular-nums">{countLabel}</span>
         ) : null}
       </PopoverTrigger>
-      <PopoverPopup align="start" width="md" side="bottom">
+      <PopoverPopup
+        align="start"
+        width="md"
+        side="bottom"
+        onClick={(event) => event.stopPropagation()}
+      >
         <p className="mb-2 font-medium text-sm">{presentation.label}</p>
         {summary === null ? null : <p className="mb-2 text-muted-foreground text-xs">{summary}</p>}
         {stale ? (

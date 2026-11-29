@@ -5,12 +5,6 @@ import { APP_STAGE_LABEL } from "../branding";
 import { resolveServerBackedAppStageLabel } from "../branding.logic";
 import { primaryServerConfigAtom } from "../state/server";
 
-
-
-
-
-
-
 export type SidebarStageBackdropVariant = "nightly" | "dev";
 export type EnvironmentIdentificationPillLabel = "Dev" | "Nightly";
 
@@ -33,7 +27,6 @@ export function resolveEnvironmentIdentificationPillLabel(
   stageLabel: string,
 ): EnvironmentIdentificationPillLabel | null {
   const normalized = stageLabel.trim().toLowerCase();
-  // oxlint-disable-next-line elysia/no-untranslated-copy -- release channel names
   if (normalized === "dev") return "Dev";
   // oxlint-disable-next-line elysia/no-untranslated-copy -- release channel names
   if (normalized === "nightly") return "Nightly";

@@ -1,6 +1,4 @@
-import {
-  type ProjectId,
-} from "@elysiatools/contracts";
+import { type ProjectId } from "@elysiatools/contracts";
 import {
   type SidebarProjectSortOrder,
   type SidebarThreadSortOrder,

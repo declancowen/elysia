@@ -1,3 +1,5 @@
+import { m } from "../i18n/messages";
+import { msg } from "gt-react-native";
 import {
   Box,
   Button,
@@ -63,12 +65,16 @@ export function SubscriptionUsage(props: SubscriptionUsageProps, environment: Wi
     moreInApp: {} as Record<string, string>,
   };
   const providers = props.providers ?? [
-    // oxlint-disable-next-line elysia/no-untranslated-copy -- widget fallback until the app publishes translated text
-    { name: "Codex", detail: "Open Elysia to connect", windows: [], expiresAt: 0, totalWindows: 0 },
-    // oxlint-disable-next-line elysia/no-untranslated-copy -- widget fallback until the app publishes translated text
+    {
+      name: "Codex",
+      detail: m(msg("Open {app} to connect", { app: "Elysia" })),
+      windows: [],
+      expiresAt: 0,
+      totalWindows: 0,
+    },
     {
       name: "Claude",
-      detail: "Open Elysia to connect",
+      detail: m(msg("Open {app} to connect", { app: "Elysia" })),
       windows: [],
       expiresAt: 0,
       totalWindows: 0,

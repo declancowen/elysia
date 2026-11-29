@@ -1,3 +1,5 @@
+import { useMessages, useGT } from "gt-react";
+
 import { useParams, useSearch, useLocation } from "@tanstack/react-router";
 import { scopeProjectRef, scopeThreadRef } from "@elysiatools/client-runtime/environment";
 import { useConversationTabNavigation } from "../../hooks/useConversationTabNavigation";
@@ -26,6 +28,9 @@ import {
 } from "../workspace/WorkspaceTabStrip";
 
 export function ConversationTabs() {
+  const messages = useMessages();
+
+  const gt = useGT();
   const { tabs, activeId, activate, close } = useConversationTabsStore();
   const navigateTo = useConversationTabNavigation();
   const params = useParams({ strict: false });
@@ -74,7 +79,7 @@ export function ConversationTabs() {
     <WorkspaceTabStrip
       tabs={tabs}
       activeId={selected?.id ?? null}
-      label="Conversations"
+      label={gt("Conversations")}
       onSelect={(tab) => {
         activate(tab.id);
         void navigateTo(tab.target);
@@ -92,7 +97,7 @@ export function ConversationTabs() {
         tab.target.kind === "surface" ? (
           <WorkspaceTab
             {...controls}
-            title={tab.target.title}
+            title={messages(tab.target.title)}
             icon={
               tab.target.path === "/usage" ? (
                 <ChartNoAxesColumnIncreasingIcon className="size-4" />
@@ -112,8 +117,8 @@ export function ConversationTabs() {
             {...controls}
             title={
               tab.target.selection.kind === "empty"
-                ? "Scheduled"
-                : (tab.target.selection.task?.title ?? "New task")
+                ? gt("Scheduled")
+                : (tab.target.selection.task?.title ?? gt("New task"))
             }
             icon={<Clock3Icon className="size-4" />}
           />
@@ -152,11 +157,12 @@ function AgentCreationTab({
   channel?: boolean;
   controls: WorkspaceTabControls;
 }) {
+  const gt = useGT();
   const avatar = useAgentDialogStore((state) => state.creationDraft?.avatar);
   return (
     <WorkspaceTab
       {...controls}
-      title={channel ? "New channel" : "New agent"}
+      title={channel ? gt("New channel") : gt("New agent")}
       icon={
         channel ? (
           <ChannelIcon aria-hidden className="size-4" />

@@ -2,8 +2,6 @@ import { type PointerEvent as ReactPointerEvent } from "react";
 import { type SensorProps } from "@dnd-kit/core";
 import { getOwnerDocument, getWindow } from "@dnd-kit/utilities";
 
-
-
 type Options = {
   distance: number;
   onAttach: (sensor: SidebarPointerSensor) => void;

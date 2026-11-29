@@ -1,3 +1,4 @@
+import { T, useGT, useMessages } from "gt-react";
 import { PullRequestCompactFilterMenu } from "./PullRequestCompactFilterMenu";
 
 import {
@@ -5,7 +6,7 @@ import {
   type PullRequestInvolvement,
   type PullRequestListState,
 } from "@elysiatools/contracts";
-import { T, useGT, useMessages } from "gt-react";
+
 import { Plug2Icon, SearchIcon } from "~/icons";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { isElectron } from "~/env";
@@ -77,6 +78,9 @@ function ExpandableSearch({
     </Button>
   );
 }
+
+const FIND_BLOCKER_SELECTOR =
+  '[role="dialog"], [role="alertdialog"], [aria-modal="true"], dialog[open], [data-keybinding-capture]';
 
 export function PullRequestsColumn({
   refreshing,
@@ -151,6 +155,7 @@ export function PullRequestsColumn({
       if (event.defaultPrevented) return;
       if (event.key.toLowerCase() !== "f" || !(event.metaKey || event.ctrlKey)) return;
       if (event.altKey || event.shiftKey) return;
+      if (event.target instanceof Element && event.target.closest(FIND_BLOCKER_SELECTOR)) return;
       event.preventDefault();
       // A closed topbar search has no input yet; opening it mounts one that focuses itself.
       if (condensed) setSearchOpen(true);
@@ -177,15 +182,17 @@ export function PullRequestsColumn({
     return (
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="flex h-11 shrink-0 items-center justify-between px-3">
-          <h2 className="min-w-0 truncate pl-1.5 text-base font-medium">Pull requests</h2>
+          <h2 className="min-w-0 truncate pl-1.5 text-base font-medium">
+            <T>Pull requests</T>
+          </h2>
           <div className="flex shrink-0 items-center gap-1">
             {sortMenu}
             {filtersMenu}
             <CompactFilterMenu
-              label="Filter by provider"
+              label={gt("Filter by provider")}
               outlined
               iconOnly
-              triggerLabel="All"
+              triggerLabel={gt("All")}
               value={host ?? ""}
               options={hostMenuOptions}
               onChange={(next) => onHost(next === "" ? undefined : next)}

@@ -1,9 +1,10 @@
+import { T, useGT, useMessages } from "gt-react";
 import { useUiStateStore } from "~/uiStateStore";
 import { shouldPreserveAssistantLineBreaks } from "@elysiatools/shared/assistantInsights";
 import { MessageId, type TurnItemId, type RunId } from "@elysiatools/contracts";
 import { canForkProjectedAssistantItem } from "@elysiatools/client-runtime/state/thread-workflows";
 import { agentWorkingDirectories } from "@elysiatools/client-runtime/workspace-basename-lookup";
-import { T, useGT, useMessages } from "gt-react";
+
 import { use, useState, memo } from "react";
 import { type ChatMessage, type TurnDiffSummary } from "../../types";
 import ChatMarkdown from "../ChatMarkdown";
@@ -102,6 +103,7 @@ export function AssistantTimelineRow({
                 />
                 <p className="mb-1 text-sm font-medium text-foreground">{senderProject.title}</p>
                 <ChatMarkdown
+                  previewMarkdownFences
                   renderInsights
                   agentDirectories={() =>
                     ctx.threadRef && row.projectedItem
@@ -125,6 +127,7 @@ export function AssistantTimelineRow({
               <AgentMessageBubble avatar={senderProfile.avatar} bubble={false}>
                 <p className="mb-1 text-sm font-medium text-foreground">{senderProject.title}</p>
                 <ChatMarkdown
+                  previewMarkdownFences
                   renderInsights
                   agentDirectories={() =>
                     ctx.threadRef && row.projectedItem
@@ -147,6 +150,7 @@ export function AssistantTimelineRow({
             ) : taskSummary ? (
               <AgentMessageBubble avatar={ctx.agentAvatar} working={row.message.streaming}>
                 <ChatMarkdown
+                  previewMarkdownFences
                   text={messageText.replace(/^\*\*Task:\*\*\s*/i, "")}
                   cwd={ctx.markdownCwd}
                   threadRef={ctx.threadRef ?? undefined}
@@ -155,6 +159,7 @@ export function AssistantTimelineRow({
               </AgentMessageBubble>
             ) : (
               <ChatMarkdown
+                previewMarkdownFences
                 renderInsights
                 agentDirectories={() =>
                   ctx.threadRef && row.projectedItem
@@ -231,6 +236,7 @@ export function SentMessageTimelineRow({
       >
         <ChatMarkdown
           text={row.text}
+          previewMarkdownFences
           cwd={ctx.markdownCwd}
           threadRef={ctx.threadRef ?? undefined}
           lineBreaks={shouldPreserveAssistantLineBreaks(row.text)}

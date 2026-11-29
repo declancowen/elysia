@@ -670,6 +670,14 @@
     "./pull-request-references": {
       "types": "./src/pullRequestReferences.ts",
       "default": "./src/pullRequestReferences.ts"
+    },
+    "./thread-row-layout": {
+      "types": "./src/threadRowLayout.ts",
+      "default": "./src/threadRowLayout.ts"
+    },
+    "./host-pressure-dismissals": {
+      "types": "./src/hostPressureDismissals.ts",
+      "default": "./src/hostPressureDismissals.ts"
     }
   },
   "scripts": {
@@ -677,7 +685,6 @@
     "test": "vp test run"
   },
   "dependencies": {
-    "@pierre/diffs": "catalog:",
     "@elysiatools/contracts": "workspace:*",
     "@elysiatools/issue-tracker-linear": "workspace:*",
     "@elysiatools/provider-acp-registry": "workspace:*",
@@ -693,6 +700,8 @@
     "@elysiatools/shared": "workspace:*",
     "@elysiatools/source-control-core": "workspace:*",
     "@elysiatools/source-control-definitions": "workspace:*",
+    "@pierre/diffs": "catalog:",
+    "@zip.js/zip.js": "2.25.0",
     "effect": "catalog:",
     "gt-i18n": "1.0.40",
     "jszip": "3.10.1",

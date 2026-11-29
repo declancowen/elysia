@@ -44,6 +44,7 @@ async function loadHooks(
   );
   await NodeVM.runInNewContext(`${source}\nelysiaMcpExtension(pi)`, {
     process: { env: {}, argv },
+    Buffer,
     NodeFSP,
     NodePath,
     stripFrontmatter: (content: string) => content,
@@ -123,6 +124,47 @@ describe("Pi project trust", () => {
     assert.equal(sent.length, notices * 2);
     for (const message of sent)
       assert.include(message, "for /repo because the folder is not trusted");
+  });
+});
+
+describe("Pi image media types", () => {
+  it("relabels a mislabelled image already in history before each model call", async () => {
+    const handlers = (await loadHooks()) as Map<
+      string,
+      (event: {
+        messages: ReadonlyArray<unknown>;
+      }) => { messages: ReadonlyArray<unknown> } | undefined
+    >;
+    const png = "iVBORw0KGgoAAAANSUhEUg==";
+    const jpeg = "/9j/4AAQSkZJRg==";
+    const history = [
+      {
+        role: "user",
+        content: [
+          { type: "text", text: "What colours are in this image?" },
+          { type: "image", data: png, mimeType: "image/jpeg" },
+          { type: "image", data: jpeg, mimeType: "image/jpeg" },
+        ],
+      },
+      { role: "assistant", content: [{ type: "text", text: "Provider error" }] },
+      { role: "user", content: [{ type: "text", text: "Say hi." }] },
+    ];
+
+    const result = handlers.get("context")!({ messages: history });
+
+    assert.deepEqual(result?.messages, [
+      {
+        role: "user",
+        content: [
+          { type: "text", text: "What colours are in this image?" },
+          { type: "image", data: png, mimeType: "image/png" },
+          { type: "image", data: jpeg, mimeType: "image/jpeg" },
+        ],
+      },
+      history[1],
+      history[2],
+    ]);
+    assert.isUndefined(handlers.get("context")!({ messages: [history[1], history[2]] }));
   });
 });
 
@@ -271,6 +313,22 @@ describe("Pi MCP tool exposure", () => {
     const result = await bridge.callModelTool("mcp__elysia__delegate_task", {});
     assert.isTrue(result.isError);
     assert.equal(bridge.requests.length, count);
+  });
+
+  it("keeps a loaded canonical deferred tool active across runs", async () => {
+    const bridge = await loadMcpBridge({
+      modern: true,
+      toolSearchAvailable: true,
+      activatesOnRegistration: true,
+    });
+    const event = { systemPrompt: "" };
+    await bridge.handlers.get("session_start")!(event, discoveryContext);
+    const toolName = "mcp__elysia__preview_snapshot";
+    assert.notInclude(bridge.getActiveTools(), toolName);
+    bridge.restoreActiveTools([...bridge.getActiveTools(), toolName]);
+    await bridge.handlers.get("before_agent_start")!(event, discoveryContext);
+    assert.include(bridge.getActiveTools(), toolName);
+    assert.equal(bridge.declaredTools().filter((name) => name === toolName).length, 1);
   });
 
   it.each(["legacy Pi", "disabled tool search"])(

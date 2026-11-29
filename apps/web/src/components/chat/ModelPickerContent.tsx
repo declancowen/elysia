@@ -1,3 +1,4 @@
+import { useGT, T, useLocale, useMessages } from "gt-react";
 import {
   SINGLE_PROVIDER_UI,
   ANTIGRAVITY_DEFAULT_MODEL,
@@ -7,7 +8,7 @@ import {
   type ResolvedKeybindingsConfig,
   MODEL_PICKER_JUMP_KEYBINDING_COMMANDS,
 } from "@elysiatools/contracts";
-import { T, useGT, useLocale, useMessages } from "gt-react";
+
 import { useLegendListRef } from "~/hooks/useLegendListRef";
 import { resolveSelectableModel } from "@elysiatools/shared/model";
 import { useAtomValue } from "@effect/atom-react";
@@ -64,6 +65,7 @@ import {
 import { announce } from "~/lib/announce";
 import { cn } from "~/lib/utils";
 import { getVirtualizedScrollFadeClassName } from "../ui/scroll-area";
+import { TooltipProvider } from "../ui/tooltip";
 import { InlineButton } from "../ui/button";
 import { Badge } from "../ui/badge";
 import {
@@ -961,7 +963,8 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     announce(gt("Model: {name}", { name: name ?? selectedSlug }), "model-picker");
   };
   return (
-    <>
+    // One provider, so moving between provider icons does not repeat the hover delay.
+    <TooltipProvider>
       <WindowKeyDownListener onKeyDown={onWindowKeyDown} />
       <div
         ref={pickerContentRef}
@@ -1205,8 +1208,8 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                         )) ? (
                       <div className="px-2 pt-3 pb-1 text-xs text-muted-foreground">
                         {favoritesSet.has(providerModelKey(model.instanceId, model.slug))
-                          ? "Favourites"
-                          : "All models"}
+                          ? gt("Favourites")
+                          : gt("All models")}
                       </div>
                     ) : null}
                     <ModelListRow
@@ -1258,6 +1261,6 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
           </div>
         </Combobox>
       </div>
-    </>
+    </TooltipProvider>
   );
 });

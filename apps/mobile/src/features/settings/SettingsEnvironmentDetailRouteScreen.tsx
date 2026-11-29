@@ -413,9 +413,14 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                           ) : null}
                           {provider.runtimeVersion !== undefined ? (
                             <Text selectable className="text-sm text-foreground-muted">
-                              Claude Code runtime · {provider.runtimeVersion ?? "Version unknown"}
+                              {gt("{runtime} runtime · {version}", {
+                                runtime: "Claude Code",
+                                version: provider.runtimeVersion ?? gt("Version unknown"),
+                              })}
                               {provider.runtimeVersionAdvisory?.latestVersion
-                                ? ` · Latest ${provider.runtimeVersionAdvisory.latestVersion}`
+                                ? gt(" · Latest {version}", {
+                                    version: provider.runtimeVersionAdvisory.latestVersion,
+                                  })
                                 : ""}
                               {provider.runtimeUpdateState?.message
                                 ? ` · ${provider.runtimeUpdateState.message}`
@@ -453,7 +458,7 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                         {canUpdateEnvironmentProvider(provider, "runtime") ? (
                           <SettingsActionRow
                             icon="arrow.up.circle"
-                            label="Update Claude Code runtime"
+                            label={gt("Update {runtime} runtime", { runtime: "Claude Code" })}
                             disabled={disabled}
                             loading={
                               pending === provider.instanceId &&

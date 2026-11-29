@@ -4,7 +4,6 @@
  * @module DelegatedTaskAnalytics
  */
 import type { OrchestrationV2DomainEvent } from "@elysiatools/contracts";
-import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -24,11 +23,6 @@ const FINAL_STATUSES: ReadonlySet<string> = new Set([
   "cancelled",
   "interrupted",
 ]);
-
-export class DelegatedTaskAnalytics extends Context.Service<
-  DelegatedTaskAnalytics,
-  { readonly onSubagent: (event: SubagentEvent) => Effect.Effect<void> }
->()("@elysiatools/server/telemetry/DelegatedTaskAnalytics") {}
 
 const make = Effect.gen(function* () {
   const orchestrator = yield* Orchestrator.OrchestratorV2;

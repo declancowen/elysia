@@ -18,6 +18,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Stream from "effect/Stream";
+import * as Queue from "effect/Queue";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as TestClock from "effect/testing/TestClock";
 import { vi } from "vite-plus/test";
@@ -37,6 +38,7 @@ import {
 } from "./ClaudeAdapterV2.ts";
 
 vi.mock("@anthropic-ai/claude-agent-sdk", { spy: true });
+vi.mock("node:child_process", { spy: true });
 
 const FORK_SESSION_ID = "11111111-1111-4111-8111-111111111111";
 
@@ -648,6 +650,108 @@ const openFakeCli = (cli: string) =>
   });
 
 describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Claude CLI process", () => {
+  it.effect("bounds real-child exit listeners across followups and query cleanup", () =>
+    Effect.gen(function* () {
+      const quote = (value: string) => `'${value.replaceAll("'", "'\"'\"'")}'`;
+      const cli = fakeClaudeCli(`exec ${quote(process.execPath)} "$(dirname "$0")/protocol.cjs"`);
+      const dir = NodePath.dirname(cli);
+      const gate = NodePath.join(dir, "exit");
+      NodeChildProcess.execFileSync("mkfifo", [gate]);
+      NodeFS.writeFileSync(
+        NodePath.join(dir, "protocol.cjs"),
+        `const fs = require('node:fs');
+const lines = require('node:readline').createInterface({ input: process.stdin });
+let turn = 0;
+lines.on('line', (line) => {
+  const frame = JSON.parse(line);
+  if (frame.type === 'control_request') {
+    process.stdout.write(JSON.stringify({ type: 'control_response', response: {
+      subtype: 'success', request_id: frame.request_id, response: {}
+    } }) + '\\n');
+  } else if (frame.type === 'user') {
+    process.stdout.write(JSON.stringify({ type: 'result', subtype: 'success', is_error: false,
+      result: String(++turn), session_id: 'native-session-fake-cli', num_turns: 1 }) + '\\n');
+  }
+});
+lines.on('close', () => {
+  process.stdout.end();
+  fs.createReadStream(${JSON.stringify(gate)}).resume();
+});
+`,
+      );
+      const spawns = vi.spyOn(NodeChildProcess, "spawn");
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          spawns.mockRestore();
+          NodeFS.rmSync(dir, { recursive: true, force: true });
+        }),
+      );
+      const children = new Set<NodeChildProcess.ChildProcess>();
+      const measurements: Array<{ steady: number; peak: number; afterExit: number }> = [];
+      for (let sessionIndex = 0; sessionIndex < 2; sessionIndex++) {
+        const session = yield* openFakeCli(cli);
+        const index = spawns.mock.calls.findLastIndex(
+          ([command, args]) => command === "/bin/sh" && Array.isArray(args) && args.includes(cli),
+        );
+        const spawned = spawns.mock.results[index];
+        const process: unknown = spawned?.type === "return" ? spawned.value : undefined;
+        if (!(process instanceof NodeChildProcess.ChildProcess)) {
+          return yield* Effect.die("The query did not spawn its own CLI child");
+        }
+        assert.isFalse(children.has(process));
+        children.add(process);
+        const closed = Promise.withResolvers<void>();
+        process.once("close", () => closed.resolve());
+        const steady = process.listenerCount("exit");
+        let peak = steady;
+        const shutdownListeners = Promise.withResolvers<void>();
+        const listenerAdded = (event: string | symbol) => {
+          if (event !== "exit") return;
+          peak = Math.max(peak, process.listenerCount("exit") + 1);
+          if (peak === steady + 5) shutdownListeners.resolve();
+        };
+        process.on("newListener", listenerAdded);
+        yield* Effect.addFinalizer(() =>
+          Effect.sync(() => process.off("newListener", listenerAdded)),
+        );
+        const results = yield* Queue.unbounded<void>();
+        const reading = yield* session.messages.pipe(
+          Stream.tap((message) =>
+            message.type === "result" ? Queue.offer(results, undefined) : Effect.void,
+          ),
+          Stream.runDrain,
+          Effect.forkScoped,
+        );
+        for (let turn = 0; turn < 20; turn++) {
+          yield* session.offer({
+            type: "user",
+            message: { role: "user", content: `Followup ${turn}` },
+            parent_tool_use_id: null,
+            session_id: "native-session-fake-cli",
+          });
+          yield* Queue.take(results);
+          yield* session.setModel("claude-sonnet-4-6");
+          assert.equal(process.listenerCount("exit"), steady);
+        }
+        yield* session.close;
+        yield* Effect.promise(() => shutdownListeners.promise);
+        yield* Effect.promise(() => NodeFS.promises.writeFile(gate, "done\n"));
+        yield* Effect.promise(() => closed.promise);
+        yield* Fiber.join(reading);
+        yield* session.close;
+        assert.equal(peak, steady + 5);
+        assert.equal(process.listenerCount("exit"), 1);
+        assert.equal(process.exitCode, 0);
+        measurements.push({ steady, peak, afterExit: process.listenerCount("exit") });
+      }
+      assert.equal(children.size, 2);
+      assert.deepStrictEqual(measurements, [
+        { steady: 6, peak: 11, afterExit: 1 },
+        { steady: 6, peak: 11, afterExit: 1 },
+      ]);
+    }).pipe(Effect.provide(realQueryRunner)),
+  );
+
   // The leftover child holds a FIFO open; its death produces EOF without polling.
   it.effect("stops what the CLI left running when the session closes", () =>
     Effect.gen(function* () {

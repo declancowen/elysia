@@ -1,4 +1,12 @@
-import { type ProviderInteractionMode } from "@elysiatools/contracts";
+import type {
+  ProviderInteractionMode,
+  EnvironmentId,
+  ModelSelection,
+  ProviderDriverKind,
+  ProviderInstanceId,
+  RuntimeMode,
+  ServerProvider,
+} from "@elysiatools/contracts";
 import { type ChatComposerProps } from "./ChatComposer";
 import { type PromptUltrathink } from "./TraitsPicker";
 import { type ProviderInstanceEntry } from "../../providerInstances";
@@ -12,14 +20,7 @@ import {
   ComposerModelPicker,
   type RuntimeModeOption,
 } from "./ComposerFooterControls";
-import {
-  type EnvironmentId,
-  type ModelSelection,
-  type ProviderDriverKind,
-  type ProviderInstanceId,
-  type RuntimeMode,
-  type ServerProvider,
-} from "@elysiatools/contracts";
+
 import { cn } from "~/lib/utils";
 import {
   renderProviderTraitsMenuContent,

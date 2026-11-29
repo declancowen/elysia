@@ -8,6 +8,8 @@ import {
 
 // Same English as each tool's displayName; a name missing here shows as authored.
 const DISPLAY_NAMES: ReadonlyMap<string, string> = new Map([
+  ["Read MCP server configuration", msg("Read MCP server configuration")],
+  ["Update an MCP server", msg("Update an MCP server")],
   ["Link a pull request", msg("Link a pull request")],
   ["Link pull requests", msg("Link pull requests")],
   ["Unlink a pull request", msg("Unlink a pull request")],

@@ -4,6 +4,8 @@ Elysia opens a setup flow on a new installation. Choose **Set up Elysia**. Setup
 
 If you already signed in through the Elysia CLI in your terminal, setup reuses that native sign-in. Enter company credentials only when the CLI reports that sign-in is required. The CLI owns authentication, certificate trust, network requirements and its saved configuration. Optional plugin installation failures do not invalidate a working sign-in.
 
+Reopen setup from **Settings → About → Welcome page → Open**.
+
 If the package is installed elsewhere, set its Python script path and Python executable in the provider settings.
 
 Set **Default model** in Providers for new threads and the managed CLI. Existing threads keep their selected model. Select a gateway model in the composer. Models that support it offer an **Intelligence** control. Model changes apply to the next turn.

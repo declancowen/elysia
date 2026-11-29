@@ -1,3 +1,4 @@
+import { T, useGT } from "gt-react";
 import { type EnvironmentId } from "@elysiatools/contracts";
 import { settlePromise, squashAtomCommandFailure } from "@elysiatools/client-runtime/state/runtime";
 import { RotateCcwIcon, ChannelIcon } from "~/icons";
@@ -18,6 +19,7 @@ export function ArchivedAgentsSection({
   environmentIds: ReadonlyArray<EnvironmentId>;
   channels?: boolean;
 }) {
+  const gt = useGT();
   const projects = useProjects();
   const { environments } = useEnvironments();
   const scope = new Set(environmentIds);
@@ -30,14 +32,16 @@ export function ArchivedAgentsSection({
     )
     .toSorted((a, b) => a.title.localeCompare(b.title));
   return (
-    <SettingsSection title={channels ? "Archived channels" : "Archived agents"}>
+    <SettingsSection title={channels ? gt("Archived channels") : gt("Archived agents")}>
       {agents.length === 0 ? (
         <SettingsRow
-          title={channels ? "No archived channels" : "No archived agents"}
+          title={channels ? gt("No archived channels") : gt("No archived agents")}
           description={
             channels
-              ? "Archived channels will appear here. Their conversations are preserved."
-              : "Archived agents will appear here. Their conversations and memory are preserved."
+              ? gt("Archived channels will appear here. Their conversations are preserved.")
+              : gt(
+                  "Archived agents will appear here. Their conversations and memory are preserved.",
+                )
           }
         />
       ) : (
@@ -58,6 +62,7 @@ export function ArchivedAgentsSection({
 }
 
 function ArchivedAgentRow({ project, connected }: { project: Project; connected: boolean }) {
+  const gt = useGT();
   const updateProject = useAtomCommand(projectEnvironment.update, { reportFailure: false });
   const pendingRef = useRef(false);
   const [pending, setPending] = useState(false);
@@ -79,7 +84,7 @@ function ArchivedAgentRow({ project, connected }: { project: Project; connected:
         if (result._tag === "Failure") {
           const cause = squashAtomCommandFailure(result);
           setError(
-            cause instanceof Error ? cause.message : "Could not restore this agent. Try again.",
+            cause instanceof Error ? cause.message : gt("Could not restore this agent. Try again."),
           );
         }
       })
@@ -100,20 +105,20 @@ function ArchivedAgentRow({ project, connected }: { project: Project; connected:
           {project.title}
         </span>
       }
-      description={profile.title ?? "Conversation and memory preserved."}
+      description={profile.title ?? gt("Conversation and memory preserved.")}
       control={
         <Button
           type="button"
           variant="outline"
           size="sm"
-          aria-label={`Restore ${project.title}`}
+          aria-label={gt("Restore {title}", { title: project.title })}
           disabled={pending || !connected}
           onClick={() => {
             void restore();
           }}
         >
           <RotateCcwIcon className="size-3.5" />
-          {pending ? "Restoring…" : "Restore"}
+          {pending ? gt("Restoring…") : gt("Restore")}
         </Button>
       }
     >
@@ -123,7 +128,7 @@ function ArchivedAgentRow({ project, connected }: { project: Project; connected:
         </p>
       ) : !connected ? (
         <p className="text-sm text-muted-foreground">
-          Reconnect this environment to restore the agent.
+          <T>Reconnect this environment to restore the agent.</T>
         </p>
       ) : null}
     </SettingsRow>

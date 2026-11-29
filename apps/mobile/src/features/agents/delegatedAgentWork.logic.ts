@@ -1,3 +1,5 @@
+import { m, type MessageResolver } from "../../i18n/messages";
+import { msg } from "gt-react-native";
 import type { AgentGetDelegationResult } from "@elysiatools/contracts";
 import type { EnvironmentThreadShell } from "@elysiatools/client-runtime/state/shell";
 import { isAgentDelegationActive } from "@elysiatools/shared/agentMentions";
@@ -30,38 +32,52 @@ export function delegationShellRevision(
       ]);
 }
 
-export function delegatedAgentStatusLabel(status: AgentGetDelegationResult["status"]) {
+export function delegatedAgentStatusLabel(
+  status: AgentGetDelegationResult["status"],
+  resolve: MessageResolver = m,
+) {
   switch (status) {
     case "queued":
-      return "Queued";
+      return resolve(msg("Queued"));
     case "working":
-      return "Working";
+      return resolve(msg("Working"));
     case "waiting":
-      return "Needs input";
+      return resolve(msg("Needs input"));
     case "completed":
-      return "Completed";
+      return resolve(msg("Completed"));
     case "interrupted":
-      return "Stopped";
+      return resolve(msg("Stopped"));
     case "error":
-      return "Failed";
+      return resolve(msg("Failed"));
     case "unavailable":
-      return "Unavailable";
+      return resolve(msg("Unavailable"));
   }
 }
 
 export function delegatedAgentsStatusLabel(
   statuses: ReadonlyArray<AgentGetDelegationResult["status"]>,
+  resolve: MessageResolver = m,
 ) {
   const working = statuses.filter(isAgentDelegationActive).length;
-  if (working) return `${working} ${working === 1 ? "agent" : "agents"} working`;
+  if (working)
+    return resolve(
+      msg("{count, plural, one {{count} agent} other {{count} agents}} working", {
+        count: working,
+      }),
+    );
   const state = statuses.includes("error")
-    ? "Failed"
+    ? "error"
     : statuses.includes("unavailable")
-      ? "Unavailable"
+      ? "unavailable"
       : statuses.includes("interrupted")
-        ? "Stopped"
-        : "Completed";
-  return `${statuses.length} agents · ${state}`;
+        ? "interrupted"
+        : "completed";
+  return resolve(
+    msg("{count} agents · {state}", {
+      count: statuses.length,
+      state: delegatedAgentStatusLabel(state, resolve),
+    }),
+  );
 }
 
 /** Only active tasks follow their agent shell; later unrelated work must not refresh old results. */

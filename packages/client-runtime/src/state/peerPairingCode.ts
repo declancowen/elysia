@@ -6,11 +6,9 @@
  */
 import {
   type AuthMcpClientAccess,
-  mcpClientScopes,
   type AuthCreatePairingCredentialInput,
   type AuthPairingCredentialResult,
 } from "@elysiatools/contracts";
-import * as Data from "effect/Data";
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
 import type * as HttpClient from "effect/http/HttpClient";

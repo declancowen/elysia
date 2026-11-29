@@ -28,15 +28,22 @@ import {
   ClerkUserProfileRow,
 } from "./ClerkUserProfilePage";
 import { m, type MessageResolver } from "../../i18n/messages";
+import { useFormattingLocale } from "../../i18n/I18nProvider";
 import { useT3ChatLink } from "./useT3ChatLink";
 
-const linkedAtFormatter = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
-
-function linkedAtLabel(value: string, resolve: MessageResolver): string {
+function linkedAtLabel(
+  value: string,
+  locale: string | undefined,
+  resolve: MessageResolver,
+): string {
   const linkedAt = new Date(value);
   return Number.isNaN(linkedAt.getTime())
     ? resolve(msg("Link date unavailable"))
-    : resolve(msg("Linked {date}", { date: linkedAtFormatter.format(linkedAt) }));
+    : resolve(
+        msg("Linked {date}", {
+          date: new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(linkedAt),
+        }),
+      );
 }
 
 function endpointLabel(
@@ -58,6 +65,7 @@ export function ElysiaConnectEnvironmentRow(props: {
   const { environment } = props;
   const gt = useGT();
   const m = useMessages();
+  const locale = useFormattingLocale();
   return (
     <ClerkUserProfileRow icon={<ServerIcon className="size-4" />}>
       <Collapsible open={props.confirmationOpen} onOpenChange={props.onConfirmationChange}>
@@ -67,7 +75,7 @@ export function ElysiaConnectEnvironmentRow(props: {
               {environment.label}
             </h3>
             <p className="mt-1 text-xs leading-4.5 text-muted-foreground">
-              {linkedAtLabel(environment.linkedAt, m)} · {endpointLabel(environment, m)}
+              {linkedAtLabel(environment.linkedAt, locale, m)} · {endpointLabel(environment, m)}
             </p>
           </div>
           <CollapsibleTrigger
@@ -273,7 +281,7 @@ export function ElysiaConnectUserProfilePage() {
 
   return (
     <ClerkUserProfilePage
-      title="Connections"
+      title={gt("Connections")}
       description={gt(
         "Environments registered to your account. Connections on this device are managed in Settings.",
       )}
@@ -327,8 +335,8 @@ export function ElysiaConnectUserProfilePage() {
                 </EmptyTitle>
                 <EmptyDescription>
                   <T>
-                    Link an environment from its local Settings to make it available through T3
-                    Connect.
+                    Link an environment from its local Settings to make it available through
+                    Connections.
                   </T>
                 </EmptyDescription>
               </EmptyHeader>

@@ -1,3 +1,4 @@
+import { T, useGT } from "gt-react";
 import { WebhookEndpointField } from "./ScheduledTaskWebhook";
 import { DEFAULT_WEBHOOK_PROMPT } from "@elysiatools/client-runtime/scheduled-task-webhook";
 import {
@@ -153,6 +154,7 @@ export function ScheduledTaskEditor({
   readonly onSaved?: ((environmentId: EnvironmentId, task: ScheduledTask) => void) | undefined;
   readonly inline?: boolean;
 }) {
+  const gt = useGT();
   const formId = useId();
   const { scope, connectedEnvironments } = useSettingsScope();
   const codeWorkspace = useCodeWorkspace();
@@ -214,11 +216,11 @@ export function ScheduledTaskEditor({
   );
   const projectGroups = [
     {
-      label: "Agents",
+      label: gt("Agents"),
       projects: projects.filter((project) => project.agentProfile && !project.agentProfile.group),
     },
-    { label: "Channels", projects: projects.filter((project) => project.agentProfile?.group) },
-    { label: "Projects", projects: projects.filter((project) => !project.agentProfile) },
+    { label: gt("Channels"), projects: projects.filter((project) => project.agentProfile?.group) },
+    { label: gt("Projects"), projects: projects.filter((project) => !project.agentProfile) },
   ];
   const agentProfile = selectedProject?.agentProfile;
   const agentThread = useThreadShell(
@@ -272,11 +274,17 @@ export function ScheduledTaskEditor({
       return;
     const selection = activeSelection;
     if (agentProfile && (agentProfile.archived || !agentThread)) {
-      reportFailure("Agent chat is unavailable", "Open the agent chat before scheduling a task.");
+      reportFailure(
+        gt("Agent chat is unavailable"),
+        gt("Open the agent chat before scheduling a task."),
+      );
       return;
     }
     if (needsReplacementModel) {
-      reportFailure("Model unavailable", "Choose a model available in the installed provider.");
+      reportFailure(
+        gt("Model unavailable"),
+        gt("Choose a model available in the installed provider."),
+      );
       return;
     }
     if (
@@ -285,7 +293,10 @@ export function ScheduledTaskEditor({
       !projects.some((project) => project.id === selectedProjectId) ||
       selection === null
     ) {
-      reportFailure("Scheduled task is incomplete", "Add a title, prompt, project, and model.");
+      reportFailure(
+        gt("Scheduled task is incomplete"),
+        gt("Add a title, prompt, project, and model."),
+      );
       return;
     }
     const scheduleErrors = scheduleDraftErrors(draft);
@@ -296,8 +307,10 @@ export function ScheduledTaskEditor({
     const schedule = scheduleFromDraft(draft);
     if (schedule === null) {
       reportFailure(
-        "Invalid age limit",
-        `Enter whole minutes from 1 to ${MAX_WEBHOOK_DELIVERY_AGE_MINUTES}, or leave it blank.`,
+        gt("Invalid age limit"),
+        gt("Enter whole minutes from 1 to {MAX_WEBHOOK_DELIVERY_AGE_MINUTES}, or leave it blank.", {
+          MAX_WEBHOOK_DELIVERY_AGE_MINUTES: MAX_WEBHOOK_DELIVERY_AGE_MINUTES,
+        }),
       );
       return;
     }
@@ -308,7 +321,7 @@ export function ScheduledTaskEditor({
         (!schedule.signature.secret &&
           !(liveTask?.schedule.type === "webhook" && liveTask.webhook?.hasSecret)))
     ) {
-      reportFailure("Signing secret is required", "Enter the signature header and secret.");
+      reportFailure(gt("Signing secret is required"), gt("Enter the signature header and secret."));
       return;
     }
 
@@ -316,7 +329,7 @@ export function ScheduledTaskEditor({
       schedule.type === "interval" &&
       (!Number.isSafeInteger(schedule.everyMs) || schedule.everyMs < MIN_SCHEDULED_TASK_INTERVAL_MS)
     ) {
-      reportFailure("Invalid interval", "Enter an interval of at least one minute.");
+      reportFailure(gt("Invalid interval"), gt("Enter an interval of at least one minute."));
       return;
     }
     if (
@@ -324,7 +337,10 @@ export function ScheduledTaskEditor({
       draft.workspaceMode === "existing_worktree" &&
       !draft.existingWorktreePath.trim()
     ) {
-      reportFailure("Checkout path is required", "Enter the path of the checkout to run in.");
+      reportFailure(
+        gt("Checkout path is required"),
+        gt("Enter the path of the checkout to run in."),
+      );
       return;
     }
     // Keep the original selection object (with provider options) when the
@@ -358,7 +374,7 @@ export function ScheduledTaskEditor({
     if (result._tag === "Failure") {
       submissionPending.current = false;
       if (!isAtomCommandInterrupted(result)) {
-        reportFailure("Could not save scheduled task", squashAtomCommandFailure(result));
+        reportFailure(gt("Could not save scheduled task"), squashAtomCommandFailure(result));
       }
       return;
     }
@@ -374,10 +390,12 @@ export function ScheduledTaskEditor({
   const fields = (
     <fieldset disabled={saving || !canOperate} className="space-y-5">
       {!connected ? (
-        <p className="text-sm text-destructive">Reconnect this environment before saving.</p>
+        <p className="text-sm text-destructive">
+          <T>Reconnect this environment before saving.</T>
+        </p>
       ) : null}
       {CONNECTIONS_ENABLED && (
-        <Field label="Runs on" htmlFor={`${formId}-scheduled-task-environment`}>
+        <Field label={gt("Runs on")} htmlFor={`${formId}-scheduled-task-environment`}>
           <Select
             value={environmentId}
             disabled={task !== null || saving}
@@ -402,7 +420,7 @@ export function ScheduledTaskEditor({
                     kind={resolveEnvironmentMachineKind(environment?.serverConfig ?? null)}
                     className="size-4"
                   />
-                  {environment?.label ?? "Unavailable environment"}
+                  {environment?.label ?? gt("Unavailable environment")}
                 </span>
               </SelectValue>
             </SelectTrigger>
@@ -427,20 +445,20 @@ export function ScheduledTaskEditor({
       ) : null}
       {editingTaskMissing ? (
         <p className="text-xs text-destructive" role="status">
-          This scheduled task no longer exists.
+          <T>This scheduled task no longer exists.</T>
         </p>
       ) : null}
-      <Field label="Name" htmlFor={`${formId}-scheduled-task-title`}>
+      <Field label={gt("Name")} htmlFor={`${formId}-scheduled-task-title`}>
         <Input
           id={`${formId}-scheduled-task-title`}
-          placeholder="e.g. Check for Sentry issues"
+          placeholder={gt("e.g. Check for Sentry issues")}
           value={draft.title}
           onChange={(event) => setDraft((current) => ({ ...current, title: event.target.value }))}
         />
       </Field>
 
       <div className={showWorkspaceControls ? "grid gap-3 sm:grid-cols-2" : "grid gap-3"}>
-        <Field label="Project, agent or channel" htmlFor={`${formId}-scheduled-task-project`}>
+        <Field label={gt("Project, agent or channel")} htmlFor={`${formId}-scheduled-task-project`}>
           <Select
             value={selectedProjectId}
             onValueChange={(projectId) =>
@@ -453,7 +471,7 @@ export function ScheduledTaskEditor({
             }
           >
             <SelectTrigger size="sm" id={`${formId}-scheduled-task-project`}>
-              <SelectValue placeholder="Select a project, agent or channel">
+              <SelectValue placeholder={gt("Select a project, agent or channel")}>
                 {selectedProject ? (
                   <ScheduledTaskSpace project={selectedProject} projects={allProjects} />
                 ) : null}
@@ -477,7 +495,7 @@ export function ScheduledTaskEditor({
         </Field>
 
         {showWorkspaceControls && (
-          <Field label="Workspace" htmlFor={`${formId}-scheduled-task-workspace`}>
+          <Field label={gt("Workspace")} htmlFor={`${formId}-scheduled-task-workspace`}>
             <Select
               value={draft.workspaceMode}
               onValueChange={(value) =>
@@ -488,9 +506,15 @@ export function ScheduledTaskEditor({
                 <SelectValue>{WORKSPACE_MODE_LABELS[draft.workspaceMode]}</SelectValue>
               </SelectTrigger>
               <SelectPopup>
-                <SelectItem value="worktree">Create a new worktree</SelectItem>
-                <SelectItem value="root">Use the project checkout</SelectItem>
-                <SelectItem value="existing_worktree">Use a specific checkout</SelectItem>
+                <SelectItem value="worktree">
+                  <T>Create a new worktree</T>
+                </SelectItem>
+                <SelectItem value="root">
+                  <T>Use the project checkout</T>
+                </SelectItem>
+                <SelectItem value="existing_worktree">
+                  <T>Use a specific checkout</T>
+                </SelectItem>
               </SelectPopup>
             </Select>
           </Field>
@@ -498,7 +522,7 @@ export function ScheduledTaskEditor({
       </div>
 
       {showWorkspaceControls && draft.workspaceMode === "worktree" ? (
-        <Field label="Base branch" htmlFor={`${formId}-scheduled-task-base-ref`}>
+        <Field label={gt("Base branch")} htmlFor={`${formId}-scheduled-task-base-ref`}>
           <WorktreeBaseBranchPicker
             key={`${environmentId}:${selectedProjectId}`}
             id={`${formId}-scheduled-task-base-ref`}
@@ -515,7 +539,7 @@ export function ScheduledTaskEditor({
         </Field>
       ) : null}
       {showWorkspaceControls && draft.workspaceMode === "existing_worktree" ? (
-        <Field label="Checkout path" htmlFor={`${formId}-scheduled-task-checkout`}>
+        <Field label={gt("Checkout path")} htmlFor={`${formId}-scheduled-task-checkout`}>
           <Input
             id={`${formId}-scheduled-task-checkout`}
             value={draft.existingWorktreePath}
@@ -531,9 +555,11 @@ export function ScheduledTaskEditor({
       ) : null}
 
       <Field
-        label="Prompt"
+        label={gt("Prompt")}
         htmlFor={`${formId}-scheduled-task-prompt`}
-        hint={agentProfile?.group ? "Runs through a mentioned member or the lead agent" : undefined}
+        hint={
+          agentProfile?.group ? gt("Runs through a mentioned member or the lead agent") : undefined
+        }
       >
         <ScheduledTaskPrompt
           environmentId={environmentId}
@@ -547,11 +573,13 @@ export function ScheduledTaskEditor({
 
       {agentProfile?.group ? (
         <p className="text-sm text-muted-foreground">
-          Channel members use their own selected models.
+          <T>Channel members use their own selected models.</T>
         </p>
       ) : (
         <div className="flex items-center justify-between gap-4">
-          <Label>Model</Label>
+          <Label>
+            <T>Model</T>
+          </Label>
           <ProviderModelPicker
             environmentId={environmentId}
             disabled={saving || !connected}
@@ -562,8 +590,8 @@ export function ScheduledTaskEditor({
             modelOptionsByInstance={modelOptionsByInstance}
             isComposerOwned={false}
             triggerVariant="outline"
-            triggerAriaLabel="Scheduled task model"
-            {...(needsReplacementModel ? { triggerLabel: "Choose model" } : {})}
+            triggerAriaLabel={gt("Scheduled task model")}
+            {...(needsReplacementModel ? { triggerLabel: gt("Choose model") } : {})}
             onInstanceModelChange={(instanceId, model) =>
               setDraft((current) => ({ ...current, modelSelection: { instanceId, model } }))
             }
@@ -572,8 +600,9 @@ export function ScheduledTaskEditor({
       )}
       {needsReplacementModel ? (
         <p role="status" className="text-sm text-muted-foreground">
-          The saved model ({preferredSelection?.model}) is unavailable. Choose another model to save
-          this task.
+          <T>The saved model (</T>
+          {preferredSelection?.model}
+          <T>) is unavailable. Choose another model to save this task.</T>
         </p>
       ) : null}
 
@@ -581,14 +610,18 @@ export function ScheduledTaskEditor({
         {task?.schedule.type === "interval" &&
         task.schedule.everyMs < MIN_SCHEDULED_TASK_INTERVAL_MS ? (
           <p className="text-sm text-muted-foreground" role="status">
-            This task uses a legacy interval below one minute. Saving updates it to at least one
-            minute.
+            <T>
+              This task uses a legacy interval below one minute. Saving updates it to at least one
+              minute.
+            </T>
           </p>
         ) : null}
         <div className="flex items-center justify-between gap-2">
-          <Label>Schedule</Label>
+          <Label>
+            <T>Schedule</T>
+          </Label>
           <ToggleGroup
-            aria-label="Schedule type"
+            aria-label={gt("Schedule type")}
             value={[draft.scheduleMode]}
             onValueChange={(values) => {
               const mode = values[0];
@@ -603,10 +636,18 @@ export function ScheduledTaskEditor({
                 }));
             }}
           >
-            <Toggle value="once">Once</Toggle>
-            <Toggle value="fixed">At a time</Toggle>
-            <Toggle value="interval">Every interval</Toggle>
-            <Toggle value="webhook">On webhook</Toggle>
+            <Toggle value="once">
+              <T>Once</T>
+            </Toggle>
+            <Toggle value="fixed">
+              <T>At a time</T>
+            </Toggle>
+            <Toggle value="interval">
+              <T>Every interval</T>
+            </Toggle>
+            <Toggle value="webhook">
+              <T>On webhook</T>
+            </Toggle>
           </ToggleGroup>
         </div>
 
@@ -614,13 +655,13 @@ export function ScheduledTaskEditor({
           <div className="space-y-4">
             <WebhookEndpointField environmentId={environmentId} task={liveTask} />
             <p className="text-xs text-muted-foreground">
-              {
-                "Each request runs the prompt. Use {{body.path}}, {{headers.name}}, {{query.name}}, {{body}} or {{request}} in the prompt; only what it names reaches the agent."
-              }
+              {gt(
+                "Each request runs the prompt. Use '{{body.path}}', '{{headers.name}}', '{{query.name}}', '{{body}}' or '{{request}}' in the prompt; only what it names reaches the agent.",
+              )}
             </p>
             <Field
-              label="Skip requests older than"
-              hint="minutes, optional"
+              label={gt("Skip requests older than")}
+              hint={gt("minutes, optional")}
               htmlFor={`${formId}-scheduled-task-max-age`}
             >
               <Input
@@ -629,7 +670,7 @@ export function ScheduledTaskEditor({
                 nativeInput
                 min={1}
                 max={MAX_WEBHOOK_DELIVERY_AGE_MINUTES}
-                placeholder="Run every request"
+                placeholder={gt("Run every request")}
                 value={draft.maxDeliveryAgeMinutes}
                 onChange={(event) =>
                   setDraft((current) => ({
@@ -641,9 +682,11 @@ export function ScheduledTaskEditor({
             </Field>
             <div className="flex items-center justify-between gap-4">
               <div className="min-w-0 space-y-1">
-                <Label htmlFor={`${formId}-scheduled-task-signature`}>Require signature</Label>
+                <Label htmlFor={`${formId}-scheduled-task-signature`}>
+                  <T>Require signature</T>
+                </Label>
                 <p className="text-sm text-muted-foreground">
-                  Reject requests without a valid HMAC-SHA256 signature of the body.
+                  <T>Reject requests without a valid HMAC-SHA256 signature of the body.</T>
                 </p>
               </div>
               <Switch
@@ -656,7 +699,7 @@ export function ScheduledTaskEditor({
             </div>
             {draft.signatureEnabled ? (
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Header" htmlFor={`${formId}-scheduled-task-signature-header`}>
+                <Field label={gt("Header")} htmlFor={`${formId}-scheduled-task-signature-header`}>
                   <Input
                     id={`${formId}-scheduled-task-signature-header`}
                     value={draft.signatureHeader}
@@ -668,11 +711,11 @@ export function ScheduledTaskEditor({
                     }
                   />
                 </Field>
-                <Field label="Prefix" htmlFor={`${formId}-scheduled-task-signature-prefix`}>
+                <Field label={gt("Prefix")} htmlFor={`${formId}-scheduled-task-signature-prefix`}>
                   <Input
                     id={`${formId}-scheduled-task-signature-prefix`}
                     value={draft.signaturePrefix}
-                    placeholder="None"
+                    placeholder={gt("None")}
                     onChange={(event) =>
                       setDraft((current) => ({
                         ...current,
@@ -681,7 +724,10 @@ export function ScheduledTaskEditor({
                     }
                   />
                 </Field>
-                <Field label="Encoding" htmlFor={`${formId}-scheduled-task-signature-encoding`}>
+                <Field
+                  label={gt("Encoding")}
+                  htmlFor={`${formId}-scheduled-task-signature-encoding`}
+                >
                   <Select
                     value={draft.signatureEncoding}
                     onValueChange={(value) =>
@@ -700,7 +746,7 @@ export function ScheduledTaskEditor({
                     </SelectPopup>
                   </Select>
                 </Field>
-                <Field label="Secret" htmlFor={`${formId}-scheduled-task-signature-secret`}>
+                <Field label={gt("Secret")} htmlFor={`${formId}-scheduled-task-signature-secret`}>
                   <Input
                     id={`${formId}-scheduled-task-signature-secret`}
                     type="password"
@@ -708,8 +754,8 @@ export function ScheduledTaskEditor({
                     value={draft.signatureSecret}
                     placeholder={
                       liveTask?.schedule.type === "webhook" && liveTask.webhook?.hasSecret
-                        ? "Unchanged"
-                        : "Shared secret"
+                        ? gt("Unchanged")
+                        : gt("Shared secret")
                     }
                     onChange={(event) =>
                       setDraft((current) => ({
@@ -723,7 +769,7 @@ export function ScheduledTaskEditor({
             ) : null}
           </div>
         ) : draft.scheduleMode === "once" ? (
-          <Field label="Run once at" htmlFor={`${formId}-scheduled-task-once`}>
+          <Field label={gt("Run once at")} htmlFor={`${formId}-scheduled-task-once`}>
             <Input
               type="datetime-local"
               id={`${formId}-scheduled-task-once`}
@@ -733,12 +779,14 @@ export function ScheduledTaskEditor({
                 setDraft((current) => ({ ...current, runAt: event.target.value }))
               }
             />
-            <p className="text-xs text-muted-foreground">Uses your browser's time zone.</p>
+            <p className="text-xs text-muted-foreground">
+              <T>Uses your browser's time zone.</T>
+            </p>
           </Field>
         ) : draft.scheduleMode === "fixed" ? (
           <div className="flex items-center justify-between gap-4">
             <Label className="shrink-0" htmlFor={`${formId}-scheduled-task-time`}>
-              Run at
+              <T>Run at</T>
             </Label>
             <div className="flex min-w-0 flex-wrap items-center justify-end gap-3">
               <div className="flex items-center gap-2">
@@ -761,7 +809,7 @@ export function ScheduledTaskEditor({
                 multiple
                 variant="outline"
                 size="sm"
-                aria-label="Days to run"
+                aria-label={gt("Days to run")}
                 value={[...draft.weekdays].map(String)}
                 onValueChange={(values) => {
                   if (values.length === 0) return;
@@ -781,7 +829,9 @@ export function ScheduledTaskEditor({
           </div>
         ) : (
           <div className="flex items-center justify-between gap-4">
-            <Label htmlFor={`${formId}-scheduled-task-interval`}>Run every</Label>
+            <Label htmlFor={`${formId}-scheduled-task-interval`}>
+              <T>Run every</T>
+            </Label>
             <div className="flex items-center gap-2">
               <Input
                 type="number"
@@ -803,7 +853,9 @@ export function ScheduledTaskEditor({
 
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-4">
-          <Label htmlFor={`${formId}-scheduled-task-enabled`}>Enabled</Label>
+          <Label htmlFor={`${formId}-scheduled-task-enabled`}>
+            <T>Enabled</T>
+          </Label>
           <Switch
             id={`${formId}-scheduled-task-enabled`}
             aria-describedby={`${formId}-scheduled-task-enabled-description`}
@@ -815,7 +867,7 @@ export function ScheduledTaskEditor({
           id={`${formId}-scheduled-task-enabled-description`}
           className="text-sm text-muted-foreground/65"
         >
-          Disabled tasks stay saved but do not run.
+          <T>Disabled tasks stay saved but do not run.</T>
         </p>
       </div>
     </fieldset>
@@ -823,7 +875,7 @@ export function ScheduledTaskEditor({
   const actions = (
     <>
       <Button variant="outline" disabled={saving} onClick={onClose}>
-        Cancel
+        <T>Cancel</T>
       </Button>
       <Button
         variant="outline"
@@ -837,7 +889,7 @@ export function ScheduledTaskEditor({
         }
         onClick={() => void submit()}
       >
-        {draft.editingId ? "Save task" : "Create task"}
+        {draft.editingId ? gt("Save task") : gt("Create task")}
       </Button>
     </>
   );

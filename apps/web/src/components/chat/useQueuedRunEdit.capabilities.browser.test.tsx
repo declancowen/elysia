@@ -1,8 +1,15 @@
-import { ProviderInstanceId } from "@elysiatools/contracts";
+import { scopedThreadKey } from "@elysiatools/client-runtime/environment";
+import {
+  ProviderInstanceId,
+  EnvironmentId,
+  MessageId,
+  RunId,
+  ThreadId,
+} from "@elysiatools/contracts";
 import { createElement, useImperativeHandle } from "react";
 import { act, render } from "../../../test/render";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { EnvironmentId, MessageId, RunId, ThreadId } from "@elysiatools/contracts";
+
 import { AppAtomRegistryProvider, appAtomRegistry } from "../../rpc/atomRegistry";
 import { useComposerDraftStore, type ComposerFileAttachment } from "../../composerDraftStore";
 import { useQueuedRunEdit } from "./useQueuedRunEdit";
@@ -47,6 +54,7 @@ function Harness() {
   const hook = useQueuedRunEdit({
     environmentId,
     routeThreadRef: threadRef,
+    currentRouteThreadKeyRef: { current: scopedThreadKey(threadRef) },
     threadDraftTarget: threadRef,
     activeThreadId: threadRef.threadId,
     serverProjection: null,

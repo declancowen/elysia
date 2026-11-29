@@ -11,13 +11,14 @@ import * as Cause from "effect/Cause";
 import { CheckIcon, CopyIcon, ExternalLinkIcon } from "~/icons";
 import { msg, T, useGT, Var } from "gt-react";
 import { useState, type ReactNode } from "react";
-import { T3AppIcon } from "~/components/T3AppIcon";
+import { ElysiaAppIcon } from "~/components/ElysiaAppIcon";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
-import { useEnvironmentSettings } from "../../hooks/useSettings";
+import { useClientSettings, useEnvironmentSettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
 import { serverEnvironment } from "../../state/server";
 import { sourceControlEnvironment } from "../../state/sourceControl";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { formatShortTimestamp } from "../../timestampFormat";
 import { Button, InlineButton } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 import { RedactedSensitiveText } from "./RedactedSensitiveText";
@@ -33,9 +34,6 @@ const failureMessage = (cause: Cause.Cause<unknown>) => {
   return error instanceof Error ? (thrownErrorMessage(error, m) ?? error.message) : String(error);
 };
 
-const expiryTime = (expiresAt: number) =>
-  new Date(expiresAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-
 function ExternalLink(props: { readonly href: string; readonly children: ReactNode }) {
   return (
     <InlineButton render={<a href={props.href} target="_blank" rel="noreferrer noopener" />}>
@@ -48,7 +46,7 @@ function ExternalLink(props: { readonly href: string; readonly children: ReactNo
 function AppMark(props: { readonly signedIn: boolean }) {
   return (
     <div className="relative size-10 shrink-0">
-      <T3AppIcon className="size-full" />
+      <ElysiaAppIcon className="size-full" />
       {props.signedIn ? (
         <span className="absolute -right-1 -bottom-1 grid size-4 place-items-center rounded-full bg-success text-white ring-2 ring-card">
           <CheckIcon aria-hidden className="size-2.5" strokeWidth={3} />
@@ -97,6 +95,9 @@ export function SourceControlAppSignInSettings({
   readonly onChanged: () => void;
 }) {
   const gt = useGT();
+  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
+  const expiryTime = (expiresAt: number) =>
+    formatShortTimestamp(new Date(expiresAt).toISOString(), timestampFormat);
   const host = appSignIn.hosts[0] ?? "";
   const { signIns, tokens } = useEnvironmentSettings(environmentId, (settings) =>
     readHostCredentialSettings(settings, definition.kind),

@@ -1,3 +1,4 @@
+import { msg } from "gt-react";
 import { type SurfaceTabTarget } from "./conversationTabsStore";
 import { SETTINGS_SECTION_LABELS, type SettingsPath } from "./components/settings/settingsSearch";
 import { validateSettingsScopeSearch } from "./components/settings/settingsScope";
@@ -7,11 +8,13 @@ export function surfaceTabForLocation(
   path: string,
   search: Record<string, unknown>,
 ): SurfaceTabTarget | null {
-  if (path === "/projects") return { kind: "surface", path, title: "Projects" };
+  if (path === "/projects") return { kind: "surface", path, title: msg("Projects") };
   if (path === "/mcp") return { kind: "surface", path, title: "MCP" };
-  if (path === "/usage") return { kind: "surface", path, title: "Stats" };
+  if (path === "/usage") return { kind: "surface", path, title: msg("Stats") };
   if (path === "/agents")
-    return search.create || search.projectId ? null : { kind: "surface", path, title: "Agents" };
+    return search.create || search.projectId
+      ? null
+      : { kind: "surface", path, title: msg("Agents") };
   if (path === "/settings/scheduled-tasks" || !Object.hasOwn(SETTINGS_SECTION_LABELS, path))
     return null;
   return {

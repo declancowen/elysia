@@ -2,8 +2,8 @@ import { Alert, AlertDescription } from "../ui/alert";
 import { type AuthSessionState } from "@elysiatools/contracts";
 import { squashAtomCommandFailure } from "@elysiatools/client-runtime/state/runtime";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
-import React from "react";
-import { startTransition, useEffect, useEffectEvent, useRef, useState } from "react";
+import React, { startTransition, useEffect, useEffectEvent, useRef, useState } from "react";
+
 import { connectPairing } from "../../connection/onboarding";
 import {
   peekPairingTokenFromUrl,

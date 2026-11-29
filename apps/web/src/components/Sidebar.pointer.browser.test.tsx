@@ -3,9 +3,6 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { fakeTimers } from "../../test/render";
 import { SidebarPointerSensor } from "./Sidebar.pointer";
 
-
-
-
 const sensors: SidebarPointerSensor[] = [];
 
 function pointer(type: string, values: PointerEventInit = {}) {

@@ -1,6 +1,15 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { existsSync, readFileSync } = require("node:fs");
+const {
+  existsSync,
+  readFileSync,
+  mkdtempSync,
+  mkdirSync,
+  writeFileSync,
+  rmSync,
+} = require("node:fs");
+const { tmpdir } = require("node:os");
+const { execFileSync } = require("node:child_process");
 const { resolve } = require("node:path");
 const { resolveElysiaReleaseVersion, resolveElysiaRelease } = require("./check-elysia-release.cjs");
 
@@ -47,6 +56,43 @@ test("web release guards use the app compiler and the matching test project", ()
     }
   }
   assert.ok(checked > 0);
+});
+
+test("retains the immutable web asset manifest across the release artifact handoff", (t) => {
+  const root = resolve(__dirname, "../..");
+  const fixture = mkdtempSync(resolve(tmpdir(), "elysia-manifest-"));
+  t.after(() => rmSync(fixture, { recursive: true, force: true }));
+  const runStep = (workflow, name) => {
+    const source = readFileSync(resolve(root, workflow), "utf8");
+    const step = source
+      .split(/(?=^      - (?:name|uses):)/m)
+      .find((block) => block.startsWith(`      - name: ${name}\n`));
+    assert.ok(step, `Missing artifact step: ${name}`);
+    const script = /^        run: \|\n((?: {10}.*\n?)*)/m.exec(step)?.[1];
+    assert.ok(script);
+    execFileSync(
+      "bash",
+      [
+        "-eu",
+        "-c",
+        script
+          .split("\n")
+          .map((line) => line.slice(10))
+          .join("\n"),
+      ],
+      { cwd: fixture },
+    );
+  };
+  const client = resolve(fixture, "apps/server/dist/client");
+  mkdirSync(resolve(client, ".vite"), { recursive: true });
+  const manifest = '{"index.html":{"file":"assets/index-hash.js"}}';
+  writeFileSync(resolve(client, ".vite/manifest.json"), manifest);
+  runStep(".github/workflows/release-elysia.yml", "Stage web asset manifest");
+  const visible = readFileSync(resolve(client, "vite-manifest.release.json"));
+  rmSync(resolve(client, ".vite"), { recursive: true });
+  writeFileSync(resolve(client, "vite-manifest.release.json"), visible);
+  runStep(".github/workflows/release-desktop.yml", "Restore web asset manifest");
+  assert.equal(readFileSync(resolve(client, ".vite/manifest.json"), "utf8"), manifest);
 });
 
 test("accepts the first Elysia stable release without inheriting upstream versions", () => {

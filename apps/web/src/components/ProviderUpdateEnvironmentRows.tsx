@@ -1,3 +1,4 @@
+import { T, useMessages } from "gt-react";
 import { CheckIcon } from "~/icons";
 import { type ReactNode, useRef, useState } from "react";
 import {
@@ -126,14 +127,14 @@ function EnvironmentUpdateRow({
     case "unchanged":
       trailing = (
         <Button size="xs" variant="outline" disabled={!canManageProviders} onClick={onUpdate}>
-          Retry
+          <T>Retry</T>
         </Button>
       );
       break;
     default:
       trailing = (
         <Button size="xs" variant="outline" disabled={!canManageProviders} onClick={onUpdate}>
-          Update
+          <T>Update</T>
         </Button>
       );
       break;
@@ -146,7 +147,7 @@ function EnvironmentUpdateRow({
         <span className={cn("truncate text-xs", rowToneClass(status.kind))}>{status.text}</span>
         {!canManageProviders ? (
           <span className="text-xs text-muted-foreground">
-            This connection cannot manage provider accounts.
+            <T>This connection cannot manage provider accounts.</T>
           </span>
         ) : null}
       </div>
@@ -170,6 +171,7 @@ export function ProviderUpdateEnvironmentRows({
 
   // A synchronous guard prevents duplicate dispatch before React publishes pending state
   // and while the request-expiry timer clears its spinner.
+  const messages = useMessages();
   const inFlightEnvironmentsRef = useRef<Set<EnvironmentId>>(new Set());
 
   // Expired attempts must not overwrite a later retry’s result or in-flight guard.
@@ -331,15 +333,22 @@ export function ProviderUpdateEnvironmentRows({
   const rows = groups
     .map((group) => ({
       group,
-      status: resolveEnvironmentUpdateRowStatus({
-        group,
-        error: errorByEnvironment.get(group.environmentId),
-        result: resultByEnvironment.get(group.environmentId),
-        pill: getProviderUpdateSidebarPillView(group.candidates, {
-          visibleAfterIso,
-        }),
-        isPending: pendingEnvironments.has(group.environmentId),
-      }),
+      status: resolveEnvironmentUpdateRowStatus(
+        {
+          group,
+          error: errorByEnvironment.get(group.environmentId),
+          result: resultByEnvironment.get(group.environmentId),
+          pill: getProviderUpdateSidebarPillView(
+            group.candidates,
+            {
+              visibleAfterIso,
+            },
+            messages,
+          ),
+          isPending: pendingEnvironments.has(group.environmentId),
+        },
+        messages,
+      ),
     }))
     .filter(({ group, status }) => group.candidates.length > 0 || status.kind !== "idle");
 

@@ -1,3 +1,5 @@
+import { useMessages, msg, T, useGT } from "gt-react";
+
 import { formatComposerContextReference } from "@elysiatools/shared/composerContextReferences";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { formatCalendarDate } from "@elysiatools/shared/dateFormat";
@@ -101,13 +103,20 @@ import { ensureLocalApi } from "../../localApi";
 import { showContextMenuFallback, ContextMenuButton } from "../../contextMenuFallback";
 import { cn } from "../../lib/utils";
 
-const PAGE_PROPERTIES = [
-  { id: "project", label: "Project" },
-  { id: "createdAt", label: "Created at" },
-  { id: "updatedAt", label: "Edited at" },
+const PAGE_PROPERTY_LABELS = [
+  { id: "project", label: msg("Project") },
+  { id: "createdAt", label: msg("Created at") },
+  { id: "updatedAt", label: msg("Edited at") },
 ] as const;
 
 export function PagesPage({ folderId = null }: { folderId?: PageId | null }) {
+  const messages = useMessages();
+  const PAGE_PROPERTIES = PAGE_PROPERTY_LABELS.map((property) => ({
+    ...property,
+    label: messages(property.label),
+  }));
+
+  const gt = useGT();
   const { open: sidebarOpen } = useSidebar();
   const environmentId = usePrimaryEnvironmentId();
   const query = useEnvironmentQuery(
@@ -196,16 +205,21 @@ export function PagesPage({ folderId = null }: { folderId?: PageId | null }) {
   const shownPages = allPages.filter(
     (page) => search.trim() || (page.parentFolderId ?? null) === currentFolderId,
   );
-  const groups = groupPages(shownPages, projects, {
-    search,
-    groupByProject: effectiveGrouping === "project",
-    groupByType: effectiveGrouping === "type",
-    includeNested: currentFolderId !== null,
-    subgroup: effectiveSubGrouping,
-    sort,
-    groupDescending,
-    hideEmpty,
-  });
+  const groups = groupPages(
+    shownPages,
+    projects,
+    {
+      search,
+      groupByProject: effectiveGrouping === "project",
+      groupByType: effectiveGrouping === "type",
+      includeNested: currentFolderId !== null,
+      subgroup: effectiveSubGrouping,
+      sort,
+      groupDescending,
+      hideEmpty,
+    },
+    messages,
+  );
   const { folderHeight } = pageCardGeometry(propertyColumns.length, false);
   const openPage = (page: PageSummary, newTab = false) => {
     if (!environmentId) return;
@@ -326,7 +340,10 @@ export function PagesPage({ folderId = null }: { folderId?: PageId | null }) {
     if (
       action === "delete" &&
       !(await ensureLocalApi().dialogs.confirm(
-        `Permanently delete ${selectedPages.length} selected items? Folders include all descendant pages and folders. This cannot be undone.`,
+        gt(
+          "Permanently delete {length} selected items? Folders include all descendant pages and folders. This cannot be undone.",
+          { length: selectedPages.length },
+        ),
         { variant: "destructive" },
       ))
     )
@@ -370,20 +387,20 @@ export function PagesPage({ folderId = null }: { folderId?: PageId | null }) {
       [
         {
           id: "open",
-          label: "Open",
+          label: gt("Open"),
           icon: page.kind === "folder" ? "workspace-folder" : "workspace-page",
         },
-        { id: "open-new-tab", label: "Open in new tab", icon: "open-new-tab" },
-        { id: "copy-id", label: "Copy ID", icon: "hash", separatorBefore: true },
-        { id: "copy-reference", label: "Copy reference", icon: "link" },
-        { id: "rename", label: "Rename", icon: "edit-03", separatorBefore: true },
-        { id: "move", label: "Move", icon: "workspace-folder" },
+        { id: "open-new-tab", label: gt("Open in new tab"), icon: "open-new-tab" },
+        { id: "copy-id", label: gt("Copy ID"), icon: "hash", separatorBefore: true },
+        { id: "copy-reference", label: gt("Copy reference"), icon: "link" },
+        { id: "rename", label: gt("Rename"), icon: "edit-03", separatorBefore: true },
+        { id: "move", label: gt("Move"), icon: "workspace-folder" },
         {
           id: "project",
-          label: "Change project",
+          label: gt("Change project"),
           icon: "workspace-project",
           children: [
-            { id: "project:none", label: "No Project", icon: "workspace-project" },
+            { id: "project:none", label: gt("No Project"), icon: "workspace-project" },
             ...projects.map((project) => ({
               id: `project:${project.id}`,
               label: project.title,
@@ -393,7 +410,7 @@ export function PagesPage({ folderId = null }: { folderId?: PageId | null }) {
         },
         {
           id: "delete",
-          label: `Delete (${selectedPages.length})`,
+          label: gt("Delete ({length})", { length: selectedPages.length }),
           separatorBefore: true,
           destructive: true,
           icon: "workspace-delete",
@@ -521,11 +538,11 @@ export function PagesPage({ folderId = null }: { folderId?: PageId | null }) {
           cardSize={cardSize}
           folderHeight={folderHeight}
           wallColumns={sidebarOpen ? 4 : 5}
-          label="Pages"
+          label={gt("Pages")}
           columns={[
-            { id: "title", label: "Title" },
+            { id: "title", label: gt("Title") },
             ...propertyColumns,
-            { id: "actions", label: "Actions" },
+            { id: "actions", label: gt("Actions") },
           ]}
         >
           {pageTreeRows(
@@ -542,7 +559,7 @@ export function PagesPage({ folderId = null }: { folderId?: PageId | null }) {
                 )}
               >
                 <Checkbox
-                  aria-label={`Select ${page.title}`}
+                  aria-label={gt("Select {title}", { title: page.title })}
                   checked={selection.has(page.id)}
                   disabled={bulkPending}
                   onCheckedChange={(checked) =>
@@ -660,7 +677,7 @@ export function PagesPage({ folderId = null }: { folderId?: PageId | null }) {
                     {page.kind === "folder" && (view === "list" || view === "table") ? (
                       <button
                         type="button"
-                        aria-label={`Expand ${page.title}`}
+                        aria-label={gt("Expand {title}", { title: page.title })}
                         aria-expanded={expandedFolders.has(page.id)}
                         className="cursor-pointer p-1"
                         onClick={() =>
@@ -737,10 +754,10 @@ export function PagesPage({ folderId = null }: { folderId?: PageId | null }) {
                           </Badge>
                         ) : (
                           <CollectionPropertyPill
-                            label={`Change project for ${page.title}`}
+                            label={gt("Change project for {title}", { title: page.title })}
                             value={page.projectId ?? "none"}
                             options={[
-                              { value: "none", label: "No Project" },
+                              { value: "none", label: gt("No Project") },
                               ...projects.map((project) => ({
                                 value: project.id,
                                 label: project.title,
@@ -774,7 +791,7 @@ export function PagesPage({ folderId = null }: { folderId?: PageId | null }) {
                             }}
                           >
                             {projects.find((project) => project.id === page.projectId)?.title ??
-                              "No Project"}
+                              gt("No Project")}
                           </CollectionPropertyPill>
                         )}
                       </CollectionTableCell>
@@ -794,7 +811,7 @@ export function PagesPage({ folderId = null }: { folderId?: PageId | null }) {
                     <ContextMenuButton
                       variant="ghost-muted"
                       size="icon-xs"
-                      aria-label={`Options for ${page.title}`}
+                      aria-label={gt("Options for {title}", { title: page.title })}
                       disabled={bulkPending}
                       onOpen={(position) =>
                         showSelectionMenu(page, position).catch((cause) => setError(String(cause)))
@@ -810,31 +827,35 @@ export function PagesPage({ folderId = null }: { folderId?: PageId | null }) {
         </CollectionRows>
       ) : null}
       {!collapsed[group.key] && group.pages.length === 0 ? (
-        <p className="px-8 py-2 text-sm text-muted-foreground">No pages.</p>
+        <p className="px-8 py-2 text-sm text-muted-foreground">
+          <T>No pages.</T>
+        </p>
       ) : null}
     </section>
   );
   return (
     <SidebarInset variant="standalone" className="min-h-0 overflow-hidden">
       <WorkspaceItemTabs
-        target={environmentId ? { kind: "page", environmentId, id: null, title: "Pages" } : null}
+        target={
+          environmentId ? { kind: "page", environmentId, id: null, title: gt("Pages") } : null
+        }
       />
       <WorkspaceSurfaceHeader
-        title={currentFolder?.title ?? "Pages"}
+        title={currentFolder?.title ?? gt("Pages")}
         actions={
           <Menu>
             <MenuTrigger render={<Button variant="outline" />} disabled={!environmentId}>
               <PlusIcon />
-              Create
+              <T>Create</T>
             </MenuTrigger>
             <MenuPopup align="end">
               <MenuItem onClick={() => startCreate("folder")}>
                 <FolderFileStorageIcon />
-                Folder
+                <T>Folder</T>
               </MenuItem>
               <MenuItem onClick={() => startCreate("page")}>
                 <FileTextIcon />
-                Page
+                <T>Page</T>
               </MenuItem>
             </MenuPopup>
           </Menu>
@@ -856,8 +877,8 @@ export function PagesPage({ folderId = null }: { folderId?: PageId | null }) {
                 </InputGroupAddon>
                 <InputGroupInput
                   type="search"
-                  placeholder="Search pages"
-                  aria-label="Search pages"
+                  placeholder={gt("Search pages")}
+                  aria-label={gt("Search pages")}
                   value={search}
                   onValueChange={setSearch}
                 />
@@ -873,14 +894,16 @@ export function PagesPage({ folderId = null }: { folderId?: PageId | null }) {
               <Menu>
                 <MenuTrigger
                   render={<Button variant="outline" size="compact" />}
-                  aria-label="Group pages"
+                  aria-label={gt("Group pages")}
                 >
                   <Columns2Icon />
-                  Group
+                  <T>Group</T>
                 </MenuTrigger>
                 <MenuPopup align="start">
                   <MenuGroup>
-                    <MenuGroupLabel>Group by</MenuGroupLabel>
+                    <MenuGroupLabel>
+                      <T>Group by</T>
+                    </MenuGroupLabel>
                     <MenuRadioGroup
                       value={grouping}
                       onValueChange={(value) => {
@@ -890,21 +913,23 @@ export function PagesPage({ folderId = null }: { folderId?: PageId | null }) {
                     >
                       <MenuRadioItem value="project">
                         <FolderClosedIcon />
-                        Project
+                        <T>Project</T>
                       </MenuRadioItem>
                       <MenuRadioItem value="type">
                         <Files01Icon />
-                        Type
+                        <T>Type</T>
                       </MenuRadioItem>
                       <MenuRadioItem value="none">
                         <ListIcon />
-                        No grouping
+                        <T>No grouping</T>
                       </MenuRadioItem>
                     </MenuRadioGroup>
                   </MenuGroup>
                   <MenuSeparator />
                   <MenuGroup>
-                    <MenuGroupLabel>Subgroup by</MenuGroupLabel>
+                    <MenuGroupLabel>
+                      <T>Subgroup by</T>
+                    </MenuGroupLabel>
                     <MenuRadioGroup
                       value={subGrouping}
                       onValueChange={(value) => {
@@ -914,15 +939,15 @@ export function PagesPage({ folderId = null }: { folderId?: PageId | null }) {
                     >
                       <MenuRadioItem value="project" disabled={grouping === "project"}>
                         <FolderClosedIcon />
-                        Project
+                        <T>Project</T>
                       </MenuRadioItem>
                       <MenuRadioItem value="type" disabled={grouping === "type"}>
                         <Files01Icon />
-                        Type
+                        <T>Type</T>
                       </MenuRadioItem>
                       <MenuRadioItem value="none">
                         <ListIcon />
-                        No subgrouping
+                        <T>No subgrouping</T>
                       </MenuRadioItem>
                     </MenuRadioGroup>
                   </MenuGroup>
@@ -930,7 +955,9 @@ export function PagesPage({ folderId = null }: { folderId?: PageId | null }) {
                     <>
                       <MenuSeparator />
                       <MenuGroup>
-                        <MenuGroupLabel>Project order</MenuGroupLabel>
+                        <MenuGroupLabel>
+                          <T>Project order</T>
+                        </MenuGroupLabel>
                         <MenuRadioGroup
                           value={groupDescending ? "desc" : "asc"}
                           onValueChange={(value) => setGroupDescending(value === "desc")}
@@ -952,14 +979,20 @@ export function PagesPage({ folderId = null }: { folderId?: PageId | null }) {
               <Menu>
                 <MenuTrigger
                   render={<Button variant="outline" size="compact" />}
-                  aria-label="Sort pages"
+                  aria-label={gt("Sort pages")}
                 >
                   <ArrowUpDownIcon />
-                  {sort === "updated" ? "Updated" : sort === "created" ? "Created" : "Title"}
+                  {sort === "updated"
+                    ? gt("Updated")
+                    : sort === "created"
+                      ? gt("Created")
+                      : gt("Title")}
                 </MenuTrigger>
                 <MenuPopup align="start">
                   <MenuGroup>
-                    <MenuGroupLabel>Sort pages</MenuGroupLabel>
+                    <MenuGroupLabel>
+                      <T>Sort pages</T>
+                    </MenuGroupLabel>
                     <MenuRadioGroup
                       value={sort}
                       onValueChange={(value) => {
@@ -969,15 +1002,15 @@ export function PagesPage({ folderId = null }: { folderId?: PageId | null }) {
                     >
                       <MenuRadioItem value="updated">
                         <ClockIcon />
-                        Recently updated
+                        <T>Recently updated</T>
                       </MenuRadioItem>
                       <MenuRadioItem value="created">
                         <CalendarIcon />
-                        Recently created
+                        <T>Recently created</T>
                       </MenuRadioItem>
                       <MenuRadioItem value="title">
                         <FileTextIcon />
-                        Title
+                        <T>Title</T>
                       </MenuRadioItem>
                     </MenuRadioGroup>
                   </MenuGroup>
@@ -986,20 +1019,22 @@ export function PagesPage({ folderId = null }: { folderId?: PageId | null }) {
               <Menu>
                 <MenuTrigger
                   render={<Button variant="outline" size="icon-sm" />}
-                  aria-label="Page display settings"
+                  aria-label={gt("Page display settings")}
                 >
                   <SlidersHorizontalIcon />
                 </MenuTrigger>
                 <MenuPopup align="end">
                   <MenuGroup>
-                    <MenuGroupLabel>Settings</MenuGroupLabel>
+                    <MenuGroupLabel>
+                      <T>Settings</T>
+                    </MenuGroupLabel>
                     <MenuCheckboxItem
                       checked={hideEmpty}
                       onCheckedChange={setHideEmpty}
                       disabled={grouping === "none"}
                     >
                       <EyeOffIcon />
-                      Hide empty groups
+                      <T>Hide empty groups</T>
                     </MenuCheckboxItem>
                   </MenuGroup>
                   {view === "card" || view === "board" ? (
@@ -1010,7 +1045,10 @@ export function PagesPage({ folderId = null }: { folderId?: PageId | null }) {
             </div>
           </div>
           {currentFolderId !== null ? (
-            <nav aria-label="Folder path" className="flex flex-wrap items-center gap-2 text-sm">
+            <nav
+              aria-label={gt("Folder path")}
+              className="flex flex-wrap items-center gap-2 text-sm"
+            >
               <button
                 type="button"
                 className="cursor-pointer text-muted-foreground hover:text-foreground"
@@ -1018,7 +1056,7 @@ export function PagesPage({ folderId = null }: { folderId?: PageId | null }) {
                 onDragOver={(event) => event.preventDefault()}
                 onDrop={(event) => dropIntoFolder(event, null)}
               >
-                Pages
+                <T>Pages</T>
               </button>
               {breadcrumbs.map((folder) => (
                 <button
@@ -1042,7 +1080,7 @@ export function PagesPage({ folderId = null }: { folderId?: PageId | null }) {
           ) : null}
           {query.isPending && !query.data ? (
             <p role="status" className="px-3 text-sm text-muted-foreground">
-              Loading pages…
+              <T>Loading pages…</T>
             </p>
           ) : query.data && !groups.some((group) => group.pages.length) ? (
             <Empty>
@@ -1050,13 +1088,13 @@ export function PagesPage({ folderId = null }: { folderId?: PageId | null }) {
                 <Files01Icon aria-hidden />
               </EmptyMedia>
               <EmptyHeader>
-                <EmptyTitle>{search.trim() ? "No matching pages" : "No pages"}</EmptyTitle>
+                <EmptyTitle>{search.trim() ? gt("No matching pages") : gt("No pages")}</EmptyTitle>
                 <EmptyDescription>
                   {search.trim()
-                    ? "Try a different search to find your pages."
+                    ? gt("Try a different search to find your pages.")
                     : currentFolder
-                      ? "Create a page or folder to add it here."
-                      : "Pages from every project in this workspace appear here."}
+                      ? gt("Create a page or folder to add it here.")
+                      : gt("Pages from every project in this workspace appear here.")}
                 </EmptyDescription>
               </EmptyHeader>
             </Empty>
@@ -1064,14 +1102,16 @@ export function PagesPage({ folderId = null }: { folderId?: PageId | null }) {
             <CollectionGroups
               view={view}
               columns={[
-                { id: "title", label: "Title" },
+                { id: "title", label: gt("Title") },
                 ...propertyColumns,
-                { id: "actions", label: "Actions" },
+                { id: "actions", label: gt("Actions") },
               ]}
             >
               {groups.map(renderGroup)}{" "}
               {groups.every((group) => group.pages.length === 0) ? (
-                <p className="px-3 text-sm text-muted-foreground">No matching pages.</p>
+                <p className="px-3 text-sm text-muted-foreground">
+                  <T>No matching pages.</T>
+                </p>
               ) : null}
             </CollectionGroups>
           )}
@@ -1085,9 +1125,11 @@ export function PagesPage({ folderId = null }: { folderId?: PageId | null }) {
       >
         <DialogPopup>
           <DialogHeader>
-            <DialogTitle>Move to folder</DialogTitle>
+            <DialogTitle>
+              <T>Move to folder</T>
+            </DialogTitle>
             <DialogDescription>
-              Choose a destination for the selected pages and folders.
+              <T>Choose a destination for the selected pages and folders.</T>
             </DialogDescription>
           </DialogHeader>
           <form
@@ -1113,16 +1155,17 @@ export function PagesPage({ folderId = null }: { folderId?: PageId | null }) {
               }}
               disabled={bulkPending}
             >
-              <SelectTrigger aria-label="Destination folder">
+              <SelectTrigger aria-label={gt("Destination folder")}>
                 <FolderFileStorageIcon />
                 <SelectValue>
-                  {folders.find((folder) => folder.id === moveDestination)?.title ?? "No Folder"}
+                  {folders.find((folder) => folder.id === moveDestination)?.title ??
+                    gt("No Folder")}
                 </SelectValue>
               </SelectTrigger>
               <SelectPopup>
                 <SelectItem value="none">
                   <FolderFileStorageIcon />
-                  No Folder
+                  <T>No Folder</T>
                 </SelectItem>
                 {pageMoveDestinations(allPages, new Set(movingIds ?? [])).map((folder) => (
                   <SelectItem key={folder.id} value={folder.id}>
@@ -1140,10 +1183,10 @@ export function PagesPage({ folderId = null }: { folderId?: PageId | null }) {
           </form>
           <DialogFooter>
             <Button variant="outline" disabled={bulkPending} onClick={() => setMovingIds(null)}>
-              Cancel
+              <T>Cancel</T>
             </Button>
             <Button type="submit" form="move-pages" disabled={bulkPending}>
-              {bulkPending ? "Moving…" : "Move"}
+              {bulkPending ? gt("Moving…") : gt("Move")}
             </Button>
           </DialogFooter>
         </DialogPopup>
@@ -1157,10 +1200,14 @@ export function PagesPage({ folderId = null }: { folderId?: PageId | null }) {
         <DialogPopup>
           <DialogHeader>
             <DialogTitle>
-              {renaming ? "Rename" : createKind === "folder" ? "New folder" : "New page"}
+              {renaming
+                ? gt("Rename")
+                : createKind === "folder"
+                  ? gt("New folder")
+                  : gt("New page")}
             </DialogTitle>
             <DialogDescription>
-              Create a personal page, optionally linked to a project.
+              <T>Create a personal page, optionally linked to a project.</T>
             </DialogDescription>
           </DialogHeader>
           <form
@@ -1173,29 +1220,35 @@ export function PagesPage({ folderId = null }: { folderId?: PageId | null }) {
           >
             {!renaming ? (
               <label className="flex flex-col gap-2 text-sm">
-                Type
+                <T>Type</T>
                 <Select
                   value={createKind}
                   onValueChange={(value) => {
                     if (value === "page" || value === "folder") setCreateKind(value);
                   }}
                 >
-                  <SelectTrigger aria-label="Item type">
-                    <SelectValue>{createKind === "folder" ? "Folder" : "Page"}</SelectValue>
+                  <SelectTrigger aria-label={gt("Item type")}>
+                    <SelectValue>{createKind === "folder" ? gt("Folder") : gt("Page")}</SelectValue>
                   </SelectTrigger>
                   <SelectPopup>
-                    <SelectItem value="page">Page</SelectItem>
-                    <SelectItem value="folder">Folder</SelectItem>
+                    <SelectItem value="page">
+                      <T>Page</T>
+                    </SelectItem>
+                    <SelectItem value="folder">
+                      <T>Folder</T>
+                    </SelectItem>
                   </SelectPopup>
                 </Select>
               </label>
             ) : null}
             <label className="flex flex-col gap-2 text-sm">
-              <span>Title</span>
+              <span>
+                <T>Title</T>
+              </span>
               <Input
                 autoFocus
-                aria-label="Page title"
-                placeholder="Page title"
+                aria-label={gt("Page title")}
+                placeholder={gt("Page title")}
                 maxLength={200}
                 value={title}
                 disabled={saving}
@@ -1203,7 +1256,7 @@ export function PagesPage({ folderId = null }: { folderId?: PageId | null }) {
               />
             </label>
             <label className="flex flex-col gap-2 text-sm">
-              Parent folder
+              <T>Parent folder</T>
               <Select
                 value={createParent}
                 onValueChange={(value) => {
@@ -1215,13 +1268,15 @@ export function PagesPage({ folderId = null }: { folderId?: PageId | null }) {
                   }
                 }}
               >
-                <SelectTrigger aria-label="Parent folder">
+                <SelectTrigger aria-label={gt("Parent folder")}>
                   <SelectValue>
-                    {folders.find((folder) => folder.id === createParent)?.title ?? "No folder"}
+                    {folders.find((folder) => folder.id === createParent)?.title ?? gt("No folder")}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectPopup>
-                  <SelectItem value="none">No folder</SelectItem>
+                  <SelectItem value="none">
+                    <T>No folder</T>
+                  </SelectItem>
                   {folders
                     .filter((folder) => folder.id !== renaming?.id)
                     .map((folder) => (
@@ -1233,7 +1288,9 @@ export function PagesPage({ folderId = null }: { folderId?: PageId | null }) {
               </Select>
             </label>
             <div className="flex flex-col gap-2 text-sm">
-              <span>Project</span>
+              <span>
+                <T>Project</T>
+              </span>
               <Select
                 value={projectId}
                 disabled={
@@ -1243,13 +1300,16 @@ export function PagesPage({ folderId = null }: { folderId?: PageId | null }) {
                   if (value) setProjectId(value);
                 }}
               >
-                <SelectTrigger aria-label="Page project">
+                <SelectTrigger aria-label={gt("Page project")}>
                   <SelectValue>
-                    {projects.find((project) => project.id === projectId)?.title ?? "No Project"}
+                    {projects.find((project) => project.id === projectId)?.title ??
+                      gt("No Project")}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectPopup alignItemWithTrigger={false}>
-                  <SelectItem value="none">No Project</SelectItem>
+                  <SelectItem value="none">
+                    <T>No Project</T>
+                  </SelectItem>
                   {projects.map((project) => (
                     <SelectItem key={project.id} value={project.id}>
                       {project.title}
@@ -1266,7 +1326,7 @@ export function PagesPage({ folderId = null }: { folderId?: PageId | null }) {
           </form>
           <DialogFooter>
             <Button variant="outline" disabled={saving} onClick={() => setCreateOpen(false)}>
-              Cancel
+              <T>Cancel</T>
             </Button>
             <Button
               type="submit"
@@ -1275,12 +1335,12 @@ export function PagesPage({ folderId = null }: { folderId?: PageId | null }) {
               disabled={saving || !title.trim()}
             >
               {saving
-                ? "Saving…"
+                ? gt("Saving…")
                 : renaming
-                  ? "Save"
+                  ? gt("Save")
                   : createKind === "folder"
-                    ? "Create folder"
-                    : "Create page"}
+                    ? gt("Create folder")
+                    : gt("Create page")}
             </Button>
           </DialogFooter>
         </DialogPopup>

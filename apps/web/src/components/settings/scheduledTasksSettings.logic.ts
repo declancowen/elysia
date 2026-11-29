@@ -1,6 +1,5 @@
 import {
   isWebhookDedupeTemplate,
-  isListedThreadLineage,
   EnvironmentId,
   MAX_WEBHOOK_DELIVERY_AGE_MINUTES,
   type ProjectId,
@@ -15,9 +14,8 @@ import {
   type ProviderInteractionMode,
   type ServerSettings,
   type OrchestrationV2ThreadLaunchWorkspaceStrategy,
-  type ThreadId,
 } from "@elysiatools/contracts";
-import { type EnvironmentThreadShell } from "@elysiatools/client-runtime/state/models";
+
 import {
   parseMaxDeliveryAge,
   parseWebhookFilterDrafts,
@@ -38,7 +36,7 @@ import { formatDateTimeTimestamp, formatTimeOfDay } from "../../timestampFormat"
 import { type ResolvedSettingsScope } from "./settingsScope";
 
 /** Abbreviated weekday name, 0 = Sunday. */
-export function weekdayShortLabel(day: number, locale: string = getActiveLocale()): string {
+function weekdayShortLabel(day: number, locale: string = getActiveLocale()): string {
   // 2024-01-07 was a Sunday.
   return new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" }).format(
     new Date(Date.UTC(2024, 0, 7 + day)),
@@ -65,10 +63,12 @@ export function scheduleLabel(
       ? resolve(msg("Every {minutes} min", { minutes }))
       : resolve(msg("Every {seconds} sec", { seconds: Math.round(schedule.everyMs / 1000) }));
   }
-  const weekdays = schedule.weekdays ?? [];
+  const weekdays = [...new Set(schedule.weekdays ?? [])]
+    .filter((day) => day >= 0 && day <= 6)
+    .toSorted((a, b) => a - b);
   const time = formatTimeOfDay(schedule.timeOfDay, timestampFormat);
   const zone = scheduleTimeZoneLabel(timeZone, runAt);
-  if (weekdays.length === 0) {
+  if (weekdays.length === 0 || weekdays.length === 7) {
     return zone === undefined
       ? resolve(msg("Daily at {time}", { time }))
       : resolve(msg("Daily at {time} {zone}", { time, zone }));
@@ -78,9 +78,7 @@ export function scheduleLabel(
       ? resolve(msg("Weekdays at {time}", { time }))
       : resolve(msg("Weekdays at {time} {zone}", { time, zone }));
   }
-  const days = weekdays
-    .map((day) => (day >= 0 && day <= 6 ? weekdayShortLabel(day, locale) : ""))
-    .join(", ");
+  const days = weekdays.map((day) => weekdayShortLabel(day, locale)).join(", ");
   return zone === undefined
     ? resolve(msg("{days} at {time}", { days, time }))
     : resolve(msg("{days} at {time} {zone}", { days, time, zone }));
@@ -176,7 +174,7 @@ export const WEBHOOK_SIGNATURE_DEFAULTS = {
 } as const;
 
 /** Formats a date as a `datetime-local` input value in the browser's time zone. */
-export function toDateTimeLocalValue(date: Date): string {
+function toDateTimeLocalValue(date: Date): string {
   const pad = (value: number) => String(value).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
@@ -405,18 +403,6 @@ export function isScheduledTaskModelAvailable(
   );
 }
 
-export function moveDraftToThread(
-  draft: DraftState,
-  thread: { readonly id: ThreadId; readonly projectId: ProjectId },
-): DraftState {
-  return {
-    ...draft,
-    threadId: thread.id,
-    projectId: thread.projectId,
-    threadMode: draft.threadMode === "new_thread" ? "continue" : draft.threadMode,
-  };
-}
-
 /** Leaves the thread but keeps the mode. Matches MCP: new threads stay out of the shared checkout. */
 export function unbindDraftFromThread(draft: DraftState): DraftState {
   if (!draft.threadId) return draft;
@@ -431,31 +417,7 @@ export function unbindDraftFromThread(draft: DraftState): DraftState {
 
 export function changeDraftProject(draft: DraftState, projectId: string): DraftState {
   if (projectId === draft.projectId) return draft;
-  return { ...unbindDraftFromThread(draft), projectId };
-}
-
-/** Threads a task can move to. The current one is left out; the picker always shows it. */
-export function scheduledTaskDestinationThreads(
-  threads: ReadonlyArray<EnvironmentThreadShell>,
-  target: {
-    readonly environmentId: EnvironmentId;
-    readonly projectId: string;
-    readonly currentThreadId: ThreadId | null;
-    readonly query: string;
-  },
-): ReadonlyArray<EnvironmentThreadShell> {
-  const search = target.query.trim().toLocaleLowerCase();
-  return threads
-    .filter(
-      (thread) =>
-        thread.environmentId === target.environmentId &&
-        thread.projectId === target.projectId &&
-        thread.id !== target.currentThreadId &&
-        thread.archivedAt === null &&
-        isListedThreadLineage(thread.lineage) &&
-        thread.title.toLocaleLowerCase().includes(search),
-    )
-    .toSorted((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+  return { ...unbindDraftFromThread(draft), projectId, baseRef: "", existingWorktreePath: "" };
 }
 
 export function scheduledTaskDefaultModel(

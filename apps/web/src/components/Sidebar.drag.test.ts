@@ -1,12 +1,19 @@
 import { describe, expect, it } from "vite-plus/test";
 import { closestCenter, type CollisionDetection } from "@dnd-kit/core";
 import { type SortingStrategy } from "@dnd-kit/sortable";
-import { createSidebarCollisionDetection, createSidebarSortingStrategy, restrictBelowSidebarLabel } from "./Sidebar.drag";
-import { resolveSidebarDropTarget, sidebarListItemId, sidebarMarkerId, type SidebarListItem, type SidebarListMarker, type SidebarSection } from "./Sidebar.logic";
-
-
-
-
+import {
+  createSidebarCollisionDetection,
+  createSidebarSortingStrategy,
+  restrictBelowSidebarLabel,
+} from "./Sidebar.drag";
+import {
+  resolveSidebarDropTarget,
+  sidebarListItemId,
+  sidebarMarkerId,
+  type SidebarListItem,
+  type SidebarListMarker,
+  type SidebarSection,
+} from "./Sidebar.logic";
 
 const thread = (key: string, section: SidebarSection): SidebarListItem => ({
   kind: "thread",

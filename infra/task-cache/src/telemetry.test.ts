@@ -5,7 +5,9 @@ import * as NodePath from "node:path";
 import { expect, it, vi } from "vite-plus/test";
 import { flushTelemetry, observeSummaries, summarize } from "./telemetry.ts";
 
-vi.mock("../../../packages/contracts/src/forkPolicy.ts", () => ({ UPSTREAM_ANALYTICS_ENABLED: true }));
+vi.mock("../../../packages/contracts/src/forkPolicy.ts", () => ({
+  UPSTREAM_ANALYTICS_ENABLED: true,
+}));
 
 vi.mock("node:fs", async (importOriginal) => {
   const fs = await importOriginal<typeof import("node:fs")>();

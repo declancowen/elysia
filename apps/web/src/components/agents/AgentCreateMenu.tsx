@@ -1,3 +1,4 @@
+import { T, useGT } from "gt-react";
 import { BubblesIcon, ChannelIcon, FolderPlusIcon, PlusIcon } from "../../icons";
 import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
@@ -14,6 +15,7 @@ export function AgentCreateMenu({
   small?: boolean;
   sections?: boolean;
 }) {
+  const gt = useGT();
   const { isMobile, setOpenMobile } = useSidebar();
   const hover = useSidebarHoverPreview();
   return (
@@ -24,7 +26,7 @@ export function AgentCreateMenu({
             <Button
               variant="ghost"
               size={small ? "icon-xs" : "icon-sm"}
-              aria-label="New agent, channel or section"
+              aria-label={gt("New agent, channel or section")}
             />
           }
         >
@@ -40,7 +42,7 @@ export function AgentCreateMenu({
             }}
           >
             <BubblesIcon />
-            New agent
+            <T>New agent</T>
           </MenuItem>
           <MenuItem
             onClick={() => {
@@ -51,7 +53,7 @@ export function AgentCreateMenu({
             }}
           >
             <ChannelIcon />
-            New channel
+            <T>New channel</T>
           </MenuItem>
           {sections && (
             <MenuItem
@@ -62,7 +64,7 @@ export function AgentCreateMenu({
               }}
             >
               <FolderPlusIcon />
-              New section
+              <T>New section</T>
             </MenuItem>
           )}
         </MenuPopup>

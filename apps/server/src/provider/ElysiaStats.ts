@@ -58,6 +58,8 @@ class ElysiaStatsResponseLimitError extends Schema.TaggedError<ElysiaStatsRespon
   { limit: Schema.Number },
 ) {}
 
+const isElysiaStatsResponseLimitError = Schema.is(ElysiaStatsResponseLimitError);
+
 export const readElysiaStats = Effect.fnUntraced(function* (
   providers: ReadonlyArray<ServerProvider>,
   instanceId?: ProviderInstanceId,
@@ -110,7 +112,7 @@ export const readElysiaStats = Effect.fnUntraced(function* (
       Effect.succeed({
         status: "unavailable" as const,
         reason:
-          Schema.isSchemaError(error) || Schema.is(ElysiaStatsResponseLimitError)(error)
+          Schema.isSchemaError(error) || isElysiaStatsResponseLimitError(error)
             ? ("invalid-data" as const)
             : ("proxy-unavailable" as const),
       }),

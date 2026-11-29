@@ -1,3 +1,4 @@
+import { T, useGT } from "gt-react";
 import { useId, useState } from "react";
 import { isElectron } from "../../env";
 import { SearchIcon } from "../../icons";
@@ -16,6 +17,7 @@ import { AgentCreateMenu } from "./AgentCreateMenu";
 import { useAgents } from "./useAgents";
 
 export function AgentsSidebar({ preview = false }: { preview?: boolean }) {
+  const gt = useGT();
   const searchId = useId();
   const agents = useAgents();
   const ready = useAllEnvironmentProjectSnapshotsReady();
@@ -25,7 +27,7 @@ export function AgentsSidebar({ preview = false }: { preview?: boolean }) {
     <>
       <SidebarChromeHeader
         isElectron={isElectron}
-        title="Agents"
+        title={gt("Agents")}
         search={
           <div className="flex items-center gap-1">
             <SidebarCommandShortcut />
@@ -35,7 +37,7 @@ export function AgentsSidebar({ preview = false }: { preview?: boolean }) {
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label="Toggle agent search"
+                    aria-label={gt("Toggle agent search")}
                     aria-expanded={searchVisible}
                     aria-controls={searchId}
                     onClick={() => {
@@ -47,7 +49,9 @@ export function AgentsSidebar({ preview = false }: { preview?: boolean }) {
               >
                 <SearchIcon />
               </TooltipTrigger>
-              <TooltipPopup side="bottom">Search agents</TooltipPopup>
+              <TooltipPopup side="bottom">
+                <T>Search agents</T>
+              </TooltipPopup>
             </Tooltip>
             <AgentCreateMenu />
           </div>
@@ -62,8 +66,8 @@ export function AgentsSidebar({ preview = false }: { preview?: boolean }) {
             <InputGroupInput
               type="search"
               autoFocus
-              aria-label="Search agents"
-              placeholder="Search agents"
+              aria-label={gt("Search agents")}
+              placeholder={gt("Search agents")}
               value={query}
               onValueChange={setQuery}
             />
@@ -71,7 +75,7 @@ export function AgentsSidebar({ preview = false }: { preview?: boolean }) {
         </div>
       )}
       <SidebarContent>
-        <section aria-label="Agent conversations" className="px-2">
+        <section aria-label={gt("Agent conversations")} className="px-2">
           <AgentConversationList agents={agents} ready={ready} query={query} />
         </section>
       </SidebarContent>

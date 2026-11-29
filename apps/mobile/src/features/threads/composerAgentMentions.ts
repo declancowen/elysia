@@ -1,3 +1,5 @@
+import { m, type MessageResolver } from "../../i18n/messages";
+import { msg } from "gt-react-native";
 import type {
   EnvironmentProject,
   EnvironmentThreadShell,
@@ -7,13 +9,16 @@ import { selectAgentRoster } from "../agents/agentPresentation";
 import type { ComposerCommandItem } from "./ComposerCommandPopover";
 
 /** A handoff always targets the saved conversation, never a new backing chat. */
-export function composerAgentMentionItems(input: {
-  readonly projects: ReadonlyArray<EnvironmentProject>;
-  readonly threads: ReadonlyArray<EnvironmentThreadShell>;
-  readonly environmentId: EnvironmentId | null;
-  readonly sourceThreadId: ThreadId | null;
-  readonly query: string;
-}): Extract<ComposerCommandItem, { type: "agent" }>[] {
+export function composerAgentMentionItems(
+  input: {
+    readonly projects: ReadonlyArray<EnvironmentProject>;
+    readonly threads: ReadonlyArray<EnvironmentThreadShell>;
+    readonly environmentId: EnvironmentId | null;
+    readonly sourceThreadId: ThreadId | null;
+    readonly query: string;
+  },
+  resolve: MessageResolver = m,
+): Extract<ComposerCommandItem, { type: "agent" }>[] {
   if (
     !input.environmentId ||
     !input.sourceThreadId ||
@@ -54,10 +59,10 @@ export function composerAgentMentionItems(input: {
         isGroup: Boolean(project.agentProfile.group),
         label: project.title,
         description: group
-          ? "Ask this agent"
+          ? resolve(msg("Ask this agent"))
           : project.agentProfile.group
-            ? "Channel"
-            : (project.agentProfile.title ?? "Agent"),
+            ? resolve(msg("Channel"))
+            : (project.agentProfile.title ?? resolve(msg("Agent"))),
       },
     ];
   });

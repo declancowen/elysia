@@ -16,7 +16,6 @@ import type {
 import {
   isEnabledProviderDriver,
   SINGLE_PROVIDER_UI,
-  disallowedProviderMessage,
   isManagedDriverAllowed,
   isProviderDriverKind,
   resolveProjectProviderInstanceEnabled,
@@ -62,7 +61,7 @@ export type ModelOption = {
   readonly capabilities: ModelCapabilities | null;
   readonly selection: ModelSelection;
   readonly providerUpdateRequired?: ProviderUpdateRequired;
-  readonly providerSubProviders?: T3ServerConfig["providers"][number]["subProviders"];
+  readonly providerSubProviders?: ElysiaServerConfig["providers"][number]["subProviders"];
 };
 
 type ProviderUpdateRequired = Pick<
@@ -181,7 +180,7 @@ function normalizeSelectionOptions(
 }
 
 /** The config as a project at `cwd` sees it, with that project's own provider models. */
-export function serverConfigForCwd<C extends T3ServerConfig | null | undefined>(
+export function serverConfigForCwd<C extends ElysiaServerConfig | null | undefined>(
   config: C,
   cwd: string | null,
 ): C {

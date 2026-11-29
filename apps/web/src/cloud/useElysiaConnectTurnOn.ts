@@ -1,15 +1,14 @@
-import { AuthRelayReadScope, AuthRelayWriteScope, type EnvironmentId, managedCapabilityDenial } from "@elysiatools/contracts";
+import {
+  AuthRelayReadScope,
+  AuthRelayWriteScope,
+  type EnvironmentId,
+  managedCapabilityDenial,
+} from "@elysiatools/contracts";
 import { useManagedPolicy } from "../state/managedPolicy";
 import { useEnvironmentCanConfigureRelay, useEnvironmentScope } from "../state/session";
 import { useCloudLinkState } from "./cloudLinkState";
 import { hasCloudPublicConfig } from "./publicConfig";
 import { resolveElysiaConnectTurnOn } from "./elysiaConnectState";
-
-
-
-
-
-
 
 /** Whether this client can turn on Connections for `environmentId`, and if not, why. */
 export function useElysiaConnectTurnOn(environmentId: EnvironmentId | null) {

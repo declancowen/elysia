@@ -1,3 +1,7 @@
+import SquareDashedIconAsset from "@hugeicons/core-free-icons/SquareDashedIcon";
+import ShuffleIconAsset from "@hugeicons/core-free-icons/ShuffleIcon";
+import FolderSearchIconAsset from "@hugeicons/core-free-icons/FolderSearchIcon";
+import HeadphonesIconAsset from "@hugeicons/core-free-icons/HeadphonesIcon";
 import AppWindowIconAsset from "@hugeicons/core-free-icons/AppWindowIcon";
 import AtSignIconAsset from "@hugeicons/core-free-icons/AtSignIcon";
 import AudioLinesIconAsset from "@hugeicons/core-free-icons/AudioLinesIcon";
@@ -17,7 +21,7 @@ import Unlink02IconAsset from "@hugeicons/core-free-icons/Unlink02Icon";
 import Unlink2Asset from "@hugeicons/core-free-icons/Unlink02Icon";
 import ListTreeIconAsset from "@hugeicons/core-free-icons/ListTreeIcon";
 import MailOpenIconAsset from "@hugeicons/core-free-icons/MailOpenIcon";
-import MessageSquareDashedIconAsset from "@hugeicons/core-free-icons/MessageSquareDashedIcon";
+
 import MessageSquarePlusIconAsset from "@hugeicons/core-free-icons/MessageSquarePlusIcon";
 import MicIconAsset from "@hugeicons/core-free-icons/Mic01Icon";
 import MicOffIconAsset from "@hugeicons/core-free-icons/MicOff01Icon";
@@ -129,7 +133,7 @@ import Edit03IconAsset from "@hugeicons/core-free-icons/Edit03Icon";
 import EllipsisIconAsset from "@hugeicons/core-free-icons/EllipsisIcon";
 import ExpandIconAsset from "@hugeicons/core-free-icons/ExpandIcon";
 import ExternalLinkIconAsset from "@hugeicons/core-free-icons/ExternalLinkIcon";
-import EyeAsset from "@hugeicons/core-free-icons/ViewIcon";
+
 import EyeIconAsset from "@hugeicons/core-free-icons/EyeIcon";
 import EyeOffIconAsset from "@hugeicons/core-free-icons/EyeOffIcon";
 import FileCodeCornerIconAsset from "@hugeicons/core-free-icons/FileCodeCornerIcon";
@@ -251,7 +255,6 @@ import SlidersHorizontalIconAsset from "@hugeicons/core-free-icons/SlidersHorizo
 import SmartphoneAsset from "@hugeicons/core-free-icons/SmartPhone01Icon";
 import SmartphoneIconAsset from "@hugeicons/core-free-icons/SmartphoneIcon";
 import SmilePlusIconAsset from "@hugeicons/core-free-icons/SmilePlusIcon";
-import SparklesIconAsset from "@hugeicons/core-free-icons/SparklesIcon";
 import SquareAsset from "@hugeicons/core-free-icons/SquareIcon";
 import SquareIconAsset from "@hugeicons/core-free-icons/SquareIcon";
 import SquareArrowOutUpRightIconAsset from "@hugeicons/core-free-icons/SquareArrowOutUpRightIcon";
@@ -422,7 +425,7 @@ export const Edit03Icon = /* @__PURE__ */ createIcon(Edit03IconAsset, "edit-03")
 export const EllipsisIcon = /* @__PURE__ */ createIcon(EllipsisIconAsset, "ellipsis");
 export const ExternalLink = /* @__PURE__ */ createIcon(ExternalLinkAsset, "external-link");
 export const ExternalLinkIcon = /* @__PURE__ */ createIcon(ExternalLinkIconAsset, "external-link");
-export const Eye = /* @__PURE__ */ createIcon(EyeAsset, "eye");
+
 export const EyeIcon = /* @__PURE__ */ createIcon(EyeIconAsset, "eye");
 export const EyeOffIcon = /* @__PURE__ */ createIcon(EyeOffIconAsset, "eye-off");
 export const FileCode2Icon = /* @__PURE__ */ createIcon(FileCodeIconAsset, "file-code-2");
@@ -614,7 +617,6 @@ export const SlidersHorizontalIcon = /* @__PURE__ */ createIcon(
 export const Smartphone = /* @__PURE__ */ createIcon(SmartphoneAsset, "smartphone");
 export const SmartphoneIcon = /* @__PURE__ */ createIcon(SmartphoneIconAsset, "smartphone");
 export const SmilePlusIcon = /* @__PURE__ */ createIcon(SmilePlusIconAsset, "smile-plus");
-export const SparklesIcon = /* @__PURE__ */ createIcon(SparklesIconAsset, "sparkles");
 export const Square = /* @__PURE__ */ createIcon(SquareAsset, "square");
 export const SquareArrowOutUpRightIcon = /* @__PURE__ */ createIcon(
   SquareArrowOutUpRightIconAsset,
@@ -741,14 +743,7 @@ export const RouteIcon = createIcon(RouteIconAsset, "route");
 export const TargetIcon = createIcon(TargetIconAsset, "target");
 
 export const PauseIcon = /* @__PURE__ */ createIcon(PauseIconAsset, "pause");
-export {
-  CopyIcon as Copy,
-  ChevronUpIcon as ChevronUp,
-  Maximize2Icon as Maximize2,
-  Maximize as MaximizeIcon,
-  Minimize2Icon as Minimize2,
-  BubblesIcon as BotIcon,
-};
+export { Maximize as MaximizeIcon, BubblesIcon as BotIcon };
 
 export const CircleStopIcon = createIcon(StopCircleIconAsset, "circle-stop");
 export const FlaskConicalOffIcon = FlaskConicalIcon;
@@ -780,10 +775,7 @@ export const LanguagesIcon = /* @__PURE__ */ createIcon(LanguagesIconAsset, "lan
 export const Link2OffIcon = /* @__PURE__ */ createIcon(Link2OffIconAsset, "link2-off");
 export const ListTreeIcon = /* @__PURE__ */ createIcon(ListTreeIconAsset, "list-tree");
 export const MailOpenIcon = /* @__PURE__ */ createIcon(MailOpenIconAsset, "mail-open");
-export const MessageSquareDashedIcon = /* @__PURE__ */ createIcon(
-  MessageSquareDashedIconAsset,
-  "message-square-dashed",
-);
+
 export const MessageSquarePlusIcon = /* @__PURE__ */ createIcon(
   MessageSquarePlusIconAsset,
   "message-square-plus",
@@ -809,3 +801,11 @@ export const Table2Icon = Table2;
 export const TypeIcon = Type;
 
 export const Bot = BubblesIcon;
+
+export const HeadphonesIcon = /* @__PURE__ */ createIcon(HeadphonesIconAsset, "headphones");
+
+export const FolderSearchIcon = /* @__PURE__ */ createIcon(FolderSearchIconAsset, "foldersearch");
+
+export const ShuffleIcon = /* @__PURE__ */ createIcon(ShuffleIconAsset, "shuffle");
+
+export const SquareDashedIcon = /* @__PURE__ */ createIcon(SquareDashedIconAsset, "squaredashed");

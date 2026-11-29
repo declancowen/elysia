@@ -95,6 +95,7 @@ import { previewEnvironment } from "../state/preview";
 import { readEnvironmentScope, useEnvironmentScope } from "../state/session";
 import { terminalEnvironment } from "../state/terminal";
 import { openTerminalLinkInPreview } from "./preview/openTerminalLinkInPreview";
+import { useOpenInSystemBrowser } from "../browser/useOpenInSystemBrowser";
 import { terminalInputWriter } from "./terminal/terminalInputWriter";
 import { useAtomCommand } from "../state/use-atom-command";
 import { preventTerminalCloseShortcut } from "../lib/terminalCloseShortcut";
@@ -430,9 +431,9 @@ function terminalSelectionMenuItems(options?: {
     ...(options?.canAddToChat === false
       ? []
       : ([
-          { id: "add-to-chat", label: "Add to chat", icon: "message-square-plus" },
+          { id: "add-to-chat", label: m(msg("Add to chat")), icon: "message-square-plus" },
         ] satisfies ContextMenuItem<"add-to-chat">[])),
-    { id: "copy", label: "Copy", icon: "copy" },
+    { id: "copy", label: m(msg("Copy")), icon: "copy" },
   ];
 }
 
@@ -449,13 +450,13 @@ function terminalContextMenuItems(options: {
     })),
     {
       id: "paste",
-      label: "Paste",
+      label: m(msg("Paste")),
       icon: "clipboard",
       separatorBefore: true,
       ...(options.readOnly ? { disabled: true } : {}),
     },
-    { id: "select-all", label: "Select all", icon: "check" },
-    { id: "scroll-to-bottom", label: "Jump to latest", icon: "arrow-down" },
+    { id: "select-all", label: m(msg("Select all")), icon: "check" },
+    { id: "scroll-to-bottom", label: m(msg("Jump to latest")), icon: "arrow-down" },
   ];
 }
 
@@ -705,6 +706,8 @@ function TerminalSessionViewport({
       if (version > 0) synchronizedStatusRef.current = status;
     },
   );
+  const openInSystemBrowser = useOpenInSystemBrowser(environmentId);
+  const openLinkInSystemBrowser = useEffectEvent((url: string) => openInSystemBrowser(url));
   const openLinkInPreview = useEffectEvent(
     (url: string, forceBrowser: boolean, fallbackToBrowser: () => void) =>
       openTerminalLinkInPreview({ url, threadRef, openPreview, fallbackToBrowser, forceBrowser }),
@@ -1166,7 +1169,7 @@ function TerminalSessionViewport({
             return;
           }
           const fallbackToBrowser = () => {
-            void localApi.shell.openExternal(text).catch((error: unknown) => {
+            void openLinkInSystemBrowser(text).catch((error: unknown) => {
               writeSystemMessage(
                 latestTerminal,
                 thrownErrorMessage(error, m) ?? m(msg("Unable to open link")),

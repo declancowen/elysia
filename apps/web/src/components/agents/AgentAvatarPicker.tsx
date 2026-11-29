@@ -1,3 +1,4 @@
+import { T, useGT } from "gt-react";
 import { cn } from "../../lib/utils";
 import { agentAvatarPreset } from "@elysiatools/shared/agentAvatar";
 import {
@@ -14,22 +15,25 @@ export function AgentAvatarPicker({
   avatar: AgentAvatarValue;
   onChange: (avatar: AgentAvatarValue) => void;
 }) {
+  const gt = useGT();
   return (
     <fieldset className="min-w-0 space-y-4">
-      <legend className="sr-only">Avatar</legend>
+      <legend className="sr-only">
+        <T>Avatar</T>
+      </legend>
       <div className="flex justify-center">
         <AgentAvatar avatar={avatar} className="size-24" />
       </div>
       <div
         className="flex justify-center-safe gap-2 overflow-x-auto py-1"
         role="group"
-        aria-label="Avatar color"
+        aria-label={gt("Avatar color")}
       >
         {AGENT_AVATAR_COLORS.map((color) => (
           <button
             key={color}
             type="button"
-            aria-label={`Color ${color}`}
+            aria-label={gt("Color {color}", { color: color })}
             aria-pressed={avatar.color === color}
             className={cn(
               "flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
@@ -44,7 +48,7 @@ export function AgentAvatarPicker({
       <div
         className="flex justify-center-safe gap-2 overflow-x-auto py-1"
         role="group"
-        aria-label="Avatar shape"
+        aria-label={gt("Avatar shape")}
       >
         {AGENT_AVATAR_PRESETS.map((preset) => (
           <button

@@ -1,4 +1,11 @@
-import { readProject } from "../state/entities";
+import {
+  readProject,
+  readProjects,
+  readThreadShell,
+  readThreadShells,
+  waitForProject,
+  useQuietThreadShell,
+} from "../state/entities";
 import { useRegularProjects } from "./useRegularProjects";
 import { isAgentProject } from "../agentPresentation";
 import {
@@ -39,13 +46,7 @@ import {
   resolveNewThreadEnvMode,
   resolveProjectSettings,
 } from "@elysiatools/shared/projectSettings";
-import {
-  readProjects,
-  readThreadShell,
-  readThreadShells,
-  waitForProject,
-  useQuietThreadShell,
-} from "../state/entities";
+
 import {
   draftModelSelectionApplies,
   hasExplicitComposerModelSelection,

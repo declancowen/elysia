@@ -1,8 +1,9 @@
+import { T, msg, useGT, useMessages, Var } from "gt-react";
 import {
   proposedPlanTitle,
   stripDisplayedPlanMarkdown,
 } from "@elysiatools/shared/proposedPlanText";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
+
 import { memo, useState, useId } from "react";
 import { findRevealRef } from "./markdownFindContext";
 import {
@@ -187,11 +188,11 @@ export const ProposedPlanCard = memo(function ProposedPlanCard({
           <MenuPopup align="end">
             <MenuItem onClick={handleCopyPlan}>
               {isCopied ? <CheckIcon /> : <CopyIcon />}
-              {isCopied ? "Copied!" : "Copy to clipboard"}
+              {isCopied ? gt("Copied!") : gt("Copy to clipboard")}
             </MenuItem>
             <MenuItem onClick={handleDownload}>
               <DownloadIcon />
-              Download as markdown
+              <T>Download as markdown</T>
             </MenuItem>
             <MenuSeparator />
             <MenuItem
@@ -199,7 +200,7 @@ export const ProposedPlanCard = memo(function ProposedPlanCard({
               disabled={!canWriteFiles || !workspaceRoot || isSavingToWorkspace}
             >
               <FolderIcon />
-              Save to workspace
+              <T>Save to workspace</T>
             </MenuItem>
           </MenuPopup>
         </Menu>
@@ -293,7 +294,13 @@ function SavePlanToWorkspaceForm({
   const [savePath, setSavePath] = useState(initialPath);
   const savePathInputId = useId();
   return (
-    <>
+    <form
+      className="flex min-h-0 flex-col"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (canWriteFiles && !saving) onSave(savePath);
+      }}
+    >
       <DialogHeader>
         <DialogTitle>
           <T>Save plan to workspace</T>
@@ -333,10 +340,10 @@ function SavePlanToWorkspaceForm({
         <Button variant="outline" size="sm" onClick={onCancel} disabled={saving}>
           <T>Cancel</T>
         </Button>
-        <Button size="sm" onClick={() => onSave(savePath)} disabled={!canWriteFiles || saving}>
+        <Button type="submit" size="sm" disabled={!canWriteFiles || saving}>
           {saving ? gt("Saving...") : gt("Save")}
         </Button>
       </DialogFooter>
-    </>
+    </form>
   );
 }

@@ -30,9 +30,9 @@ function pullRequestLinkContextMenuItems(
 ): readonly ContextMenuItem<PullRequestLinkContextMenuAction>[] {
   return [
     ...(openInNewTab
-      ? [{ id: "open-new-tab" as const, label: "Open in new tab", icon: "open-new-tab" }]
+      ? [{ id: "open-new-tab" as const, label: m(msg("Open in new tab")), icon: "open-new-tab" }]
       : []),
-    { id: "copy-link", label: "Copy link", icon: "copy", separatorBefore: openInNewTab },
+    { id: "copy-link", label: m(msg("Copy link")), icon: "copy", separatorBefore: openInNewTab },
     { id: "open-external", label: openLabel, icon: "open-new-tab" },
   ];
 }

@@ -1,13 +1,11 @@
-import { getEnvironmentIdentificationMode } from "../../hooks/useSettings";
-import { type HistoryDirection } from "../../navigationHistory";
-import { useCanNavigateHistory } from "../../navigationHistory";
-import { ArrowRightIcon } from "~/icons";
-import { navigateHistory } from "../../navigationHistory";
-import { useAtomValue } from "@effect/atom-react";
-import { SINGLE_PROVIDER_UI } from "@elysiatools/contracts";
-import { Link, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
-import { type ReactNode, memo } from "react";
 import { T, useGT } from "gt-react";
+import {
+  getEnvironmentIdentificationMode,
+  updateClientSettings,
+  useClientSettings,
+  useCodeWorkspace,
+} from "../../hooks/useSettings";
+
 import {
   ArrowLeftIcon,
   BriefcaseIcon,
@@ -26,6 +24,12 @@ import {
   SquarePenIcon,
   TaskEdit02Icon,
 } from "~/icons";
+
+import { useAtomValue } from "@effect/atom-react";
+import { SINGLE_PROVIDER_UI } from "@elysiatools/contracts";
+import { Link, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
+import { type ReactNode, memo } from "react";
+
 import { useConversationTabsStore, type ConversationTabTarget } from "../../conversationTabsStore";
 import { useConversationRowClick } from "../../hooks/useConversationRowClick";
 import {
@@ -39,13 +43,9 @@ import { toastManager } from "../ui/toast";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { observeResize } from "~/lib/observeResize";
 import { useScratchProject } from "../../hooks/useScratchProject";
-import { updateClientSettings, useClientSettings, useCodeWorkspace } from "../../hooks/useSettings";
+
 import { cn } from "../../lib/utils";
-import {
-  useEnvironments,
-  usePrimaryEnvironmentId,
-  useIssuesSupported,
-} from "../../state/environments";
+import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environments";
 import {
   agentSidebarActiveForPath,
   setAgentSidebarActive,
@@ -70,14 +70,14 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarTrigger,
-  useSidebar,
+  useSidebarMobile,
 } from "../ui/sidebar";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import { readIssueListPreferences } from "../issue/issueListPreferences";
 
 import { isSidebarUtilityPage, useNavigateToMainApp } from "./mainAppLocation";
 import { useRecentThreadsExpansion } from "./RecentThreadsHeader";
 import { useSidebarHoverPreview, type SidebarHoverSection } from "./SidebarHoverPreview";
+import { SidebarHostPressureWarning } from "./SidebarHostPressureWarning";
 import { SidebarProviderUpdatePill } from "./SidebarProviderUpdatePill";
 import { SidebarThreadUndoNotice } from "./SidebarThreadUndoNotice";
 import { SidebarUpdateArchitectureWarning, SidebarUpdatePill } from "./SidebarUpdatePill";
@@ -126,7 +126,7 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
       >
         {SINGLE_PROVIDER_UI ? (
           <h2 className="min-w-0 flex-1 truncate pl-1.5 text-base font-medium">
-            {title ?? "Workspace"}
+            {title ?? gt("Workspace")}
           </h2>
         ) : (
           <SidebarBrand onBackdrop={backdropVariant !== null} />
@@ -184,6 +184,7 @@ export function SidebarBrandWidthProbe({
 }: {
   onWidthChange: (width: number) => void;
 }) {
+  const gt = useGT();
   const observeWidth = (probe: HTMLDivElement) => {
     return observeResize(probe, ([entry]) => {
       if (entry) onWidthChange(entry.borderBoxSize[0]?.inlineSize ?? probe.offsetWidth);
@@ -197,53 +198,9 @@ export function SidebarBrandWidthProbe({
       ref={observeWidth}
     >
       <div className="ml-[var(--workspace-titlebar-content-left)] flex">
-        <ElysiaWordmark aria-label="Elysia" className="h-5 w-auto shrink-0" />
+        <ElysiaWordmark aria-label={gt("Elysia")} className="h-5 w-auto shrink-0" />
       </div>
     </div>
-  );
-}
-
-function HistoryNavigationButton({
-  direction,
-  onBackdrop,
-}: {
-  direction: HistoryDirection;
-  onBackdrop: boolean;
-}) {
-  const keybindings = useAtomValue(primaryServerKeybindingsAtom);
-  const enabled = useCanNavigateHistory(direction);
-  const gt = useGT();
-  const label = direction === "back" ? gt("Go back") : gt("Go forward");
-  const shortcutLabel = shortcutLabelForCommand(
-    keybindings,
-    direction === "back" ? "navigation.back" : "navigation.forward",
-  );
-  const Icon = direction === "back" ? ArrowLeftIcon : ArrowRightIcon;
-  return (
-    <SharedTooltipTrigger
-      render={
-        <Button
-          aria-label={label}
-          className={cn(
-            "[-webkit-app-region:no-drag]",
-            onBackdrop && "relative top-auto translate-y-0",
-          )}
-          disabled={!enabled}
-          onClick={() => navigateHistory(direction)}
-          size="icon-sm"
-          variant={onBackdrop ? "media-navigation" : "ghost"}
-        />
-      }
-      label={
-        <>
-          {label}
-          {shortcutLabel ? ` (${shortcutLabel})` : ""}
-        </>
-      }
-      side="bottom"
-    >
-      <Icon className="size-3.5" />
-    </SharedTooltipTrigger>
   );
 }
 
@@ -251,7 +208,7 @@ function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
   const gt = useGT();
   return (
     <Link
-      aria-label="Go to threads"
+      aria-label={gt("Go to threads")}
       className={cn(
         "relative z-10 h-7 w-fit shrink-0 items-center rounded-md outline-hidden ring-ring focus-visible:ring-2 focus-visible:ring-inset",
         SINGLE_PROVIDER_UI ? "flex" : "hidden md:@[10rem]/sidebar-brand:flex",
@@ -260,7 +217,7 @@ function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
       to="/"
       onClick={() => setAgentSidebarActive(false)}
     >
-      <ElysiaWordmark aria-label="Elysia" className="h-5 w-auto shrink-0" />
+      <ElysiaWordmark aria-label={gt("Elysia")} className="h-5 w-auto shrink-0" />
     </Link>
   );
 }
@@ -270,11 +227,12 @@ export function SidebarCommandShortcut({
 }: {
   shortcutLabel?: string | null | undefined;
 }) {
+  const gt = useGT();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const label = shortcutLabel ?? shortcutLabelForCommand(keybindings, "commandPalette.toggle");
   return label ? (
     <CommandDialogTrigger
-      render={<Button variant="ghost" size="xs" aria-label="Open command palette" />}
+      render={<Button variant="ghost" size="xs" aria-label={gt("Open command palette")} />}
     >
       <Kbd>{label}</Kbd>
     </CommandDialogTrigger>
@@ -282,6 +240,7 @@ export function SidebarCommandShortcut({
 }
 
 export function SidebarHeaderSearch({ shortcutLabel }: { shortcutLabel?: string | null }) {
+  const gt = useGT();
   return (
     <div className="flex items-center gap-1">
       <SidebarCommandShortcut shortcutLabel={shortcutLabel} />
@@ -290,7 +249,7 @@ export function SidebarHeaderSearch({ shortcutLabel }: { shortcutLabel?: string 
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label="Search"
+            aria-label={gt("Search")}
             data-testid="command-palette-trigger"
           />
         }
@@ -302,10 +261,11 @@ export function SidebarHeaderSearch({ shortcutLabel }: { shortcutLabel?: string 
 }
 
 export function SidebarNewChatButton({ iconOnly = false }: { iconOnly?: boolean }) {
+  const gt = useGT();
   const environmentId = usePrimaryEnvironmentId();
   const { scratchEnvironmentId, startScratchThread } = useScratchProject();
   const { setExpanded } = useRecentThreadsExpansion();
-  const { isMobile, setOpenMobile } = useSidebar();
+  const { isMobile, setOpenMobile } = useSidebarMobile();
   const target = scratchEnvironmentId(environmentId);
   const createChat = () => {
     if (target === null) return;
@@ -318,7 +278,7 @@ export function SidebarNewChatButton({ iconOnly = false }: { iconOnly?: boolean 
       <Button
         variant="ghost-muted"
         size="icon-sm"
-        aria-label="New chat"
+        aria-label={gt("New chat")}
         disabled={target === null}
         onClick={createChat}
       >
@@ -326,9 +286,11 @@ export function SidebarNewChatButton({ iconOnly = false }: { iconOnly?: boolean 
       </Button>
     );
   return (
-    <SidebarMenuButton aria-label="New chat" disabled={target === null} onClick={createChat}>
+    <SidebarMenuButton aria-label={gt("New chat")} disabled={target === null} onClick={createChat}>
       <SquarePenIcon />
-      <span>New chat</span>
+      <span>
+        <T>New chat</T>
+      </span>
     </SidebarMenuButton>
   );
 }
@@ -362,7 +324,7 @@ export const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const projectSidebar = useClientSettings((settings) => settings.legacySidebarEnabled);
   const navigateToMainApp = useNavigateToMainApp();
   const navigateToTabSection = useConversationSectionNavigation();
-  const { isMobile, setOpenMobile } = useSidebar();
+  const { isMobile, setOpenMobile } = useSidebarMobile();
   const pathname = useLocation({ select: (location) => location.pathname });
   const isOnUtilityPage = isSidebarUtilityPage(pathname);
   const isOnSettingsPage =
@@ -377,7 +339,6 @@ export const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
     (environment) => environment.serverConfig?.environment.capabilities.pullRequests === true,
   );
   const gt = useGT();
-  const issuesSupported = useIssuesSupported();
   const closeMobileSidebar = () => {
     if (isMobile) {
       setOpenMobile(false);
@@ -390,10 +351,6 @@ export const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
       to: "/pull-requests",
       search: readPullRequestListPreferences(),
     });
-  };
-  const handleIssuesClick = () => {
-    closeMobileSidebar();
-    void navigate({ to: "/issues", search: readIssueListPreferences() });
   };
   const handleSettingsClick = () => {
     closeMobileSidebar();
@@ -430,7 +387,7 @@ export const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
       {!isOnSettingsPage ? (
         <SidebarUtilityItem
           icon={<SettingsIcon />}
-          label="Settings"
+          label={gt("Settings")}
           onClick={handleSettingsClick}
         />
       ) : null}
@@ -438,7 +395,9 @@ export const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
         <SidebarUtilityItem
           icon={codeWorkspace ? <Code2 /> : <BriefcaseIcon />}
           label={
-            codeWorkspace ? "Code workspace · Switch to Work" : "Work workspace · Switch to Code"
+            codeWorkspace
+              ? gt("Code workspace · Switch to Work")
+              : gt("Work workspace · Switch to Code")
           }
           onClick={() => {
             void updateClientSettings({ workspaceMode: codeWorkspace ? "work" : "code" });
@@ -449,7 +408,7 @@ export const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
         <>
           <SidebarUtilityItem
             icon={<ChartNoAxesColumnIncreasingIcon />}
-            label="Stats"
+            label={gt("Stats")}
             onClick={handleUsageClick}
           />
         </>
@@ -457,7 +416,7 @@ export const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
       {!hideWorkspaceControls ? (
         <SidebarUtilityItem
           icon={projectSidebar ? <Columns2Icon /> : <PanelLeftIcon />}
-          label={projectSidebar ? "Switch to Thread view" : "Switch to Project view"}
+          label={projectSidebar ? gt("Switch to Thread view") : gt("Switch to Project view")}
           onClick={() => {
             void updateClientSettings({ legacySidebarEnabled: !projectSidebar });
           }}
@@ -466,7 +425,7 @@ export const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
       {!isOnUtilityPage && codeWorkspace && pullRequestsSupported ? (
         <SidebarUtilityItem
           icon={<PullRequestGlyph.pullRequest />}
-          label="Pull Requests"
+          label={gt("Pull Requests")}
           onClick={handlePullRequestsClick}
         />
       ) : null}
@@ -480,9 +439,10 @@ export const SidebarChromeFooter = memo(function SidebarChromeFooter({
 }: {
   showUndoNotice?: boolean;
 }) {
-  const { isMobile } = useSidebar();
+  const { isMobile } = useSidebarMobile();
   return (
     <SidebarFooter>
+      <SidebarHostPressureWarning />
       {showUndoNotice ? <SidebarThreadUndoNotice /> : null}
       {!SINGLE_PROVIDER_UI ? <SidebarProviderUpdatePill /> : null}
       <SidebarUpdateArchitectureWarning />
@@ -508,6 +468,7 @@ function AppRailButton({
   tabTarget?: ConversationTabTarget | undefined;
   hoverSection?: SidebarHoverSection;
 }) {
+  const gt = useGT();
   const navigateTab = useConversationTabNavigation();
   const hover = useSidebarHoverPreview();
   const openInTab = () => {
@@ -532,7 +493,7 @@ function AppRailButton({
                     event.preventDefault();
                     void readLocalApi()
                       ?.contextMenu.show(
-                        [{ id: "open-tab", label: "Open in new tab", icon: "open-new-tab" }],
+                        [{ id: "open-tab", label: gt("Open in new tab"), icon: "open-new-tab" }],
                         {
                           x: event.clientX,
                           y: event.clientY,
@@ -542,7 +503,10 @@ function AppRailButton({
                         if (action === "open-tab") openInTab();
                       })
                       .catch(() =>
-                        toastManager.add({ type: "error", title: "Could not open the tab menu" }),
+                        toastManager.add({
+                          type: "error",
+                          title: gt("Could not open the tab menu"),
+                        }),
                       );
                   }
                 : undefined
@@ -565,6 +529,7 @@ function AppRailButton({
 }
 
 export const AppNavigationRail = memo(function AppNavigationRail() {
+  const gt = useGT();
   const navigate = useNavigate();
   const environmentId = usePrimaryEnvironmentId();
   const router = useRouter();
@@ -586,12 +551,12 @@ export const AppNavigationRail = memo(function AppNavigationRail() {
 
   return (
     <aside
-      aria-label="App navigation"
+      aria-label={gt("App navigation")}
       className="relative z-20 hidden w-[var(--app-navigation-rail-width)] shrink-0 flex-col items-center justify-between gap-2 bg-sidebar pt-2 md:flex"
     >
-      <nav aria-label="Workspace pages" className="flex flex-col items-center gap-2">
+      <nav aria-label={gt("Workspace pages")} className="flex flex-col items-center gap-2">
         <AppRailButton
-          label="Workspace"
+          label={gt("Workspace")}
           hoverSection="workspace"
           icon={<Home className="size-5" />}
           active={
@@ -607,9 +572,9 @@ export const AppNavigationRail = memo(function AppNavigationRail() {
           }}
         />
         <AppRailButton
-          label="Agents"
+          label={gt("Agents")}
           hoverSection="agents"
-          tabTarget={{ kind: "surface", path: "/agents", title: "Agents" }}
+          tabTarget={{ kind: "surface", path: "/agents", title: gt("Agents") }}
           onIntent={() => void router.preloadRoute({ to: "/agents", search: {} })}
           icon={<BubblesIcon className="size-5" />}
           active={agentsActive}
@@ -620,10 +585,12 @@ export const AppNavigationRail = memo(function AppNavigationRail() {
           }}
         />
         <AppRailButton
-          label="Pages"
+          label={gt("Pages")}
           hoverSection="pages"
           tabTarget={
-            environmentId ? { kind: "page", environmentId, id: null, title: "Pages" } : undefined
+            environmentId
+              ? { kind: "page", environmentId, id: null, title: gt("Pages") }
+              : undefined
           }
           icon={<Files01Icon className="size-5" />}
           active={pathname === "/pages" || pathname.startsWith("/pages/")}
@@ -635,10 +602,12 @@ export const AppNavigationRail = memo(function AppNavigationRail() {
           }}
         />
         <AppRailButton
-          label="Tasks"
+          label={gt("Tasks")}
           hoverSection="tasks"
           tabTarget={
-            environmentId ? { kind: "task", environmentId, id: null, title: "Tasks" } : undefined
+            environmentId
+              ? { kind: "task", environmentId, id: null, title: gt("Tasks") }
+              : undefined
           }
           icon={<TaskEdit02Icon className="size-5" />}
           active={pathname === "/tasks"}
@@ -650,7 +619,7 @@ export const AppNavigationRail = memo(function AppNavigationRail() {
           }}
         />
         <AppRailButton
-          label="Scheduled"
+          label={gt("Scheduled")}
           hoverSection="scheduled"
           tabTarget={{ kind: "scheduled", selection: { kind: "empty" } }}
           onIntent={() => void router.preloadRoute({ to: "/settings/scheduled-tasks" })}
@@ -663,9 +632,9 @@ export const AppNavigationRail = memo(function AppNavigationRail() {
           }}
         />
         <AppRailButton
-          label="Projects"
+          label={gt("Projects")}
           hoverSection="projects"
-          tabTarget={{ kind: "surface", path: "/projects", title: "Projects" }}
+          tabTarget={{ kind: "surface", path: "/projects", title: gt("Projects") }}
           onIntent={() => void router.preloadRoute({ to: "/projects" })}
           icon={<FolderIcon className="size-5" />}
           active={pathname === "/projects" || pathname.startsWith("/projects/")}
@@ -677,7 +646,7 @@ export const AppNavigationRail = memo(function AppNavigationRail() {
         />
         {codeWorkspace && pullRequestsSupported ? (
           <AppRailButton
-            label="Pull requests"
+            label={gt("Pull requests")}
             hoverSection="pull-requests"
             onIntent={() =>
               void router.preloadRoute({
@@ -695,11 +664,11 @@ export const AppNavigationRail = memo(function AppNavigationRail() {
           />
         ) : null}
       </nav>
-      <div aria-label="Workspace controls" className="flex flex-col items-center gap-2">
+      <div aria-label={gt("Workspace controls")} className="flex flex-col items-center gap-2">
         <AppRailButton
-          label="Settings"
+          label={gt("Settings")}
           hoverSection="settings"
-          tabTarget={{ kind: "surface", path: "/settings/general", title: "Settings" }}
+          tabTarget={{ kind: "surface", path: "/settings/general", title: gt("Settings") }}
           onIntent={() => void router.preloadRoute({ to: "/settings" })}
           icon={<SettingsIcon className="size-5" />}
           active={pathname.startsWith("/settings") && pathname !== "/settings/scheduled-tasks"}
@@ -722,7 +691,9 @@ export const AppNavigationRail = memo(function AppNavigationRail() {
         />
         <AppRailButton
           label={
-            codeWorkspace ? "Code workspace · Switch to Work" : "Work workspace · Switch to Code"
+            codeWorkspace
+              ? gt("Code workspace · Switch to Work")
+              : gt("Work workspace · Switch to Code")
           }
           icon={codeWorkspace ? <Code2 className="size-5" /> : <BriefcaseIcon className="size-5" />}
           onClick={() =>
@@ -730,8 +701,8 @@ export const AppNavigationRail = memo(function AppNavigationRail() {
           }
         />
         <AppRailButton
-          label="Stats"
-          tabTarget={{ kind: "surface", path: "/usage", title: "Stats" }}
+          label={gt("Stats")}
+          tabTarget={{ kind: "surface", path: "/usage", title: gt("Stats") }}
           onIntent={() => void router.preloadRoute({ to: "/usage" })}
           icon={<ChartNoAxesColumnIncreasingIcon className="size-5" />}
           active={pathname === "/usage"}

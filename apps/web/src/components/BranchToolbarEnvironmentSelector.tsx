@@ -1,6 +1,6 @@
-import { Tooltip } from "./ui/tooltip";
-import { TooltipTrigger } from "./ui/tooltip";
-import { TooltipPopup } from "./ui/tooltip";
+import { T, useGT } from "gt-react";
+import { Tooltip, TooltipTrigger, TooltipPopup } from "./ui/tooltip";
+
 import { ComposerControl, ComposerSelectControl } from "./chat/ComposerControl";
 import { ComposerContextLabel } from "./ComposerContextLabel";
 import { useAtomValue } from "@effect/atom-react";
@@ -9,7 +9,7 @@ import { primaryServerKeybindingsAtom } from "../state/server";
 import { type EnvironmentId } from "@elysiatools/contracts";
 import { CircleArrowUpIcon, PlusIcon, ScaleIcon } from "~/icons";
 import { memo } from "react";
-import { T, useGT } from "gt-react";
+
 import { ADD_TO_MACHINE_LABEL_CLASS, type EnvironmentOption } from "./BranchToolbar.logic";
 import {
   ServerUpdateAction,
@@ -90,7 +90,7 @@ function EnvironmentSelector({
     ...(serverUpdate && updateControl
       ? [{ value: UPDATE_VALUE, label: `${updateControl.label} ${serverUpdate.serverLabel}` }]
       : []),
-    ...(onAddToMachine ? [{ value: ADD_MACHINE_VALUE, label: "Add to another machine" }] : []),
+    ...(onAddToMachine ? [{ value: ADD_MACHINE_VALUE, label: gt("Add to another machine") }] : []),
   ];
   const updateTooltip = serverUpdate
     ? `${serverUpdate.serverLabel} ${serverUpdate.serverVersion} → ${serverUpdate.targetVersion}. ${
@@ -111,7 +111,7 @@ function EnvironmentSelector({
     <>
       {environmentIcon}
       <ComposerContextLabel>
-        {activeEnvironment?.label ?? serverUpdate?.serverLabel ?? "Run on"}
+        {activeEnvironment?.label ?? serverUpdate?.serverLabel ?? gt("Run on")}
       </ComposerContextLabel>
     </>
   );
@@ -152,7 +152,7 @@ function EnvironmentSelector({
           }
         />
         <TooltipPopup role={serverUpdate ? "tooltip" : undefined}>
-          {updateTooltip ?? activeEnvironment?.label ?? "Run on"}
+          {updateTooltip ?? activeEnvironment?.label ?? gt("Run on")}
         </TooltipPopup>
       </Tooltip>
     );
@@ -181,7 +181,7 @@ function EnvironmentSelector({
             <ComposerSelectControl
               size="xs"
               className="min-w-0 max-w-full"
-              aria-label="Run on"
+              aria-label={gt("Run on")}
               data-composer-shortcut="composer.host"
               data-composer-context-control
             />
@@ -197,7 +197,7 @@ function EnvironmentSelector({
           </ComposerContextLabel>
         </TooltipTrigger>
         <TooltipPopup role={serverUpdate ? "tooltip" : undefined}>
-          {updateTooltip ?? autoEnvironmentLabel ?? activeEnvironment?.label ?? "Run on"}
+          {updateTooltip ?? autoEnvironmentLabel ?? activeEnvironment?.label ?? gt("Run on")}
           {shortcutLabel ? ` · ${shortcutLabel}` : null}
         </TooltipPopup>
       </Tooltip>
@@ -246,7 +246,9 @@ function EnvironmentSelector({
         </SelectGroup>
         {serverUpdate && updateControl ? (
           <SelectGroup>
-            <SelectGroupLabel>Server update</SelectGroupLabel>
+            <SelectGroupLabel>
+              <T>Server update</T>
+            </SelectGroupLabel>
             <SelectItem value={UPDATE_VALUE} disabled={updateControl.disabled}>
               <span className="inline-flex items-center gap-1.5">
                 <CircleArrowUpIcon aria-hidden="true" className="size-3" />

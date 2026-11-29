@@ -240,6 +240,7 @@ it("keeps workspace controls after expanding and collapsing 70 linked pull reque
   await act(async () => {
     root.rerender(
       <ThreadDetailsPanel
+        taskList={null}
         composerDraftTarget={threadRef}
         workspaceMutationId={null}
         offersWorkspaceModes

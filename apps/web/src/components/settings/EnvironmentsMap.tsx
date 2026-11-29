@@ -1,3 +1,4 @@
+import { useGT, useMessages } from "gt-react";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import {
   type ConnectionRouteKind,
@@ -17,7 +18,7 @@ import { type PeerLinkHealth } from "@elysiatools/client-runtime/state/peerLinks
 import { AuthAccessWriteScope, type EnvironmentId } from "@elysiatools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
-import { useGT, useMessages } from "gt-react";
+
 import {
   AppWindowIcon,
   ArrowUpDownIcon,
@@ -204,7 +205,7 @@ const ROUTE_STYLES: Record<
 function routeKindLabel(kind: ConnectionRouteKind, gt: GT): string {
   switch (kind) {
     case "relay":
-      return "Connections";
+      return gt("Connections");
     case "loopback":
       return gt("This device");
     case "lan":

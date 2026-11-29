@@ -1,3 +1,4 @@
+import { T, useGT } from "gt-react";
 import {
   createContext,
   lazy,
@@ -53,6 +54,7 @@ export function SidebarHoverPreviewProvider({
   children: ReactNode;
   sidebarAvailable: boolean;
 }) {
+  const gt = useGT();
   const { open: pinnedOpen } = useSidebar();
   const { width, handlers, setWidth } = useResizableWidth({
     storageKey: "elysia.sidebar.hoverWidth",
@@ -160,7 +162,7 @@ export function SidebarHoverPreviewProvider({
         <section
           ref={panelRef}
           role="navigation"
-          aria-label={`${presence.value} sidebar preview`}
+          aria-label={gt("{value} sidebar preview", { value: presence.value })}
           inert={section === null}
           onPointerEnter={clearTimers}
           onPointerLeave={leave}
@@ -179,7 +181,7 @@ export function SidebarHoverPreviewProvider({
             <Suspense
               fallback={
                 <p role="status" className="p-4 text-sm">
-                  Loading…
+                  <T>Loading…</T>
                 </p>
               }
             >
@@ -189,7 +191,7 @@ export function SidebarHoverPreviewProvider({
           <div
             role="separator"
             tabIndex={0}
-            aria-label="Resize floating sidebar"
+            aria-label={gt("Resize floating sidebar")}
             aria-orientation="vertical"
             aria-valuemin={240}
             aria-valuemax={640}

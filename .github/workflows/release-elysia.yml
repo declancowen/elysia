@@ -200,7 +200,7 @@ jobs:
             src/components/uploadedSources.test.ts \
             src/components/chat/ModelPickerContent.test.ts \
             src/components/chat/modelPickerKeys.test.ts \
-            src/components/chat/modelPickerSearch.test.ts \
+            src/components/chat/ProviderModelPicker.logic.test.ts \
             src/components/settings/ProviderSettingsForm.test.ts \
             src/components/settings/ProviderSettingsPanel.logic.test.ts \
             src/components/settings/settingsWorkspace.test.ts \
@@ -216,7 +216,7 @@ jobs:
             src/components/chat/QueuedRunsControl.test.tsx \
             src/agentPresentation.test.ts \
             src/components/threadActionMenu.logic.test.ts \
-            src/components/chat/ContextWindowMeter.logic.test.ts \
+            src/lib/contextWindow.test.ts \
             src/components/agents/agentProfileSave.test.ts \
             src/components/agents/agentDialogStore.test.ts \
             src/components/agents/agentSidebarPreferences.test.ts \
@@ -261,7 +261,7 @@ jobs:
             src/components/settings/ScheduledTaskPrompt.browser.test.tsx \
             src/components/settings/ProviderSettingsPanel.environment.browser.test.tsx \
             src/components/settings/ProviderSettingsPanel.policy.browser.test.tsx \
-            src/components/onboarding/WelcomeWizard.elysia.browser.test.tsx \
+            src/components/onboarding/WelcomePage.elysia.browser.test.tsx \
             src/components/ThreadNotificationCoordinator.badge.browser.test.tsx
           vp test run --project browser src/components/ChatMarkdown.browser.test.tsx \
             --testNamePattern 'opens a folder from its chat link'
@@ -326,6 +326,14 @@ jobs:
 
       - name: Build JS bundle
         run: vp run build:desktop
+
+      - name: Stage web asset manifest
+        shell: bash
+        run: |
+          manifest=apps/server/dist/client/.vite/manifest.json
+          if [[ -f "$manifest" ]]; then
+            cp "$manifest" apps/server/dist/client/vite-manifest.release.json
+          fi
 
       - name: Upload JS bundle
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7

@@ -1,13 +1,11 @@
 import { act, fakeTimers, render as renderUi, type Screen } from "../../test/render";
 import { type ComponentProps } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { compileResolvedKeybindingsConfig, DEFAULT_RESOLVED_KEYBINDINGS } from "@elysiatools/shared/keybindings";
+import {
+  compileResolvedKeybindingsConfig,
+  DEFAULT_RESOLVED_KEYBINDINGS,
+} from "@elysiatools/shared/keybindings";
 import { RightPanelTabs } from "./RightPanelTabs";
-
-
-
-
-
 
 vi.mock("~/hooks/useTheme", () => ({ useTheme: () => ({ resolvedTheme: "light" }) }));
 vi.mock("~/browser/browserDefaults", () => ({ useBrowserDefaults: () => ({ profiles: [] }) }));
@@ -68,6 +66,7 @@ async function renderPanel(overrides: Partial<ComponentProps<typeof RightPanelTa
         terminalLabelsById={new Map()}
         onActivate={noop}
         onCloseSurface={noop}
+        onCloseSelectedSurfaces={noop}
         onCloseOtherSurfaces={noop}
         onCloseSurfacesToRight={noop}
         onCloseAllSurfaces={noop}

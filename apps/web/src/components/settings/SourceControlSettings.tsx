@@ -432,7 +432,7 @@ function EmptySourceControlDiscovery({
   return (
     <SettingsSection
       id={searchableSetting("source-control").id}
-      title={SINGLE_PROVIDER_UI ? "Git tools" : "Server environment"}
+      title={SINGLE_PROVIDER_UI ? gt("Git tools") : gt("Server environment")}
     >
       <Empty>
         <EmptyMedia variant="icon">
@@ -442,9 +442,9 @@ function EmptySourceControlDiscovery({
           <EmptyTitle>
             {hasError
               ? SINGLE_PROVIDER_UI
-                ? "Could not scan Git tools"
-                : "Could not scan the server environment"
-              : "Nothing detected yet"}
+                ? gt("Could not scan Git tools")
+                : gt("Could not scan the server environment")
+              : gt("Nothing detected yet")}
           </EmptyTitle>
           <EmptyDescription>
             {hasError
@@ -593,12 +593,14 @@ export function SourceControlSettingsPanel() {
       {environmentId === null ? (
         <SettingsSection
           id={searchableSetting("source-control").id}
-          title={SINGLE_PROVIDER_UI ? "Git tools" : "Server environment"}
+          title={SINGLE_PROVIDER_UI ? gt("Git tools") : gt("Server environment")}
         >
           <p className="px-4 py-3 text-sm text-muted-foreground">
             {SINGLE_PROVIDER_UI
-              ? "Connect Elysia to inspect Git tools and hosting integrations."
-              : "Connect an environment to inspect its version control tools and hosting integrations."}
+              ? gt("Connect Elysia to inspect Git tools and hosting integrations.")
+              : gt(
+                  "Connect an environment to inspect its version control tools and hosting integrations.",
+                )}
           </p>
         </SettingsSection>
       ) : isInitialScanPending ? (

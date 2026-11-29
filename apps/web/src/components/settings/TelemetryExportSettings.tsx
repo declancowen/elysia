@@ -1,3 +1,8 @@
+import { m } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
+
+import { msg, T, useGT, useMessages, Var } from "gt-react";
+
 import { useAtomValue } from "@effect/atom-react";
 import {
   UPSTREAM_ANALYTICS_ENABLED,
@@ -6,8 +11,7 @@ import {
   type ServerObservability,
 } from "@elysiatools/contracts";
 import { useEffect, useEffectEvent, useState } from "react";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
-import { m, type MessageResolver } from "../../i18n/messages";
+
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
@@ -84,7 +88,7 @@ function endpointStatus(
   if (result === null) return { label: resolve(msg("Checking…")), dot: "bg-warning" };
   switch (result._tag) {
     case "Disabled":
-      return { label: "Disabled by Elysia policy", dot: "bg-muted-foreground/40" };
+      return { label: resolve(msg("Disabled by Elysia policy")), dot: "bg-muted-foreground/40" };
     case "Accepted":
       return {
         label: resolve(msg("Connected · {ms} ms", { ms: Math.round(result.latencyMs) })),
@@ -108,9 +112,9 @@ export function TelemetryExportSettings() {
   const { environment, scope } = useSettingsScope();
   if (!UPSTREAM_ANALYTICS_ENABLED) {
     return (
-      <SettingsSection title="Diagnostic export" id="telemetry-export">
+      <SettingsSection title={gt("Diagnostic export")} id="telemetry-export">
         <p className="text-sm text-muted-foreground">
-          External diagnostic reporting is disabled in Elysia. Logs remain on this machine.
+          <T>External diagnostic reporting is disabled in Elysia. Logs remain on this machine.</T>
         </p>
       </SettingsSection>
     );

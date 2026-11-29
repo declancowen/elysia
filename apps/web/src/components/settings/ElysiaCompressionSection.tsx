@@ -1,3 +1,4 @@
+import { useGT } from "gt-react";
 import { useState } from "react";
 import {
   isElysiaCompressionMethod,
@@ -41,6 +42,7 @@ export function ElysiaCompressionSection({
   readonly provider: ServerProvider | undefined;
   readonly disabled: boolean;
 }) {
+  const gt = useGT();
   const target = { environmentId, input: { instanceId } };
   const { data: auth } = useEnvironmentQuery(serverEnvironment.providerAuthState(target));
   const start = useAtomCommand(serverEnvironment.startProviderAuth, "Change compression");
@@ -62,28 +64,30 @@ export function ElysiaCompressionSection({
   }
 
   return (
-    <SettingsSection title="Compression">
+    <SettingsSection title={gt("Compression")}>
       <SettingsRow
-        title="Context compression"
+        title={gt("Context compression")}
         status={status}
         description={
           <span role={failed ? "alert" : "status"}>
             {message ??
               (status === "On"
-                ? "Elysia routes requests through the local compression proxy."
+                ? gt("Elysia routes requests through the local compression proxy.")
                 : required
-                  ? "Compression is required by the Elysia CLI. Repair the local proxy to restore it."
-                  : "Elysia sends requests directly to the gateway.")}
+                  ? gt(
+                      "Compression is required by the Elysia CLI. Repair the local proxy to restore it.",
+                    )
+                  : gt("Elysia sends requests directly to the gateway."))}
           </span>
         }
         control={
           required ? (
             <Button disabled={disabled || pending || active || !methodId} onClick={change}>
-              {pending || active ? "Repairing…" : "Repair"}
+              {pending || active ? gt("Repairing…") : gt("Repair")}
             </Button>
           ) : (
             <Switch
-              aria-label="Context compression"
+              aria-label={gt("Context compression")}
               aria-busy={pending || active}
               checked={enabled}
               disabled={disabled || pending || active || !methodId}

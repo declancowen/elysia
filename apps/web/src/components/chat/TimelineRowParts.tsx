@@ -1,9 +1,10 @@
+import { useGT, useMessages } from "gt-react";
 import { TimelineRowCtx } from "./timelineRowContext";
 import { createContext, use, type ReactNode } from "react";
 import { type ChatMessage } from "../../types";
 import { MessageCircleIcon } from "~/icons";
 import { Button } from "../ui/button";
-import { useMessages } from "gt-react";
+
 import { cn } from "~/lib/utils";
 import { type TimestampFormat } from "@elysiatools/contracts/settings";
 import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
@@ -29,6 +30,7 @@ export function TimelineRowTimestamp({
   const m = useMessages();
   return (
     <SharedTooltipTrigger
+      holdPositionOnExit={!alwaysVisible}
       render={
         <span
           className={cn(
@@ -68,6 +70,7 @@ export function ActivityShimmerOverlay({
 
 export const ChannelTopicExpansionCtx = createContext<(() => void) | null>(null);
 export function ChannelReplyAction({ message }: { message: ChatMessage }) {
+  const gt = useGT();
   const ctx = use(TimelineRowCtx);
   const expandTopic = use(ChannelTopicExpansionCtx);
   if (!ctx.onReply || message.streaming) return null;
@@ -75,7 +78,7 @@ export function ChannelReplyAction({ message }: { message: ChatMessage }) {
     <Button
       variant="ghost-muted"
       size="icon-xs"
-      aria-label="Reply to message"
+      aria-label={gt("Reply to message")}
       onClick={() => {
         expandTopic?.();
         ctx.onReply?.(message);

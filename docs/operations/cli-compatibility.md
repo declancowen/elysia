@@ -2,6 +2,14 @@
 
 Elysia installs and updates the company CLI separately from the app. An app release does not pin every user to one CLI version. The provider snapshot reports the managed CLI version; record that version when testing a release.
 
+## November upstream integration — 2026-11-29
+
+Integration is pinned to upstream [`cf1f69c289`](https://github.com/pingdotgg/t3code/commit/cf1f69c289c969f193de9ea7d4240a532c7fe3a0), with Claude Agent SDK 0.3.321 and Effect 4.1.6. Native CLI 0.3.12 remains the inspected feature baseline below. Native authentication, model routing, required compression, plugin preparation and account reporting retain their CLI owners. Upstream multi-folder and repository support is adapted through the current project and workspace services. Application analytics and external exporters remain disabled independently of native CLI reporting.
+
+Affected server, contracts, shared runtime, desktop, web and retained mobile packages passed local typechecks. Focused tests cover native setup and credential preservation, per-thread settings, MCP inheritance and permissions, migrations, provider follow-ups, file rendering and links, tab ownership, updater verification and release artifact handoff. The existing migration ledger is preserved; new upstream migrations follow it. A controlled SDK subprocess fixture completed 20 follow-ups and control requests per child without listener growth; it reproduced a bounded shutdown warning.
+
+Changed-file format and lint, configured Knip guards, dependency licence generation and two-pass architecture review were run locally. Fallow supplied additional dead-code, duplication and complexity candidates; verified obsolete owners were removed while retained upstream structures and dynamic entry points were reviewed rather than automatically rewritten. Local browser interaction, installed-app behavior, company authentication, private plugin installation and real compression startup are **Not verified**. No mobile product was built or enabled. Release publication is verified separately through GitHub Actions.
+
 ## CLI 0.3.12 compatibility review — 2026-11-26
 
 The supplied `elysia-code-latest (2).zip` declares CLI 0.3.12. ZIP SHA-256: `206328e47827e119120d309e975ea77c3529508421c3837183a55b40342e725a`. Compared with the supplied 0.3.11 source, the model roster, context limits, prices, model transformation and Responses API header handling are unchanged. Native plugin installation now refreshes its marketplace cache and installs the reviewed Caveman and Ponytail packages. Initial setup and update retain their native owners; adoption uses native post-update preparation. See [CLI-008](../internals/elysia-integration-decisions.md#cli-008-required-compression-and-native-addon-preparation) for the required-compression boundary.

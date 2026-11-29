@@ -5,7 +5,7 @@ import { expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { act, render } from "../../test/render";
 import ProjectScriptsControl from "./ProjectScriptsControl";
-import { type ProjectScriptActionResult } from "./ProjectScriptsControl";
+import type { ProjectScriptActionResult } from "./ProjectScriptsControl";
 
 it.each(["edit", "dismiss", "newer import fails first"] as const)(
   "keeps a failed import from replacing a newer action after %s",

@@ -1,17 +1,18 @@
+import { useGT, useMessages } from "gt-react";
 import { threadEnvironment } from "../../state/threads";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { squashAtomCommandFailure } from "@elysiatools/client-runtime/state/runtime";
 import { type EnvironmentThreadShell } from "@elysiatools/client-runtime/state/shell";
-import {
-  type UnifiedSettings,
-  type EnvironmentId,
-  type ModelSelection,
-  ProviderInstanceId,
-  type ServerProvider,
-  type ThreadId,
-  RuntimeMode,
+import { ProviderInstanceId, RuntimeMode } from "@elysiatools/contracts";
+import type {
+  UnifiedSettings,
+  EnvironmentId,
+  ModelSelection,
+  ServerProvider,
+  ThreadId,
+  ProviderInteractionMode,
 } from "@elysiatools/contracts";
-import { useMessages } from "gt-react";
+
 import { type Dispatch, type SetStateAction } from "react";
 import {
   type ComposerThreadTarget,
@@ -40,7 +41,6 @@ import {
   makeModelDisabledReason,
 } from "../ChatView.logic";
 
-import { type ProviderInteractionMode } from "@elysiatools/contracts";
 interface ComposerSelectionInput {
   readonly environmentId: EnvironmentId;
   readonly persistentAgent: boolean;
@@ -76,6 +76,7 @@ interface ComposerSelectionInput {
  * and where a new thread runs (local or a new worktree, from the remote's tip or not).
  */
 export function useComposerSelection(input: ComposerSelectionInput) {
+  const gt = useGT();
   const {
     environmentId,
     persistentAgent,
@@ -277,9 +278,9 @@ export function useComposerSelection(input: ComposerSelectionInput) {
           const error = squashAtomCommandFailure(result);
           toastManager.add({
             type: "error",
-            title: "Could not change agent model",
+            title: gt("Could not change agent model"),
             description:
-              error instanceof Error ? error.message : "The agent model could not be changed.",
+              error instanceof Error ? error.message : gt("The agent model could not be changed."),
           });
         }
       });

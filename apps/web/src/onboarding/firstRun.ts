@@ -1,3 +1,5 @@
+import { m } from "~/i18n/messages";
+import { msg } from "gt-react";
 import {
   runAtomCommand,
   squashAtomCommandFailure,
@@ -50,7 +52,7 @@ export async function completeOnboarding(): Promise<void> {
               input: {
                 name: "Your First Agent",
                 agentProfile: {
-                  title: "General assistant",
+                  title: m(msg("General assistant")),
                   instructions:
                     "Help me with everyday questions, planning, writing, and project tasks. Keep replies clear and concise. Ask for clarification when needed, and take practical steps to complete requests.",
                   avatar: { preset: "square", color: "#28B4FF" },

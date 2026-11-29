@@ -1,3 +1,4 @@
+import { useGT, msg, T, useMessages, Var } from "gt-react";
 import { AgentMessageStatus, SentAgentMentionChip } from "../agents/AgentMentionChip";
 import { TimelinePendingApprovalRow } from "./TimelinePendingApprovalRow";
 import { WorkLogDetails, WorkLogRow } from "./WorkLog";
@@ -21,14 +22,11 @@ import {
   toolGroupAction,
   workEntryViewedImagePath,
 } from "@elysiatools/client-runtime/work-log/presentation";
-import {
-  turnItemHasDetail,
-  turnItemNeedsDetailFetch,
-} from "@elysiatools/client-runtime/work-log/item-detail";
+import { turnItemNeedsDetailFetch } from "@elysiatools/client-runtime/work-log/item-detail";
 import { claudeSkillInvocation } from "@elysiatools/shared/toolActivity";
 import { memo, use, useState, type KeyboardEvent, useLayoutEffect, useRef } from "react";
 import { elysiaToolResultIndicatesFailure } from "@elysiatools/client-runtime/elysiaToolSummary";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
+
 import {
   workEntryDisplayIndicatesToolFailure,
   workEntrySignalsSevereFailure,
@@ -77,6 +75,7 @@ import {
   sliceThoughtPreviewSource,
   thoughtPreviewMarkdown,
 } from "./TimelineWorkEntryRow.logic";
+import { inspectorHasDetail } from "./V2ItemInspector.logic";
 
 export function useThreadReadTarget(entry: TimelineWorkEntry, environmentId: EnvironmentId) {
   const rawThreadId = threadReadTargetId(entry);
@@ -527,7 +526,7 @@ function StandardWorkEntryLogRow(props: WorkEntryRowProps) {
           : Boolean(
               viewedImage ||
               workEntry.questionAnswer ||
-              turnItemHasDetail(workEntry.projectedItem.item),
+              inspectorHasDetail(workEntry.projectedItem.item),
             ));
   const iconWrapperClass = cn(
     "flex size-4 items-center justify-center",
@@ -831,6 +830,7 @@ export function AgentDelegationRow({
 }: {
   delegation: NonNullable<TimelineWorkEntry["agentDelegation"]>;
 }) {
+  const gt = useGT();
   const { threadRef } = use(TimelineRowCtx);
   return (
     <div className="min-w-0 py-1 text-sm leading-relaxed text-muted-foreground">
@@ -842,7 +842,7 @@ export function AgentDelegationRow({
         sourceMessageId={delegation.sourceMessageId}
         allowArchived
       />
-      <span>{": I got it. I’ll continue in my chat."}</span>
+      <span>{gt(": I got it. I’ll continue in my chat.")}</span>
       <span className="ml-2 inline-flex align-middle">
         <AgentMessageStatus
           sourceThreadRef={threadRef}

@@ -144,7 +144,6 @@ import {
   scheduleUnusedComposerAttachmentCleanup,
   setComposerDraftAttachmentUpload,
   setComposerDraftText,
-  updateComposerDraftSettings,
   useComposerDraft,
   useComposerDraftSettings,
 } from "./use-composer-drafts";
@@ -739,15 +738,19 @@ export function useThreadComposerState(input: {
     // Recovery preserves over-cap attachments; require trimming or outbox delivery would reject indefinitely.
     if (attachments.length > PROVIDER_SEND_TURN_MAX_ATTACHMENTS) {
       Dialog.alert(
-        "Too many attachments",
-        `Remove attachments until there are at most ${PROVIDER_SEND_TURN_MAX_ATTACHMENTS}.`,
+        resolve(msg("Too many attachments")),
+        resolve(
+          msg("Remove attachments until there are at most {count}.", {
+            count: PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
+          }),
+        ),
       );
       return null;
     }
 
     const agentContextBlockReason = composerContextSendBlockReason(draft.context);
     if (agentContextBlockReason) {
-      Dialog.alert("Too much context", agentContextBlockReason);
+      Dialog.alert(resolve(msg("Too much context")), agentContextBlockReason);
       return null;
     }
 
@@ -758,7 +761,10 @@ export function useThreadComposerState(input: {
     )?.agentProfile?.group;
     const responder = group ? agentGroupResponder(group, text) : null;
     if (group && responder === null) {
-      Dialog.alert("Channel member unavailable", "Choose an agent who belongs to this channel.");
+      Dialog.alert(
+        resolve(msg("Channel member unavailable")),
+        resolve(msg("Choose an agent who belongs to this channel.")),
+      );
       return null;
     }
     const agentIds = responder
@@ -773,34 +779,40 @@ export function useThreadComposerState(input: {
           ),
         );
     if (agentIds === null) {
-      Dialog.alert("Choose one channel", "Send work to one channel and its members at a time.");
+      Dialog.alert(
+        resolve(msg("Choose one channel")),
+        resolve(msg("Send work to one channel and its members at a time.")),
+      );
       return null;
     }
     if (agentIds.length > 0) {
-      const availableAgents = composerAgentMentionItems({
-        projects,
-        threads: threadShells,
-        environmentId: selectedThreadShell.environmentId,
-        sourceThreadId: selectedThreadShell.id,
-        query: "",
-      });
+      const availableAgents = composerAgentMentionItems(
+        {
+          projects,
+          threads: threadShells,
+          environmentId: selectedThreadShell.environmentId,
+          sourceThreadId: selectedThreadShell.id,
+          query: "",
+        },
+        resolve,
+      );
       if (agentIds.some((id) => !availableAgents.some((agent) => agent.projectId === id))) {
         Dialog.alert(
-          "Agent unavailable",
-          "Choose an active agent with an existing conversation on this environment.",
+          resolve(msg("Agent unavailable")),
+          resolve(msg("Choose an active agent with an existing conversation on this environment.")),
         );
         return null;
       }
       if (selectedEnvironmentRuntime?.connectionState !== "connected") {
         Dialog.alert(
-          "Connect to send",
-          "Agent handoffs require a connection. Your draft has been kept.",
+          resolve(msg("Connect to send")),
+          resolve(msg("Agent handoffs require a connection. Your draft has been kept.")),
         );
         return null;
       }
       const agentInputError = agentMentionInputError(text);
       if (agentInputError) {
-        Dialog.alert("Message too long", agentInputError);
+        Dialog.alert(resolve(msg("Message too long")), agentInputError);
         return null;
       }
       const attachmentError = validateDraftFileAttachments({
@@ -808,7 +820,7 @@ export function useThreadComposerState(input: {
         serverConfig: selectedEnvironmentRuntime.serverConfig,
       });
       if (attachmentError) {
-        Dialog.alert("Attachment unavailable", attachmentError);
+        Dialog.alert(resolve(msg("Attachment unavailable")), attachmentError);
         return null;
       }
       try {
@@ -869,7 +881,7 @@ export function useThreadComposerState(input: {
         setPendingConnectionError(
           error instanceof Error
             ? error.message
-            : "Could not send to the agent. Your draft has been kept.",
+            : resolve(msg("Could not send to the agent. Your draft has been kept.")),
         );
         return null;
       }

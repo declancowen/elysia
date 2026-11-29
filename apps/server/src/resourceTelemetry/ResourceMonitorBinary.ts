@@ -62,30 +62,6 @@ function binaryName(platform: NodeJS.Platform): string {
   return platform === "win32" ? "elysia-resource-monitor.exe" : "elysia-resource-monitor";
 }
 
-export type ResourceMonitorLinuxLibc = "gnu" | "musl";
-
-function detectResourceMonitorLinuxLibc(): ResourceMonitorLinuxLibc {
-  try {
-    const report = process.report?.getReport() as
-      | {
-          readonly header?: {
-            readonly glibcVersionRuntime?: unknown;
-          };
-        }
-      | undefined;
-    return typeof report?.header?.glibcVersionRuntime === "string" ? "gnu" : "musl";
-  } catch {
-    return "musl";
-  }
-}
-
-export const ResourceMonitorHostLinuxLibc = Context.Reference<ResourceMonitorLinuxLibc>(
-  "@elysiatools/server/resourceTelemetry/ResourceMonitorHostLinuxLibc",
-  {
-    defaultValue: detectResourceMonitorLinuxLibc,
-  },
-);
-
 function resourceMonitorPlatformKey(
   platform: NodeJS.Platform,
   architecture: NodeJS.Architecture,

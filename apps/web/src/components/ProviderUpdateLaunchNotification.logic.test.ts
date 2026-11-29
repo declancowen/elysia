@@ -758,7 +758,7 @@ describe("provider update launch notification logic", () => {
     const claudeView = getProviderUpdateSidebarPillView([claudeUpdated], {
       visibleAfterIso: sessionStartedAt,
     });
-    expect(claudeView).toMatchObject({ title: "Claude updated: v1.1.0" });
+    expect(claudeView).toMatchObject({ title: "Elysia CLI updated: v1.1.0" });
 
     const bothUpdated = [
       claudeUpdated,

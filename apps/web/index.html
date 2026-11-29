@@ -527,7 +527,15 @@
       html.dark .boot-logo-light,
       html:not(.dark) .boot-logo-dark {
         display: none;
-        const ENVIRONMENT_THEMES_STORAGE_KEY = "elysia:environment-themes:v1";
+      }
+
+      #boot-shell-progress {
+        position: absolute;
+        top: 100%;
+        width: min(360px, 80vw);
+        text-align: center;
+        font: 13px system-ui;
+        opacity: 0.7;
       }
 
       /* App CSS locks body and #root scrolling once main loads, so the error screen scrolls itself. */
@@ -759,8 +767,12 @@
         white-space: nowrap;
       }
     </style>
+    <script>
+      // Desktop's preload branding must set the title before Electron sees the web title.
+      const desktopDisplayName = window.desktopBridge?.getAppBranding?.()?.displayName;
+      if (desktopDisplayName) document.title = desktopDisplayName;
+    </script>
     <title>Elysia</title>
-    const ENVIRONMENT_THEMES_STORAGE_KEY = "elysia:environment-themes:v1";
   </head>
   <body>
     <div id="root">
@@ -768,7 +780,7 @@
         <div id="boot-shell-card" aria-label="Elysia splash screen">
           <img class="boot-shell-logo boot-logo-light" src="/elysia-symbol.svg" alt="Elysia" />
           <img class="boot-shell-logo boot-logo-dark" src="/elysia-symbol-dark.svg" alt="Elysia" />
-          const ENVIRONMENT_THEMES_STORAGE_KEY = "elysia:environment-themes:v1";
+          <p id="boot-shell-progress" role="status" aria-live="polite"></p>
         </div>
       </div>
     </div>

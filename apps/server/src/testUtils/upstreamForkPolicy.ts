@@ -41,20 +41,22 @@ vi.mock("../provider/builtInDrivers.ts", async (importOriginal) => {
     import("../provider/Drivers/AntigravityDriver.ts"),
     import("@elysiatools/provider-pi/server"),
   ]);
+  const builtInDrivers = [
+    codex.CodexDriver,
+    claude.ClaudeDriver,
+    cursor.CursorDriver,
+    grok.GrokDriver,
+    FxDriver,
+    KiroDriver,
+    AcpRegistryDriver,
+    openCode.OpenCodeDriver,
+    antigravity.AntigravityDriver,
+    MuseDriver,
+    pi.PiDriver,
+  ];
   return {
     ...(await importOriginal<typeof import("../provider/builtInDrivers.ts")>()),
-    BUILT_IN_DRIVERS: [
-      codex.CodexDriver,
-      claude.ClaudeDriver,
-      cursor.CursorDriver,
-      grok.GrokDriver,
-      FxDriver,
-      KiroDriver,
-      AcpRegistryDriver,
-      openCode.OpenCodeDriver,
-      antigravity.AntigravityDriver,
-      MuseDriver,
-      pi.PiDriver,
-    ],
+    BUILT_IN_DRIVERS: builtInDrivers,
+    BUILT_IN_USAGE_DRIVERS: builtInDrivers,
   };
 });

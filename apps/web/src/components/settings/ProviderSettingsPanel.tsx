@@ -1,4 +1,8 @@
-import { settlePromise } from "@elysiatools/client-runtime/state/runtime";
+import {
+  settlePromise,
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@elysiatools/client-runtime/state/runtime";
 import { ensureLocalApi } from "../../localApi";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { connectionStatusTitle, connectionErrorText } from "@elysiatools/client-runtime/connection";
@@ -33,10 +37,7 @@ import {
   readEnvironmentScope,
   useEnvironmentSessionState,
 } from "../../state/session";
-import {
-  isAtomCommandInterrupted,
-  squashAtomCommandFailure,
-} from "@elysiatools/client-runtime/state/runtime";
+
 import { DEFAULT_UNIFIED_SETTINGS, type UnifiedSettings } from "@elysiatools/contracts/settings";
 import {
   getBackgroundActivityPresetSettings,
@@ -120,6 +121,7 @@ import {
   type ProviderOperateAccess,
 } from "./ProviderSettingsPanel.logic";
 import { ProviderSetupSection, readAntigravityAuthMethod } from "./ProviderSetupSection";
+import { getProviderReinstallCommand } from "./providerStatus";
 import { providerClients } from "./providerDriverMeta";
 import { useSearchableSetting } from "./settingsSearch";
 import { CompactIdleThreadsRow } from "./SettingsPanels";
@@ -702,9 +704,9 @@ export function EnvironmentProviderSettings({
         const error = squashAtomCommandFailure(result);
         toastManager.add({
           type: "error",
-          title: "Could not check for updates",
+          title: gt("Could not check for updates"),
           data: { position: "bottom-right" },
-          description: error instanceof Error ? error.message : "Try checking again.",
+          description: error instanceof Error ? error.message : gt("Try checking again."),
         });
         console.warn("Failed to refresh providers", {
           operation: "refresh-providers",
@@ -721,9 +723,9 @@ export function EnvironmentProviderSettings({
         }
         toastManager.add({
           type: "success",
-          title: "Update check complete",
+          title: gt("Update check complete"),
           data: { position: "bottom-right" },
-          description: "Claude Code and Elysia CLI status has been refreshed.",
+          description: gt("Claude Code and Elysia CLI status has been refreshed."),
         });
       }
     })();
@@ -1165,8 +1167,8 @@ export function EnvironmentProviderSettings({
           <>
             {targetInstanceMissing ? (
               <SettingsRow
-                title="Provider instance unavailable"
-                description="This provider instance is no longer available on this device."
+                title={gt("Provider instance unavailable")}
+                description={gt("This provider instance is no longer available on this device.")}
               />
             ) : null}
             <div className="space-y-6">
@@ -1237,7 +1239,7 @@ export function EnvironmentProviderSettings({
         )}
       </SettingsSection>
 
-      <SettingsSection title="Advanced">
+      <SettingsSection title={gt("Advanced")}>
         <SettingsRow
           id={searchableSetting("provider-health-check-interval").id}
           title={
@@ -1417,7 +1419,10 @@ function ProviderInstanceRow({
   const instance = explicitInstance ?? { driver };
   const driverOption = providerClients.get(driver);
   const updateCandidate =
-    mode === "editor" && driver === "claudeAgent" && liveProvider?.versionAdvisory?.canUpdate
+    mode === "editor" &&
+    driver === "claudeAgent" &&
+    liveProvider !== undefined &&
+    (liveProvider.versionAdvisory?.canUpdate || getProviderReinstallCommand(liveProvider) !== null)
       ? liveProvider
       : projectProviderUpdateTargets(liveProvider ? [liveProvider] : [])
           .filter((candidate) => candidate.updateTarget !== "runtime")

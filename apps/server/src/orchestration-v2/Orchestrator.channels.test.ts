@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
 import {
   CommandId,
@@ -44,7 +45,7 @@ const layer = Layer.mergeAll(
     ProviderAdapterRegistry.layerFromAdapters([adapter]),
     { databaseLayer: database, runEffectWorker: false },
   ),
-);
+).pipe(Layer.provide(NodeCrypto.layer));
 it.effect(
   "owns channel runs, inherits member models, queues fresh sessions and validates reply roots",
   () =>

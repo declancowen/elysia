@@ -1,4 +1,13 @@
-import { MenuRadioItemIndicator } from "~/components/ui/menu";
+import {
+  MenuRadioItemIndicator,
+  Menu,
+  MenuItem,
+  MenuPopup,
+  MenuSeparator,
+  MenuTrigger,
+  MenuRadioGroup,
+  MenuRadioItem,
+} from "~/components/ui/menu";
 import { MorphIcon } from "~/components/MorphIcon";
 import { type DeviceHostSummary, type DevicePlatform } from "@elysiatools/contracts";
 import {
@@ -25,15 +34,7 @@ import {
 import { T, useGT, useMessages, msg } from "gt-react";
 import { type ReactNode } from "react";
 import { Button } from "~/components/ui/button";
-import {
-  Menu,
-  MenuItem,
-  MenuPopup,
-  MenuSeparator,
-  MenuTrigger,
-  MenuRadioGroup,
-  MenuRadioItem,
-} from "~/components/ui/menu";
+
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { type DeviceStreamHandle, type DeviceViewControls } from "./DeviceStreamView";
 import { type DeviceControls } from "./useDeviceControls";
@@ -217,7 +218,7 @@ export function DeviceControlsRail(props: {
         <RailDivider />
         <RailButton
           tooltipSide={popupSide}
-          label={`Switch device to ${nextAppearance} mode`}
+          label={gt("Switch device to {nextAppearance} mode", { nextAppearance: nextAppearance })}
           disabled={controls.disabled || !settings?.appearance}
           onClick={() => void controls.act({ type: "setAppearance", value: nextAppearance })}
         >
@@ -229,8 +230,8 @@ export function DeviceControlsRail(props: {
               <Button
                 size="icon-sm"
                 variant="ghost"
-                aria-label="Device text size"
-                title="Device text size"
+                aria-label={gt("Device text size")}
+                title={gt("Device text size")}
                 disabled={controls.disabled || !settings?.textSize}
               />
             }
@@ -269,7 +270,7 @@ export function DeviceControlsRail(props: {
         </Menu>
         <RailButton
           tooltipSide={popupSide}
-          label="Device tools"
+          label={gt("Device tools")}
           pressed={props.toolsOpen}
           onClick={props.onTools}
         >
@@ -277,7 +278,7 @@ export function DeviceControlsRail(props: {
         </RailButton>
         <RailButton
           tooltipSide={popupSide}
-          label={props.screenshotPending ? "Capturing screenshot" : "Save screenshot"}
+          label={props.screenshotPending ? gt("Capturing screenshot") : gt("Save screenshot")}
           disabled={!view.streaming || props.screenshotPending}
           onClick={props.onScreenshot}
         >

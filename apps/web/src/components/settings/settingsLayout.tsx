@@ -502,13 +502,13 @@ export function SettingsRow({
     ? {
         state: "mixed",
         summary: SINGLE_PROVIDER_UI
-          ? "Mixed across selected projects"
-          : "Mixed across selected environments",
+          ? gt("Mixed across selected projects")
+          : gt("Mixed across selected environments"),
       }
     : source === "project"
-      ? { state: "overridden", summary: "Overridden for this project" }
+      ? { state: "overridden", summary: gt("Overridden for this project") }
       : source === "elysia.json"
-        ? { state: "inherited", summary: "Inherited from the repository's elysia.json" }
+        ? { state: "inherited", summary: gt("Inherited from the repository's elysia.json") }
         : source === "environment" && scopedKeys.length > 0
           ? {
               state: "inherited",
@@ -520,9 +520,9 @@ export function SettingsRow({
           : customized
             ? {
                 state: "environment",
-                summary: SINGLE_PROVIDER_UI ? "Set in Elysia" : "Set on the environment",
+                summary: SINGLE_PROVIDER_UI ? gt("Set in Elysia") : gt("Set on the environment"),
               }
-            : { state: "default", summary: "Built-in default" };
+            : { state: "default", summary: gt("Built-in default") };
   const renderedInheritance =
     context && serverScoped && settingKeys.length > 0 ? (
       <SettingInheritance

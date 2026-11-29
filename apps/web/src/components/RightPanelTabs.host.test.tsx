@@ -8,13 +8,9 @@ import { DEFAULT_RESOLVED_KEYBINDINGS } from "@elysiatools/shared/keybindings";
 import { type ReactNode } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { RightPanelTabs } from "./RightPanelTabs";
+import { GTProvider, initializeGT } from "gt-react";
 
 // @vitest-environment jsdom
-
-
-
-
-
 
 vi.mock("~/hooks/useSettings", () => ({ useCodeWorkspace: () => true }));
 vi.mock("~/hooks/useTheme", () => ({ useTheme: () => ({ resolvedTheme: "dark" }) }));
@@ -22,6 +18,7 @@ vi.mock("~/browser/browserDefaults", () => ({ useBrowserDefaults: () => ({ profi
 vi.mock("~/state/entities", () => ({
   useProjects: () => [],
   useThreadShells: () => [],
+  useQuietThreadShell: () => null,
   useServerConfigs: () => new Map(),
 }));
 vi.mock("./preview/PreviewPanelShell", () => ({
@@ -29,6 +26,7 @@ vi.mock("./preview/PreviewPanelShell", () => ({
 }));
 
 it("moves the tab bar between header hosts without closing its menu or changing tab actions", async () => {
+  initializeGT({ defaultLocale: "en", locales: ["en"] });
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -58,54 +56,57 @@ it("moves the tab bar between header hosts without closing its menu or changing 
   const render = async (tabBarHost: HTMLElement) =>
     await act(async () =>
       root.rerender(
-        <RightPanelTabs
-          mode="inline"
-          keybindings={DEFAULT_RESOLVED_KEYBINDINGS}
-          getShortcutContext={() => ({
-            terminalFocus: false,
-            terminalOpen: false,
-            previewFocus: false,
-            previewOpen: false,
-            isWeb: true,
-            isDesktop: false,
-          })}
-          tabBarHost={tabBarHost}
-          surfaces={[agents, sources]}
-          environmentId={null}
-          activeSurfaceId={agents.id}
-          pendingSurfaceIds={new Set()}
-          previewSessions={{}}
-          desktopByTabId={{}}
-          terminalLabelsById={new Map()}
-          onActivate={onActivate}
-          onCloseSurface={onCloseSurface}
-          onCloseOtherSurfaces={() => {}}
-          onCloseSurfacesToRight={() => {}}
-          onCloseAllSurfaces={() => {}}
-          onCopyFilePath={() => {}}
-          onAddBrowser={() => {}}
-          onAddBrowserInProfile={() => {}}
-          onAddTerminal={() => {}}
-          onAddDiff={() => {}}
-          onAddFiles={() => {}}
-          onAddSources={onAddSources}
-          onAddPullRequest={() => {}}
-          onAddPullRequests={() => {}}
-          onAddAgents={() => {}}
-          onAddDevice={() => {}}
-          browserAvailable={false}
-          terminalAvailable={false}
-          diffAvailable={false}
-          filesAvailable={false}
-          sourcesAvailable
-          pullRequestAvailable={false}
-          pullRequestsAvailable={false}
-          agentsAvailable
-          deviceAvailable={false}
-          liveAgentCount={0}
-        >
-          <p>Panel body</p>
-        </RightPanelTabs>,
+        <GTProvider locale="en" translations={{}}>
+          <RightPanelTabs
+            mode="inline"
+            keybindings={DEFAULT_RESOLVED_KEYBINDINGS}
+            getShortcutContext={() => ({
+              terminalFocus: false,
+              terminalOpen: false,
+              previewFocus: false,
+              previewOpen: false,
+              isWeb: true,
+              isDesktop: false,
+            })}
+            tabBarHost={tabBarHost}
+            surfaces={[agents, sources]}
+            environmentId={null}
+            activeSurfaceId={agents.id}
+            pendingSurfaceIds={new Set()}
+            previewSessions={{}}
+            desktopByTabId={{}}
+            terminalLabelsById={new Map()}
+            onActivate={onActivate}
+            onCloseSurface={onCloseSurface}
+            onCloseSelectedSurfaces={() => {}}
+            onCloseOtherSurfaces={() => {}}
+            onCloseSurfacesToRight={() => {}}
+            onCloseAllSurfaces={() => {}}
+            onCopyFilePath={() => {}}
+            onAddBrowser={() => {}}
+            onAddBrowserInProfile={() => {}}
+            onAddTerminal={() => {}}
+            onAddDiff={() => {}}
+            onAddFiles={() => {}}
+            onAddSources={onAddSources}
+            onAddPullRequest={() => {}}
+            onAddPullRequests={() => {}}
+            onAddAgents={() => {}}
+            onAddDevice={() => {}}
+            browserAvailable={false}
+            terminalAvailable={false}
+            diffAvailable={false}
+            filesAvailable={false}
+            sourcesAvailable
+            pullRequestAvailable={false}
+            pullRequestsAvailable={false}
+            agentsAvailable
+            deviceAvailable={false}
+            liveAgentCount={0}
+          >
+            <p>Panel body</p>
+          </RightPanelTabs>
+        </GTProvider>,
       ),
     );
   try {

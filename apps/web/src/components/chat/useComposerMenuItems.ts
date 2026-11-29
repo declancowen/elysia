@@ -276,12 +276,12 @@ export function useComposerMenuItems({
               isGroup: Boolean(project.agentProfile!.group),
               label: project.title,
               description: sourceGroup
-                ? "Ask this agent"
+                ? gt("Ask this agent")
                 : busy
-                  ? "Working. Try again when finished"
+                  ? gt("Working. Try again when finished")
                   : project.agentProfile!.group
-                    ? "Send a task to this channel"
-                    : "Delegate a task to this agent",
+                    ? gt("Send a task to this channel")
+                    : gt("Delegate a task to this agent"),
             }))
         : [];
       return [
@@ -298,7 +298,7 @@ export function useComposerMenuItems({
             type: "project" as const,
             projectId: project.id,
             label: project.title,
-            description: "Use this project as context",
+            description: gt("Use this project as context"),
           })),
         ...(scheduledSuggestions.data?.tasks ?? [])
           .filter((task) => task.title.toLowerCase().includes(query))
@@ -308,7 +308,7 @@ export function useComposerMenuItems({
             type: "scheduled" as const,
             scheduledTaskId: task.id,
             label: task.title,
-            description: "Use this scheduled task as context",
+            description: gt("Use this scheduled task as context"),
           })),
         ...(pullRequestLookup.data?.entries ?? [])
           .filter((entry) => matchesPullRequestQuery(entry, query))
@@ -336,7 +336,7 @@ export function useComposerMenuItems({
             type: "task" as const,
             taskId: task.id,
             label: task.title,
-            description: "Use this task as context",
+            description: gt("Use this task as context"),
           })),
         ...(pageSuggestions.data?.pages ?? [])
           .filter((page) => page.title.toLowerCase().includes(query))
@@ -346,7 +346,7 @@ export function useComposerMenuItems({
             type: "page" as const,
             pageId: page.id,
             label: page.title,
-            description: "Use this page as context",
+            description: gt("Use this page as context"),
           })),
         ...matchComposerThreadItems(
           {

@@ -148,6 +148,16 @@ export function threadActionRequiresOperate(action: ThreadActionMenuId): boolean
   ].includes(action);
 }
 
+/**
+ * The server marks unread against the latest run's completion, and a stopped run never reads as
+ * unread, so only a run that finished on its own can be marked unread.
+ */
+export function canMarkLatestRunUnread(
+  run: { readonly status: string; readonly completedAt?: string | null } | null | undefined,
+): boolean {
+  return run?.completedAt != null && run.status !== "interrupted" && run.status !== "cancelled";
+}
+
 export function isThreadTriageAction(action: string): boolean {
   return (
     action === "settle" ||
@@ -164,7 +174,13 @@ export function buildThreadActionMenuItems(
 ): ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> {
   const items: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> = [
     ...(state.openInNewTab
-      ? [{ id: "open-new-tab" as const, label: "Open in new tab", icon: "open-new-tab" }]
+      ? [
+          {
+            id: "open-new-tab" as const,
+            label: resolve(msg("Open in new tab")),
+            icon: "open-new-tab",
+          },
+        ]
       : []),
     ...(state.canFind
       ? [{ id: "find" as const, label: resolve(msg("Find in thread")), icon: "text-search" }]
@@ -357,12 +373,13 @@ export function buildThreadActionMenuItems(
 export function buildThreadPinMenuItems(
   isPinned: boolean,
   supported: boolean,
+  resolve: MessageResolver = m,
 ): ReadonlyArray<ContextMenuItem<"pin" | "unpin">> {
   return supported
     ? [
         isPinned
-          ? { id: "unpin", label: "Unpin thread", icon: "pin-off" }
-          : { id: "pin", label: "Pin thread", icon: "pin" },
+          ? { id: "unpin", label: resolve(msg("Unpin thread")), icon: "pin-off" }
+          : { id: "pin", label: resolve(msg("Pin thread")), icon: "pin" },
       ]
     : [];
 }

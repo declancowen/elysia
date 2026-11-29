@@ -1,40 +1,46 @@
 import { collapseExpandedComposerCursor } from "../composer-logic";
-import { type ProviderInteractionMode } from "@elysiatools/contracts";
+import type { ComposerSubmissionIntent } from "../composer-logic";
+
+import {
+  ANTIGRAVITY_DEFAULT_MODEL,
+  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
+  isProviderDriverKind,
+  ProjectId,
+  ProviderDriverKind,
+} from "@elysiatools/contracts";
+import type {
+  ProviderInteractionMode,
+  OrchestrationV2ProviderTurn,
+  RunAttemptId,
+  AssetCreateUrlInput,
+  AssetCreateUrlResult,
+  ChatFileAttachment,
+  CommandId,
+  EnvironmentId,
+  EnvironmentContextRecord,
+  MessageId,
+  ModelSelection,
+  OrchestrationMessageContext,
+  PreviewAnnotationPayload,
+  ProviderInstanceId,
+  ProviderThreadId,
+  ServerProvider,
+  ScopedProjectRef,
+  ScopedThreadRef,
+  ThreadContextRecord,
+  ResponseContextRecord,
+  ThreadId,
+  ThreadLinkedPullRequest,
+  RunId,
+  WorktreeSetupSnapshot,
+} from "@elysiatools/contracts";
+
 import { toServerClock } from "@elysiatools/client-runtime/clock";
 import { deriveThreadTitleSeed } from "@elysiatools/client-runtime/operations";
 import { replaceComposerContextReferences } from "@elysiatools/shared/composerContextReferences";
 import { msg } from "gt-react";
 import { m, type MessageResolver } from "../i18n/messages";
-import {
-  type OrchestrationV2ProviderTurn,
-  type RunAttemptId,
-  ANTIGRAVITY_DEFAULT_MODEL,
-  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-  type AssetCreateUrlInput,
-  type AssetCreateUrlResult,
-  type ChatFileAttachment,
-  type CommandId,
-  type EnvironmentId,
-  type EnvironmentContextRecord,
-  isProviderDriverKind,
-  ProjectId,
-  type MessageId,
-  type ModelSelection,
-  type OrchestrationMessageContext,
-  type PreviewAnnotationPayload,
-  ProviderDriverKind,
-  type ProviderInstanceId,
-  type ProviderThreadId,
-  type ServerProvider,
-  type ScopedProjectRef,
-  type ScopedThreadRef,
-  type ThreadContextRecord,
-  type ResponseContextRecord,
-  type ThreadId,
-  type ThreadLinkedPullRequest,
-  type RunId,
-  type WorktreeSetupSnapshot,
-} from "@elysiatools/contracts";
+
 import {
   deriveLatestThreadRun,
   deriveThreadRuntime,
@@ -62,7 +68,7 @@ import {
 } from "@elysiatools/client-runtime/state/shell";
 import { worktreeSetupAgentStarted } from "@elysiatools/client-runtime/worktree-setup";
 import * as DateTime from "effect/DateTime";
-import { parseScopedThreadKey } from "@elysiatools/client-runtime/environment";
+
 import { resolveAssetUrl } from "@elysiatools/client-runtime/state/assets";
 import {
   squashAtomCommandFailure,
@@ -111,7 +117,7 @@ import {
   terminalContextReference,
 } from "../lib/composerContextRecords";
 import { type ComposerDispatchMode } from "@elysiatools/client-runtime/state/composer-dispatch";
-import { type ComposerSubmissionIntent } from "../composer-logic";
+
 import { type ReviewCommentContext } from "../reviewCommentContext";
 import { derivePhase, type TimelineEntry } from "../session-logic";
 import { type PreviewMiniPlayerSource } from "../previewMiniPlayerStore";
@@ -283,15 +289,6 @@ export function resolveProactiveTurnDiffAction(input: {
   return totals.count >= 3 || totals.additions + totals.deletions >= 50 ? "open" : "ignore";
 }
 
-/** Mark reactivated Diff tabs to preserve review scope. Already-active tabs must not leave a marker for
- * the next open. */
-export function resolveExplicitDiffOpenOnActivate(input: {
-  readonly surfaceKind: RightPanelSurface["kind"];
-  readonly diffOpen: boolean;
-  readonly activeThreadRef: ScopedThreadRef;
-}): ScopedThreadRef | null {
-  return input.surfaceKind === "diff" && !input.diffOpen ? input.activeThreadRef : null;
-}
 export function codexArtifactTemplatePromptToAppend(
   currentDraft: string,
   template: CodexArtifactTemplate,
@@ -436,14 +433,7 @@ export function resetHeldThreadTimeline(): void {
   rememberedThreadTimelineOrder = [];
   lastReadyThreadKey = null;
 }
-export function threadKeysShareEnvironment(left: string | null, right: string | null): boolean {
-  if (left === null || right === null) {
-    return false;
-  }
-  const leftRef = parseScopedThreadKey(left);
-  const rightRef = parseScopedThreadKey(right);
-  return leftRef !== null && rightRef !== null && leftRef.environmentId === rightRef.environmentId;
-}
+
 export function isPaintOnlyThreadTimeline(
   displayThreadKey: string | null,
   activeThreadKey: string | null,
@@ -712,12 +702,7 @@ export function resolveTerminalWorktreePath(input: {
   if (input.summary !== null) return input.summary.worktreePath;
   return input.threadWorktreePath;
 }
-export function revokeBlobPreviewUrl(previewUrl: string | undefined): void {
-  if (!previewUrl || typeof URL === "undefined" || !previewUrl.startsWith("blob:")) {
-    return;
-  }
-  URL.revokeObjectURL(previewUrl);
-}
+
 export async function resolveFileAttachmentUrl(input: {
   attachment: ChatFileAttachment;
   environmentId: EnvironmentId;
@@ -781,17 +766,7 @@ export async function prepareRevertedMessageAttachments(input: {
     }),
   );
 }
-export function revokeUserMessagePreviewUrls(message: ChatMessage): void {
-  if (message.role !== "user" || !message.attachments) {
-    return;
-  }
-  for (const attachment of message.attachments) {
-    if (!isImageAttachment(attachment)) {
-      continue;
-    }
-    revokeBlobPreviewUrl(attachment.previewUrl);
-  }
-}
+
 export function timelineHasEphemeralPreviewUrls(
   entries: ReadonlyArray<
     Pick<TimelineEntry, "kind"> & {
@@ -1182,6 +1157,8 @@ export interface LocalDispatchSnapshot {
   startedAt: string;
   preparingWorktree: boolean;
   submissionIntent: ComposerSubmissionIntent;
+  /** The send's provider; the thread still names the previous one until the server switches. */
+  providerInstanceId: ProviderInstanceId | null;
   latestUserMessageId: ChatMessage["id"] | null;
   latestRunId: RunId | null;
   latestRunRequestedAt: string | null;
@@ -1197,6 +1174,7 @@ export function createLocalDispatchSnapshot(
     preparingWorktree?: boolean;
     latestUserMessageId?: ChatMessage["id"] | null;
     submissionIntent?: ComposerSubmissionIntent;
+    providerInstanceId?: ProviderInstanceId;
   },
 ): LocalDispatchSnapshot {
   const environmentId = options?.environmentId ?? activeThread?.environmentId;
@@ -1208,6 +1186,7 @@ export function createLocalDispatchSnapshot(
     ).toISOString(),
     preparingWorktree: Boolean(options?.preparingWorktree),
     submissionIntent: options?.submissionIntent ?? "foreground",
+    providerInstanceId: options?.providerInstanceId ?? null,
     latestUserMessageId: options?.latestUserMessageId ?? null,
     latestRunId: latestRun?.runId ?? null,
     latestRunRequestedAt: latestRun?.requestedAt ?? null,

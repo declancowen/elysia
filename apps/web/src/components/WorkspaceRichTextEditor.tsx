@@ -1,3 +1,5 @@
+import { useMessages, T, useGT } from "gt-react";
+
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { TaskList } from "@tiptap/extension-task-list";
@@ -51,7 +53,7 @@ export function WorkspaceRichTextEditor({
   value,
   onChange,
   disabled = false,
-  label = "Page",
+  label: providedLabel,
 }: {
   readonly ref?: Ref<WorkspaceRichTextEditorHandle>;
   readonly value: string;
@@ -59,6 +61,10 @@ export function WorkspaceRichTextEditor({
   readonly disabled?: boolean;
   readonly label?: string;
 }) {
+  const messages = useMessages();
+
+  const gt = useGT();
+  const label = providedLabel ?? gt("Page");
   const container = useRef<HTMLDivElement>(null);
   const slashRef = useRef<SlashState | null>(null);
   const selectionRef = useRef(0);
@@ -116,7 +122,7 @@ export function WorkspaceRichTextEditor({
     },
     onUpdate: ({ editor: updated }) => onChange(updated.getHTML()),
     onTransaction: ({ editor: updated }) => {
-      const match = pageSlashMatch(updated.state);
+      const match = pageSlashMatch(updated.state, messages);
       if (!match || dismissed.current === `${match.from}:${match.query}`) {
         slashRef.current = null;
         setSlash(null);
@@ -167,7 +173,7 @@ export function WorkspaceRichTextEditor({
   if (!editor)
     return (
       <p role="status" className="text-sm text-muted-foreground">
-        Loading editor…
+        <T>Loading editor…</T>
       </p>
     );
   return (
@@ -179,7 +185,7 @@ export function WorkspaceRichTextEditor({
       {slash && !disabled ? (
         <div
           role="listbox"
-          aria-label="Insert block"
+          aria-label={gt("Insert block")}
           className="dropdown-glass absolute z-20 max-h-72 w-70 overflow-y-auto rounded-xl border border-border p-1 shadow-lg [&::-webkit-scrollbar]:w-0.5"
           style={{ left: slash.left, top: slash.top }}
         >
@@ -198,12 +204,14 @@ export function WorkspaceRichTextEditor({
                   className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-foreground outline-none hover:bg-secondary ${index === selected ? "bg-secondary" : ""}`}
                 >
                   <Icon className="size-4" />
-                  {command.label}
+                  {messages(command.label)}
                 </button>
               );
             })
           ) : (
-            <p className="px-3 py-2 text-sm text-muted-foreground">No matching blocks</p>
+            <p className="px-3 py-2 text-sm text-muted-foreground">
+              <T>No matching blocks</T>
+            </p>
           )}
         </div>
       ) : null}

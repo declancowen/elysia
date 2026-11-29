@@ -1,6 +1,7 @@
 import { type EnvironmentSpeechModel, type SpeechBenchmarkTier } from "@elysiatools/contracts";
 import { T, useLocale, Var } from "gt-react";
-import { languageLabel } from "./SpeechLanguageSelect";
+
+import { compareLanguageLabels, languageLabel } from "./SpeechLanguageSelect";
 
 const commonLanguages = [
   "en",
@@ -43,7 +44,7 @@ export function orderSpeechLanguages(
   return languages.toSorted(
     (left, right) =>
       (rank.get(left) ?? order.length) - (rank.get(right) ?? order.length) ||
-      languageLabel(left, locale).localeCompare(languageLabel(right, locale)),
+      compareLanguageLabels(left, right, locale),
   );
 }
 

@@ -1,8 +1,9 @@
-import { resolveContextWindowModelDisplayName } from "./ContextWindowMeter.logic";
 import {
+  resolveContextWindowModelDisplayName,
   formatContextWindowCompactionMessage,
   shouldOfferResumeCompaction,
 } from "./ContextWindowMeter.logic";
+
 import {
   ProviderDriverKind,
   ProviderInstanceId,

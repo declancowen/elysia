@@ -7,7 +7,10 @@ import type {
   OrchestrationV2SubagentWorkflow,
   OrchestrationV2TurnItem,
 } from "@elysiatools/contracts";
-import { isOrchestrationV2WorkActive, isProviderNativeSubagentThread } from "@elysiatools/contracts";
+import {
+  isOrchestrationV2WorkActive,
+  isProviderNativeSubagentThread,
+} from "@elysiatools/contracts";
 import { mFallback, msg } from "gt-i18n";
 import type { MFunctionType } from "gt-i18n/types";
 

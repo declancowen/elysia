@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
 import {
   EventId,
@@ -28,6 +29,7 @@ const TestLayer = Chats.layer.pipe(
   Layer.provideMerge(threadManagement),
   Layer.provideMerge(Layer.mergeAll(ProjectionStore.layer, ProjectStore.layer)),
   Layer.provideMerge(SqlitePersistence.layerMemory),
+  Layer.provide(NodeCrypto.layer),
 );
 const providerInstanceId = ProviderInstanceId.make("claudeAgent");
 const at = (minute: number) => DateTime.makeUnsafe(Date.UTC(2026, 9, 5, 0, minute));

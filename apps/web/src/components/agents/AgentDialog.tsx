@@ -1,3 +1,4 @@
+import { T, useGT } from "gt-react";
 import {
   DEFAULT_SERVER_SETTINGS,
   type AgentProfile,
@@ -152,16 +153,19 @@ export function AgentChannelEditorPage() {
 }
 
 export function AgentEditorPage({ projectRef }: { projectRef: ScopedProjectRef | null }) {
+  const gt = useGT();
   const project = useProject(projectRef);
   const bootstrapped = useAllEnvironmentShellsBootstrapped();
   const returnHref = useAgentDialogStore((state) => state.returnHref);
   const navigate = useNavigate();
   if (projectRef && (!project || !project.agentProfile)) {
     return (
-      <AgentPageFrame title="Edit agent">
+      <AgentPageFrame title={gt("Edit agent")}>
         <div className="mx-auto w-full max-w-3xl space-y-4 px-6 py-8">
           <p className="text-sm text-muted-foreground">
-            {!bootstrapped && !project ? "Loading agent…" : "This agent is no longer available."}
+            {!bootstrapped && !project
+              ? gt("Loading agent…")
+              : gt("This agent is no longer available.")}
           </p>
           <Button
             variant="ghost"
@@ -170,7 +174,7 @@ export function AgentEditorPage({ projectRef }: { projectRef: ScopedProjectRef |
               void navigate({ href: returnHref ?? "/" });
             }}
           >
-            Back
+            <T>Back</T>
           </Button>
         </div>
       </AgentPageFrame>
@@ -185,6 +189,7 @@ export function AgentEditorPage({ projectRef }: { projectRef: ScopedProjectRef |
 }
 
 function AgentEditor({ project }: { project: Project | null }) {
+  const gt = useGT();
   const [draft] = useState(() => (project ? null : useAgentDialogStore.getState().creationDraft));
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const environmentId = project?.environmentId ?? primaryEnvironmentId;
@@ -413,7 +418,7 @@ function AgentEditor({ project }: { project: Project | null }) {
         if (result._tag === "Failure" && ownsResult()) {
           const cause = squashAtomCommandFailure(result);
           setError(
-            cause instanceof Error ? cause.message : "Could not save this agent. Try again.",
+            cause instanceof Error ? cause.message : gt("Could not save this agent. Try again."),
           );
         }
       })
@@ -436,7 +441,7 @@ function AgentEditor({ project }: { project: Project | null }) {
       void openConversation(ownsResult).catch((cause) => {
         if (ownsResult())
           setError(
-            cause instanceof Error ? cause.message : "Could not open this agent. Try again.",
+            cause instanceof Error ? cause.message : gt("Could not open this agent. Try again."),
           );
       });
     }
@@ -470,12 +475,12 @@ function AgentEditor({ project }: { project: Project | null }) {
     if (!ownsResult()) return;
     if (result._tag === "Failure") {
       const cause = squashAtomCommandFailure(result);
-      setError(cause instanceof Error ? cause.message : "Could not save browser access.");
+      setError(cause instanceof Error ? cause.message : gt("Could not save browser access."));
     }
   }
 
   return (
-    <AgentPageFrame {...(project ? { title: "Edit agent" } : {})}>
+    <AgentPageFrame {...(project ? { title: gt("Edit agent") } : {})}>
       <form
         className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-6 py-8"
         onSubmit={(event) => {
@@ -484,9 +489,11 @@ function AgentEditor({ project }: { project: Project | null }) {
         }}
       >
         <div className="space-y-2">
-          <h2 className="text-xl font-semibold">{project ? "Edit agent" : "Create new agent"}</h2>
+          <h2 className="text-xl font-semibold">
+            {project ? gt("Edit agent") : gt("Create new agent")}
+          </h2>
           <p className="text-sm text-muted-foreground">
-            Give your agent a role. It keeps its own conversation and memory.
+            <T>Give your agent a role. It keeps its own conversation and memory.</T>
           </p>
         </div>
         <div className="min-w-0 space-y-4">
@@ -494,39 +501,49 @@ function AgentEditor({ project }: { project: Project | null }) {
             <AgentAvatarPicker avatar={avatar} onChange={setAvatar} />
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="grid gap-1.5">
-                <span className="text-sm font-medium">Name</span>
+                <span className="text-sm font-medium">
+                  <T>Name</T>
+                </span>
                 <Input
                   autoFocus
                   value={name}
                   maxLength={200}
                   required
                   onChange={(event) => setName(event.target.value)}
-                  placeholder="Alex"
+                  placeholder={gt("Alex")}
                 />
               </label>
               <label className="grid gap-1.5">
-                <span className="text-sm font-medium">Role</span>
+                <span className="text-sm font-medium">
+                  <T>Role</T>
+                </span>
                 <Input
                   value={title}
                   maxLength={200}
                   onChange={(event) => setTitle(event.target.value)}
-                  placeholder="Research assistant"
+                  placeholder={gt("Research assistant")}
                 />
               </label>
             </div>
             <label className="grid gap-1.5">
-              <span className="text-sm font-medium">Instructions</span>
+              <span className="text-sm font-medium">
+                <T>Instructions</T>
+              </span>
               <Textarea
                 rows={4}
                 value={instructions}
                 maxLength={32_000}
                 required
                 onChange={(event) => setInstructions(event.target.value)}
-                placeholder="Describe what this agent should help with and how it should work."
+                placeholder={gt(
+                  "Describe what this agent should help with and how it should work.",
+                )}
               />
             </label>
             <div className="flex items-center justify-between gap-4">
-              <span className="shrink-0 text-sm font-medium text-foreground">Default model</span>
+              <span className="shrink-0 text-sm font-medium text-foreground">
+                <T>Default model</T>
+              </span>
               {model ? (
                 <ProviderModelPicker
                   environmentId={environmentId}
@@ -537,7 +554,7 @@ function AgentEditor({ project }: { project: Project | null }) {
                   modelOptionsByInstance={options}
                   isComposerOwned={false}
                   disabled={pending || busy}
-                  triggerAriaLabel="Agent default model"
+                  triggerAriaLabel={gt("Agent default model")}
                   triggerVariant="outline"
                   onInstanceModelChange={(instanceId, slug) =>
                     setModel(createModelSelection(instanceId, slug))
@@ -545,16 +562,20 @@ function AgentEditor({ project }: { project: Project | null }) {
                 />
               ) : (
                 <p className="text-sm text-muted-foreground">
-                  Set up the Elysia CLI to choose a model.
+                  <T>Set up the Elysia CLI to choose a model.</T>
                 </p>
               )}
             </div>
             <label className="flex min-h-8 items-center justify-between gap-4 text-sm font-medium text-foreground">
-              <span>Notifications</span>
+              <span>
+                <T>Notifications</T>
+              </span>
               <Switch checked={notificationsEnabled} onCheckedChange={setNotificationsEnabled} />
             </label>
             <label className="flex min-h-8 items-center justify-between gap-4 text-sm font-medium text-foreground">
-              <span>Browser access</span>
+              <span>
+                <T>Browser access</T>
+              </span>
               <Switch
                 checked={browserEnabled}
                 onCheckedChange={(enabled) => {
@@ -565,7 +586,7 @@ function AgentEditor({ project }: { project: Project | null }) {
           </fieldset>
           {busy ? (
             <p className="text-sm text-muted-foreground">
-              Wait for the current task to finish before changing instructions.
+              <T>Wait for the current task to finish before changing instructions.</T>
             </p>
           ) : null}
           {error ? (
@@ -576,7 +597,7 @@ function AgentEditor({ project }: { project: Project | null }) {
         </div>
         <div className="flex items-center justify-end gap-2 border-t border-border pt-6">
           <Button type="button" variant="ghost" disabled={pending} onClick={cancel}>
-            Cancel
+            <T>Cancel</T>
           </Button>
           <Button
             type="submit"
@@ -589,7 +610,7 @@ function AgentEditor({ project }: { project: Project | null }) {
               environment?.connection.phase !== "connected"
             }
           >
-            {pending ? "Saving…" : project ? "Save agent" : "Create agent"}
+            {pending ? gt("Saving…") : project ? gt("Save agent") : gt("Create agent")}
           </Button>
         </div>
       </form>

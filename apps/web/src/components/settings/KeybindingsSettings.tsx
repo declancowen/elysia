@@ -1,4 +1,5 @@
-import { useCodeWorkspace } from "~/hooks/useSettings";
+import { T, useGT, useMessages } from "gt-react";
+import { useCodeWorkspace, useClientSettings } from "~/hooks/useSettings";
 import { isSettingsCommandVisibleInWorkspace } from "./settingsWorkspace";
 import { thrownErrorMessage } from "@elysiatools/client-runtime/errors";
 import { m as resolveMessage } from "~/i18n/messages";
@@ -29,7 +30,7 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
-import { T, useGT, useMessages } from "gt-react";
+
 import {
   AuthOrchestrationOperateScope,
   AuthSettingsWriteScope,
@@ -53,7 +54,7 @@ import { formatShortcutKeyParts, formatShortcutLabel } from "../../keybindings";
 import { cn } from "../../lib/utils";
 import { serverEnvironment } from "../../state/server";
 import { useSettingsScope } from "./SettingsScopeContext";
-import { useClientSettings } from "../../hooks/useSettings";
+
 import { Badge } from "../ui/badge";
 import { Skeleton } from "../ui/skeleton";
 import { Button } from "../ui/button";
@@ -1467,8 +1468,10 @@ function BrowserKeybindingNotice() {
     <div className="flex items-center gap-2 px-3 py-2.5 text-xs leading-normal text-muted-foreground sm:px-4">
       <TriangleAlertIcon className="size-3.5 shrink-0 text-warning" aria-hidden />
       <span>
-        Some shortcuts may be claimed by the browser before Elysia sees them. Use the desktop app
-        for better keybinding support.
+        <T>
+          Some shortcuts may be claimed by the browser before Elysia sees them. Use the desktop app
+          for better keybinding support.
+        </T>
       </span>
     </div>
   );

@@ -1,3 +1,4 @@
+import { useGT, T, useMessages } from "gt-react";
 import { type ContextWindowSnapshot } from "@elysiatools/client-runtime/state/context-window";
 import { ContextWindowMeter, ContextWindowMeterPlaceholder } from "./ContextWindowMeter";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
@@ -12,7 +13,6 @@ import { BubblesIcon, PencilRulerIcon } from "~/icons";
 import { type ComponentProps, memo, useState, useId, use } from "react";
 
 import { Select, SelectItem, SelectPopup, SelectValue } from "../ui/select";
-import { T, useGT, useMessages } from "gt-react";
 
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import {
@@ -49,6 +49,7 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
   onToggleInteractionMode: () => void;
   onRuntimeModeChange: (mode: RuntimeMode) => void;
 }) {
+  const gt = useGT();
   const messages = useMessages();
   const size = props.size ?? "sm";
   const composerFloatingLayerProps = useComposerMenuProps();
@@ -91,7 +92,7 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
             />
           )}
           <span data-composer-control-label className="sr-only sm:not-sr-only">
-            {props.interactionMode === "plan" ? "Plan" : "Build"}
+            {props.interactionMode === "plan" ? gt("Plan") : gt("Build")}
           </span>
         </TooltipTrigger>
         <TooltipPopup side="top">{interactionModeTooltip}</TooltipPopup>
@@ -115,7 +116,7 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
                 iconOnly={Boolean(props.iconOnly)}
                 data-composer-shortcut="composer.mode"
                 size={size}
-                aria-label={props.iconOnly ? runtimeModeOption.label : "Runtime mode"}
+                aria-label={props.iconOnly ? runtimeModeOption.label : gt("Runtime mode")}
               />
             }
           >

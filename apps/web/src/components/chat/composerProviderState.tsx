@@ -6,7 +6,6 @@ import {
   TraitsPicker,
   getReasoningTraitStep,
   type PromptUltrathink,
-  type TraitsSelectionInput,
 } from "./TraitsPicker";
 import {
   type ModelCapabilities,
@@ -22,7 +21,7 @@ import {
   getProviderOptionCurrentValue,
   getProviderOptionDescriptors,
   isClaudeUltrathinkPrompt,
-  normalizeModelSlug,
+  resolveSelectableModel,
   withImplicitFastModeDefault,
 } from "@elysiatools/shared/model";
 import { type DraftId } from "../../composerDraftStore";
@@ -46,21 +45,6 @@ type ComposerProviderState = {
   composerFrameClassName?: string;
   composerSurfaceClassName?: string;
   modelPickerIconClassName?: string;
-};
-
-type ComposerTraitsTarget = {
-  provider: ProviderDriverKind;
-  instanceId: ProviderInstanceId;
-  threadRef?: ScopedThreadRef | undefined;
-  draftId?: DraftId | undefined;
-  onDraftModelOptionsChange?: () => void;
-  model: string;
-  models: ReadonlyArray<ServerProviderModel>;
-  modelOptions: ReadonlyArray<ProviderOptionSelection> | undefined;
-  reportedModelSelection?: ModelSelection | null | undefined;
-  promptUltrathink: PromptUltrathink;
-  onPromptEdit: (edit: (prompt: string) => string) => void;
-  includePlanAgent?: boolean | undefined;
 };
 
 export function getComposerPromptInjectionState(prompt: string): ComposerPromptInjectionState {
@@ -91,9 +75,7 @@ export function getComposerProviderState(input: ComposerProviderStateInput): Com
     includePlanAgent,
   } = input;
   if (keepsUnavailableModelOptions(provider, model)) {
-    const normalizedModel = normalizeModelSlug(model, provider);
-    const modelIsInCatalog = models.some((candidate) => candidate.slug === normalizedModel);
-    if (!modelIsInCatalog) {
+    if (resolveSelectableModel(provider, model, models) === null) {
       const preservedOptions = modelOptions?.filter(
         (option) => includePlanAgent || option.id !== "agent" || option.value !== "plan",
       );
@@ -182,26 +164,6 @@ export function getComposerReasoningStep(input: {
     cursor: Math.max(0, cursor + step.prompt.length - prompt.length),
     modelOptions: step.modelOptions,
   };
-}
-
-/**
- * The composer's traits input with the model's implicit defaults applied, so a pick writes what
- * the composer would send. Null without a draft or thread to persist to.
- */
-export function resolveComposerTraitsInput(
-  input: ComposerTraitsTarget,
-): TraitsSelectionInput | null {
-  const { threadRef, draftId, ...rest } = input;
-  const { selections } = resolveComposerOptionSelections(
-    input.models,
-    input.model,
-    input.provider,
-    input.modelOptions,
-    input.includePlanAgent,
-  );
-  const persistence = threadRef ? { threadRef } : draftId ? { draftId } : null;
-  if (!persistence) return null;
-  return { ...rest, ...persistence, modelOptions: selections };
 }
 
 type TraitsRenderInput = {

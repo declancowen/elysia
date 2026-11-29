@@ -22,7 +22,7 @@ const { autoUpdaterMock } = vi.hoisted(() => ({
 
 vi.mock("electron-updater", () => ({
   autoUpdater: autoUpdaterMock,
-  AppImageUpdater: class {},
+  AppImageUpdater: vi.fn(),
 }));
 
 import * as ElectronUpdater from "./ElectronUpdater.ts";

@@ -1,13 +1,6 @@
-import {
-  type ServerEventLoopStall,
-} from "@elysiatools/contracts";
-import {
-  mFallback,
-  msg,
-} from "gt-i18n";
-import {
-  type MFunctionType,
-} from "gt-i18n/types";
+import { type ServerEventLoopStall } from "@elysiatools/contracts";
+import { mFallback, msg } from "gt-i18n";
+import { type MFunctionType } from "gt-i18n/types";
 
 export interface HostFreezeNotice {
   readonly title: string;

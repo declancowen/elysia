@@ -1,3 +1,4 @@
+import { useGT, T, useMessages } from "gt-react";
 import { CONNECTIONS_ENABLED, SINGLE_PROVIDER_UI } from "@elysiatools/contracts";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import {
@@ -44,7 +45,7 @@ import { useConversationTabNavigation } from "../../hooks/useConversationTabNavi
 import { readLocalApi } from "../../localApi";
 import { toastManager } from "../ui/toast";
 import { resolveEventKeys } from "@elysiatools/shared/keybindings";
-import { T, useGT, useMessages } from "gt-react";
+
 import { SidebarChromeHeader, SidebarUtilityMenu } from "../sidebar/SidebarChrome";
 import { Button } from "../ui/button";
 import { Kbd } from "../ui/kbd";
@@ -153,6 +154,7 @@ function SettingsTabButton({
   scopeSearch: SettingsScopeSearch;
   children: ReactNode;
 }) {
+  const gt = useGT();
   const navigateTab = useConversationTabNavigation();
   const openInTab = () => {
     const target =
@@ -170,14 +172,19 @@ function SettingsTabButton({
       onContextMenu={(event) => {
         event.preventDefault();
         void readLocalApi()
-          ?.contextMenu.show([{ id: "open-tab", label: "Open in new tab", icon: "open-new-tab" }], {
-            x: event.clientX,
-            y: event.clientY,
-          })
+          ?.contextMenu.show(
+            [{ id: "open-tab", label: gt("Open in new tab"), icon: "open-new-tab" }],
+            {
+              x: event.clientX,
+              y: event.clientY,
+            },
+          )
           .then((action) => {
             if (action === "open-tab") openInTab();
           })
-          .catch(() => toastManager.add({ type: "error", title: "Could not open the tab menu" }));
+          .catch(() =>
+            toastManager.add({ type: "error", title: gt("Could not open the tab menu") }),
+          );
       }}
     >
       {children}
@@ -343,12 +350,12 @@ export function SettingsSidebarNav({
     <>
       <SidebarChromeHeader
         isElectron={isElectron}
-        title="Settings"
+        title={gt("Settings")}
         search={
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label="Search settings"
+            aria-label={gt("Search settings")}
             aria-expanded={searchVisible}
             onClick={() => {
               setSearchVisible(!searchVisible);
@@ -376,8 +383,8 @@ export function SettingsSidebarNav({
                     setActiveResultIndex(0);
                   }}
                   onKeyDown={handleSearchKeyDown}
-                  placeholder="Search"
-                  aria-label="Search settings"
+                  placeholder={gt("Search")}
+                  aria-label={gt("Search settings")}
                   role="combobox"
                   aria-autocomplete="list"
                   aria-expanded={isSearching && hasResults}
@@ -395,7 +402,7 @@ export function SettingsSidebarNav({
                     size="icon-micro"
                     variant="ghost"
                     className="shrink-0"
-                    aria-label="Clear settings search"
+                    aria-label={gt("Clear settings search")}
                     onClick={() => {
                       clearSearch();
                       searchInputRef.current?.focus();

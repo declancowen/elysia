@@ -1,8 +1,9 @@
 import { type EnvironmentCloudLinkStateResult } from "@elysiatools/contracts";
-import { type RelayManagedEndpoint, type RelayManagedEndpointProviderKind } from "@elysiatools/contracts/relay";
+import {
+  type RelayManagedEndpoint,
+  type RelayManagedEndpointProviderKind,
+} from "@elysiatools/contracts/relay";
 import { parseUrl } from "@elysiatools/shared/url";
-
-
 
 // Require managed discovery: stale tunnel config after a publish-only switch causes endpoint_provider_not_managed.
 export function isManagedTunnelActive(

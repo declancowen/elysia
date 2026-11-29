@@ -1,5 +1,6 @@
 import { DEFAULT_THEME, ELYSIA_THEMES, INITIAL_THEME_ID } from "@elysiatools/shared/themePalettes";
 import { describe, expect, it, vi } from "vite-plus/test";
+import { parse, type DefaultTreeAdapterTypes } from "parse5";
 import indexHtml from "../index.html?raw";
 import migrationScript from "../public/browser-storage-migration.js?raw";
 import {
@@ -383,6 +384,39 @@ describe("index.html boot script", () => {
   });
 
   it("keeps every built-in boot splash in sync with the real palettes", () => {
+    const nodes: DefaultTreeAdapterTypes.Node[] = [];
+    const visit = (node: DefaultTreeAdapterTypes.Node) => {
+      nodes.push(node);
+      if ("childNodes" in node) node.childNodes.forEach(visit);
+    };
+    visit(parse(indexHtml));
+    const elements = nodes.filter((node) => "tagName" in node);
+    const ids = new Set(
+      elements.flatMap((node) =>
+        node.attrs.filter((attr) => attr.name === "id").map((attr) => attr.value),
+      ),
+    );
+    for (const script of elements.filter(
+      (node) => node.tagName === "script" && !node.attrs.some((attr) => attr.name === "src"),
+    )) {
+      const source = script.childNodes
+        .flatMap((node) => ("value" in node ? [node.value] : []))
+        .join("");
+      expect(() => new Function(source)).not.toThrow();
+      for (const match of source.matchAll(/getElementById\("([^"]+)"\)/g))
+        expect(ids.has(match[1]!)).toBe(true);
+    }
+    const outsideText = nodes.flatMap((node) =>
+      "value" in node &&
+      node.value.trim() !== "" &&
+      !(
+        "tagName" in node.parentNode! &&
+        ["script", "style", "title"].includes(node.parentNode.tagName)
+      )
+        ? [node.value.trim()]
+        : [],
+    );
+    expect(outsideText).toEqual([]);
     for (const theme of [
       DEFAULT_THEME,
       GROVE_THEME,

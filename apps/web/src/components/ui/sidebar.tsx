@@ -88,6 +88,7 @@ type SidebarInstanceContextProps = {
   side: "left" | "right";
 };
 
+type SidebarMobileContextProps = Pick<SidebarContextProps, "isMobile" | "setOpenMobile">;
 // Preserve both provider identities while Vite refreshes sidebar consumers independently.
 const sidebarHotData = import.meta.hot?.data;
 const SidebarContext: React.Context<SidebarContextProps | null> =
@@ -99,11 +100,24 @@ if (sidebarHotData) {
   sidebarHotData.sidebarContext = SidebarContext;
   sidebarHotData.sidebarInstanceContext = SidebarInstanceContext;
 }
+const SidebarMobileContext: React.Context<SidebarMobileContextProps | null> =
+  sidebarHotData?.sidebarMobileContext ??
+  React.createContext<SidebarMobileContextProps | null>(null);
+if (sidebarHotData) sidebarHotData.sidebarMobileContext = SidebarMobileContext;
 
 function useSidebar() {
   const context = React.use(SidebarContext);
   if (!context) {
     throw new Error("useSidebar must be used within a SidebarProvider.");
+  }
+
+  return context;
+}
+
+function useSidebarMobile() {
+  const context = React.use(SidebarMobileContext);
+  if (!context) {
+    throw new Error("useSidebarMobile must be used within a SidebarProvider.");
   }
 
   return context;
@@ -252,30 +266,33 @@ function SidebarProvider({
     toggleSidebar: store.toggle,
     onCollapse: store.onCollapse,
   };
+  const mobileContextValue = { isMobile, setOpenMobile: store.setOpenMobile };
 
   return (
     <SidebarContext value={contextValue}>
-      <div
-        className={cn(
-          "group/sidebar-wrapper flex min-h-svh w-full max-sm:[--workspace-titlebar-control-size:--spacing(8)]",
-          SINGLE_PROVIDER_UI && "bg-sidebar",
-          className,
-        )}
-        data-sidebar-state={state}
-        data-slot="sidebar-wrapper"
-        style={
-          {
-            "--sidebar-width": SIDEBAR_WIDTH,
-            "--sidebar-width-icon": SIDEBAR_WIDTH_ICON,
-            "--workspace-titlebar-content-left":
-              "calc(var(--workspace-controls-left) + var(--workspace-titlebar-control-size) + var(--workspace-titlebar-control-gap))",
-            ...style,
-          } as React.CSSProperties
-        }
-        {...props}
-      >
-        {children}
-      </div>
+      <SidebarMobileContext value={mobileContextValue}>
+        <div
+          className={cn(
+            "group/sidebar-wrapper flex min-h-svh w-full max-sm:[--workspace-titlebar-control-size:--spacing(8)]",
+            SINGLE_PROVIDER_UI && "bg-sidebar",
+            className,
+          )}
+          data-sidebar-state={state}
+          data-slot="sidebar-wrapper"
+          style={
+            {
+              "--sidebar-width": SIDEBAR_WIDTH,
+              "--sidebar-width-icon": SIDEBAR_WIDTH_ICON,
+              "--workspace-titlebar-content-left":
+                "calc(var(--workspace-controls-left) + var(--workspace-titlebar-control-size) + var(--workspace-titlebar-control-gap))",
+              ...style,
+            } as React.CSSProperties
+          }
+          {...props}
+        >
+          {children}
+        </div>
+      </SidebarMobileContext>
     </SidebarContext>
   );
 }
@@ -1070,5 +1087,6 @@ export {
   SidebarTrigger,
   useMobileSidebarSheetMounted,
   useSidebar,
+  useSidebarMobile,
   useSidebarVisibility,
 };

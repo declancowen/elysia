@@ -1,6 +1,6 @@
-import { Tooltip } from "../ui/tooltip";
-import { TooltipTrigger } from "../ui/tooltip";
-import { TooltipPopup } from "../ui/tooltip";
+import { useGT } from "gt-react";
+import { Tooltip, TooltipTrigger, TooltipPopup } from "../ui/tooltip";
+
 import { MoonIcon, SunIcon } from "~/icons";
 
 import { type CSSProperties } from "react";
@@ -128,6 +128,7 @@ export function ThemePreviewCircles({
   onSelectMode: (mode: ThemeMode) => void;
   previews: ThemeCardDefinition["previews"];
 }) {
+  const gt = useGT();
   return (
     <div className="flex items-center justify-center gap-2">
       {previews.map((preview) => {
@@ -138,7 +139,7 @@ export function ThemePreviewCircles({
             <TooltipTrigger
               render={
                 <button
-                  aria-label={`Use ${label} ${mode} mode`}
+                  aria-label={gt("Use {label} {mode} mode", { label: label, mode: mode })}
                   aria-pressed={isPicked}
                   className={cn(
                     "relative flex size-10 shrink-0 transform-gpu cursor-pointer items-center justify-center rounded-full p-1 outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
@@ -176,7 +177,7 @@ export function ThemePreviewCircles({
               }
             />
             <TooltipPopup>
-              {mode === "light" ? "Use for light mode only" : "Use for dark mode only"}
+              {mode === "light" ? gt("Use for light mode only") : gt("Use for dark mode only")}
             </TooltipPopup>
           </Tooltip>
         );

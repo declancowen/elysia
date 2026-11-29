@@ -1,26 +1,32 @@
 import {
   useProjectGroupUpdate,
   checkProjectAccess,
-  type ProjectGroupUpdate,
+  reportProjectFailure,
 } from "../../hooks/useProjectGroupUpdate";
-import { type SidebarProjectGroupingMode } from "@elysiatools/contracts";
+import type { ProjectGroupUpdate } from "../../hooks/useProjectGroupUpdate";
+
+import { AuthOrchestrationOperateScope } from "@elysiatools/contracts";
+import type { SidebarProjectGroupingMode, EnvironmentId } from "@elysiatools/contracts";
+
 import { derivePhysicalProjectKey } from "@elysiatools/client-runtime/state/project-grouping";
-import { useClientSettings } from "../../hooks/useSettings";
-import { Select } from "../ui/select";
-import { persistClientSettingsUpdate } from "../../hooks/useSettings";
-import { withProjectGroupingOverride } from "../../sidebarProjectGrouping";
-import { SelectTrigger } from "../ui/select";
-import { SelectValue } from "../ui/select";
-import { PROJECT_GROUPING_MODE_LABELS } from "../../sidebarProjectGrouping";
-import { SelectPopup } from "../ui/select";
-import { SelectItem } from "../ui/select";
-import { reportProjectFailure } from "../../hooks/useProjectGroupUpdate";
+import { useClientSettings, persistClientSettingsUpdate } from "../../hooks/useSettings";
+import { Select, SelectTrigger, SelectValue, SelectPopup, SelectItem } from "../ui/select";
+
+import {
+  withProjectGroupingOverride,
+  PROJECT_GROUPING_MODE_LABELS,
+} from "../../sidebarProjectGrouping";
+import type {
+  SidebarProjectGroupMember,
+  SidebarProjectSnapshot,
+} from "../../sidebarProjectGrouping";
+
 import { Switch } from "../ui/switch";
 import { thrownErrorMessage } from "@elysiatools/client-runtime/errors";
 import { useComposerMenuState } from "../chat/useComposerMenuState";
 import { m as resolveMessage } from "../../i18n/messages";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
-import { AuthOrchestrationOperateScope, type EnvironmentId } from "@elysiatools/contracts";
+
 import { useEnvironmentsWithScope } from "../../state/session";
 import { mapAtomCommandResult, settlePromise } from "@elysiatools/client-runtime/state/runtime";
 import { scopeProjectRef, scopeThreadRef } from "@elysiatools/client-runtime/environment";
@@ -34,10 +40,7 @@ import { T, useGT, useMessages } from "gt-react";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { releaseProjectDraftUploads } from "../../lib/composerDraftUploads";
 import { readLocalApi } from "../../localApi";
-import {
-  type SidebarProjectGroupMember,
-  type SidebarProjectSnapshot,
-} from "../../sidebarProjectGrouping";
+
 import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environments";
 import { useThreadShells, waitForProjectRemoval } from "../../state/entities";
 import { refreshProjectFaviconUrl } from "../../state/assets";

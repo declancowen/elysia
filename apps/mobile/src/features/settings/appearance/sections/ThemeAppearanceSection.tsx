@@ -34,7 +34,7 @@ function themeName(
   resolve: MessageResolver,
 ) {
   const name = THEME_NAMES[theme.id];
-  return name === undefined ? theme.label : resolve(name);
+  return resolve(name ?? theme.label);
 }
 
 const APPEARANCE_MODES: ReadonlyArray<{

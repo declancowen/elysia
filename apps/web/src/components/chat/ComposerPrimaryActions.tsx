@@ -1,9 +1,9 @@
-import { Menu } from "../ui/menu";
-import { MenuTrigger } from "../ui/menu";
-import { MenuPopup } from "../ui/menu";
+import { T, msg, useGT, useMessages } from "gt-react";
+import { Menu, MenuTrigger, MenuPopup, MenuItem } from "../ui/menu";
+
 import { composerFloatingLayerProps } from "./composerEventScope";
-import { MenuItem } from "../ui/menu";
-import { isMacPlatform } from "~/lib/utils";
+
+import { isMacPlatform, cn } from "~/lib/utils";
 import {
   memo,
   type MouseEventHandler,
@@ -22,10 +22,10 @@ import {
   Minimize2Icon,
 } from "~/icons";
 import { getEnvironmentIdentificationMode } from "~/hooks/useSettings";
-import { msg, useGT, useMessages } from "gt-react";
+
 import { type MessageResolver } from "~/i18n/messages";
 import { formatContextWindowTokens } from "~/lib/contextWindow";
-import { cn } from "~/lib/utils";
+
 import { useShortcutModifierState } from "../../shortcutModifierState";
 import { StageBackdropButtonArt, useSidebarStageBackdropVariant } from "../SidebarStageBackdrop";
 import { Button } from "../ui/button";
@@ -392,7 +392,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
           {...pointerFocusProps}
           disabled={isSendBusy || isSendDisabled || isConnecting || isEnvironmentUnavailable}
         >
-          {isConnecting || isSendBusy ? "Sending..." : "Refine"}
+          {isConnecting || isSendBusy ? gt("Sending...") : gt("Refine")}
         </button>
       );
     }
@@ -408,7 +408,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
           {...pointerFocusProps}
           disabled={isSendBusy || isSendDisabled || isConnecting || isEnvironmentUnavailable}
         >
-          {isConnecting || isSendBusy ? "Sending..." : "Implement"}
+          {isConnecting || isSendBusy ? gt("Sending...") : gt("Implement")}
         </button>
         {allowImplementPlanInNewThread ? (
           <Menu>
@@ -420,7 +420,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
                     messageActionPillClassName,
                     "h-9 rounded-l-none border-l border-message-action-foreground/20 px-2 sm:h-8",
                   )}
-                  aria-label="Implementation actions"
+                  aria-label={gt("Implementation actions")}
                   onMouseDown={
                     preserveComposerFocusOnPointerDown
                       ? (event) => event.preventDefault()
@@ -441,7 +441,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
                   if (canOperateThread) void onImplementPlanInNewThread?.();
                 }}
               >
-                Implement in a new thread
+                <T>Implement in a new thread</T>
               </MenuItem>
             </MenuPopup>
           </Menu>

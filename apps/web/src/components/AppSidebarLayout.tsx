@@ -1,7 +1,8 @@
+import { T, useGT } from "gt-react";
 import { useAtomValue } from "@effect/atom-react";
 import { SINGLE_PROVIDER_UI } from "@elysiatools/contracts";
 import { useLocation, useRouter, type AnyRouter } from "@tanstack/react-router";
-import { useGT } from "gt-react";
+
 import * as Schema from "effect/Schema";
 import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { BackgroundThreadAnnouncer } from "./BackgroundThreadAnnouncer";
@@ -573,8 +574,12 @@ export function AppSidebarLayout({
                 className="fixed left-[var(--workspace-controls-left)] top-[var(--workspace-controls-top)] z-50 flex h-[var(--workspace-topbar-height)] items-center md:hidden"
               >
                 <Tooltip>
-                  <TooltipTrigger render={<SidebarTrigger aria-label="Toggle main sidebar" />} />
-                  <TooltipPopup side="bottom">Toggle main sidebar</TooltipPopup>
+                  <TooltipTrigger
+                    render={<SidebarTrigger aria-label={gt("Toggle main sidebar")} />}
+                  />
+                  <TooltipPopup side="bottom">
+                    <T>Toggle main sidebar</T>
+                  </TooltipPopup>
                 </Tooltip>
               </div>
             ) : null}
@@ -601,20 +606,20 @@ export function AppSidebarLayout({
                   role="navigation"
                   aria-label={
                     collectionKind === "pages"
-                      ? "Pages"
+                      ? gt("Pages")
                       : collectionKind === "tasks"
-                        ? "Tasks"
+                        ? gt("Tasks")
                         : isProjectsPage
-                          ? "Projects"
+                          ? gt("Projects")
                           : isPullRequestsPage
-                            ? "Pull requests"
+                            ? gt("Pull requests")
                             : isOnScheduled
-                              ? "Scheduled"
+                              ? gt("Scheduled")
                               : isOnSettings
-                                ? "Settings"
+                                ? gt("Settings")
                                 : showAgentsSidebar
-                                  ? "Agents"
-                                  : "Threads"
+                                  ? gt("Agents")
+                                  : gt("Threads")
                   }
                   resizable={{
                     collapseOnResize: true,

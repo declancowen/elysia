@@ -1,30 +1,32 @@
-import { type PlanId } from "@elysiatools/contracts";
-import {
-  EventId,
-  type AssetResource,
-  type OrchestrationV2Checkpoint,
-  type OrchestrationV2ThreadProjection,
-  type OrchestrationV2ExecutionNode,
-  type OrchestrationV2PlanArtifact,
-  type OrchestrationV2ProjectedTurnItem,
-  type OrchestrationV2RunAttempt,
-  type OrchestrationV2TurnItem,
-  type RunId,
-  type ToolActivitySurface,
-  type ToolActivityIcon,
-  type ToolActivitySource,
-  type ThreadId,
-  type TurnItemId,
-} from "@elysiatools/contracts";
-import { type DelegatedAgent } from "@elysiatools/shared/agentMentions";
-import {
-  type ThreadStructure,
-  type ThreadStructureRuntime,
-  type ThreadRunSummary,
-  type ThreadRuntimeSummary,
+import type {
+  ThreadStructure,
+  ThreadStructureRuntime,
+  ThreadRunSummary,
+  ThreadRuntimeSummary,
 } from "@elysiatools/client-runtime/state/shell";
-import { resolveThreadWorkingStartedAt } from "@elysiatools/client-runtime/state/models";
 import { msg } from "gt-react";
+import { resolveThreadWorkingStartedAt } from "@elysiatools/client-runtime/state/models";
+import { EventId } from "@elysiatools/contracts";
+import type {
+  PlanId,
+  AssetResource,
+  OrchestrationV2Checkpoint,
+  OrchestrationV2ThreadProjection,
+  OrchestrationV2ExecutionNode,
+  OrchestrationV2PlanArtifact,
+  OrchestrationV2ProjectedTurnItem,
+  OrchestrationV2RunAttempt,
+  OrchestrationV2TurnItem,
+  RunId,
+  ToolActivitySurface,
+  ToolActivityIcon,
+  ToolActivitySource,
+  ThreadId,
+  TurnItemId,
+} from "@elysiatools/contracts";
+
+import { type DelegatedAgent } from "@elysiatools/shared/agentMentions";
+
 import { extractToolActivityPresentation } from "@elysiatools/client-runtime/work-log/tool-presentation";
 import { classifyToolActivity, collectToolFilePaths } from "@elysiatools/shared/toolActivity";
 import { formatReadToolLabel, formatSearchToolLabel } from "@elysiatools/shared/toolActivityCopy";
@@ -378,6 +380,27 @@ export function findLatestProposedPlan(
 export function hasActionableProposedPlan(plan: LatestProposedPlanState | null): boolean {
   return plan?.status === "active";
 }
+export type TaskListPlan = Extract<OrchestrationV2PlanArtifact, { readonly kind: "todo_list" }>;
+
+// Snapshots do not load plans in run order, so the run ordinal decides which list is newest.
+export function findLatestTaskList(projection: ThreadStructure | null): TaskListPlan | null {
+  if (projection === null) return null;
+  const runOrdinals = new Map<RunId | null, number>(
+    projection.runs.map((run) => [run.id, run.ordinal]),
+  );
+  let latest: TaskListPlan | null = null;
+  for (const plan of projection.plans) {
+    if (plan.kind !== "todo_list" || plan.status === "superseded") continue;
+    if (
+      latest === null ||
+      (runOrdinals.get(plan.runId) ?? -1) >= (runOrdinals.get(latest.runId) ?? -1)
+    ) {
+      latest = plan;
+    }
+  }
+  return latest === null || latest.steps.length === 0 ? null : latest;
+}
+
 const STANDALONE_V2_ITEM_TYPES = new Set<OrchestrationV2ProjectedTurnItem["item"]["type"]>([
   "fork",
   "handoff",
@@ -420,7 +443,7 @@ function projectedWorkEntryStatus(
       return "failed";
     case "cancelled":
     case "interrupted":
-      return "stopped";
+      return item.toolNonExecutionKind === "declined" ? "declined" : "stopped";
   }
 }
 function projectedWorkEntryTone(item: OrchestrationV2TurnItem): WorkLogEntry["tone"] {

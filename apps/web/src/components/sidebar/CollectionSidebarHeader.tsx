@@ -1,3 +1,4 @@
+import { useGT } from "gt-react";
 import { useId, useState, type ReactNode } from "react";
 import { isElectron } from "~/env";
 import { SearchIcon } from "~/icons";
@@ -16,6 +17,7 @@ export function CollectionSidebarHeader({
   onQueryChange: (query: string) => void;
   actions?: ReactNode;
 }) {
+  const gt = useGT();
   const searchId = useId();
   const [searchVisible, setSearchVisible] = useState(false);
   return (
@@ -29,7 +31,7 @@ export function CollectionSidebarHeader({
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label={`Search ${title.toLowerCase()}`}
+              aria-label={gt("Search {value}", { value: title.toLowerCase() })}
               aria-expanded={searchVisible}
               aria-controls={searchId}
               onClick={() => {
@@ -52,8 +54,8 @@ export function CollectionSidebarHeader({
             <InputGroupInput
               type="search"
               autoFocus
-              aria-label={`Search ${title.toLowerCase()}`}
-              placeholder={`Search ${title.toLowerCase()}`}
+              aria-label={gt("Search {value}", { value: title.toLowerCase() })}
+              placeholder={gt("Search {value}", { value: title.toLowerCase() })}
               value={query}
               onValueChange={onQueryChange}
             />

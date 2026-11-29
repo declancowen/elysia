@@ -57,6 +57,7 @@ describe("ThreadDetailsPanel", () => {
     testState.useElysiaProjectFileScripts.mockReturnValue(fileScripts);
 
     const props: React.ComponentProps<typeof ThreadDetailsPanel> = {
+      taskList: null,
       composerDraftTarget: { environmentId, threadId: "thread:thread-details" as ThreadId },
       workspaceMutationId: null,
       offersWorkspaceModes: true,

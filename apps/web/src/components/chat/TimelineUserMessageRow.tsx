@@ -1,4 +1,16 @@
-import { type LucideIcon } from "~/icons";
+import { T, useGT, useMessages, Var } from "gt-react";
+import {
+  CalendarClockIcon,
+  ChevronDownIcon,
+  DownloadIcon,
+  EyeIcon,
+  MessagesSquareIcon,
+  Redo2Icon,
+  PencilIcon,
+  LinkIcon,
+} from "~/icons";
+import type { LucideIcon } from "~/icons";
+
 import { agentTaskHandoff } from "@elysiatools/shared/agentMentions";
 import {
   type EnvironmentId,
@@ -20,7 +32,7 @@ import { copySnapshot as copySnapshotToClipboard } from "./copySnapshot";
 import { InlineAudioPreview } from "../files/InlineAudioPreview";
 import { filePreviewKind } from "@elysiatools/shared/filePreview";
 import { type MarkdownExtensions } from "~/markdown/wordsHast";
-import { T, useGT, useMessages, Var } from "gt-react";
+
 import { findRevealRef } from "./markdownFindContext";
 import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
 import { resolveUserMessagePresentation } from "@elysiatools/client-runtime/user-message";
@@ -43,17 +55,8 @@ import {
   isVideoAttachment,
 } from "../../types";
 import ChatMarkdown from "../ChatMarkdown";
-import { type ChatMarkdownContextReference } from "../ChatMarkdown";
-import {
-  CalendarClockIcon,
-  ChevronDownIcon,
-  DownloadIcon,
-  EyeIcon,
-  MessagesSquareIcon,
-  Redo2Icon,
-  PencilIcon,
-  LinkIcon,
-} from "~/icons";
+import type { ChatMarkdownContextReference } from "../ChatMarkdown";
+
 import { Button, InlineButton } from "../ui/button";
 import { FreshSessionRow, ModelSwitchRow } from "./V2LifecycleRow";
 import { useAssetUrlRefresh, useAssetUrls, useAssetUrlState } from "../../assets/assetUrls";
@@ -1322,7 +1325,7 @@ function AgentTaskReceivedHeading({
   const source = useThreadShell(scopeThreadRef(environmentId, handoff.sourceThreadId));
   return (
     <p className="mb-2 text-xs text-muted-foreground">
-      Task received from{" "}
+      <T>Task received from</T>{" "}
       <Link
         to="/$environmentId/$threadId"
         params={{

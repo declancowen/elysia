@@ -1,32 +1,34 @@
+import { m, type MessageResolver } from "~/i18n/messages";
+import { msg } from "gt-react";
 import { type Editor } from "@tiptap/core";
 import { type EditorState } from "@tiptap/pm/state";
 
 export const PAGE_BLOCK_COMMANDS = [
-  { id: "paragraph", label: "Paragraph", keywords: "text normal" },
-  { id: "heading1", label: "Heading 1", keywords: "title h1" },
-  { id: "heading2", label: "Heading 2", keywords: "subtitle h2" },
-  { id: "heading3", label: "Heading 3", keywords: "subtitle h3" },
-  { id: "bullet", label: "Bullet list", keywords: "unordered" },
-  { id: "ordered", label: "Numbered list", keywords: "ordered" },
-  { id: "task", label: "Checklist", keywords: "task todo checkbox" },
-  { id: "quote", label: "Quote", keywords: "blockquote" },
-  { id: "code", label: "Code block", keywords: "source" },
-  { id: "divider", label: "Divider", keywords: "horizontal rule separator" },
-  { id: "table", label: "Table", keywords: "rows columns grid" },
+  { id: "paragraph", label: msg("Paragraph"), keywords: "text normal" },
+  { id: "heading1", label: msg("Heading 1"), keywords: "title h1" },
+  { id: "heading2", label: msg("Heading 2"), keywords: "subtitle h2" },
+  { id: "heading3", label: msg("Heading 3"), keywords: "subtitle h3" },
+  { id: "bullet", label: msg("Bullet list"), keywords: "unordered" },
+  { id: "ordered", label: msg("Numbered list"), keywords: "ordered" },
+  { id: "task", label: msg("Checklist"), keywords: "task todo checkbox" },
+  { id: "quote", label: msg("Quote"), keywords: "blockquote" },
+  { id: "code", label: msg("Code block"), keywords: "source" },
+  { id: "divider", label: msg("Divider"), keywords: "horizontal rule separator" },
+  { id: "table", label: msg("Table"), keywords: "rows columns grid" },
 ] as const;
 const PAGE_TABLE_COMMANDS = [
-  { id: "tableAddRow", label: "Add row", keywords: "table row below" },
-  { id: "tableAddColumn", label: "Add column", keywords: "table column after" },
-  { id: "tableDeleteRow", label: "Delete row", keywords: "table remove row" },
-  { id: "tableDeleteColumn", label: "Delete column", keywords: "table remove column" },
-  { id: "tableDelete", label: "Delete table", keywords: "table remove grid" },
+  { id: "tableAddRow", label: msg("Add row"), keywords: "table row below" },
+  { id: "tableAddColumn", label: msg("Add column"), keywords: "table column after" },
+  { id: "tableDeleteRow", label: msg("Delete row"), keywords: "table remove row" },
+  { id: "tableDeleteColumn", label: msg("Delete column"), keywords: "table remove column" },
+  { id: "tableDelete", label: msg("Delete table"), keywords: "table remove grid" },
 ] as const;
 export type PageBlockCommand =
   | (typeof PAGE_BLOCK_COMMANDS)[number]
   | (typeof PAGE_TABLE_COMMANDS)[number];
 
 /** Like Linear, slash insert applies only at the beginning of a text block. */
-export function pageSlashMatch(state: EditorState) {
+export function pageSlashMatch(state: EditorState, resolve: MessageResolver = m) {
   const { $from, empty, from } = state.selection;
   if (!empty || !$from.parent.isTextblock || $from.parent.type.name === "codeBlock") return null;
   const before = $from.parent.textBetween(0, $from.parentOffset, "\n", "\ufffc");
@@ -48,7 +50,7 @@ export function pageSlashMatch(state: EditorState) {
     to: from,
     query,
     commands: commands.filter((command) =>
-      `${command.label} ${command.keywords}`.toLowerCase().includes(query),
+      `${resolve(command.label)} ${command.keywords}`.toLowerCase().includes(query),
     ),
   };
 }

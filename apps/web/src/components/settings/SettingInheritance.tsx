@@ -226,7 +226,10 @@ export function SettingInheritance({
   const hasMultipleEnvironments = new Set(targets.map((target) => target.environmentId)).size > 1;
   const overrideSummary =
     overridingProjects.length > 0
-      ? `${summary} · ${overridingProjects.length} project ${overridingProjects.length === 1 ? "override" : "overrides"}`
+      ? gt(
+          "{summary} · {count, plural, one {{count} project override} other {{count} project overrides}}",
+          { summary, count: overridingProjects.length },
+        )
       : summary;
   const chains = targets.flatMap((target) => {
     const environment = environments.find(
@@ -333,8 +336,8 @@ export function SettingInheritance({
                     >
                       {layer.key === "environment"
                         ? SINGLE_PROVIDER_UI
-                          ? "Elysia"
-                          : "Environment"
+                          ? gt("Elysia")
+                          : gt("Environment")
                         : layer.label}
                     </span>
                     <span
@@ -370,7 +373,7 @@ export function SettingInheritance({
                       />
                     ) : null}
                     <span className="min-w-0 truncate">
-                      {SINGLE_PROVIDER_UI ? "Elysia" : target.label}
+                      {SINGLE_PROVIDER_UI ? gt("Elysia") : target.label}
                     </span>
                   </h4>
                 ) : null}

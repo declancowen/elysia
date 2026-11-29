@@ -1,3 +1,9 @@
+import IconLetterCase from "@tabler/icons-react-native/IconLetterCase";
+import IconSitemap from "@tabler/icons-react-native/IconSitemap";
+import IconMessageDots from "@tabler/icons-react-native/IconMessageDots";
+import IconFlask from "@tabler/icons-react-native/IconFlask";
+import IconClipboard from "@tabler/icons-react-native/IconClipboard";
+import IconAlarm from "@tabler/icons-react-native/IconAlarm";
 import type { Icon } from "@tabler/icons-react-native/types";
 /* Package-root imports eagerly register the entire Tabler icon set in Metro. */
 import IconAdjustmentsHorizontal from "@tabler/icons-react-native/IconAdjustmentsHorizontal";
@@ -115,7 +121,7 @@ import IconSearch from "@tabler/icons-react-native/IconSearch";
 import IconShare from "@tabler/icons-react-native/IconShare";
 import IconServer from "@tabler/icons-react-native/IconServer";
 import IconSettings from "@tabler/icons-react-native/IconSettings";
-import IconSparkles from "@tabler/icons-react-native/IconSparkles";
+import IconShieldCheck from "@tabler/icons-react-native/IconShieldCheck";
 import IconStack2 from "@tabler/icons-react-native/IconStack2";
 import IconStar from "@tabler/icons-react-native/IconStar";
 import IconStarFilled from "@tabler/icons-react-native/IconStarFilled";
@@ -144,6 +150,12 @@ import type { AndroidSymbol, SFSymbol, SymbolViewProps } from "expo-symbols";
 import { withUniwind } from "uniwind";
 
 const ANDROID_ICON_BY_SF_SYMBOL = {
+  flowchart: IconSitemap,
+  textformat: IconLetterCase,
+  alarm: IconAlarm,
+  flask: IconFlask,
+  "ellipsis.bubble": IconMessageDots,
+  "tray.and.arrow.down": IconDownload,
   plusminus: IconPlusMinus,
   "git.pull-request.closed": IconGitPullRequestClosed,
   "git.pull-request.draft": IconGitPullRequestDraft,
@@ -285,7 +297,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   "exclamationmark.shield": IconShieldQuestion,
   "bubble.left.and.bubble.right": IconMessage,
   "bubble.left": IconMessage,
-  sparkles: IconSparkles,
+  sparkles: IconShieldCheck,
   "plus.bubble": IconMessagePlus,
   "text.word.spacing": IconLetterSpacing,
   "textformat.size": IconTypography,
@@ -323,7 +335,8 @@ const SF_ICON_LOOKUP: Partial<
 > = ANDROID_ICON_BY_SF_SYMBOL;
 
 const ANDROID_ICON_BY_MATERIAL_NAME = {
-  auto_awesome: IconSparkles,
+  content_paste: IconClipboard,
+  auto_awesome: IconShieldCheck,
   bolt: IconBolt,
   build: IconTool,
   chat: IconMessage,

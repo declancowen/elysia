@@ -1,9 +1,17 @@
+import { T, useGT } from "gt-react";
 import { useState } from "react";
 import { useConversationTabsStore } from "../../conversationTabsStore";
 import { useConversationRowClick } from "../../hooks/useConversationRowClick";
 import { scopeThreadRef, scopeProjectRef } from "@elysiatools/client-runtime/environment";
 import { useParams } from "@tanstack/react-router";
-import { ArchiveIcon, Edit03Icon, MoreHorizontalIcon, SquareArrowOutUpRightIcon } from "~/icons";
+import {
+  ArchiveIcon,
+  Edit03Icon,
+  MoreHorizontalIcon,
+  SquareArrowOutUpRightIcon,
+  PinIcon,
+  ChannelIcon,
+} from "~/icons";
 import { cn } from "../../lib/utils";
 import { resolveSidebarThreadStatus } from "../Sidebar.logic";
 import { Menu, MenuItem, MenuPopup, MenuTrigger, MenuSeparator } from "../ui/menu";
@@ -13,13 +21,14 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { useAgentSidebarPreferences } from "./agentSidebarPreferences";
 import { AgentCreateMenu } from "./AgentCreateMenu";
 import { useThreadActions } from "../../hooks/useThreadActions";
-import { PinIcon, ChannelIcon } from "../../icons";
+
 import { AgentAvatar } from "./AgentAvatar";
 import { openAgentDialog } from "./agentDialogStore";
 import { useAgentActions } from "./useAgentActions";
 import { useAgents, type AgentRosterEntry } from "./useAgents";
 
 export function AgentRoster({ inset = true }: { inset?: boolean }) {
+  const gt = useGT();
   const active = useAgents().filter(({ project }) => !project.agentProfile?.archived);
   const hidden = useAgentSidebarPreferences((s) => s.hideEmptySection);
   const params = useParams({ strict: false });
@@ -34,12 +43,12 @@ export function AgentRoster({ inset = true }: { inset?: boolean }) {
 
   return (
     <section
-      aria-label="Agents"
+      aria-label={gt("Agents")}
       data-sidebar="group"
       className={cn("flex flex-col py-2", inset && "px-2")}
     >
       <SidebarSectionHeader
-        label="Agents"
+        label={gt("Agents")}
         expanded={expanded}
         onToggle={() => setExpanded(!expanded)}
       >
@@ -69,7 +78,7 @@ export function AgentRoster({ inset = true }: { inset?: boolean }) {
           className="w-full cursor-pointer rounded-lg px-2.5 py-2 text-left text-xs text-sidebar-muted-foreground hover:bg-sidebar-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           onClick={createAgent}
         >
-          No agents yet
+          <T>No agents yet</T>
         </button>
       ) : null}
     </section>
@@ -77,6 +86,7 @@ export function AgentRoster({ inset = true }: { inset?: boolean }) {
 }
 
 function AgentRow(agent: AgentRosterEntry) {
+  const gt = useGT();
   const { project, thread, busy } = agent;
   const [menuOpen, setMenuOpen] = useState(false);
   const [contextPoint, setContextPoint] = useState<{ x: number; y: number } | null>(null);
@@ -155,10 +165,10 @@ function AgentRow(agent: AgentRosterEntry) {
           {busy ? (
             <span className="text-xs text-sidebar-muted-foreground">
               {status === "working"
-                ? "Working"
+                ? gt("Working")
                 : status === "waiting"
-                  ? "Monitoring"
-                  : "Needs input"}
+                  ? gt("Monitoring")
+                  : gt("Needs input")}
             </span>
           ) : null}
         </button>
@@ -169,7 +179,7 @@ function AgentRow(agent: AgentRosterEntry) {
                 <button
                   type="button"
                   disabled={pending || busy}
-                  aria-label={`Archive ${project.title}`}
+                  aria-label={gt("Archive {title}", { title: project.title })}
                   className={cn(
                     "inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-default disabled:opacity-60",
                     !selected &&
@@ -184,7 +194,7 @@ function AgentRow(agent: AgentRosterEntry) {
               <ArchiveIcon className="size-3.5" />
             </TooltipTrigger>
             <TooltipPopup side="top">
-              {profile.group ? "Archive channel" : "Archive agent"}
+              {profile.group ? gt("Archive channel") : gt("Archive agent")}
             </TooltipPopup>
           </Tooltip>
           <MenuTrigger
@@ -193,7 +203,7 @@ function AgentRow(agent: AgentRosterEntry) {
                 type="button"
                 className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-60"
                 disabled={pending}
-                aria-label={`Actions for ${project.title}`}
+                aria-label={gt("Actions for {title}", { title: project.title })}
               />
             }
           >
@@ -218,7 +228,7 @@ function AgentRow(agent: AgentRosterEntry) {
                 }
               >
                 <SquareArrowOutUpRightIcon />
-                Open in new tab
+                <T>Open in new tab</T>
               </MenuItem>
             ) : null}
             <MenuItem
@@ -231,7 +241,7 @@ function AgentRow(agent: AgentRosterEntry) {
               }}
             >
               <PinIcon />
-              {thread?.pinnedAt ? "Unpin" : "Pin"} {profile.group ? "channel" : "agent"}
+              {thread?.pinnedAt ? gt("Unpin") : gt("Pin")} {profile.group ? "channel" : "agent"}
             </MenuItem>
             <MenuSeparator />
             <MenuItem
@@ -241,7 +251,7 @@ function AgentRow(agent: AgentRosterEntry) {
               }}
             >
               <Edit03Icon />
-              {profile.group ? "Edit channel" : "Edit agent"}
+              {profile.group ? gt("Edit channel") : gt("Edit agent")}
             </MenuItem>
             <MenuItem
               disabled={busy}
@@ -250,7 +260,7 @@ function AgentRow(agent: AgentRosterEntry) {
               }}
             >
               <ArchiveIcon />
-              {profile.group ? "Archive channel" : "Archive agent"}
+              {profile.group ? gt("Archive channel") : gt("Archive agent")}
             </MenuItem>
           </MenuPopup>
         </div>

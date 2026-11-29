@@ -91,13 +91,17 @@ export function shouldShowComposerContextStrip(input: {
   persistInActiveThreads: boolean;
   hasActiveProject: boolean;
   showGitControls: boolean;
+  tracksGitRepositories?: boolean;
   showEnvironmentIndicator: boolean;
   hostsRestingComposerControls: boolean;
 }): boolean {
   return (
     input.hasActiveProject &&
     (input.isDraftHeroState || input.persistInActiveThreads) &&
-    (input.showGitControls || input.showEnvironmentIndicator || input.hostsRestingComposerControls)
+    (input.showGitControls ||
+      input.tracksGitRepositories === true ||
+      input.showEnvironmentIndicator ||
+      input.hostsRestingComposerControls)
   );
 }
 

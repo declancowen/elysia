@@ -362,29 +362,47 @@ it.effect("leaves threads in other projects alone", () =>
   ),
 );
 
-it.effect("still knows No project when its folder is the target of a symlinked Scratch", () =>
-  withScratch(({ baseDir }) =>
-    Effect.gen(function* () {
-      const scratch = yield* ManagedProjectFolders.ManagedProjectFolders;
-      const projects = yield* ProjectService.ProjectService;
-      const fileSystem = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const root = yield* requireRoot;
-      const target = path.join(baseDir, "visible-chats");
-      yield* fileSystem.makeDirectory(target);
-      yield* fileSystem.symlink(target, root);
-      const { projectId } = yield* scratch.ensureScratchProject;
-      yield* projects.update({
-        commandId: CommandId.make("command:point-at-target"),
-        projectId,
-        workspaceRoot: target,
-      });
+it.effect.each(["absolute", "relative", "aliased", "physical"] as const)(
+  "still knows No project when its folder is the target of a symlinked Scratch (%s)",
+  (targetKind) =>
+    withScratch(({ baseDir }) =>
+      Effect.gen(function* () {
+        const scratch = yield* ManagedProjectFolders.ManagedProjectFolders;
+        const projects = yield* ProjectService.ProjectService;
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* requireRoot;
+        const target = path.join(baseDir, "visible-chats");
+        const alias = path.join(baseDir, "visible-alias");
+        yield* fileSystem.makeDirectory(target);
+        const aliased = targetKind === "aliased" || targetKind === "physical";
+        if (aliased) yield* fileSystem.symlink(target, alias);
+        yield* fileSystem.symlink(
+          targetKind === "relative"
+            ? path.relative(path.dirname(root), target)
+            : aliased
+              ? alias
+              : target,
+          root,
+        );
+        const projectRoot =
+          targetKind === "physical"
+            ? yield* fileSystem.realPath(target)
+            : targetKind === "aliased"
+              ? alias
+              : target;
+        const { projectId } = yield* scratch.ensureScratchProject;
+        yield* projects.update({
+          commandId: CommandId.make("command:point-at-target"),
+          projectId,
+          workspaceRoot: projectRoot,
+        });
 
-      assert.isTrue(yield* scratch.isScratchProject(projectId));
-      assert.equal((yield* scratch.ensureScratchProject).projectId, projectId);
-      assert.deepStrictEqual(yield* scratch.scratchRoot, Option.some(target));
-    }),
-  ),
+        assert.isTrue(yield* scratch.isScratchProject(projectId));
+        assert.equal((yield* scratch.ensureScratchProject).projectId, projectId);
+        assert.deepStrictEqual(yield* scratch.scratchRoot, Option.some(projectRoot));
+      }),
+    ),
 );
 
 const GIT_IDENTITY_KEYS = [

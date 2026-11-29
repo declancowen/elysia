@@ -180,7 +180,11 @@ function decide(files, packages, full) {
     affected: [...affected].sort(),
     outputs: {
       typecheck: affected.size > 0,
-      build: has("@elysiatools/desktop") || has("@elysiatools/server") || has("@elysiatools/web") || desktopLaunch,
+      build:
+        has("@elysiatools/desktop") ||
+        has("@elysiatools/server") ||
+        has("@elysiatools/web") ||
+        desktopLaunch,
       desktop_launch: desktopLaunch,
       test: tested.length > 0,
       // Empty means every package the Test job covers.

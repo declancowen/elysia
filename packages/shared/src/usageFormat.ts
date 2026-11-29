@@ -115,6 +115,9 @@ export function formatPercent(share: number, digits = 1): string {
   const percent = share * 100;
   const smallest = 10 ** -digits;
   if (percent > 0 && percent < smallest) return `<${smallest.toFixed(digits)}%`;
+  // A share short of the whole must not round up to 100%, as a nonzero one must not read 0%.
+  const largest = 100 - smallest;
+  if (percent < 100 && percent > largest) return `>${largest.toFixed(digits)}%`;
   return `${percent.toFixed(digits)}%`;
 }
 
@@ -125,9 +128,13 @@ export function formatDayShort(day: string, locale?: string): string {
     return `${match[3]}/${match[2]}/${match[1]}`;
   }
   const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
-  return Number.isNaN(date.getTime()) ? day : dateTimeFormatter(formatLocale(locale), {
-    timeZone: "UTC", month: "short", day: "numeric",
-  }).format(date);
+  return Number.isNaN(date.getTime())
+    ? day
+    : dateTimeFormatter(formatLocale(locale), {
+        timeZone: "UTC",
+        month: "short",
+        day: "numeric",
+      }).format(date);
 }
 
 export function enumerateDays(sinceDay: string, untilDay: string): readonly string[] {
@@ -234,13 +241,16 @@ export function formatDateTimeShort(
 ): string {
   const date = new Date(instant);
   if (Number.isNaN(date.getTime())) return instant;
-  const dateHourFormat = dateTimeFormatter(locale === undefined || locale === "en" ? "en-GB" : locale, {
-    ...(timeZone === undefined ? {} : { timeZone }),
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    ...hourOptions(hour12),
-  });
+  const dateHourFormat = dateTimeFormatter(
+    locale === undefined || locale === "en" ? "en-GB" : locale,
+    {
+      ...(timeZone === undefined ? {} : { timeZone }),
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      ...hourOptions(hour12),
+    },
+  );
   return formatHour(dateHourFormat, date, hour12);
 }
 

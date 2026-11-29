@@ -1,3 +1,4 @@
+import { T, useGT } from "gt-react";
 import { type EnvironmentId } from "@elysiatools/contracts";
 import { PlusIcon } from "~/icons";
 import { useScratchProject } from "~/hooks/useScratchProject";
@@ -13,6 +14,7 @@ export function useRecentThreadsExpansion() {
 }
 
 export function RecentThreadsHeader({ environmentId }: { environmentId: EnvironmentId | null }) {
+  const gt = useGT();
   const { scratchEnvironmentId, startScratchThread } = useScratchProject();
   const { isMobile, setOpenMobile } = useSidebar();
   const targetEnvironmentId = scratchEnvironmentId(environmentId);
@@ -21,7 +23,7 @@ export function RecentThreadsHeader({ environmentId }: { environmentId: Environm
   return (
     <div className="sticky top-0 z-[1]">
       <SidebarSectionHeader
-        label="Chats"
+        label={gt("Chats")}
         expanded={expanded}
         onToggle={() => setExpanded(!expanded)}
       >
@@ -31,7 +33,7 @@ export function RecentThreadsHeader({ environmentId }: { environmentId: Environm
               <Button
                 size="icon-xs"
                 variant="ghost"
-                aria-label="New chat"
+                aria-label={gt("New chat")}
                 disabled={targetEnvironmentId === null}
                 onClick={() => {
                   if (targetEnvironmentId === null) return;
@@ -44,7 +46,9 @@ export function RecentThreadsHeader({ environmentId }: { environmentId: Environm
           >
             <PlusIcon className="size-3.5" />
           </TooltipTrigger>
-          <TooltipPopup side="right">New chat</TooltipPopup>
+          <TooltipPopup side="right">
+            <T>New chat</T>
+          </TooltipPopup>
         </Tooltip>
       </SidebarSectionHeader>
     </div>

@@ -1,3 +1,6 @@
+import { msg, T, useGT } from "gt-react";
+import { m } from "~/i18n/messages";
+
 import { useEffect, useId, useRef, useState } from "react";
 import {
   ELYSIA_CHANGE_CREDENTIALS_METHOD,
@@ -38,6 +41,7 @@ export function ElysiaSetupSection({
   readonly onContinue?: (() => void) | undefined;
   readonly onSkipSetup?: (() => void) | undefined;
 }) {
+  const gt = useGT();
   const target = { environmentId, input: { instanceId } };
   const { data: auth } = useEnvironmentQuery(serverEnvironment.providerAuthState(target));
   const start = useAtomCommand(serverEnvironment.startProviderAuth, { reportFailure: false });
@@ -99,7 +103,7 @@ export function ElysiaSetupSection({
     reportedFailure.current = failure;
     toastManager.add({
       type: "error",
-      title: "Could not complete Elysia setup",
+      title: m(msg("Could not complete Elysia setup")),
       description: auth.message,
     });
   }, [attemptedSetup, compressionAction, ignoredFlowId, auth?.flowId, auth?.message, auth?.phase]);
@@ -117,18 +121,18 @@ export function ElysiaSetupSection({
         setError(message);
         toastManager.add({
           type: "error",
-          title: "Could not connect Elysia",
+          title: gt("Could not connect Elysia"),
           description: message,
         });
       }
     })
       .then((result) => {
         if (result._tag === "Failure") {
-          setError("Elysia could not complete the request. Check the setup status and retry.");
+          setError(gt("Elysia could not complete the request. Check the setup status and retry."));
           toastManager.add({
             type: "error",
-            title: "Could not connect Elysia",
-            description: "Check the setup status and retry.",
+            title: gt("Could not connect Elysia"),
+            description: gt("Check the setup status and retry."),
           });
         }
       })
@@ -148,17 +152,21 @@ export function ElysiaSetupSection({
         <>
           <WizardSteps steps={["Installation", "Sign in"]} currentStep={signingIn ? 1 : 0} />
           <h2 className="text-xl font-semibold">
-            {signingIn ? "Sign in to Elysia" : "Install Elysia"}
+            {signingIn ? gt("Sign in to Elysia") : gt("Install Elysia")}
           </h2>
         </>
       ) : null}
       {onContinue ? (
         <p className="text-xs text-muted-foreground">
           {connected
-            ? "Your Elysia credentials are saved."
+            ? gt("Your Elysia credentials are saved.")
             : signingIn
-              ? "Enter your company credentials to connect Elysia and enable native context compression."
-              : "Check Claude Code and Elysia below. Missing packages are installed automatically when you continue."}
+              ? gt(
+                  "Enter your company credentials to connect Elysia and enable native context compression.",
+                )
+              : gt(
+                  "Check Claude Code and Elysia below. Missing packages are installed automatically when you continue.",
+                )}
         </p>
       ) : null}
       {auth?.phase === "starting" && !packagesReady ? (
@@ -166,7 +174,7 @@ export function ElysiaSetupSection({
           <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
             <span className="flex items-center gap-1.5">
               {installed && claudeInstalled ? <CheckIcon className="size-3.5" /> : null}
-              Installation
+              <T>Installation</T>
             </span>
             <span>{progress}%</span>
           </div>
@@ -174,7 +182,7 @@ export function ElysiaSetupSection({
             className="h-1.5 w-full overflow-hidden rounded-full bg-muted appearance-none [&::-moz-progress-bar]:bg-foreground [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-foreground"
             max={100}
             value={progress}
-            aria-label="Elysia installation progress"
+            aria-label={gt("Elysia installation progress")}
           />
         </div>
       ) : null}
@@ -192,10 +200,10 @@ export function ElysiaSetupSection({
               <section
                 key={String(installedGroup)}
                 className="space-y-2"
-                aria-label={installedGroup ? "Installed" : "Not installed"}
+                aria-label={installedGroup ? gt("Installed") : gt("Not installed")}
               >
                 <h3 className="text-xs font-semibold">
-                  {installedGroup ? "Installed" : "Not installed"}
+                  {installedGroup ? gt("Installed") : gt("Not installed")}
                 </h3>
                 {packages.map((item) => (
                   <p
@@ -213,7 +221,7 @@ export function ElysiaSetupSection({
         : null}
       {!onContinue && connected ? (
         <p role="status" className="text-xs text-muted-foreground">
-          Elysia has company credentials saved. Send a message to check gateway access.
+          <T>Elysia has company credentials saved. Send a message to check gateway access.</T>
         </p>
       ) : null}
       {enteringCredentials && interaction?.type === "credentials" && auth?.flowId ? (
@@ -257,7 +265,9 @@ export function ElysiaSetupSection({
                 defaultValue={field.secret ? undefined : field.initialValue}
               />
               {field.secret && field.hasSavedValue ? (
-                <span className="text-muted-foreground">Leave blank to keep the current key.</span>
+                <span className="text-muted-foreground">
+                  <T>Leave blank to keep the current key.</T>
+                </span>
               ) : null}
             </label>
           ))}
@@ -289,7 +299,7 @@ export function ElysiaSetupSection({
               );
             }}
           >
-            Cancel setup
+            <T>Cancel setup</T>
           </Button>
         ) : !active && provider?.auth.status === "authenticated" ? (
           <Button
@@ -300,17 +310,18 @@ export function ElysiaSetupSection({
               void run(() => logout(target));
             }}
           >
-            Disconnect Elysia
+            <T>Disconnect Elysia</T>
           </Button>
         ) : null}
         {onSkipSetup ? (
           <Button variant="outline" onClick={onSkipSetup}>
-            Continue without CLI
+            <T>Continue without CLI</T>
           </Button>
         ) : null}
         {onContinue && connected ? (
           <Button disabled={disabled} onClick={onContinue}>
-            Continue <ArrowRightIcon className="size-3.5" />
+            <T>Continue </T>
+            <ArrowRightIcon className="size-3.5" />
           </Button>
         ) : enteringCredentials ? (
           <Button
@@ -319,7 +330,7 @@ export function ElysiaSetupSection({
             size={onContinue ? "default" : "sm"}
             disabled={disabled}
           >
-            {canUpdateDetails && !onContinue ? "Save credentials" : "Connect"}
+            {canUpdateDetails && !onContinue ? gt("Save credentials") : gt("Connect")}
           </Button>
         ) : (
           <Button
@@ -333,17 +344,17 @@ export function ElysiaSetupSection({
           >
             {active
               ? auth?.phase === "verifying"
-                ? "Connecting…"
+                ? gt("Connecting…")
                 : packagesReady
-                  ? "Continue"
-                  : "Installing…"
+                  ? gt("Continue")
+                  : gt("Installing…")
               : onContinue
-                ? "Continue"
+                ? gt("Continue")
                 : canUpdateDetails
-                  ? "Change credentials"
+                  ? gt("Change credentials")
                   : packagesReady
-                    ? "Connect"
-                    : "Install"}
+                    ? gt("Connect")
+                    : gt("Install")}
             {onContinue && !active ? <ArrowRightIcon className="size-3.5" /> : null}
           </Button>
         )}

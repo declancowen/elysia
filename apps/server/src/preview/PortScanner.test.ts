@@ -839,12 +839,24 @@ effectIt.effect.each(["linux", "darwin", "win32"] as const)(
   },
 );
 
-effectIt.effect.each(["linux", "darwin"] as const)(
-  "skips the DevTools port of a browser an agent's tool launched on %s",
-  (platform) => {
+effectIt.effect.each(
+  (["linux", "darwin"] as const).flatMap((platform) =>
+    [
+      { name: "current", values: [`${PortScanner.AGENT_THREAD_ENV}=thread-agent`] },
+      { name: "running legacy", values: ["T3CODE_THREAD_ID=thread-agent"] },
+      {
+        name: "current before legacy",
+        values: ["T3CODE_THREAD_ID=stale-thread", `${PortScanner.AGENT_THREAD_ENV}=thread-agent`],
+      },
+    ].map((environment) => ({ platform, ...environment })),
+  ),
+)(
+  "skips agent-launched DevTools on $platform with $name thread identity",
+  ({ platform, values }) => {
     const appPort = 43_126;
     const devToolsPort = 43_127;
-    const agentEnvironment = `PATH=/usr/bin\0${PortScanner.AGENT_THREAD_ENV}=thread-agent\0`;
+    const agentEnvironment = `PATH=/usr/bin\0${values.join("\0")}\0`;
+    const psEnvironment = `PATH=/usr/bin ${values.join(" ")}`;
     const procFiles: Record<string, string> = {
       "/proc/4242/environ": agentEnvironment,
       "/proc/4242/cmdline": "node\0server.js\0",
@@ -867,8 +879,8 @@ effectIt.effect.each(["linux", "darwin"] as const)(
                 processOutput(
                   input.command === "lsof"
                     ? `p4242\ncnode\nn127.0.0.1:${appPort}\np6000\ncchrome\nn127.0.0.1:${devToolsPort}\n`
-                    : `  4242 1 node server.js PATH=/usr/bin ${PortScanner.AGENT_THREAD_ENV}=thread-agent\n` +
-                        `  6000 1 /opt/google/chrome/chrome --remote-debugging-port=0 about:blank PATH=/usr/bin ${PortScanner.AGENT_THREAD_ENV}=thread-agent\n`,
+                    : `  4242 1 node server.js ${psEnvironment}\n` +
+                        `  6000 1 /opt/google/chrome/chrome --remote-debugging-port=0 about:blank ${psEnvironment}\n`,
                 ),
               ),
           }),
@@ -895,8 +907,7 @@ effectIt.effect.each(["linux", "darwin"] as const)(
     const agentPort = 43_124;
     const otherPort = 43_125;
     // The agent CLI has the thread in its environment too; its own port is not a server.
-    const agentListener =
-      `p4242\ncnode\nn127.0.0.1:${agentPort}\n` + `p4300\ncagy\nn127.0.0.1:43126\n`;
+    const agentListener = `p4242\ncnode\nn127.0.0.1:${agentPort}\np4300\ncagy\nn127.0.0.1:43126\n`;
     const otherListener = `p5000\ncpostgres\nn127.0.0.1:${otherPort}\n`;
     let lsofStdout = otherListener;
     let lsofFails = false;

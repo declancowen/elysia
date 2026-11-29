@@ -736,7 +736,6 @@ export const layer = Layer.effect(
           model_selection_json = excluded.model_selection_json,
           runtime_mode = excluded.runtime_mode,
           interaction_mode = excluded.interaction_mode,
-          creation_source = excluded.creation_source,
           updated_at = excluded.updated_at,
           -- Keep a next_run_at that a finishing run moved during this save, unless
           -- another edit changed the schedule or enabled state meanwhile.
@@ -1126,9 +1125,7 @@ export const layer = Layer.effect(
               }),
             );
 
-        // Effect.exit (not Effect.result) so defects and interruptions in the
-        // dispatch are also captured and recorded as a failed run instead of
-        // aborting before markCompleted.
+        // Capture defects and interrupts too so dispatch failures still reach markCompleted.
         const result = yield* Effect.exit(
           Effect.gen(function* () {
             const project = yield* projects.get(active.projectId);
@@ -1183,6 +1180,7 @@ export const layer = Layer.effect(
                   commandId,
                   projectId: active.projectId,
                   title: active.title,
+                  titleRenamed: true,
                   modelSelection: active.modelSelection,
                   runtimeMode: active.runtimeMode,
                   interactionMode: active.interactionMode,
@@ -1196,7 +1194,12 @@ export const layer = Layer.effect(
                   createdBy: active.createdBy,
                   creationSource: active.creationSource,
                 })
-                .pipe(Effect.map((launched) => launched.threadId));
+                .pipe(
+                  Effect.map((launched) => launched.threadId),
+                  Effect.tap((threadId) =>
+                    threadMode === "new_thread" ? Effect.void : bindThread(active, threadId),
+                  ),
+                );
             if (!profile)
               return yield* sendBound(ThreadId.make(targetThreadId), active.projectId, 2).pipe(
                 Effect.as(ThreadId.make(targetThreadId)),

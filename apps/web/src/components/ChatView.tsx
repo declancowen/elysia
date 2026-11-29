@@ -1,48 +1,7 @@
-import { namedClipboardTarget } from "../hooks/useCopyToClipboard";
-import { resolveComposerInteractionMode } from "./ChatView.logic";
-import { usePlanFollowUpSend } from "./chat/useProposedPlanSend";
-import { resolveNewThreadModelSelection } from "@elysiatools/shared/usageLimits";
-import { useDelayedStatus } from "../hooks/useDelayedStatus";
-import { deriveResumableRunId } from "@elysiatools/client-runtime/state/thread-execution";
-import { useEnvironment } from "../state/environments";
-import { useDiffPanelStore } from "../diffPanelStore";
-import { findLatestProposedPlan } from "../session-logic";
-import { shouldShowPlanFollowUpPrompt } from "./ChatView.logic";
-import { hasActionableProposedPlan } from "../session-logic";
-
-import { resolveIdleCompaction } from "@elysiatools/contracts";
-import { ProviderInstanceId } from "@elysiatools/contracts";
-import { resolveProjectDefaultProviderModelSelection } from "../providerInstances";
-import { modelFallbackBannerItem } from "./chat/ComposerUsageLimits";
-import { useImplementPlanInNewThread } from "./chat/useProposedPlanSend";
-import { queuedRunEditBlockedReason } from "@elysiatools/client-runtime/queued-run-edit";
-import { NativeChildWorkDialog } from "./chat/NativeChildWorkDialog";
+import { namedClipboardTarget, writeTextToClipboard } from "../hooks/useCopyToClipboard";
 import {
-  applyOptimisticUserMessagesAction,
-  createOptimisticBlobPreviews,
-  emptyOptimisticUserMessages,
-  reconcileOptimisticUserMessages,
-} from "./chat/optimisticUserMessages";
-import { usePreviewSession } from "./preview/usePreviewSession";
-import { channelReplyTarget } from "@elysiatools/shared/channelReplies";
-import { ChannelReplyPreview } from "./chat/ChannelReplyPreview";
-import { useAppTopbarHost } from "./AppTopbar";
-import { m } from "../i18n/messages";
-import { thrownErrorMessage } from "@elysiatools/client-runtime/errors";
-import { useGT, useMessages } from "gt-react";
-import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
-
-import { workspaceAreaProps } from "../lib/workspaceFocus";
-import { sourceControlClients } from "@elysiatools/client-runtime/source-control-clients";
-import { ScrollToEndButton, WorkspaceFileDropOverlay } from "./chat/TimelineOverlays";
-import { usePasteToFocusComposer } from "./chat/usePasteToFocusComposer";
-import { useFocusComposerOnThreadOpen } from "./chat/useFocusComposerOnThreadOpen";
-import { configuredHostedAppUrl } from "../hostedPairing";
-import {
-  announcedRun,
-  isDetailBehindShell,
-} from "@elysiatools/client-runtime/state/thread-activity-announcement";
-import {
+  resolveComposerInteractionMode,
+  shouldShowPlanFollowUpPrompt,
   deriveAvailableRevertTurnCounts,
   deriveThreadPendingBackgroundTasks,
   deriveWorkspaceMutationId,
@@ -71,9 +30,112 @@ import {
   shouldRefocusComposerOnWindowFocus,
   hasCompactableConversation,
   isCompactCommandMessage,
-  type LocalThreadErrorEntry,
   makeThreadErrorSetter,
 } from "./ChatView.logic";
+import type { LocalThreadErrorEntry } from "./ChatView.logic";
+
+import { usePlanFollowUpSend, useImplementPlanInNewThread } from "./chat/useProposedPlanSend";
+import { resolveNewThreadModelSelection } from "@elysiatools/shared/usageLimits";
+import { useDelayedStatus } from "../hooks/useDelayedStatus";
+import {
+  deriveResumableRunId,
+  canResumeThread,
+  deriveProviderSubagentStatus,
+  deriveProviderExtensionStatuses,
+  deriveReportedModelSelection,
+  formatModelSelectionEffort,
+  deriveRunlessWorkStartedAt,
+  deriveThreadActivityRun,
+  deriveLatestThreadRun,
+  presentProviderStarting,
+  pendingProviderStartup,
+  deriveThreadStructureRuntime,
+  limitRecoveryOwnsSnooze,
+} from "@elysiatools/client-runtime/state/thread-execution";
+import {
+  useEnvironment,
+  useEnvironmentProviders,
+  useEnvironments,
+  usePrimaryEnvironment,
+} from "../state/environments";
+import type { EnvironmentPresentation } from "../state/environments";
+
+import { useDiffPanelStore } from "../diffPanelStore";
+import {
+  findLatestProposedPlan,
+  hasActionableProposedPlan,
+  derivePhase,
+  deriveActivePlanState,
+  selectComposerTasksPlan,
+  deriveActiveWorkStartedAt,
+  deriveCanInterruptRunningThread,
+  findRevertCheckpoint,
+  isLatestRunSettled,
+} from "../session-logic";
+
+import {
+  resolveIdleCompaction,
+  ProviderInstanceId,
+  SINGLE_PROVIDER_UI,
+  AuthOrchestrationOperateScope,
+  AuthSourceControlWriteScope,
+  AuthPreviewOperateScope,
+  AuthTerminalOperateScope,
+  ProviderInteractionMode,
+  RuntimeMode,
+} from "@elysiatools/contracts";
+import type {
+  UsageLimitSourceSnapshots,
+  AssistantCitation,
+  ResponseContextRecord,
+  ChatFileAttachment,
+  EnvironmentId,
+  MessageId,
+  ProjectId,
+  ModelSelection,
+  PreviewAnnotationPayload,
+  ServerProvider,
+  ScopedThreadRef,
+  ThreadId,
+  RunId,
+} from "@elysiatools/contracts";
+
+import {
+  resolveProjectDefaultProviderModelSelection,
+  NO_PROVIDER_MODEL_SELECTION,
+  shouldShowInstanceBadge,
+  providerInstanceEntriesFor,
+} from "../providerInstances";
+import { modelFallbackBannerItem } from "./chat/ComposerUsageLimits";
+
+import { queuedRunEditBlockedReason } from "@elysiatools/client-runtime/queued-run-edit";
+import { NativeChildWorkDialog } from "./chat/NativeChildWorkDialog";
+import {
+  applyOptimisticUserMessagesAction,
+  createOptimisticBlobPreviews,
+  emptyOptimisticUserMessages,
+  reconcileOptimisticUserMessages,
+} from "./chat/optimisticUserMessages";
+import { usePreviewSession } from "./preview/usePreviewSession";
+import { channelReplyTarget } from "@elysiatools/shared/channelReplies";
+import { ChannelReplyPreview } from "./chat/ChannelReplyPreview";
+import { useAppTopbarHost } from "./AppTopbar";
+import { m } from "../i18n/messages";
+import { thrownErrorMessage } from "@elysiatools/client-runtime/errors";
+import { useGT, useMessages } from "gt-react";
+import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
+
+import { workspaceAreaProps } from "../lib/workspaceFocus";
+import { sourceControlClients } from "@elysiatools/client-runtime/source-control-clients";
+import { ScrollToEndButton, WorkspaceFileDropOverlay } from "./chat/TimelineOverlays";
+import { usePasteToFocusComposer } from "./chat/usePasteToFocusComposer";
+import { useFocusComposerOnThreadOpen } from "./chat/useFocusComposerOnThreadOpen";
+import { configuredHostedAppUrl } from "../hostedPairing";
+import {
+  announcedRun,
+  isDetailBehindShell,
+} from "@elysiatools/client-runtime/state/thread-activity-announcement";
+
 import { usePullRequestDraftThread } from "./chat/usePullRequestDraftThread";
 import { usePullRequestLinking } from "../hooks/usePullRequestLinking";
 import { useComposerSelection } from "./chat/useComposerSelection";
@@ -104,28 +166,7 @@ import {
   channelWorkStartedAt,
 } from "@elysiatools/shared/agentMentions";
 import { useDelegatedAgents } from "./agents/useDelegatedAgents";
-import {
-  SINGLE_PROVIDER_UI,
-  type UsageLimitSourceSnapshots,
-  AuthOrchestrationOperateScope,
-  AuthSourceControlWriteScope,
-  AuthPreviewOperateScope,
-  AuthTerminalOperateScope,
-  type AssistantCitation,
-  type ResponseContextRecord,
-  type ChatFileAttachment,
-  type EnvironmentId,
-  type MessageId,
-  type ProjectId,
-  type ModelSelection,
-  type PreviewAnnotationPayload,
-  type ServerProvider,
-  type ScopedThreadRef,
-  type ThreadId,
-  type RunId,
-  ProviderInteractionMode,
-  RuntimeMode,
-} from "@elysiatools/contracts";
+
 import { orchestrationV2WorktreePending } from "@elysiatools/shared/orchestrationV2ThreadError";
 import { feedbackBannerItem } from "./chat/ComposerFeedback";
 import { freshSessionBannerItem } from "./chat/ComposerFreshSession";
@@ -137,19 +178,7 @@ import { useWorktreeSetup } from "./chat/useWorktreeSetup";
 import { useChatShortcuts } from "./chat/useChatShortcuts";
 import { ChatBannerLane } from "./chat/ChatBannerLane";
 import * as Schema from "effect/Schema";
-import {
-  canResumeThread,
-  deriveProviderSubagentStatus,
-  deriveProviderExtensionStatuses,
-  deriveReportedModelSelection,
-  formatModelSelectionEffort,
-  deriveRunlessWorkStartedAt,
-  deriveThreadActivityRun,
-  deriveLatestThreadRun,
-  presentProviderStarting,
-  deriveThreadStructureRuntime,
-  limitRecoveryOwnsSnooze,
-} from "@elysiatools/client-runtime/state/thread-execution";
+
 import {
   resolveWorkflowOpening,
   workflowOpeningParentThreadId,
@@ -201,15 +230,7 @@ import { AsyncResult } from "effect/reactivity";
 import { isElectron } from "../env";
 import { useActiveThreadRef } from "../hooks/useActiveThreadRef";
 import { composerRequiresModifier } from "../composer-logic";
-import {
-  derivePhase,
-  deriveActivePlanState,
-  selectComposerTasksPlan,
-  deriveActiveWorkStartedAt,
-  deriveCanInterruptRunningThread,
-  findRevertCheckpoint,
-  isLatestRunSettled,
-} from "../session-logic";
+
 import { type LegendListRef } from "@legendapp/list/react";
 
 import {
@@ -222,7 +243,7 @@ import {
 import { useWorkspaceRevision } from "../hooks/useWorkspaceRevision";
 import { buildThreadRouteParams } from "../threadRoutes";
 import { useTheme } from "../hooks/useTheme";
-import { writeTextToClipboard } from "../hooks/useCopyToClipboard";
+
 import { subscribeSnapShotComposerFocus } from "../lib/desktopSnapShot";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { FileMetadataThreadProvider } from "../hooks/FileMetadataThreadProvider";
@@ -265,11 +286,7 @@ import { stackedThreadToast, toastManager } from "./ui/toast";
 import { projectScriptIdFromCommand } from "~/projectScripts";
 import { WorkspaceItemContextChip } from "./WorkspaceItemContextChip";
 import { isInSideChatPane, resolveThreadOpenRoute } from "~/lib/sideChatPane";
-import {
-  NO_PROVIDER_MODEL_SELECTION,
-  shouldShowInstanceBadge,
-  providerInstanceEntriesFor,
-} from "../providerInstances";
+
 import {
   useClientSettings,
   useCodeWorkspace,
@@ -308,7 +325,7 @@ import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../termina
 import { useKnownTerminalSessions, useThreadRunningTerminalIds } from "../state/terminalSessions";
 import { useEnvironmentQueryRefresh } from "../state/query";
 import { revisionedQuery } from "../state/revisionedQuery";
-import { useEnvironmentScope } from "~/state/session";
+import { useEnvironmentScope, readEnvironmentScope, readPreparedConnection } from "~/state/session";
 import { primaryServerKeybindingsAtom, serverEnvironment } from "../state/server";
 import { threadEnvironment, useThreadFamily } from "../state/threads";
 import {
@@ -317,12 +334,7 @@ import {
 } from "@elysiatools/client-runtime/providerSkills";
 import { vcsEnvironment, chatGitStatusAtom, NO_CHAT_GIT_STATUS_ATOM } from "../state/vcs";
 import { hostEnvironmentIdAtom } from "../state/primaryEnvironment";
-import {
-  type EnvironmentPresentation,
-  useEnvironmentProviders,
-  useEnvironments,
-  usePrimaryEnvironment,
-} from "../state/environments";
+
 import {
   resolveThreadDetailRef,
   useEnvironmentSupportsServerBrowser,
@@ -416,7 +428,7 @@ import { useComposerHandleContext } from "../composerHandleContext";
 import { clampFileAttachmentUploadBytes } from "@elysiatools/client-runtime/state/attachments";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { assetEnvironment } from "../state/assets";
-import { readEnvironmentScope, readPreparedConnection } from "../state/session";
+
 import { useAtomCommand } from "../state/use-atom-command";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useAtomQueryRunner } from "../state/use-atom-query-runner";
@@ -424,6 +436,7 @@ import { observeResize } from "~/lib/observeResize";
 import { ThreadVisitWatermark } from "./chat/ThreadVisitWatermark";
 import { ChatTerminalDrawers } from "./chat/ChatTerminalDrawers";
 import { ChatRightPanel } from "./chat/ChatRightPanel";
+import type { RightPanelTabsHandle } from "./RightPanelTabs";
 import { useDraftEnvironmentRouting } from "./chat/useDraftEnvironmentRouting";
 import { branchMismatchBannerItem, extensionStatusBannerItem } from "./chat/ThreadActivityBanners";
 import { ThreadNow } from "./chat/ThreadNow";
@@ -595,6 +608,7 @@ export default function ChatView(props: ChatViewProps) {
   const queuedRunEdit = useQueuedRunEdit({
     environmentId,
     routeThreadRef,
+    currentRouteThreadKeyRef,
     threadDraftTarget: baseComposerDraftTarget,
     activeThreadId: serverThread !== null || draftThread !== null ? threadId : null,
     serverProjection,
@@ -1697,7 +1711,7 @@ export default function ChatView(props: ChatViewProps) {
         ].join(":");
   const {
     banner: usageLimitsBanner,
-    offered: usageLimitsOffered,
+    offered: providerOffersUsageLimits,
     open: openUsageLimits,
     clearFor: clearUsageLimitsFor,
   } = useUsageLimitsPanel({
@@ -1710,12 +1724,15 @@ export default function ChatView(props: ChatViewProps) {
     providers: providerStatuses,
     sources: serverConfig?.usageLimitSources ?? EMPTY_USAGE_LIMIT_SOURCES,
   });
+  // Updating a queued message saves `/usage-limits` as its text.
+  const usageLimitsOffered = providerOffersUsageLimits && !queuedRunEdit.isEditing;
   const {
     beginLocalDispatch,
     resetLocalDispatch,
     localDispatchStartedAt,
     isPreparingWorktree: isLocallyPreparingWorktree,
     isSendBusy,
+    localDispatchProviderInstanceId,
     backgroundSubmissionPending,
   } = useLocalDispatchState({
     environmentId,
@@ -1785,15 +1802,24 @@ export default function ChatView(props: ChatViewProps) {
     runlessWorkStartedAt ??
     channelWorkingStartedAt;
   // Until the server has the run, a send shows the provider it is starting, not the thinking brain.
+  const dispatchedProviderEntry =
+    providerInstanceEntries.find((entry) => entry.instanceId === localDispatchProviderInstanceId) ??
+    selectedProviderEntry;
+  const dispatchedProviderStartup =
+    dispatchedProviderEntry === undefined
+      ? null
+      : pendingProviderStartup(serverProjection, dispatchedProviderEntry.instanceId);
   const providerStartingRun =
     activeActivityRun?.providerStartingLabelMsg !== undefined
       ? activeActivityRun
       : isSendBusy &&
-          selectedProviderEntry !== undefined &&
+          dispatchedProviderEntry !== undefined &&
+          dispatchedProviderStartup !== null &&
           (activeActivityRun === null || !ACTIVE_RUN_STATUSES.has(activeActivityRun.status))
         ? presentProviderStarting({
-            instanceId: selectedProviderEntry.instanceId,
-            driver: selectedProviderEntry.driverKind,
+            instanceId: dispatchedProviderEntry.instanceId,
+            driver: dispatchedProviderEntry.driverKind,
+            phase: dispatchedProviderStartup.phase,
           })
         : null;
   const activeRunPreparing = activeActivityRun?.status === "preparing";
@@ -2118,6 +2144,9 @@ export default function ChatView(props: ChatViewProps) {
     }
   }, [environmentId, gitStatusCwd, liveIsGitRepo]);
   const isGitRepo = liveIsGitRepo ?? recallCheckoutIsRepo(environmentId, gitStatusCwd) ?? true;
+  const worktreeRepositoryChoices = useWorktreeRepositoryChoices(activeProject);
+  const showComposerTrackedRepositoryControls =
+    codeWorkspace && !activeProjectIsScratch && worktreeRepositoryChoices.tracksGitRepositories;
   const showComposerGitControls =
     codeWorkspace &&
     isGitRepo &&
@@ -2161,6 +2190,7 @@ export default function ChatView(props: ChatViewProps) {
       persistInActiveThreads: settings.persistComposerContextStrip,
       hasActiveProject: activeProject !== null && !showProviderSubagentBar,
       showGitControls: showComposerGitControls,
+      tracksGitRepositories: showComposerTrackedRepositoryControls,
       showEnvironmentIndicator: showComposerEnvironmentIndicator,
       hostsRestingComposerControls: routeKind === "server",
     });
@@ -2171,6 +2201,7 @@ export default function ChatView(props: ChatViewProps) {
       persistInActiveThreads: settings.persistComposerContextStrip,
       hasActiveProject: activeProject !== null && !showProviderSubagentBar,
       showGitControls: showComposerGitControls,
+      tracksGitRepositories: showComposerTrackedRepositoryControls,
       showEnvironmentIndicator: showComposerEnvironmentIndicator,
       hostsRestingComposerControls: routeKind === "server" && restingComposerControlsVisible,
     });
@@ -2312,6 +2343,10 @@ export default function ChatView(props: ChatViewProps) {
   };
   const sendAppMessageStable = useStableCallback(sendAppMessage);
   const queuedRunsControlRef = useRef<QueuedRunsControlHandle>(null);
+  const steerNextQueuedMessage = (repeat = false) =>
+    routeKind !== "draft" && queuedRunsControlRef.current?.steerNext(repeat) === true;
+  const steerNextQueuedMessageStable = useStableCallback(steerNextQueuedMessage);
+
   const {
     activatePanelTerminalStable,
     addTerminalContextToDraftStable,
@@ -2349,7 +2384,6 @@ export default function ChatView(props: ChatViewProps) {
   } = useProjectScriptEditing({
     environmentId,
     project: activeProject,
-    scripts: activeProjectScripts,
     settings,
   });
   const canOperatePreview = useEnvironmentScope(
@@ -2442,6 +2476,7 @@ export default function ChatView(props: ChatViewProps) {
   }, [canMaximizeRightPanel, routeThreadRef]);
   const {
     closeSurface: closeRightPanelSurface,
+    closeSelectedSurfaces: closeSelectedRightPanelSurfaces,
     closeOtherSurfaces: closeOtherRightPanelSurfacesStable,
     closeSurfacesToRight: closeRightPanelSurfacesToRightStable,
     closeAllSurfaces: closeAllRightPanelSurfacesStable,
@@ -2654,7 +2689,6 @@ export default function ChatView(props: ChatViewProps) {
       ? (pendingServerThreadStartFromOriginByThreadId[activeThread?.id ?? ""] ??
         activeProjectSettings.settings.newWorktreesStartFromOrigin)
       : false;
-  const worktreeRepositoryChoices = useWorktreeRepositoryChoices(activeProject);
   const workspaceModesOffered = offersWorkspaceModes({
     isScratchProject: activeProjectIsScratch,
     isGitRepo,
@@ -2839,7 +2873,7 @@ export default function ChatView(props: ChatViewProps) {
           stackedThreadToast({
             type: "error",
             title: target.failureTitle,
-            description: error instanceof Error ? error.message : "An error occurred.",
+            description: error instanceof Error ? error.message : gt("An error occurred."),
           }),
         );
       },
@@ -2864,7 +2898,7 @@ export default function ChatView(props: ChatViewProps) {
     copyRightPanelFilePathStable,
     createBrowserSurface,
     createBrowserSurfaceStable,
-    moveRightPanelSurfaceStable,
+    moveRightPanelSurfacesStable,
     onOpenToolDiffStable,
     onOpenTurnDiffStable,
     openFileSurfaceStable,
@@ -2894,7 +2928,6 @@ export default function ChatView(props: ChatViewProps) {
     gitCwd,
     activeProjectCwd,
     onDiffPanelOpen,
-    closeRightPanelSurface,
   });
   const pullRequestSurfaceAvailable = supportsPullRequests && pullRequestPanelTarget !== null;
   const {
@@ -3032,9 +3065,12 @@ export default function ChatView(props: ChatViewProps) {
       return next;
     });
   };
-  // While a question or approval owns the composer, its text answers that, not the agent.
+  // While a question, approval or queued edit owns the composer, its text belongs to that, not the next send.
   const freshSessionCommandAvailable =
-    freshSessionAvailable && activePendingApproval === null && pendingUserInputs.length === 0;
+    freshSessionAvailable &&
+    activePendingApproval === null &&
+    pendingUserInputs.length === 0 &&
+    !queuedRunEdit.isEditing;
   const composerDraftTargetKey = composerTargetKey(composerDraftTarget);
   const composerSendHeld = useComposerSendHeld(composerDraftTargetKey);
   const cancelHeldSendStable = useStableCallback(() => {
@@ -3249,6 +3285,13 @@ export default function ChatView(props: ChatViewProps) {
   const threadFindEnabled =
     isServerThread && serverConfig?.threadFind === true && !paintOnlyDisplayedTimeline;
   const isThreadFindActive = useThreadFindOpen(activeThreadRef, threadFindEnabled);
+
+  const rightPanelTabsRef = useRef<RightPanelTabsHandle>(null);
+  const closeActiveRightPanelSurfaceStable = useStableCallback(() => {
+    if (rightPanelTabsRef.current?.closeSelectedTabs()) return;
+    if (activeRightPanelSurface) closeRightPanelSurface(activeRightPanelSurface);
+  });
+
   useChatShortcuts({
     acceptsEvent: (event) =>
       !embedded || embeddedRootRef.current?.contains(event.target as Node) === true,
@@ -3276,6 +3319,10 @@ export default function ChatView(props: ChatViewProps) {
       ...terminalShortcuts,
       ...rightPanelShortcuts,
       ...threadLifecycleShortcuts,
+      "rightPanel.close": ({ event }) => {
+        if (!activeRightPanelSurface) return false;
+        if (!event.repeat) closeActiveRightPanelSurfaceStable();
+      },
       "thread.copyReference": ({ event }) => {
         if (!event.repeat) copyActiveThreadReference();
       },
@@ -3294,8 +3341,7 @@ export default function ChatView(props: ChatViewProps) {
         const next = logicalProjectEnvironments[(index + 1) % logicalProjectEnvironments.length];
         if (next) onEnvironmentChangeStable(next.environmentId);
       },
-      "thread.steerQueuedMessage": ({ event }) =>
-        routeKind !== "draft" && queuedRunsControlRef.current?.steerNext(event.repeat) === true,
+      "thread.steerQueuedMessage": ({ event }) => steerNextQueuedMessage(event.repeat),
       "thread.editQueuedMessage": ({ event }) =>
         routeKind !== "draft" &&
         composerRef.current?.isCaretAtStart() === true &&
@@ -3311,10 +3357,6 @@ export default function ChatView(props: ChatViewProps) {
       const script = activeProjectScripts.find((entry) => entry.id === scriptId);
       return script ? () => void runProjectScriptStable(script) : undefined;
     },
-  });
-
-  const closeActiveRightPanelSurfaceStable = useStableCallback(() => {
-    if (activeRightPanelSurface) closeRightPanelSurface(activeRightPanelSurface);
   });
 
   // A focused desktop browser page forwards these chords as menu actions.
@@ -3863,6 +3905,7 @@ export default function ChatView(props: ChatViewProps) {
         <RightPanelMaximizeControl
           maximized={rightPanelMaximized}
           onToggle={toggleRightPanelMaximizedStable}
+          shortcutLabel={shortcutLabelForCommand(keybindings, "rightPanel.toggleMaximized")}
         />
       ) : null}
       {panelToggleControls()}
@@ -4043,6 +4086,21 @@ export default function ChatView(props: ChatViewProps) {
             done: agentPanelModel.settledCount,
           },
           sourceThreadRef: isServerThread ? activeThreadRef : null,
+          ...(codeWorkspace &&
+          isServerThread &&
+          activeProject !== null &&
+          serverConfig !== null &&
+          !activeProject.agentProfile &&
+          !activeProjectIsScratch
+            ? {
+                repositories: {
+                  projectId: activeProject.id,
+                  worktreePath: activeThreadWorktreePath,
+                  cwd: gitCwd,
+                  tracksFolders: (activeProject.trackedFolders?.length ?? 0) > 0,
+                },
+              }
+            : {}),
           delegatedAgents,
           composerElement: composerOverlayElement,
           subagents: [
@@ -4538,17 +4596,17 @@ export default function ChatView(props: ChatViewProps) {
                                 isRevertingCheckpoint={isRevertingCheckpoint}
                                 sendDisabledReason={
                                   !canOperateThread
-                                    ? "This connection cannot change threads."
+                                    ? gt("This connection cannot change threads.")
                                     : isEnvironmentChanging
-                                      ? "Preparing machine"
+                                      ? gt("Preparing machine")
                                       : isRevertingCheckpoint
-                                        ? "Rewinding conversation"
+                                        ? gt("Rewinding conversation")
                                         : feedbackUploading
-                                          ? "Sending feedback"
+                                          ? gt("Sending feedback")
                                           : threadDetailLoading
-                                            ? "Messages loading"
+                                            ? gt("Messages loading")
                                             : worktreeSetupBlocksSend
-                                              ? "Preparing worktree"
+                                              ? gt("Preparing worktree")
                                               : projectCloneSendBlockReason
                                 }
                                 isPreparingWorktree={isPreparingWorktree && !sendQueuesBehindSetup}
@@ -4639,6 +4697,7 @@ export default function ChatView(props: ChatViewProps) {
                                 onPageScrollRelease={onComposerPageScrollReleaseStable}
                                 onCompactContext={onComposerCompactContextStable}
                                 onSend={onComposerSendStable}
+                                onSteerNextQueuedMessage={steerNextQueuedMessageStable}
                                 onResume={onComposerResumeStable}
                                 onInterrupt={onInterruptStable}
                                 onImplementPlanInNewThread={onImplementPlanInNewThreadStable}
@@ -4678,6 +4737,10 @@ export default function ChatView(props: ChatViewProps) {
                                 onRestoreEditingQueuedAttachment={
                                   queuedRunEdit.restoreEditingAttachment
                                 }
+                                canMoveEditingQueuedMessageToStash={
+                                  queuedRunEdit.canMoveEditToStash
+                                }
+                                onMoveEditingQueuedMessageToStash={queuedRunEdit.removeEditedRun}
                               />
                             )}
                           </div>
@@ -4810,6 +4873,9 @@ export default function ChatView(props: ChatViewProps) {
         </div>
         {rightPanelPresent && activeThreadRef ? (
           <ChatRightPanel
+            ref={rightPanelTabsRef}
+            selectionScope={activeThreadKey}
+            onCloseSelectedSurfaces={closeSelectedRightPanelSurfaces}
             tabBarHost={rightPanelTabsHost}
             sheet={shouldUsePlanSidebarSheet}
             workspaceLayoutElement={workspaceLayoutElement}
@@ -4838,7 +4904,7 @@ export default function ChatView(props: ChatViewProps) {
             onCloseOtherSurfaces={closeOtherRightPanelSurfacesStable}
             onCloseSurfacesToRight={closeRightPanelSurfacesToRightStable}
             onCloseAllSurfaces={closeAllRightPanelSurfacesStable}
-            onMoveSurface={moveRightPanelSurfaceStable}
+            onMoveSurfaces={moveRightPanelSurfacesStable}
             onCopyFilePath={copyRightPanelFilePathStable}
             onAddBrowser={() => createBrowserSurface()}
             onAddBrowserInProfile={createBrowserSurfaceStable}

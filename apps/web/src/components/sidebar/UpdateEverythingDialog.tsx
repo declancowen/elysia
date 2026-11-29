@@ -1,10 +1,10 @@
+import { T, msg, useGT, useMessages } from "gt-react";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { useAtomValue } from "@effect/atom-react";
 import { EnvironmentId } from "@elysiatools/contracts";
 import { Atom } from "effect/reactivity";
 import { ChevronRightIcon } from "~/icons";
 import { type RefObject, useRef, Fragment } from "react";
-import { msg, T, useGT, useMessages } from "gt-react";
 
 import { environmentThreadShells } from "~/state/threads";
 import {
@@ -142,7 +142,8 @@ function UpdateEverythingDialogContent({
         <AlertDialogDescription>
           {version !== null ? (
             <>
-              Elysia <span className="font-mono text-xs">{version}</span>
+              <T>Elysia </T>
+              <span className="font-mono text-xs">{version}</span>
             </>
           ) : null}
           {version !== null && providerCount > 0 ? " · " : null}
@@ -176,7 +177,9 @@ function UpdateEverythingDialogContent({
               <span role="columnheader">
                 <T>Machine</T>
               </span>
-              <span role="columnheader">Elysia</span>
+              <span role="columnheader">
+                <T>Elysia</T>
+              </span>
               <span role="columnheader">
                 <T>Providers</T>
               </span>
@@ -244,11 +247,11 @@ function UpdateEverythingDialogContent({
       </ScrollArea>
       <AlertDialogFooter>
         {disabledReason !== null ? (
-          <p className="self-center text-sm max-sm:order-1 max-sm:text-center sm:mr-auto">
+          <p className="self-center text-sm max-sm:order-1 max-sm:text-center sm:flex-1">
             {disabledReason}
           </p>
         ) : running > 0 ? (
-          <p className="self-center text-muted-foreground text-sm max-sm:order-1 max-sm:text-center sm:mr-auto">
+          <p className="self-center text-muted-foreground text-sm max-sm:order-1 max-sm:text-center sm:flex-1">
             {stopped === 0
               ? gt(
                   "{count, plural, one {{count} running thread will be interrupted and can resume after the restart.} other {{count} running threads will be interrupted and can resume after the restart.}}",

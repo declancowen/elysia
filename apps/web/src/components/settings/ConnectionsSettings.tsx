@@ -1,3 +1,4 @@
+import { useGT, T, useMessages, Var } from "gt-react";
 import { errorDisplayMessage, thrownErrorMessage } from "@elysiatools/client-runtime/errors";
 import { m as resolveMessage } from "~/i18n/messages";
 import { managedCapabilityDenial } from "@elysiatools/client-runtime/contract-labels";
@@ -6,7 +7,7 @@ import { ChevronRightIcon, EllipsisIcon } from "~/icons";
 import { useAtomValue, useAtom } from "@effect/atom-react";
 import { useState, type ReactNode } from "react";
 import { useSearch } from "@tanstack/react-router";
-import { T, useGT, useMessages, Var } from "gt-react";
+
 import {
   CONNECTIONS_ENABLED,
   AuthAccessReadScope,
@@ -147,6 +148,7 @@ import { ITEM_ROW_CLASSNAME } from "./itemRows";
 import {
   CloudLinkRow,
   CloudRemoteEnvironmentRows,
+  LocalEnvironmentMcpUrlRow,
   SavedBackendListRow,
 } from "./SavedEnvironmentRows";
 import { AddEnvironmentDialog } from "./AddEnvironmentDialog";
@@ -179,14 +181,15 @@ function LocalVersionStatusLabel() {
 export function ConnectionsSettings({
   view = "environments",
 }: { readonly view?: "environments" | "access" } = {}) {
+  const gt = useGT();
   return CONNECTIONS_ENABLED ? (
     <EnabledConnectionsSettings view={view} />
   ) : (
     <SettingsPageContainer>
-      <SettingsSection title="Connections">
+      <SettingsSection title={gt("Connections")}>
         <SettingsRow
-          title="Connections are unavailable"
-          description="Remote connections are disabled in this build."
+          title={gt("Connections are unavailable")}
+          description={gt("Remote connections are disabled in this build.")}
         />
       </SettingsSection>
     </SettingsPageContainer>
@@ -1426,6 +1429,9 @@ function ConnectionsSettingsContent({
                       }
                 }
               />
+            ) : null}
+            {isPrimaryAccess && accessEnvironment ? (
+              <LocalEnvironmentMcpUrlRow entry={accessEnvironment.entry} />
             ) : null}
             {accessServerConfig?.environment.capabilities.previewTunnelSetting ? (
               <SettingsRow

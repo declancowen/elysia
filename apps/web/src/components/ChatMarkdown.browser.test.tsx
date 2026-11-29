@@ -195,7 +195,7 @@ function setup() {
 }
 
 function renderText(text: string, props: Partial<Parameters<typeof ChatMarkdown>[0]> = {}) {
-  return render(<ChatMarkdown cwd="/tmp/project" text={text} {...props} />);
+  return render(<ChatMarkdown cwd="/tmp/project" text={text} {...props} />, { i18n: true });
 }
 
 function buttonsLabelled(container: HTMLElement, label: string) {

@@ -11,19 +11,19 @@ vi.mock("@effect/atom-react", async (original) => ({
   useAtomValue: (atom: string, select?: (value: null) => unknown) =>
     atom === "providers" ? [] : select ? select(null) : null,
 }));
-vi.mock("../../state/server", async (original) => ({
-  ...(await original<typeof import("../../state/server")>()),
-  EMPTY_SERVER_PROVIDERS: [],
-  providersIgnoringCheckedAtAtom: () => "providers",
-  serverEnvironment: {
-    providersValueAtom: () => "providers",
-    configValueAtom: () => "config",
-    refreshProviders: "refresh",
-    updateProvider: "update",
-    uninstallAcpRegistryManagedBinary: "uninstall",
-    acceptAcpRegistryUrlAuth: "accept",
-  },
-}));
+vi.mock("../../state/server", async (original) => {
+  const actual = await original<typeof import("../../state/server")>();
+  return {
+    ...actual,
+    EMPTY_SERVER_PROVIDERS: [],
+    providersIgnoringCheckedAtAtom: () => "providers",
+    serverEnvironment: {
+      ...actual.serverEnvironment,
+      providersValueAtom: () => "providers",
+      configValueAtom: () => "config",
+    },
+  };
+});
 vi.mock("../../state/use-atom-command", async (original) => ({
   ...(await original<typeof import("../../state/use-atom-command")>()),
   useAtomCommand: () => state.mutate,

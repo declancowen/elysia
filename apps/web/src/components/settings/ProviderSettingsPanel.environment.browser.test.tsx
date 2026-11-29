@@ -242,8 +242,8 @@ const button = (name: string) => page.getByRole("button", { name, exact: true })
 const refreshButton = () => page.getByRole("button", { name: /^Refresh provider status/ });
 // The section header and the end of the provider list both offer Add provider.
 const addProvider = () => page.getByRole("button", { name: "Add provider" }).first();
-const providerHeading = (name: string) =>
-  page.getByRole("heading", { name: name === "Elysia" ? "Elysia CLI" : name, exact: true });
+const providerHeading = (name: string) => page.getByRole("heading", { name, exact: true });
+const providerSelection = (name: string) => button(`Select ${name}`);
 const deleteButton = (id: string) => button(`Delete instance ${id}`);
 
 async function setup() {
@@ -274,10 +274,10 @@ describe("EnvironmentProviderSettings routing", () => {
   it("shows Codex and Elysia while hiding untouched disabled provider slots", async () => {
     await setup();
     await using _screen = await render(panel());
-    await expect.element(providerHeading("Codex")).toBeVisible();
-    await expect.element(providerHeading("Elysia")).toBeVisible();
+    await expect.element(providerSelection("Codex")).toBeVisible();
+    await expect.element(providerSelection("Elysia")).toBeVisible();
     for (const label of ["Cursor", "Grok", "Pi", "OpenCode", "Antigravity"]) {
-      await expect.element(providerHeading(label)).not.toBeInTheDocument();
+      await expect.element(providerSelection(label)).not.toBeInTheDocument();
     }
   });
 
@@ -293,7 +293,7 @@ describe("EnvironmentProviderSettings routing", () => {
       },
     };
     await using _screen = await render(panel());
-    await expect.element(providerHeading("Grok")).toBeVisible();
+    await expect.element(providerSelection("Grok")).toBeVisible();
   });
 
   it("keeps legacy provider configuration visible when disabled", async () => {
@@ -309,7 +309,7 @@ describe("EnvironmentProviderSettings routing", () => {
       },
     };
     await using _screen = await render(panel());
-    await expect.element(providerHeading("Grok")).toBeVisible();
+    await expect.element(providerSelection("Grok")).toBeVisible();
   });
 
   it("reads and writes settings on the selected environment", async () => {
@@ -332,8 +332,13 @@ describe("EnvironmentProviderSettings routing", () => {
       input: { refreshModels: true },
     });
 
-    await userEvent.click(page.getByRole("button", { name: /view details/ }).last());
-    await userEvent.click(button("Update now"));
+    const detail = page.elementLocator(_screen.container.querySelector("[data-provider-detail]")!);
+    await userEvent.click(detail.getByRole("button", { name: /view details/ }));
+    await userEvent.click(
+      page
+        .getByRole("dialog", { name: "Update available", exact: true })
+        .getByRole("button", { name: "Update now", exact: true }),
+    );
     expect(state.updateProvider).toHaveBeenCalledWith({
       environmentId,
       input: { provider: ProviderDriverKind.make("codex"), instanceId: codexId },
@@ -354,6 +359,8 @@ describe("EnvironmentProviderSettings routing", () => {
     };
     await setProviders([provider()]);
     await using _screen = await render(panel({ targetInstanceId: customId }));
+    await expect.element(providerSelection("Codex")).toBeVisible();
+    await expect.element(providerSelection("Work")).toHaveAttribute("aria-pressed", "true");
     await expect.element(deleteButton(customId)).toBeVisible();
   });
 
@@ -398,9 +405,15 @@ describe("EnvironmentProviderSettings routing", () => {
     await setProviders([provider()]);
     await using _screen = await render(panel({ readOnly: true }));
 
+    await userEvent.click(providerSelection("Work"));
+    await expect.element(providerSelection("Work")).toHaveAttribute("aria-pressed", "true");
     await expect.element(page.getByRole("heading", { name: "Limited permissions" })).toBeVisible();
-    await expect.element(deleteButton(customId)).toBeInTheDocument();
-    expect(_screen.container.querySelector("[inert]")).not.toBeNull();
+    const remove = _screen.container.querySelector<HTMLButtonElement>(
+      `button[aria-label="Delete instance ${customId}"]`,
+    );
+    expect(remove).not.toBeNull();
+    expect(remove?.disabled).toBe(true);
+    expect(remove?.closest("[inert]")).not.toBeNull();
     await expect.element(refreshButton()).not.toBeInTheDocument();
     await expect.element(addProvider()).not.toBeInTheDocument();
   });
@@ -462,6 +475,7 @@ describe("EnvironmentProviderSettings routing", () => {
       favorites: [{ provider: customId, model: "favorite" }],
     };
     await using _screen = await render(panel());
+    await userEvent.click(providerSelection("Work"));
     await userEvent.click(deleteButton(customId));
     expect(state.mutateProviderInstance).toHaveBeenLastCalledWith({
       operation: "remove",
@@ -469,6 +483,7 @@ describe("EnvironmentProviderSettings routing", () => {
     });
 
     state.mutateProviderInstance.mockClear();
+    await userEvent.click(providerSelection("Codex"));
     await userEvent.click(button("Reset Codex provider settings to default"));
     const [resetMutation, resetPatch] = state.mutateProviderInstance.mock.lastCall ?? [];
     expect(resetMutation).toEqual({ operation: "remove", instanceId: codexId });
@@ -488,6 +503,7 @@ describe("EnvironmentProviderSettings routing", () => {
       },
     };
     await using _screen = await render(panel());
+    await userEvent.click(providerSelection("Work"));
     await userEvent.fill(
       _screen.container.querySelector<HTMLInputElement>(
         `#provider-instance-${customId}-display-name`,
@@ -529,6 +545,7 @@ describe("EnvironmentProviderSettings routing", () => {
       },
     };
     await using _screen = await render(panel());
+    await userEvent.click(providerSelection("Kilo one"));
     await userEvent.click(deleteButton(firstId));
 
     expect(state.mutateProviderInstance).toHaveBeenCalledWith({
@@ -719,7 +736,8 @@ it("coalesces a nullable provider acquisition before rendering settings", async 
   await setup();
   await setProviders(null);
   await using _screen = await render(panel());
-  await expect.element(providerHeading("Elysia")).toBeVisible();
+  await expect.element(providerSelection("Elysia")).toBeVisible();
+  await expect.element(providerHeading("Codex")).toBeVisible();
 });
 
 describe("EnvironmentProviderSettings provider list", () => {
@@ -727,7 +745,7 @@ describe("EnvironmentProviderSettings provider list", () => {
     await setup();
     await setProviders([provider()]);
     await using _screen = await render(panel());
-    const select = page.getByRole("button", { name: "Select Claude" });
+    const select = providerSelection("Elysia");
     await expect.element(select).toHaveAttribute("aria-pressed", "false");
     const row = page.elementLocator(select.element().closest('[data-slot="settings-row"]')!);
 

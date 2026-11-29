@@ -187,6 +187,12 @@ function shell(overrides: Partial<typeof thread> = {}, ...others: Partial<typeof
     }),
   };
 }
+function complete(environment = "one", completedAt = "2026-09-13T08:00:00Z") {
+  state.shells.set(
+    environment,
+    shell({ latestTurn: { turnId: "turn", state: "completed", completedAt } }),
+  );
+}
 // The mocked modules read `state` and the focus flags, so every test resets them before
 // starting the service.
 function setup() {
@@ -226,6 +232,9 @@ function setup() {
   return {
     start: () => {
       stack.defer(startThreadNotifications(testRegistry, router));
+    },
+    get routeSubscriptionCount() {
+      return routeListeners.size;
     },
     setEnvironmentIds: (ids: ReadonlyArray<string>) => testRegistry.set(environmentIdsAtom, ids),
     openThread: (environmentId: string, threadId: string) => {
@@ -416,10 +425,17 @@ it.each(["hasPendingApprovals", "hasPendingUserInput"] as const)(
 );
 
 it.each([false, true])(
-  "does not replay a notified completion after reconnect (continued: %s)",
+  "does not replay initial or notified completions after reconnect (continued: %s)",
   async (continued) => {
     await using app = setup();
+    complete("one", "2026-09-13T07:00:00Z");
     app.start();
+    expect(TestNotification.sent).toHaveLength(0);
+    state.shells.set("one", { status: "connecting", snapshot: Option.none() });
+    complete("one", "2026-09-13T07:01:00Z");
+    expect(TestNotification.sent).toHaveLength(0);
+    expect(state.badge.mock.calls.every(([count]) => count === 0)).toBe(true);
+    state.shells.set("one", shell());
     const completed = shell({
       latestTurn: { turnId: "turn", state: "completed", completedAt: "2026-09-13T07:05:00.000Z" },
     });
@@ -442,6 +458,7 @@ it("opening a thread or removing its environment closes only its in-app toasts, 
     .mockReturnValueOnce("two-completed");
   state.shells.set("one", shell({}, { id: "other" }));
   app.start();
+  expect(app.routeSubscriptionCount).toBe(1);
   const completed = {
     latestTurn: { turnId: "turn", state: "completed", completedAt: "2026-09-13T07:01:00Z" },
   };
@@ -453,6 +470,8 @@ it("opening a thread or removing its environment closes only its in-app toasts, 
   );
   state.shells.set("two", shell(completed));
   expect(state.toast).toHaveBeenCalledTimes(4);
+  expect(TestNotification.sent).toHaveLength(0);
+  expect(state.badge.mock.calls.every(([count]) => count === 0)).toBe(true);
 
   app.openThread("one", "thread");
   expect(state.closeToast.mock.calls).toEqual([["one-completed"], ["one-approval"]]);
@@ -464,4 +483,121 @@ it("opening a thread or removing its environment closes only its in-app toasts, 
   state.inApp = false;
   app.changeSettings();
   expect(state.closeToast.mock.calls.slice(3)).toEqual([["one-other"]]);
+  await app[Symbol.asyncDispose]();
+  expect(app.routeSubscriptionCount).toBe(0);
+});
+
+it("uses bounded tags across threads and environments, replaces alerts, and clears only removed environments until focus", async () => {
+  await using app = setup();
+  const environmentId = "fd6fff30-f90b-4ee7-9812-4cf497791b90";
+  const otherEnvironmentId = "25b62992-b996-4ee3-8d82-d988840e45c1";
+  const threadId = "a8395a98-a186-4fe7-9d4c-fb8ba63b7588";
+  const otherThreadId = "257598ad-ae4f-4422-a073-e03f4b4f5f0d";
+  const completed = (id: string, completedAt = "2026-09-13T08:00:00Z") => ({
+    id,
+    latestTurn: { turnId: "turn", state: "completed", completedAt },
+  });
+  app.setEnvironmentIds([environmentId, otherEnvironmentId]);
+  state.shells.set(environmentId, shell({ id: threadId }, { id: otherThreadId }));
+  state.shells.set(otherEnvironmentId, shell({ id: threadId }));
+  app.start();
+  state.shells.set(environmentId, shell(completed(threadId), { id: otherThreadId }));
+  expect(state.badge).toHaveBeenLastCalledWith(1);
+  state.shells.set(environmentId, shell(completed(threadId), completed(otherThreadId)));
+  state.shells.set(otherEnvironmentId, shell(completed(threadId)));
+  expect(state.badge).toHaveBeenLastCalledWith(3);
+  state.shells.set(
+    environmentId,
+    shell(completed(threadId, "2026-09-13T08:01:00Z"), completed(otherThreadId)),
+  );
+  expect(state.badge).toHaveBeenLastCalledWith(3);
+  expect(TestNotification.sent).toHaveLength(4);
+  const [first, otherThread, otherEnvironment, replacement] = TestNotification.sent;
+  for (const notification of TestNotification.sent) {
+    expect(notification.tag).toMatch(/^[0-9a-f]{16}$/);
+  }
+  expect(new Set([first!.tag, otherThread!.tag, otherEnvironment!.tag]).size).toBe(3);
+  expect(replacement!.tag).toBe(first!.tag);
+  expect(first!.close).toHaveBeenCalledOnce();
+  expect(otherThread!.close).not.toHaveBeenCalled();
+  expect(otherEnvironment!.close).not.toHaveBeenCalled();
+  expect(replacement!.close).not.toHaveBeenCalled();
+
+  app.setEnvironmentIds([otherEnvironmentId]);
+  expect(state.badge).toHaveBeenLastCalledWith(1);
+  expect(otherThread!.close).toHaveBeenCalledOnce();
+  expect(replacement!.close).toHaveBeenCalledOnce();
+  expect(otherEnvironment!.close).not.toHaveBeenCalled();
+  app.setEnvironmentIds([otherEnvironmentId]);
+  expect(otherThread!.close).toHaveBeenCalledOnce();
+  expect(replacement!.close).toHaveBeenCalledOnce();
+
+  focused = true;
+  window.dispatchEvent(new Event("focus"));
+  expect(state.badge).toHaveBeenLastCalledWith(0);
+  expect(
+    TestNotification.sent.every((notification) => notification.close.mock.calls.length > 0),
+  ).toBe(true);
+  focused = false;
+  state.shells.set(otherEnvironmentId, shell(completed(threadId, "2026-09-13T08:02:00Z")));
+  expect(state.badge).toHaveBeenLastCalledWith(1);
+  app.setEnvironmentIds([]);
+  expect(state.badge).toHaveBeenLastCalledWith(0);
+  expect(TestNotification.sent.at(-1)!.close).toHaveBeenCalledOnce();
+});
+
+it("starts a fresh count after another native app window gains focus", async () => {
+  await using app = setup();
+  let clear: (() => void) | undefined;
+  const unsubscribe = vi.fn();
+  using _bridge = stubGlobal("desktopBridge", {
+    onNotificationBadgeClear: (listener: () => void) => {
+      clear = listener;
+      return unsubscribe;
+    },
+  });
+  app.start();
+  complete();
+  clear!();
+  expect(state.badge).toHaveBeenLastCalledWith(0);
+  complete("two");
+  expect(state.badge).toHaveBeenLastCalledWith(1);
+  await app[Symbol.asyncDispose]();
+  expect(unsubscribe).toHaveBeenCalledOnce();
+  expect(state.badge).toHaveBeenLastCalledWith(0);
+});
+
+it.each(["off", "sound", "focused", "denied", "archived"])(
+  "does not show visual alerts when %s",
+  async (condition) => {
+    await using app = setup();
+    if (condition === "off" || condition === "sound") state.mode = condition;
+    if (condition === "focused") focused = true;
+    if (condition === "denied") TestNotification.permission = "denied";
+    app.start();
+    if (condition === "archived") {
+      const archivedAt = "2026-09-13T08:00:00Z";
+      state.shells.set("one", shell({ archivedAt }));
+      state.shells.set(
+        "one",
+        shell({
+          archivedAt,
+          hasPendingApprovals: true,
+          latestTurn: { turnId: "turn", state: "completed", completedAt: archivedAt },
+        }),
+      );
+    } else complete();
+    expect(TestNotification.sent).toHaveLength(0);
+    expect(state.badge.mock.calls.every(([count]) => count === 0)).toBe(true);
+  },
+);
+
+it("badges background failures with in-app notifications enabled", async () => {
+  await using app = setup();
+  state.inApp = true;
+  app.start();
+  state.shells.set("one", shell({ latestTurn: { ...thread.latestTurn, state: "error" } }));
+  expect(TestNotification.sent[0]?.title).toBe("Thread failed");
+  expect(state.badge).toHaveBeenLastCalledWith(1);
+  expect(state.toast).not.toHaveBeenCalled();
 });

@@ -144,6 +144,28 @@ jobs:
             packages/shared/src/devHome.test.ts \
             scripts/relay-build-policy.test.mjs
 
+      - name: Install Chromium for web release guards
+        run: node apps/web/node_modules/playwright/cli.js install --with-deps --only-shell chromium
+
+      - name: Test Elysia browser interactions
+        working-directory: apps/web
+        run: |
+          browser_status=0
+          vp test run --project browser \
+            src/components/ThreadRouteView.browser.test.tsx \
+            src/components/sidebar/SidebarUpdatePill.browser.test.tsx \
+            src/components/WorkspaceEditorCommands.browser.test.ts \
+            src/components/settings/ScheduledTaskPrompt.browser.test.tsx \
+            src/components/settings/ProviderSettingsPanel.environment.browser.test.tsx \
+            src/components/settings/ProviderSettingsPanel.policy.browser.test.tsx \
+            src/components/onboarding/WelcomePage.elysia.browser.test.tsx \
+            src/components/ThreadNotificationCoordinator.badge.browser.test.ts || browser_status=$?
+          vp test run --project browser src/components/ChatMarkdown.browser.test.tsx \
+            --testNamePattern 'opens a folder from its chat link' || browser_status=$?
+          vp test run --project browser src/components/chat/MessagesTimeline.browser.test.tsx \
+            --testNamePattern 'folds a user message only when the fold hides at least as much as it shows' || browser_status=$?
+          exit "$browser_status"
+
       - name: Test Elysia runtime and credential protection
         run: |
           vp test run --config vite.config.ts \
@@ -247,26 +269,6 @@ jobs:
             --testNamePattern 'finds Appearance themes by|finds Send shortcut for'
           vp test run --project unit src/composerDraftStore.test.ts \
             --testNamePattern 'composerDraftStore draft promotion'
-
-      - name: Install Chromium for web release guards
-        run: node apps/web/node_modules/playwright/cli.js install --with-deps --only-shell chromium
-
-      - name: Test Elysia browser interactions
-        working-directory: apps/web
-        run: |
-          vp test run --project browser \
-            src/components/ThreadRouteView.browser.test.tsx \
-            src/components/sidebar/SidebarUpdatePill.browser.test.tsx \
-            src/components/WorkspaceEditorCommands.browser.test.ts \
-            src/components/settings/ScheduledTaskPrompt.browser.test.tsx \
-            src/components/settings/ProviderSettingsPanel.environment.browser.test.tsx \
-            src/components/settings/ProviderSettingsPanel.policy.browser.test.tsx \
-            src/components/onboarding/WelcomePage.elysia.browser.test.tsx \
-            src/components/ThreadNotificationCoordinator.badge.browser.test.tsx
-          vp test run --project browser src/components/ChatMarkdown.browser.test.tsx \
-            --testNamePattern 'opens a folder from its chat link'
-          vp test run --project browser src/components/chat/MessagesTimeline.browser.test.tsx \
-            --testNamePattern 'folds a user message only when the fold hides at least as much as it shows'
 
       - name: Test desktop stable updater and settings
         run: |

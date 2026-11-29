@@ -21,7 +21,11 @@ vi.mock("../state/entities", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../state/entities")>()),
   useEnvironmentThreadRefs: () => [],
   useQuietThreadShell: (ref: ScopedThreadRef | null) =>
-    ref?.threadId === "thread" ? { projectId: "project", archivedAt: null } : null,
+    ref?.threadId === "thread" ||
+    ref?.threadId === "sent-thread-false" ||
+    ref?.threadId === "sent-thread-true"
+      ? { projectId: "project", archivedAt: null }
+      : null,
   useProject: () => null,
 }));
 vi.mock("../state/shell", async (importOriginal) => ({
@@ -95,7 +99,10 @@ it.each([false, true])(
         threadId,
       });
     // This fixture captures route requests while rendering draft and server targets explicitly.
-    await using screen = await render(<ThreadRouteView target={draft} />, { router: false });
+    await using screen = await render(<ThreadRouteView target={draft} />, {
+      router: `/draft/${draftId}`,
+    });
+    using navigate = vi.spyOn(screen.router!, "navigate").mockResolvedValue(undefined);
     const composer = screen.container.querySelector("input");
     const draftTabId = tabs.getState().activeId;
     if (background) {
@@ -106,13 +113,15 @@ it.each([false, true])(
     await act(() => finalizePromotedDraftThreadByRef(threadRef));
     if (background) {
       expect(fixture.navigate).not.toHaveBeenCalled();
+      expect(navigate).not.toHaveBeenCalled();
       expect(tabs.getState().activeId).toBe(activeId);
       await screen.rerender(<ThreadRouteView target={draft} />);
     }
-    expect(fixture.navigate).toHaveBeenCalledExactlyOnceWith({
+    expect(navigate).toHaveBeenCalledExactlyOnceWith({
       to: "/$environmentId/$threadId",
       params: { environmentId, threadId },
       replace: true,
+      from: undefined,
     });
     expect(tabs.getState().activeId).toBe(draftTabId);
     expect(tabs.getState().tabs.find((tab) => tab.id === draftTabId)?.target).toEqual(sent);

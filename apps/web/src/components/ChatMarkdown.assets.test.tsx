@@ -4,6 +4,7 @@ import { AsyncResult } from "effect/reactivity";
 import { type ComponentProps, type ReactNode } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { expect, it, vi } from "vite-plus/test";
+import { GTProvider, initializeGT } from "gt-react";
 import ChatMarkdown from "./ChatMarkdown";
 
 const mint = vi.hoisted(() => vi.fn());
@@ -20,9 +21,11 @@ vi.mock("../hooks/useSettings", async (importOriginal) => {
     useClientSettings: (select: (value: typeof settings) => unknown) => select(settings),
   };
 });
-vi.mock("./ui/tooltip", async () => {
+vi.mock("./ui/tooltip", async (original) => {
+  const actual = await original<typeof import("./ui/tooltip")>();
   const { cloneElement, isValidElement } = await import("react");
   return {
+    ...actual,
     Tooltip: ({ children }: { children: ReactNode }) => <>{children}</>,
     TooltipTrigger({
       render,
@@ -64,6 +67,8 @@ vi.mock("~/lib/openPullRequestLink", () => ({
 }));
 
 it("opens host media through server authorization before the client grant loads", async () => {
+  initializeGT({ defaultLocale: "en", locales: ["en"] });
+  vi.stubGlobal("window", { desktopBridge: undefined });
   mint.mockResolvedValue(
     AsyncResult.success({ relativeUrl: "/api/assets/image.png", expiresAt: 1 }),
   );
@@ -76,12 +81,14 @@ it("opens host media through server authorization before the client grant loads"
   try {
     await act(async () => {
       renderer = create(
-        <ChatMarkdown
-          cwd="/repo"
-          threadRef={threadRef}
-          text="[Open image](/tmp/image.png)"
-          onImageExpand={onImageExpand}
-        />,
+        <GTProvider locale="en" translations={{}}>
+          <ChatMarkdown
+            cwd="/repo"
+            threadRef={threadRef}
+            text="[Open image](/tmp/image.png)"
+            onImageExpand={onImageExpand}
+          />
+        </GTProvider>,
       );
     });
     await act(async () => {

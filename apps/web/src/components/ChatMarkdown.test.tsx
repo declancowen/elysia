@@ -6,9 +6,10 @@ import { searchableMessageSegments } from "@elysiatools/shared/threadFindText";
 import { countThreadSearchOccurrences } from "@elysiatools/shared/threadSearch";
 import { MarkdownFindContext } from "./chat/markdownFindContext";
 import { type ComponentProps, type ReactNode } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { create, type ReactTestRenderer } from "react-test-renderer";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { renderToStaticMarkup as renderServerMarkup } from "react-dom/server";
+import { create as createRenderer, type ReactTestRenderer } from "react-test-renderer";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { GTProvider, initializeGT } from "gt-react";
 import { Button } from "./ui/button";
 import { setMarkdownTaskChecked } from "@elysiatools/shared/markdownTaskEdits";
 import ChatMarkdown from "./ChatMarkdown";
@@ -19,6 +20,26 @@ import {
 } from "./chat/MarkdownFileLink.logic";
 
 // @vitest-environment jsdom
+
+function englishUi(ui: ReactNode) {
+  return (
+    <GTProvider locale="en" translations={{}}>
+      {ui}
+    </GTProvider>
+  );
+}
+const renderToStaticMarkup: typeof renderServerMarkup = (ui, options) =>
+  renderServerMarkup(englishUi(ui), options);
+const create: typeof createRenderer = (ui, options) => {
+  const renderer = createRenderer(englishUi(ui), options);
+  const update = renderer.update.bind(renderer);
+  renderer.update = (next) => update(englishUi(next));
+  return renderer;
+};
+
+beforeEach(() => {
+  initializeGT({ defaultLocale: "en", locales: ["en"] });
+});
 
 vi.mock("../hooks/useFileMetadata", () => ({ useFileMetadata: () => null }));
 vi.mock("./chat/MermaidDiagram", () => ({
@@ -38,9 +59,11 @@ vi.mock("../hooks/useSettings", async (importOriginal) => {
       select ? select(settings) : settings,
   };
 });
-vi.mock("./ui/tooltip", async () => {
+vi.mock("./ui/tooltip", async (original) => {
+  const actual = await original<typeof import("./ui/tooltip")>();
   const { cloneElement, isValidElement } = await import("react");
   return {
+    ...actual,
     Tooltip: ({ children }: { children: ReactNode }) => <>{children}</>,
     TooltipTrigger({
       render,
@@ -136,10 +159,11 @@ describe("ChatMarkdown bare anchor placeholders", () => {
       ),
       "text/html",
     );
-    expect(document.querySelector("p")?.textContent).toBe("See label -->");
+    expect(document.querySelector("p")?.textContent).toBe("See label<script>");
+    expect(document.querySelector("script")).toBeNull();
   });
 
-  it.each(["<!-- </a> -->", '<div title="</a>">more</div>', '<script>"</a>"</script>'])(
+  it.each(["<!-- </a> -->", '<div title="</a>">more</div>'])(
     "ignores apparent closing anchors inside %s",
     (html) => {
       const document = new DOMParser().parseFromString(
@@ -152,6 +176,23 @@ describe("ChatMarkdown bare anchor placeholders", () => {
       expect(document.querySelectorAll("a")).toHaveLength(0);
     },
   );
+
+  it("keeps GFM-filtered script tags literal without executing them", () => {
+    const document = new DOMParser().parseFromString(
+      renderToStaticMarkup(
+        <ChatMarkdown
+          cwd="/tmp/project"
+          text={'Before <A>.\n\n<script>"</a>"</script>\n\nAfter.'}
+        />,
+      ),
+      "text/html",
+    );
+    expect(document.querySelector("p")?.textContent).toBe("Before .");
+    expect(document.body.textContent).toContain('<script>""</script>');
+    expect(document.querySelector("script")).toBeNull();
+    expect(document.querySelector("a")?.textContent).toBe(".");
+    expect(document.querySelector("a")?.hasAttribute("href")).toBe(false);
+  });
 
   it("preserves paired HTML anchors, details, markdown links, and inline code", () => {
     const text =
@@ -383,7 +424,7 @@ describe("ChatMarkdown streaming", () => {
       });
       const details = mounted.root.findByProps({ "data-markdown-details": "" });
       expect(details.props["data-markdown-details-open"]).toBe("true");
-      expect(writeText).toHaveBeenCalledWith("First code block\n");
+      expect(writeText).toHaveBeenCalledWith("First code block");
 
       for (let index = 0; index < 10; index += 1) {
         await act(async () => {
@@ -407,7 +448,7 @@ describe("ChatMarkdown streaming", () => {
       await act(async () => {
         copyUpdated.onClick?.({} as Parameters<NonNullable<typeof copyUpdated.onClick>>[0]);
       });
-      expect(writeText).toHaveBeenLastCalledWith("Updated code block\n");
+      expect(writeText).toHaveBeenLastCalledWith("Updated code block");
     } finally {
       await act(async () => renderer?.unmount());
       vi.useRealTimers();
@@ -613,18 +654,6 @@ describe("ChatMarkdown file option chips", () => {
     expect(html).not.toContain("chat-markdown-file-link");
   });
 
-  it("leaves malformed and similarly named file directives literal", () => {
-    for (const text of [
-      ':codex-file-citation{purpose="output"}',
-      ':codex-file-citation-extra{path="/tmp/project/outputs/report.xlsx"}',
-    ]) {
-      const html = renderToStaticMarkup(<ChatMarkdown cwd="/tmp/project" text={text} />);
-
-      expect(html).toContain(text.replaceAll('"', "&quot;"));
-      expect(html).not.toContain("chat-markdown-file-link");
-    }
-  });
-
   it("preserves Codex file citation examples inside code", () => {
     const directive = ':codex-file-citation{path="/tmp/project/outputs/report.xlsx"}';
     const html = renderToStaticMarkup(
@@ -635,18 +664,6 @@ describe("ChatMarkdown file option chips", () => {
     );
 
     expect(html.match(/:codex-file-citation/g)).toHaveLength(2);
-    expect(html).not.toContain("chat-markdown-file-link");
-  });
-
-  it("preserves escaped Codex file citations as literal text", () => {
-    const html = renderToStaticMarkup(
-      <ChatMarkdown
-        cwd="/tmp/project"
-        text={'Example: \\:codex-file-citation{path="/tmp/project/outputs/report.xlsx"}'}
-      />,
-    );
-
-    expect(html).toContain(":codex-file-citation");
     expect(html).not.toContain("chat-markdown-file-link");
   });
 
@@ -704,14 +721,12 @@ describe("ChatMarkdown file option chips", () => {
         }
       />,
     );
-    const nestedLinkText = nestedLinkHtml.replace(/<[^>]+>/g, "");
-
-    expect(malformedHtml).toContain(
-      "<li>Bad :codex-file-citation{purpose=&quot;output&quot;}</li>",
-    );
-    expect(nestedLinkText).toContain(
-      "Bad :codex-file-citation{path=&quot;/tmp/project/report.xlsx&quot;}",
-    );
+    expect(
+      new DOMParser().parseFromString(malformedHtml, "text/html").querySelector("li")?.textContent,
+    ).toBe('Bad :codex-file-citation{purpose="output"}');
+    expect(
+      new DOMParser().parseFromString(nestedLinkHtml, "text/html").querySelector("li")?.textContent,
+    ).toBe('Bad :codex-file-citation{path="/tmp/project/report.xlsx"}');
   });
 });
 
@@ -986,7 +1001,7 @@ it("opens a disclosure only when find selects a match inside it", async () => {
   vi.stubGlobal("CSS", { highlights, escape: (value: string) => value });
   const container = document.createElement("div");
   document.body.append(container);
-  await using root = await renderUi(null, { container, router: false });
+  await using root = await renderUi(null, { container, router: false, i18n: true });
   const openStates = () =>
     [...container.querySelectorAll("[data-markdown-details-open]")].map((node) =>
       node.getAttribute("data-markdown-details-open"),
@@ -1064,7 +1079,7 @@ it("keeps Mermaid diagrams rendered until find selects a match in their source",
   vi.stubGlobal("CSS", { highlights, escape: (value: string) => value });
   const container = document.createElement("div");
   document.body.append(container);
-  await using root = await renderUi(null, { container, router: false });
+  await using root = await renderUi(null, { container, router: false, i18n: true });
   const diagram = "```mermaid\ngraph TD; Alpha-->Beta\n```";
   function Probe({ query }: { query: string }) {
     useThreadFindHighlights({
@@ -1160,7 +1175,7 @@ it.each([
     vi.stubGlobal("CSS", { highlights, escape: (value: string) => value });
     const container = document.createElement("div");
     document.body.append(container);
-    await using root = await renderUi(null, { container, router: false });
+    await using root = await renderUi(null, { container, router: false, i18n: true });
     function Probe() {
       useThreadFindHighlights({
         container,
@@ -1240,7 +1255,7 @@ describe("ChatMarkdown in-page links", () => {
     async (parseRawHtml) => {
       const container = document.createElement("div");
       document.body.append(container);
-      await using root = await renderUi(null, { container, router: false });
+      await using root = await renderUi(null, { container, router: false, i18n: true });
       window.history.replaceState(null, "", "/#/env/thread");
       const scrollIntoView = vi.fn();
       HTMLElement.prototype.scrollIntoView = scrollIntoView;

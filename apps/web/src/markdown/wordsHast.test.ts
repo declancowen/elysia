@@ -1,4 +1,4 @@
-import { type Element, type Root } from "hast";
+import { type Element, type Root, type Text } from "hast";
 import { toHtml } from "hast-util-to-html";
 import { describe, expect, it } from "vite-plus/test";
 import { serializeComposerFileLink } from "@elysiatools/shared/composerTrigger";
@@ -207,6 +207,58 @@ describe("wordsHast", () => {
     expect(wordsHtml(markdown)).toBe(html);
   });
 
+  it.each([
+    [':codex-file-citation{purpose="output"}', ':codex-file-citation{purpose="output"}', []],
+    [
+      '/tmp/before.ts :codex-file-citation-extra{path="/tmp/private.ts"} /tmp/after.ts',
+      '/tmp/before.ts :codex-file-citation-extra{path="/tmp/private.ts"} /tmp/after.ts',
+      ["/tmp/before.ts", "/tmp/after.ts"],
+    ],
+    [
+      'Example: \\:codex-file-citation{path="/tmp/private.ts"}',
+      'Example: :codex-file-citation{path="/tmp/private.ts"}',
+      [],
+    ],
+    [
+      'Created :codex-file-citation{path="/tmp/private.ts"',
+      'Created :codex-file-citation{path="/tmp/private.ts"',
+      [],
+    ],
+    [
+      ':codex-followup[No prompt]{other="/tmp/private.ts"}',
+      ':codex-followup[No prompt]{other="/tmp/private.ts"}',
+      [],
+    ],
+    [
+      ':codex-file-citation-extra{path="/tmp/brace}.ts"} /tmp/after.ts',
+      ':codex-file-citation-extra{path="/tmp/brace}.ts"} /tmp/after.ts',
+      ["/tmp/after.ts"],
+    ],
+    [
+      ':codex-file-citation-extra[A [label]]{path="/tmp/private.ts"} /tmp/after.ts',
+      ':codex-file-citation-extra[A [label]]{path="/tmp/private.ts"} /tmp/after.ts',
+      ["/tmp/after.ts"],
+    ],
+    [
+      ":codex-file-citation[/tmp/private.ts\nNext /tmp/public.ts",
+      ":codex-file-citation[/tmp/private.ts\nNext /tmp/public.ts",
+      ["/tmp/public.ts"],
+    ],
+    [
+      ":codex-file-citation[/tmp/private.ts] /tmp/after.ts",
+      ":codex-file-citation[/tmp/private.ts] /tmp/after.ts",
+      ["/tmp/after.ts"],
+    ],
+  ])("keeps directive literals inert within prose %s", (markdown, text, hrefs) => {
+    const links: string[] = [];
+    const visit = (node: Root | Element | Text): string => {
+      if (node.type === "text") return node.value;
+      if (node.type === "element" && node.tagName === "a") links.push(String(node.properties.href));
+      return node.children.map((child) => visit(child as Element | Text)).join("");
+    };
+    expect({ text: visit(wordsHast(markdown, ASSISTANT)), hrefs: links }).toEqual({ text, hrefs });
+  });
+
   it("uses document reference definitions in recovered items and search text", () => {
     const markdown = "-       Read [the guide][guide].\n\n[guide]: https://example.com/guide";
     const normal = markdown.replace("-       ", "- ");
@@ -384,13 +436,18 @@ describe("wordsHast", () => {
         url: `https://forge.dev/o/r/pull/${match[1]}`,
         kind: "reference" as const,
       }));
-    const html = wordsHtml("See #12 and `#13`.\n\n![shot](/api/attachments/1)", {
-      extensions: { changeRequest: { repositoryUrl: "https://forge.dev/o/r", autolinks } },
-    });
+    const html = wordsHtml(
+      'See #12 and `#13`. :codex-followup-extra{prompt="#14"}\n\n![shot](/api/attachments/1)',
+      {
+        extensions: { changeRequest: { repositoryUrl: "https://forge.dev/o/r", autolinks } },
+      },
+    );
     expect(html).toContain(
       '<a href="https://forge.dev/o/r/pull/12" data-pull-request-autolink="reference">#12</a>',
     );
     expect(html).toContain('<code data-inline-code="" dir="ltr">#13</code>');
+    expect(html).toContain(':codex-followup-extra{prompt="#14"}');
+    expect(html).not.toContain("https://forge.dev/o/r/pull/14");
     expect(html).toContain('src="https://forge.dev/api/attachments/1"');
   });
 

@@ -599,8 +599,75 @@ const link = (href: string, label: string, properties: Element["properties"] = {
   children: [{ type: "text", value: label }],
 });
 
+const LITERAL_DIRECTIVE = new RegExp(`:{1,2}(?:${CODEX_DIRECTIVES.join("|")})[\\w-]*`, "g");
+
+function closingDirectiveLabel(value: string, open: number, limit = value.length) {
+  let depth = 0;
+  for (let index = open; index < limit; index++) {
+    if (value[index] === "\\") index++;
+    else if (value[index] === "[") depth++;
+    else if (value[index] === "]" && --depth === 0) return index;
+  }
+  return -1;
+}
+
+function literalAttributesEnd(value: string, open: number, limit: number) {
+  let quote = "";
+  for (let index = open + 1; index < limit; index++) {
+    const character = value[index];
+    if (character === "\\") index++;
+    else if (quote) {
+      if (character === quote) quote = "";
+    } else if (character === '"' || character === "'") quote = character;
+    else if (character === "}") return index + 1;
+  }
+  return limit;
+}
+
+function literalDirectiveRanges(value: string) {
+  const ranges: Array<{ start: number; end: number }> = [];
+  let consumed = 0;
+  let limit = 0;
+  for (const match of value.matchAll(LITERAL_DIRECTIVE)) {
+    if (match.index < consumed) continue;
+    let end = match.index + match[0].length;
+    if (end > limit) {
+      const newline = value.indexOf("\n", end);
+      limit = newline < 0 ? value.length : newline;
+    }
+    const hasLabel = value[end] === "[";
+    if (hasLabel) {
+      const close = closingDirectiveLabel(value, end, limit);
+      end = close < 0 ? limit : close + 1;
+    }
+    if (value[end] === "{") end = literalAttributesEnd(value, end, limit);
+    else if (!hasLabel) continue;
+    consumed = end;
+    ranges.push({ start: match.index, end });
+  }
+  return ranges;
+}
+
 /** Links in text: absolute file paths (remarkLinkAbsoluteFilePaths), then a change request's references. */
 function linkText(value: string, walk: Walk): ElementContent[] | null {
+  const literals = literalDirectiveRanges(value);
+  if (literals.length === 0) return linkProse(value, walk);
+  const parts: ElementContent[] = [];
+  let start = 0;
+  const prose = (end: number) => {
+    const text = value.slice(start, end);
+    if (text) parts.push(...(linkProse(text, walk) ?? [{ type: "text" as const, value: text }]));
+  };
+  for (const literal of literals) {
+    prose(literal.start);
+    parts.push({ type: "text", value: value.slice(literal.start, literal.end) });
+    start = literal.end;
+  }
+  prose(value.length);
+  return parts;
+}
+
+function linkProse(value: string, walk: Walk): ElementContent[] | null {
   let parts: ElementContent[] = [];
   let offset = 0;
   for (const { index, path } of absoluteFilePathMatches(value)) {
@@ -639,6 +706,11 @@ function transform(node: Root | Element, walk: Walk, inLink: boolean, inCode: bo
     const child = children[index]!;
     if (child.type === "text") {
       if (inCode) continue;
+      // Rejected Words directives can leave their name and unfinished attributes in adjacent text nodes.
+      while (children[index + 1]?.type === "text") {
+        child.value += (children[index + 1] as Text).value;
+        children.splice(index + 1, 1);
+      }
       if (walk.options.extensions.githubEmoji && child.value.includes(":")) {
         child.value = expandGithubEmojiAliases(child.value);
       }
@@ -1347,14 +1419,8 @@ export function codexDirectiveSources(markdown: string): CodexDirectiveSource[] 
 function directiveLabel(written: string): string {
   const open = written.indexOf("[");
   if (open < 0) return "";
-  let depth = 0;
-  for (let index = open; index < written.length; index++) {
-    const character = written[index];
-    if (character === "\\") index++;
-    else if (character === "[") depth++;
-    else if (character === "]" && --depth === 0) return written.slice(open + 1, index);
-  }
-  return "";
+  const close = closingDirectiveLabel(written, open);
+  return close < 0 ? "" : written.slice(open + 1, close);
 }
 
 /**

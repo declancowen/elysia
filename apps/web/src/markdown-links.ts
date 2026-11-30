@@ -1,12 +1,19 @@
-import { fileBasename, isAbsolutePath, workspaceRelativeFilePath } from "@elysiatools/shared/path";
+import {
+  fileBasename,
+  isAbsolutePath,
+  isNetworkPath,
+  isWindowsAbsolutePath,
+  workspaceRelativeFilePath,
+} from "@elysiatools/shared/path";
 import { isLocalEditorFileUrl } from "@elysiatools/contracts";
 import {
   inlineCodeFilePathCandidate,
   isRelativeFilePath,
+  markdownDestinationHostPath,
   normalizeMarkdownLinkDestination,
   resolveMarkdownFileLink,
 } from "@elysiatools/shared/markdownLinks";
-import { parseFileUrlHref, splitFilePathPosition } from "@elysiatools/shared/fileLinks";
+import { splitFilePathPosition } from "@elysiatools/shared/fileLinks";
 import { formatWorkspaceRelativePath } from "./filePathDisplay";
 import { isTerminalLinkActivation } from "./terminal-links";
 
@@ -29,10 +36,13 @@ export function shouldOpenMarkdownFileLinkInEditor(
   return isTerminalLinkActivation(event, platform);
 }
 
-export function rewriteMarkdownFileUriHref(href: string | undefined): string | null {
-  if (!href) return null;
-  const target = parseFileUrlHref(normalizeMarkdownLinkDestination(href));
-  return target ? `${target.path}${target.hash}` : null;
+export function isMarkdownHostFileHref(href: string): boolean {
+  const source = normalizeMarkdownLinkDestination(href);
+  if (/^file:/i.test(source)) return true;
+  // Literal // links name web authorities; decoded or backslash roots name host files.
+  if (source.startsWith("//")) return false;
+  const path = markdownDestinationHostPath(source);
+  return path !== null && (isNetworkPath(path) || isWindowsAbsolutePath(path));
 }
 
 export function isLocalEditorFileHref(href: string): boolean {

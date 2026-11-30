@@ -1,15 +1,44 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   isLocalEditorFileHref,
+  isMarkdownHostFileHref,
   resolveInlineCodeFileLinkMeta,
   resolveMarkdownFileLinkMeta,
-  rewriteMarkdownFileUriHref,
 } from "./markdown-links";
 import {
   markdownFileCopyPaths,
   markdownFileEditorTarget,
   resolveMarkdownFileHostPath,
 } from "./markdownFileHostPath";
+
+describe("isMarkdownHostFileHref", () => {
+  it.each([
+    ["file://outside.test/share/docs", true],
+    ["FILE://outside.test/share/docs", true],
+    ["file://%invalid", true],
+    [String.raw`\\outside.test\share\docs`, true],
+    [String.raw`/\outside.test/share/docs`, true],
+    [String.raw`\/outside.test/share/docs`, true],
+    [String.raw`\\?\UNC\outside.test\share\docs`, true],
+    [String.raw`\\.\UNC\outside.test\share\docs`, true],
+    ["%5C%5Coutside.test%5Cshare%5Cdocs", true],
+    ["%2F%5Coutside.test/share/docs", true],
+    ["%5C%2Foutside.test/share/docs", true],
+    ["%2F%2Foutside.test/share/docs", true],
+    ["C:/project/docs", true],
+    [String.raw`C:\project\docs`, true],
+    ["/C:/project/docs", true],
+    ["C%3A%5Cproject%5Cdocs", true],
+    ["https://example.com/docs", false],
+    ["https://example.com/%5C%5Coutside.test/share", false],
+    ["//cdn.example.com/docs", false],
+    ["/docs", false],
+    ["./docs/", false],
+    ["#section", false],
+  ])("classifies host-file destination %s as %s before external fallback", (href, expected) => {
+    expect(isMarkdownHostFileHref(href)).toBe(expected);
+  });
+});
 
 describe("isLocalEditorFileHref", () => {
   it("accepts absolute file deep links of known editors", () => {
@@ -42,13 +71,33 @@ describe("isLocalEditorFileHref", () => {
   });
 });
 
-describe("rewriteMarkdownFileUriHref", () => {
-  it("normalizes file uri hrefs for windows drive paths", () => {
-    expect(
-      rewriteMarkdownFileUriHref(
-        "file:///D:/Programme/t3code/apps/web/src/components/chat/OpenInPicker.tsx#L69",
-      ),
-    ).toBe("D:/Programme/t3code/apps/web/src/components/chat/OpenInPicker.tsx#L69");
+describe("resolveMarkdownFileLinkMeta", () => {
+  it.each([
+    [
+      "file:///D:/Programme/elysia/apps/web/src/components/chat/OpenInPicker.tsx#L69",
+      undefined,
+      "D:/Programme/elysia/apps/web/src/components/chat/OpenInPicker.tsx:69",
+    ],
+    ["file:///c%3A/project/docs/", undefined, "c:/project/docs/"],
+    ["file:///work/project/Project%20Notes/", "/work/project", "/work/project/Project Notes/"],
+    ["file://localhost/work/project/docs/", "/work/project", "/work/project/docs/"],
+    ["file:///work/project/file%2520name.md", "/work/project", "/work/project/file%20name.md"],
+    [
+      "file://server/share/project/docs/",
+      String.raw`\\server\share\project`,
+      "\\\\server\\share\\project\\docs\\",
+    ],
+    [
+      String.raw`\\SERVER\share\project\notes.md`,
+      String.raw`\\server\share\project`,
+      String.raw`\\SERVER\share\project\notes.md`,
+    ],
+    ["file://outside.test/share/docs", "/work/project", null],
+    [String.raw`\\outside.test\share\notes.md`, "/work/project", null],
+    ["file://server/share/project-other/docs/", String.raw`\\server\share\project`, null],
+    ["file://server/share/project/../private/docs/", String.raw`\\server\share\project`, null],
+  ])("resolves file destination %s under %s to %s", (href, cwd, targetPath) => {
+    expect(resolveMarkdownFileLinkMeta(href, cwd)?.targetPath ?? null).toBe(targetPath);
   });
 });
 

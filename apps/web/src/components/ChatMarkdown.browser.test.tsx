@@ -619,7 +619,7 @@ describe("ChatMarkdown workspace file opens", () => {
       { cwd: "/work/project", threadRef },
     );
     await expect.element(screen.getByRole("link", { name: /Network/ })).not.toBeInTheDocument();
-    await screen.getByRole("link", { name: /Open notes/ }).click();
+    await screen.getByRole("link", { name: "Project Notes" }).click();
     expect(
       selectActiveRightPanelSurface(useRightPanelStore.getState().byThreadKey, threadRef)?.id,
     ).toBe("file:Project Notes");

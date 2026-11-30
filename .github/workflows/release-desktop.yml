@@ -191,6 +191,25 @@ jobs:
           git sparse-checkout set --no-cone '/*' '!/.repos/'
           git -c checkout.workers=0 checkout --detach FETCH_HEAD
 
+      - name: Select macOS SDK for Apple Speech
+        if: inputs.platform == 'mac'
+        shell: bash
+        run: |
+          set -euo pipefail
+          elysia_macos_sdk="$(xcrun --sdk macosx --show-sdk-version)"
+          if [[ "${elysia_macos_sdk%%.*}" -lt 26 ]]; then
+            export DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer
+            echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          fi
+          xcodebuild -version
+          xcrun --find swiftc
+          elysia_macos_sdk="$(xcrun --sdk macosx --show-sdk-version)"
+          if [[ "${elysia_macos_sdk%%.*}" -lt 26 ]]; then
+            echo "::error::Apple Speech requires the macOS 26 SDK or newer."
+            exit 1
+          fi
+          echo "macOS SDK: $elysia_macos_sdk"
+
       # pnpm checks the lockfile and policy before reusing this result. A missing
       # artifact leaves the cache empty, so installation runs the checks again.
       - name: Download dependency verification

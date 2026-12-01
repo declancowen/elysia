@@ -1,4 +1,5 @@
 import { act } from "../../../test/act";
+import { englishUi } from "../../test/englishUi";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts";
@@ -45,32 +46,34 @@ it("identifies the channel author, expands the referenced response and cancels r
   const cancel = vi.fn();
   await act(() => {
     renderer = create(
-      <ChannelReplyPreview
-        message={
-          {
-            id: "reply",
-            role: "assistant",
-            text: "**Task:** A full response with *context*",
-            attachments: [],
-          } as unknown as ChatMessage
-        }
-        threadRef={scopeThreadRef(EnvironmentId.make("local"), ThreadId.make("channel"))}
-        memberProjectId={ProjectId.make("alfred")}
-        onCancel={cancel}
-      />,
+      englishUi(
+        <ChannelReplyPreview
+          message={
+            {
+              id: "reply",
+              role: "assistant",
+              text: "**Task:** A full response with *context*",
+              attachments: [],
+            } as unknown as ChatMessage
+          }
+          threadRef={scopeThreadRef(EnvironmentId.make("local"), ThreadId.make("channel"))}
+          memberProjectId={ProjectId.make("alfred")}
+          onCancel={cancel}
+        />,
+      ),
     );
   });
   expect(JSON.stringify(renderer!.toJSON())).toContain("Alfred");
   expect(renderer!.root.findAllByType("section")).toHaveLength(0);
-  expect(renderer!.root.findAllByType("strong")).toHaveLength(1);
+  expect(JSON.stringify(renderer!.toJSON()).match(/<strong>/g)).toHaveLength(1);
   expect(JSON.stringify(renderer!.toJSON())).not.toContain("**Task:**");
   await act(() =>
     renderer!.root.findByProps({ "aria-label": "Expand reply preview" }).props.onClick(),
   );
   expect(renderer!.root.findAllByType("section")).toHaveLength(1);
-  expect(renderer!.root.findAllByType("strong")).toHaveLength(1);
+  expect(JSON.stringify(renderer!.toJSON()).match(/<strong>/g)).toHaveLength(1);
   expect(JSON.stringify(renderer!.toJSON())).not.toContain("**Task:**");
-  expect(renderer!.root.findAllByType("em")).toHaveLength(1);
+  expect(JSON.stringify(renderer!.toJSON())).toContain("<em>context</em>");
   await act(() =>
     renderer!.root.findByProps({ "aria-label": "Collapse reply preview" }).props.onClick(),
   );

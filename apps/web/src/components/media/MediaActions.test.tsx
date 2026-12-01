@@ -9,6 +9,7 @@ import { AsyncResult } from "effect/reactivity";
 import { createElement, isValidElement, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { MediaActions, useMediaActions, type MediaActionSource } from "./MediaActions";
+import { createElementTreeRenderer } from "../../test/reactElementTree";
 
 function deferred<T>() {
   let resolve!: (value: T | PromiseLike<T>) => void;
@@ -30,12 +31,6 @@ const state = vi.hoisted(() => ({
   menuFinished: null as (() => void) | null,
 }));
 
-vi.mock("react", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("react")>()),
-  useCallback: <A,>(callback: A) => callback,
-  useRef: <A,>(current: A) => ({ current }),
-  useState: <A,>(initial: A) => [initial, () => {}],
-}));
 vi.mock("../../hooks/useCopyToClipboard", () => ({ writeTextToClipboard: state.copyText }));
 vi.mock("../../localApi", () => ({
   readLocalApi: () => ({ contextMenu: { show: state.showMenu } }),
@@ -74,6 +69,7 @@ vi.mock("../ui/toast", () => ({
       return "toast";
     },
     update: () => state.menuFinished?.(),
+    close: () => state.menuFinished?.(),
   },
 }));
 
@@ -99,6 +95,33 @@ function hostSource(_tag: "workspace-file" | "media-file" = "media-file"): Media
   };
 }
 
+const mediaRenderer = createElementTreeRenderer(({ source }: { source: MediaActionSource }) =>
+  MediaActions({ source, children: createElement("img") }),
+);
+const actionsRenderer = createElementTreeRenderer(
+  ({
+    source,
+    capture,
+  }: {
+    source: MediaActionSource;
+    capture: (actions: ReturnType<typeof useMediaActions>) => void;
+  }) => {
+    capture(useMediaActions(source));
+    return null;
+  },
+);
+function mediaActions(source: MediaActionSource) {
+  const result: { current: ReturnType<typeof useMediaActions> | null } = { current: null };
+  actionsRenderer.render({
+    source,
+    capture: (actions) => {
+      result.current = actions;
+    },
+  });
+  if (result.current === null) throw new Error("Media actions did not render.");
+  return result.current;
+}
+
 function openMenu(source: MediaActionSource) {
   const find = (node: ReactNode): ((event: unknown) => void) | undefined => {
     if (Array.isArray(node)) return node.map(find).find((handler) => handler !== undefined);
@@ -106,7 +129,8 @@ function openMenu(source: MediaActionSource) {
       return undefined;
     return node.props.onContextMenu ?? find(node.props.children);
   };
-  const handler = find(MediaActions({ source, children: createElement("img") }));
+  mediaRenderer.dispose();
+  const handler = find(mediaRenderer.render({ source }));
   if (!handler) throw new Error("Media menu handler missing");
   handler({
     defaultPrevented: false,
@@ -142,7 +166,11 @@ beforeEach(() => {
   vi.stubGlobal("navigator", { clipboard: { write: state.clipboard } });
 });
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  actionsRenderer.dispose();
+  mediaRenderer.dispose();
+  vi.unstubAllGlobals();
+});
 
 it.each([
   [
@@ -172,11 +200,17 @@ it.each([
       ["copy-relative-path", relative],
     ] as const) {
       const completed = deferred<void>();
-      state.menuFinished = () => completed.resolve();
+      state.copyText.mockImplementationOnce(() => {
+        completed.resolve();
+        return Promise.resolve(true);
+      });
       state.showMenu.mockResolvedValue(action);
       openMenu(source);
       await completed.promise;
-      expect(state.copyText).toHaveBeenLastCalledWith(expected, "file path");
+      expect(state.copyText).toHaveBeenLastCalledWith(
+        expected,
+        expect.objectContaining({ target: "file path" }),
+      );
     }
     expect(state.mint).not.toHaveBeenCalled();
     expect(state.download).not.toHaveBeenCalled();
@@ -186,11 +220,14 @@ it.each([
 it("preserves media URLs when copying", async () => {
   const url = "https://cdn.test/assets/clip.mp4?path=C:/repo/media";
   const completed = deferred<void>();
-  state.menuFinished = () => completed.resolve();
+  state.copyText.mockImplementationOnce(() => {
+    completed.resolve();
+    return Promise.resolve(true);
+  });
   state.showMenu.mockResolvedValue("copy-url");
   openMenu({ ...hostSource(), kind: "video", src: url, reference: { kind: "url", url } });
   await completed.promise;
-  expect(state.copyText).toHaveBeenCalledWith(url, "URL");
+  expect(state.copyText).toHaveBeenCalledWith(url, expect.objectContaining({ target: "URL" }));
   expect(state.mint).not.toHaveBeenCalled();
 });
 
@@ -261,8 +298,8 @@ it.each(["workspace-file", "media-file"] as const)(
       { x: 1, y: 1 },
       "mouse",
     );
-    await expect(useMediaActions(source).save()).rejects.toThrow("cannot read host files");
-    await expect(useMediaActions(source).copyImage()).rejects.toThrow("cannot read host files");
+    await expect(mediaActions(source).save()).rejects.toThrow("cannot read host files");
+    await expect(mediaActions(source).copyImage()).rejects.toThrow("cannot read host files");
     expect(state.mint).not.toHaveBeenCalled();
     expect(state.download).not.toHaveBeenCalled();
     expect(state.clipboard).not.toHaveBeenCalled();

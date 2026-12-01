@@ -1,8 +1,10 @@
 import { type EnvironmentId } from "@elysiatools/contracts";
 import { type RelayClientEnvironmentRecord } from "@elysiatools/contracts/relay";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderEnglishMarkup as renderToStaticMarkup } from "../../test/englishUi";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { ElysiaConnectEnvironmentRow } from "./ElysiaConnectUserProfilePage";
+
+vi.mock("../../i18n/I18nProvider", () => ({ useFormattingLocale: () => "en" }));
 
 const environment: RelayClientEnvironmentRecord = {
   environmentId: "environment-1" as EnvironmentId,

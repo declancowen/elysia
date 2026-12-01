@@ -34,7 +34,7 @@ vi.mock(import("@tanstack/react-router"), async (original) => ({
 }));
 vi.mock(import("../../state/entities"), async (original) => ({
   ...(await original()),
-  useThreadProjection: ((ref: ScopedThreadRef | null) =>
+  useQuietThreadProjection: ((ref: ScopedThreadRef | null) =>
     ref === null
       ? undefined
       : {
@@ -88,6 +88,7 @@ vi.mock(import("../../state/orchestration"), async (original) => {
 vi.mock(import("../ui/tooltip"), async () => {
   const { cloneElement } = await import("react");
   return {
+    TooltipProvider: (({ children }: { children: ReactNode }) => children) as never,
     Tooltip: (({ children }: { children: ReactNode }) => children) as never,
     TooltipTrigger: (({ render, children }: { render: ReactElement; children: ReactNode }) =>
       cloneElement(render, {}, children)) as never,

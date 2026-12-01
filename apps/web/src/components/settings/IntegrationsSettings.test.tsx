@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { GTProvider } from "gt-react";
 import { act } from "../../../test/act";
 import {
   DEFAULT_CLIENT_SETTINGS,
@@ -22,6 +23,7 @@ const { listBrowserImportSources } = vi.hoisted(() => ({
 }));
 
 vi.mock("../ui/tooltip", () => ({
+  useTooltipScrollTracker: () => null,
   Tooltip: ({ children }: { children: ReactNode }) => children,
   TooltipTrigger: ({ render, children }: { render: ReactNode; children: ReactNode }) => (
     <>
@@ -96,7 +98,9 @@ async function openSettings() {
   await act(() => {
     renderer = create(
       <StrictMode>
-        <RouterProvider router={router} />
+        <GTProvider locale="en" translations={{}}>
+          <RouterProvider router={router} />
+        </GTProvider>
       </StrictMode>,
     );
   });

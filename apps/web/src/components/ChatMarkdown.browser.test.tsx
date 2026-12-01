@@ -1,3 +1,9 @@
+// These fixtures exercise upstream providers while native admission is tested separately.
+vi.mock("../../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts")>()),
+  SINGLE_PROVIDER_UI: false,
+  isEnabledProviderDriver: () => true,
+}));
 import { EnvironmentId, ThreadId } from "@elysiatools/contracts";
 import { MISSING_FILE_ACCESS_MESSAGE } from "@elysiatools/client-runtime/state/assets";
 import { AsyncResult } from "effect/reactivity";

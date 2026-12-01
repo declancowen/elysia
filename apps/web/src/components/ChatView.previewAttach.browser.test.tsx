@@ -1,3 +1,9 @@
+// These fixtures exercise upstream providers while native admission is tested separately.
+vi.mock("../../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts")>()),
+  SINGLE_PROVIDER_UI: false,
+  isEnabledProviderDriver: () => true,
+}));
 import { createMemoryHistory } from "@tanstack/react-router";
 import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
 import { DEFAULT_CLIENT_SETTINGS } from "@elysiatools/contracts/settings";

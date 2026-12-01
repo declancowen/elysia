@@ -4,6 +4,7 @@ import { Atom, AtomRegistry } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 import { render } from "../../test/render";
 import { ProjectFavicon, type ProjectFaviconProject } from "./ProjectFavicon";
+import { FolderIcon } from "~/icons";
 
 const state = vi.hoisted(() => ({
   favicon: undefined as Atom.Atom<string | null> | undefined,
@@ -147,7 +148,11 @@ it("shows the next project's icon when a group's own project has none", async ()
   try {
     await using screen = await render(
       <RegistryContext value={registry}>
-        <ProjectFavicon project={root} fallbackProjects={[project("/repo/apps/web", "web")]} />
+        <ProjectFavicon
+          project={root}
+          fallbackIcon={FolderIcon}
+          fallbackProjects={[project("/repo/apps/web", "web")]}
+        />
       </RegistryContext>,
     );
     await expect
@@ -156,11 +161,15 @@ it("shows the next project's icon when a group's own project has none", async ()
 
     await screen.rerender(
       <RegistryContext value={registry}>
-        <ProjectFavicon project={root} fallbackProjects={[project("/repo/apps/docs", "docs")]} />
+        <ProjectFavicon
+          project={root}
+          fallbackIcon={FolderIcon}
+          fallbackProjects={[project("/repo/apps/docs", "docs")]}
+        />
       </RegistryContext>,
     );
     expect(screen.container.querySelector("img")).toBeNull();
-    expect(screen.container.textContent).toBe("SM");
+    expect(screen.container.querySelector('svg[data-icon="folder"]')).not.toBeNull();
   } finally {
     state.faviconByCwd = new Map();
     registry.dispose();

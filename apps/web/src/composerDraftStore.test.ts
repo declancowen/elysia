@@ -3027,3 +3027,9 @@ describe("composerDraftStore checkout pull request", () => {
     }
   });
 });
+
+// Retained provider fixtures exercise the upstream owner without changing Elysia policy.
+vi.mock("../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts")>()),
+  isEnabledProviderDriver: () => true,
+}));

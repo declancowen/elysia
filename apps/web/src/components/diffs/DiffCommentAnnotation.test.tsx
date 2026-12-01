@@ -1,4 +1,4 @@
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderEnglishMarkup as renderToStaticMarkup } from "../../test/englishUi";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { DiffCommentAnnotation } from "./DiffCommentAnnotation";
 

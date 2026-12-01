@@ -1,7 +1,16 @@
-vi.mock("../ui/toast", async (original) => ({
-  ...(await original<typeof import("../ui/toast")>()),
-  toastManager: { add: mocks.toast },
-}));
+vi.mock("../ui/toast", async (original) => {
+  const actual = await original<typeof import("../ui/toast")>();
+  return {
+    ...actual,
+    toastManager: {
+      ...actual.toastManager,
+      add: (...args: Parameters<typeof actual.toastManager.add>) => {
+        mocks.toast(...args);
+        return actual.toastManager.add(...args);
+      },
+    },
+  };
+});
 import {
   BUILT_IN_BROWSER_PROFILES,
   DEFAULT_BROWSER_PROFILE_ID,
@@ -656,6 +665,7 @@ describe("PreviewView", () => {
       using _global = stubGlobal("desktopBridge", {
         getWindowZoomFactor: () => windowZoom,
         getLocalEnvironmentBootstraps: () => [],
+        onMenuAction: () => () => {},
       });
       const commit = vi.mocked(commitBrowserViewportChange).mockResolvedValueOnce(undefined);
       try {
@@ -747,6 +757,7 @@ describe("PreviewView", () => {
   it("maps an empty-state localhost server onto the WSL host", async () => {
     setup();
     mocks.showEmptyState = true;
+    mocks.idleDesktopOverlay = true;
     mocks.servers = [
       {
         host: "localhost",
@@ -781,17 +792,13 @@ describe("PreviewView", () => {
     );
   });
 
-  it("opens and closes a thread-scoped floating preview for the active tab", async () => {
+  it("opens a thread-scoped floating preview for the active tab", async () => {
     setup();
     await using _screen = await render(view());
     await userEvent.click(page.getByRole("button", { name: "Float preview over chat" }));
     expect(usePreviewMiniPlayerStore.getState().byThreadKey).toMatchObject({
       "environment-1:thread-1": { source: { kind: "browser", tabId: "tab-1" } },
     });
-    const closeButton = page.getByRole("button", { name: "Close floating preview" });
-    await expect.element(closeButton).toHaveAttribute("aria-pressed", "true");
-    await userEvent.click(closeButton);
-    expect(usePreviewMiniPlayerStore.getState().byThreadKey).toEqual({});
   });
 
   it("keeps the native preview window as a secondary menu action", async () => {

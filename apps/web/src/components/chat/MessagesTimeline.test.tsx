@@ -25,6 +25,7 @@ import { rememberTimelinePosition } from "./timelineScrollAnchoring";
 import { shouldUseRestingComposerLayout } from "../composerFooterLayout";
 import { useComposerFocusState } from "./useComposerFocusState";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { MessagesTimeline } from "./MessagesTimeline";
 import { type LegendListRef } from "@legendapp/list/react";
 import { makeStreamingTimelineFixture } from "../../test-fixtures";
 import {
@@ -286,8 +287,6 @@ function matchMedia() {
   };
 }
 
-let MessagesTimeline: typeof import("./MessagesTimeline").MessagesTimeline;
-
 // oxlint-disable-next-line typescript/no-extraneous-class -- Minimal constructor for the synthetic timeline host.
 const ElementStub = class ElementStub {};
 function stubDomGlobals() {
@@ -329,9 +328,8 @@ function stubDomGlobals() {
 }
 
 beforeEach(stubDomGlobals);
-beforeAll(async () => {
+beforeAll(() => {
   Object.defineProperty(window, "matchMedia", { value: matchMedia, configurable: true });
-  ({ MessagesTimeline } = await import("./MessagesTimeline"));
 });
 
 const ACTIVE_THREAD_ENVIRONMENT_ID = EnvironmentId.make("environment-local");

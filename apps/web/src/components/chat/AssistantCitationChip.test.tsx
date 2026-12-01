@@ -1,4 +1,7 @@
 import { act } from "../../../test/act";
+import { englishUi } from "../../test/englishUi";
+import { createMemoryStorage } from "../../lib/storage";
+import { elementText } from "../../test/reactElementTree";
 import {
   ASSISTANT_CITATION_MAX_COMMENT_LENGTH,
   EnvironmentId,
@@ -61,7 +64,7 @@ async function mount(onSave = vi.fn(() => true)) {
     );
   }
   await act(() => {
-    renderer = create(<Composer />);
+    renderer = create(englishUi(<Composer />));
   });
   return onSave;
 }
@@ -81,12 +84,16 @@ async function clickButton(label: string) {
   await act(() =>
     renderer.root
       .findAllByType("button")
-      .find((button) => button.props.children === label)!
+      .find((button) => elementText(button.props.children) === label)!
       .props.onClick(),
   );
 }
 
 beforeEach(() => {
+  vi.stubGlobal(
+    "window",
+    Object.assign(new EventTarget(), { localStorage: createMemoryStorage() }),
+  );
   mocks.observeSource.mockReset().mockReturnValue(mocks.dispose);
   mocks.dispose.mockClear();
 });
@@ -122,6 +129,8 @@ describe("citation comment source disappearance", () => {
     await typeComment("keep this draft");
     await removeSource();
 
+    expect(onSave).not.toHaveBeenCalled();
+    await clickButton("Save");
     expect(onSave).toHaveBeenCalledWith("keep this draft");
     expect(renderer.root.findByType("textarea").props.value).toBe("keep this draft");
     expect(renderer.root.findByType(PopoverPopup).props.anchor).toBeUndefined();
@@ -141,10 +150,13 @@ describe("citation comment source disappearance", () => {
     expect(renderer.root.findAllByType("textarea")).toHaveLength(0);
   });
 
-  it("saves and closes when the source disappears with a valid draft", async () => {
+  it("preserves a valid draft after source disappearance until explicitly saved", async () => {
     const onSave = await mount();
     await typeComment("saved comment");
     await removeSource();
+    expect(onSave).not.toHaveBeenCalled();
+    expect(renderer.root.findByType("textarea").props.value).toBe("saved comment");
+    await clickButton("Save");
     expect(onSave).toHaveBeenCalledWith("saved comment");
     expect(renderer.root.findAllByType("textarea")).toHaveLength(0);
   });

@@ -48,7 +48,8 @@ it("keeps the search query and results after opening a result", async () => {
   await router.load();
   // AppRoot owns the application router.
   await using screen = await render(<AppRoot router={router} />, { router: false });
-  const search = screen.getByRole("combobox", { name: "Search threads" });
+  await userEvent.click(screen.getByRole("button", { name: "Search threads", exact: true }));
+  const search = page.getByRole("combobox", { name: "Search threads" });
   const results = screen.getByRole("listbox", { name: "Thread search results" });
   await vi.waitFor(() => {
     expect(router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/${second.id}`);
@@ -60,6 +61,8 @@ it("keeps the search query and results after opening a result", async () => {
   await vi.waitFor(() => {
     expect(router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/${first.id}`);
   });
+  await expect.element(search).not.toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Search threads", exact: true }));
   await expect.element(search).toHaveValue("search-");
   await expect.element(results.getByRole("option")).toHaveLength(2);
 });

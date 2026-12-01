@@ -4,7 +4,7 @@ import {
   ProviderInstanceId,
   type ServerProvider,
 } from "@elysiatools/contracts";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderEnglishMarkup as renderToStaticMarkup } from "../../test/englishUi";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { deriveProviderInstanceEntries } from "../../providerInstances";
 import { ProviderModelPicker } from "./ProviderModelPicker";

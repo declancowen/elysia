@@ -90,7 +90,7 @@ it("preserves the controlled draft when a floating composer suspends and remount
   }
 });
 
-it("formats a selected word once and leaves an empty bold shortcut unarmed", async () => {
+it("formats a selected word once and arms bold typing at a collapsed cursor", async () => {
   const container = document.createElement("div");
   document.body.append(container);
   await using root = await renderUi(null, { container, router: false });
@@ -138,9 +138,7 @@ it("formats a selected word once and leaves an empty bold shortcut unarmed", asy
       editor.commands.setTextSelection(8);
       pressBold();
     });
-    expect(editor.state.storedMarks?.some((mark) => mark.type.name === "bold") ?? false).toBe(
-      false,
-    );
+    expect(editor.state.storedMarks?.some((mark) => mark.type.name === "bold") ?? false).toBe(true);
     await act(async () => {
       editor.commands.setTextSelection({ from: 1, to: 5 });
       pressBold();

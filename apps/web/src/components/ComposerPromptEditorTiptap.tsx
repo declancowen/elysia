@@ -1468,19 +1468,14 @@ function ComposerPromptEditorTiptapInner(
         handleDOMEvents: {
           // Composer commands keep precedence; otherwise true skips the editor's keymaps without
           // preventDefault, so a bound app command still runs.
-          keydown: (view, event) => {
+          keydown: (_view, event) => {
             if (!isRichTextFormattingShortcut(event)) return false;
             if (readCallbacks().onCommandKeyDown?.(event.key, event)) {
               event.preventDefault();
               event.stopPropagation();
               return true;
             }
-            const appCommand = hasCommandForKeyDown(event);
-            if (!appCommand && view.state.selection.empty) {
-              event.preventDefault();
-              return true;
-            }
-            return appCommand;
+            return hasCommandForKeyDown(event);
           },
         },
         handleKeyDown: (view, event) => {

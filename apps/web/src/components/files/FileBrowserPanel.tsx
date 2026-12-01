@@ -240,7 +240,8 @@ export default function FileBrowserPanel({
       const relativePath = item.path.replace(/\/$/, "");
       const mention = serializeComposerFileLink(panelPath(relativePath));
       const pointer = contextMenuPointerRef.current;
-      const pointerIsFresh = pointer !== null && performance.now() - pointer.at < 1000;
+      const recentContextMenu = pointer !== null && performance.now() - pointer.at < 1000;
+      const pointerIsFresh = recentContextMenu && pointer.source === "mouse";
       const anchorRect = context.anchorElement.getBoundingClientRect();
       const position = pointerIsFresh
         ? { x: pointer.x, y: pointer.y }
@@ -271,7 +272,7 @@ export default function FileBrowserPanel({
             { id: "add-to-chat", label: gt("Add to chat"), icon: "message-square-plus" },
           ],
           position,
-          pointerIsFresh ? pointer.source : undefined,
+          recentContextMenu ? pointer.source : undefined,
         );
         if (clicked === null) return;
         // Open-with submenu ids are absent from the top-level item list.
@@ -649,6 +650,17 @@ export default function FileBrowserPanel({
           at: event.timeStamp,
           source: contextMenuSourceOf(event),
         };
+      }}
+      onKeyDownCapture={(event) => {
+        if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+          // The tree handles these keys without emitting a native contextmenu event.
+          contextMenuPointerRef.current = {
+            x: 0,
+            y: 0,
+            at: event.timeStamp,
+            source: "keyboard",
+          };
+        }
       }}
       // Capture dragstart before the tree selects the row so selection sees the drag flag.
       onDragStartCapture={(event) => dragMention.handleDragStart(event.nativeEvent)}

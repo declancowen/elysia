@@ -73,7 +73,7 @@ describe("HtmlRenderFrame", () => {
         URL.revokeObjectURL(url);
       },
     };
-    asset.url = url;
+    assetUrl.current = url;
     await using screen = await render(
       <HtmlRenderFrame
         environmentId={EnvironmentId.make("environment-1")}

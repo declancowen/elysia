@@ -193,3 +193,10 @@ it("/compact stays in the slash menu while a turn runs, since a typed command qu
   await expect.element(page.getByRole("button", { name: "Steer message" })).toBeVisible();
   await expect.element(compact).toBeVisible();
 });
+
+// Retained multi-provider behavior; the shipped native policy remains unchanged.
+vi.mock("../../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts")>()),
+  SINGLE_PROVIDER_UI: false,
+  isEnabledProviderDriver: () => true,
+}));

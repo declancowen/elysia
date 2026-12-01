@@ -64,6 +64,7 @@ vi.mock(import("~/state/query"), async (original) => ({
   useEnvironmentQuery: (() => ({
     data: {
       sourceControlProviders: [],
+      sources: [],
       isRepo: true,
       refName: state.branch,
       isDefaultRef: state.isDefaultRef,

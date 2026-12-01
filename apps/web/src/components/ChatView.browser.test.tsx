@@ -1,3 +1,9 @@
+// These fixtures exercise upstream providers while native admission is tested separately.
+vi.mock("../../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts")>()),
+  SINGLE_PROVIDER_UI: false,
+  isEnabledProviderDriver: () => true,
+}));
 import { createMemoryHistory } from "@tanstack/react-router";
 import { scopeProjectRef, scopeThreadRef } from "@elysiatools/client-runtime/environment";
 import {
@@ -965,10 +971,10 @@ it("a shortcut conditioned on rightPanelOpen sees the thread's open right panel"
   const toggle = page.getByRole("button", { name: "Toggle right panel", exact: true });
   await expect.element(toggle).toHaveAttribute("aria-pressed", "false");
   await toggle.click();
-  await page.getByRole("button", { name: /^Files/ }).click();
+  await page.getByRole("button", { name: /^Repo/ }).click();
   await composer.click();
   await userEvent.keyboard("{Meta>}t{/Meta}");
-  await expect.element(page.getByRole("menuitem", { name: /Files/ })).toBeVisible();
+  await expect.element(page.getByRole("menuitem", { name: /Repo/ })).toBeVisible();
   await expect.element(toggle).toHaveAttribute("aria-pressed", "true");
 });
 
@@ -1091,7 +1097,7 @@ it("a subagent tab shows its read-only bar under no header of its own", async ()
     .toBeVisible();
 });
 
-it("/feedback with a pending reply runs as feedback and keeps the reply when the upload fails", async () => {
+it("sends /feedback as a normal message without uploading diagnostics", async () => {
   const history = threadWithHistory("feedback-reply", 1);
   const at = DateTime.makeUnsafe("2026-03-17T19:12:28.000Z");
   // Without an active provider thread, `/feedback` asks for a first message instead.
@@ -1143,22 +1149,22 @@ it("/feedback with a pending reply runs as feedback and keeps the reply when the
   await page.getByRole("button", { name: "Reply to this response" }).first().click();
   const replyBar = page.getByText("Replying to", { exact: true });
   await expect.element(replyBar).toBeVisible();
-  const running = { ...thread.runs[0]!, status: "running" as const, completedAt: null };
-  await act(() => emitThreadEvent(thread.id, { type: "run.updated", payload: running }));
-  await expect.element(page.getByRole("button", { name: "Stop generation" })).toBeVisible();
-
   const editor = page.getByTestId("composer-editor");
   await userEvent.click(editor);
   await insertText("/feedback slow");
-  // Pressing it runs feedback, so it does not offer to steer the running turn.
   await expect.element(page.getByRole("button", { name: "Submit message" })).toBeVisible();
   await userEvent.keyboard("{Enter}");
 
-  await vi.waitFor(() => expect(uploads).toEqual([{ threadId: thread.id, reason: "slow" }]));
-  await expect
-    .element(page.getByText("Could not send feedback to OpenAI", { exact: false }).first())
-    .toBeVisible();
-  await expect.element(replyBar).toBeVisible();
+  await vi.waitFor(() =>
+    expect(dispatchedCommands()).toContainEqual(
+      expect.objectContaining({
+        type: "message.dispatch",
+        threadId: thread.id,
+        text: "/feedback slow",
+      }),
+    ),
+  );
+  expect(uploads).toEqual([]);
   expect(editor.element().textContent).toBe("");
 });
 
@@ -1486,7 +1492,7 @@ it("picking /clear while editing a queued message does not arm a fresh session",
     // AppRoot brings its own router.
     router: false,
   });
-  await page.getByRole("button", { name: "Edit queued message" }).click();
+  await page.getByRole("button", { name: "Edit queued message" }).first().click();
   await expect.element(page.getByText("Editing in the composer")).toBeVisible();
   const editor = page.getByTestId("composer-editor");
   await userEvent.click(editor);

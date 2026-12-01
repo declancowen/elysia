@@ -25,6 +25,8 @@ vi.mock(import("@tanstack/react-router"), async (original) => ({
     const location = { pathname: state.pathname, hash: "", state: {} };
     return options ? options.select(location) : location;
   }) as never,
+  useMatches: ((options: { select: (matches: unknown) => unknown }) =>
+    options.select([{ pathname: state.pathname }])) as never,
   Outlet: (() => <StatefulContent />) as never,
 }));
 vi.mock(import("./SettingsScopeContext"), async (original) => {

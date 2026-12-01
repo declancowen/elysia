@@ -5,7 +5,7 @@ import {
 } from "@elysiatools/contracts";
 import { compileResolvedKeybindingsConfig } from "@elysiatools/shared/keybindings";
 import { useState } from "react";
-import { expect, it } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { act, render } from "../../../test/render";
 import { deriveProviderInstanceEntries } from "../../providerInstances";
@@ -117,3 +117,10 @@ it("keeps composing keys from triggering model jump shortcuts", async () => {
       .toHaveTextContent("original");
   }
 });
+
+// Retained multi-provider behavior; the shipped native policy remains unchanged.
+vi.mock("../../../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts")>()),
+  SINGLE_PROVIDER_UI: false,
+  isEnabledProviderDriver: () => true,
+}));

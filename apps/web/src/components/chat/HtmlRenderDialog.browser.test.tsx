@@ -25,12 +25,14 @@ vi.mock(import("~/lib/openPullRequestLink"), async (original) => ({
 }));
 vi.mock(import("~/assets/assetUrls"), async (original) => ({
   ...(await original()),
-  useAssetUrlState: () => ({
+  useAssetUrlRefresh: () => refresh,
+}));
+vi.mock(import("~/assets/longLivedAssetUrls"), () => ({
+  useLongLivedAssetUrl: () => ({
     _tag: "Success",
     url: "https://environment.test/original.html",
     expiresAt: Date.now() + cachedUrl.lifeMs,
   }),
-  useAssetUrlRefresh: () => refresh,
 }));
 vi.mock(import("../ui/toast"), async (original) => {
   const actual = await original();
@@ -147,9 +149,8 @@ it("offers only full screen and opens with the inline URL while keeping the inli
 
 async function renderInlineNearExpiry() {
   cachedUrl.lifeMs = 60_000;
-  refresh.mockResolvedValueOnce("https://environment.test/inline.html");
   await renderInline();
-  expect(refresh).toHaveBeenCalledOnce();
+  expect(refresh).not.toHaveBeenCalled();
 }
 
 it("opens full screen with a fresh URL when the inline one is near expiry", async () => {
@@ -157,7 +158,7 @@ it("opens full screen with a fresh URL when the inline one is near expiry", asyn
   await renderInlineNearExpiry();
   refresh.mockResolvedValue("https://environment.test/renewed.html");
   await click("Open full screen");
-  expect(refresh).toHaveBeenCalledTimes(2);
+  expect(refresh).toHaveBeenCalledOnce();
   expect(document.querySelector('[role="dialog"] iframe')?.getAttribute("src")).toContain(
     "https://environment.test/renewed.html#",
   );

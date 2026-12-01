@@ -1,4 +1,4 @@
-import { cloneElement, isValidElement, type FunctionComponent, type ReactElement } from "react";
+import { cloneElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import {
   EnvironmentId,
   ProviderDriverKind,
@@ -7,9 +7,8 @@ import {
   type ProviderInstallState,
   type ServerProvider,
 } from "@elysiatools/contracts";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { visitElements } from "../../test/reactElementTree";
-import { reactHookHarness as hooks } from "../../test/reactHookHarness";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { createElementTreeRenderer, elementText, visitElements } from "../../test/reactElementTree";
 import { ProviderAuthenticationSection } from "./ProviderAuthenticationSection";
 import { ProviderSetupSection } from "./ProviderSetupSection";
 
@@ -28,21 +27,6 @@ const setup = vi.hoisted(() => ({
   removeInstall: vi.fn(),
   confirm: vi.fn(),
 }));
-
-vi.mock("react", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("react")>();
-  const { reactHookHarness } = await import("../../test/reactHookHarness");
-  return {
-    ...actual,
-    useRef: reactHookHarness.useRef,
-    useState: reactHookHarness.useState,
-  };
-});
-
-vi.mock("react/compiler-runtime", async () => {
-  const { reactHookHarness } = await import("../../test/reactHookHarness");
-  return { c: reactHookHarness.useMemoCache };
-});
 
 vi.mock("../../state/server", () => ({
   serverEnvironment: {
@@ -105,6 +89,23 @@ function authState(patch: Partial<ProviderAuthState> = {}): ProviderAuthState {
   };
 }
 
+const setupRenderer = createElementTreeRenderer(ProviderSetupSection);
+const authenticationRenderer = createElementTreeRenderer(ProviderAuthenticationSection);
+const actionsRenderer = createElementTreeRenderer(
+  ({
+    component,
+    props,
+  }: {
+    component: (props: Record<string, unknown>) => ReactNode;
+    props: Record<string, unknown>;
+  }) => component(props),
+);
+afterEach(() => {
+  authenticationRenderer.dispose();
+  actionsRenderer.dispose();
+  setupRenderer.dispose();
+});
+
 function renderSetup(
   options: {
     readOnly?: boolean;
@@ -113,8 +114,7 @@ function renderSetup(
     binaryPath?: string;
   } = {},
 ) {
-  hooks.beginRender();
-  const view = ProviderSetupSection({
+  const view = setupRenderer.render({
     environmentId,
     environmentLabel: "Remote Google device",
     instanceId,
@@ -132,12 +132,12 @@ function renderSetup(
       element.props.instanceId === instanceId,
   );
   if (!actions) return view;
-  const Actions = actions.type as FunctionComponent<Record<string, unknown>>;
+  const Actions = actions.type as (props: Record<string, unknown>) => ReactNode;
   function expand(node: unknown): unknown {
     if (Array.isArray(node)) return node.map(expand);
     if (!isValidElement<Record<string, unknown>>(node)) return node;
     if (node.type === ProviderAuthenticationSection)
-      return ProviderAuthenticationSection(
+      return authenticationRenderer.render(
         node.props as Parameters<typeof ProviderAuthenticationSection>[0],
       );
     return cloneElement(
@@ -145,14 +145,14 @@ function renderSetup(
       Object.fromEntries(Object.entries(node.props).map(([key, value]) => [key, expand(value)])),
     );
   }
-  return expand(Actions(actions.props));
+  return expand(actionsRenderer.render({ component: Actions, props: actions.props }));
 }
 
 function button(view: unknown, label: string) {
   return visitElements(
     view,
     (element) =>
-      (element.props.children === label || element.props["aria-label"] === label) &&
+      (elementText(element.props.children) === label || element.props["aria-label"] === label) &&
       typeof element.props.onClick === "function",
   );
 }
@@ -206,7 +206,6 @@ async function flushPromises() {
 
 describe("Antigravity setup", () => {
   beforeEach(() => {
-    hooks.reset();
     vi.clearAllMocks();
     setup.auth = authState();
     setup.installation = {

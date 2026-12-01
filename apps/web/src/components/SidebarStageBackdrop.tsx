@@ -28,8 +28,6 @@ export function resolveEnvironmentIdentificationPillLabel(
 ): EnvironmentIdentificationPillLabel | null {
   const normalized = stageLabel.trim().toLowerCase();
   if (normalized === "dev") return "Dev";
-  // oxlint-disable-next-line elysia/no-untranslated-copy -- release channel names
-  if (normalized === "nightly") return "Nightly";
   return null;
 }
 

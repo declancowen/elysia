@@ -213,7 +213,7 @@ import VirtualTablePreview from "./VirtualTablePreview";
 const environmentId = EnvironmentId.make("markdown-preview-test");
 const threadRef = { environmentId, threadId: ThreadId.make("thread") };
 function setup() {
-  const keys = ["t3code.fileExplorerOpen", "t3code.renderMarkdown"];
+  const keys = ["elysia.fileExplorerOpen", "elysia.renderMarkdown"];
   const previous = keys.map((key) => localStorage.getItem(key));
   localStorage.setItem(keys[0]!, "false");
   localStorage.setItem(keys[1]!, "true");
@@ -351,7 +351,7 @@ describe("source file focus", () => {
 
   it("focuses the editor when a file row is clicked or activated with Enter", async () => {
     using _settings = setup();
-    localStorage.setItem("t3code.fileExplorerOpen", "true");
+    localStorage.setItem("elysia.fileExplorerOpen", "true");
     const style = document.createElement("style");
     style.textContent = appCss;
     document.head.append(style);
@@ -685,7 +685,7 @@ describe("source file scroll", () => {
       expectedIncludedLine,
     }) => {
       using _settings = setup();
-      localStorage.setItem("t3code.renderMarkdown", "false");
+      localStorage.setItem("elysia.renderMarkdown", "false");
       const style = document.createElement("style");
       style.textContent = appCss;
       document.head.append(style);
@@ -1000,7 +1000,7 @@ describe("workspace browser preview refresh", () => {
   ])("$label", async ({ relativePath, workspaceMutationId, withFileRevision }) => {
     using _settings = setup();
     using _native = vi.spyOn(navigator, "pdfViewerEnabled", "get").mockReturnValue(true);
-    localStorage.setItem("t3code.fileExplorerOpen", "true");
+    localStorage.setItem("elysia.fileExplorerOpen", "true");
     const isPdf = relativePath.endsWith(".pdf");
     const mediaType = isPdf ? "application/pdf" : "text/html";
     const v1Url = `data:${mediaType},v1`;
@@ -1055,7 +1055,7 @@ describe("workspace large file preview refresh", () => {
     },
   ])("$label", async ({ workspaceMutationId, withFileRevision, assetPath }) => {
     using _settings = setup();
-    localStorage.setItem("t3code.fileExplorerOpen", "true");
+    localStorage.setItem("elysia.fileExplorerOpen", "true");
     state.file = {
       relativePath: "large.md",
       contents: "Initial preview.\n",
@@ -1142,7 +1142,7 @@ describe("workspace image previews", () => {
 describe("workspace image preview refresh", () => {
   it("reloads an open image when workspace files refresh", async () => {
     using _settings = setup();
-    localStorage.setItem("t3code.fileExplorerOpen", "true");
+    localStorage.setItem("elysia.fileExplorerOpen", "true");
     state.file = null;
     const seenRevisions: Array<string | null | undefined> = [];
     state.assetUrlForRevision = (revision) => {
@@ -1551,7 +1551,7 @@ describe("rendered Markdown relative images", () => {
 describe("rendered Markdown image refresh", () => {
   it("re-mints embedded workspace images when workspace files refresh", async () => {
     using _settings = setup();
-    localStorage.setItem("t3code.fileExplorerOpen", "true");
+    localStorage.setItem("elysia.fileExplorerOpen", "true");
     const seenRevisions: Array<string | null | undefined> = [];
     state.assetUrlForRevision = (revision) => {
       seenRevisions.push(revision);
@@ -1577,7 +1577,7 @@ describe("rendered Markdown image refresh", () => {
 describe("large rendered Markdown image refresh", () => {
   it("re-mints embedded workspace images when workspace files refresh", async () => {
     using _settings = setup();
-    localStorage.setItem("t3code.fileExplorerOpen", "true");
+    localStorage.setItem("elysia.fileExplorerOpen", "true");
     const imageRevisions: Array<string | null | undefined> = [];
     state.assetUrlForRevision = (revision) => {
       if (!JSON.stringify(state.assetResources.at(-1)).includes("diagram.png")) {

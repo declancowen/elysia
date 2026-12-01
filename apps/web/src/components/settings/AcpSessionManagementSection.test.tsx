@@ -1,4 +1,6 @@
-import { type ReactElement } from "react";
+import { GTProvider } from "gt-react";
+import { create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
+import { act } from "../../../test/act";
 import {
   EnvironmentId,
   ProjectId,
@@ -7,9 +9,8 @@ import {
   ThreadId,
   type ServerProvider,
 } from "@elysiatools/contracts";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { visitElements } from "../../test/reactElementTree";
-import { reactHookHarness as hooks } from "../../test/reactHookHarness";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { elementText } from "../../test/reactElementTree";
 import { AcpSessionManagementSection } from "./AcpSessionManagementSection";
 
 const atoms = vi.hoisted(() => ({
@@ -39,20 +40,6 @@ vi.mock("~/state/session", async (original) => ({
   readEnvironmentScope: (_id: unknown, scope: string) => grants.scopes.has(scope),
 }));
 const dialogs = vi.hoisted(() => ({ confirm: vi.fn() }));
-
-vi.mock("react", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("react")>();
-  const { reactHookHarness } = await import("../../test/reactHookHarness");
-  return {
-    ...actual,
-    useState: reactHookHarness.useState,
-  };
-});
-
-vi.mock("react/compiler-runtime", async () => {
-  const { reactHookHarness } = await import("../../test/reactHookHarness");
-  return { c: reactHookHarness.useMemoCache };
-});
 
 vi.mock("../../state/server", () => ({
   serverEnvironment: {
@@ -109,42 +96,47 @@ const provider = {
   skills: [],
 } satisfies ServerProvider;
 
-function render(readOnly = false): ReactElement<Record<string, unknown>> {
-  hooks.beginRender();
-  return AcpSessionManagementSection({
-    environmentId,
-    instanceId,
-    provider,
-    projects: [{ id: projectId, title: "Antigravity", workspaceRoot: session.cwd }],
-    readOnly,
-  }) as ReactElement<Record<string, unknown>>;
+let renderer: ReactTestRenderer | undefined;
+
+async function render(readOnly = false): Promise<ReactTestInstance> {
+  await act(() => {
+    const view = (
+      <GTProvider locale="en" translations={{}}>
+        <AcpSessionManagementSection
+          environmentId={environmentId}
+          instanceId={instanceId}
+          provider={provider}
+          projects={[{ id: projectId, title: "Antigravity", workspaceRoot: session.cwd }]}
+          readOnly={readOnly}
+        />
+      </GTProvider>
+    );
+    if (renderer) renderer.update(view);
+    else renderer = create(view);
+  });
+  return renderer!.root;
 }
 
-function findByLabel(
-  tree: ReactElement<Record<string, unknown>>,
-  label: string,
-): ReactElement<Record<string, unknown>> {
-  const found = visitElements(tree, (element) => element.props.children === label);
-  expect(found).not.toBeNull();
+function findByLabel(tree: ReactTestInstance, label: string): ReactTestInstance {
+  const found = tree.findAll((element) => elementText(element.props.children) === label)[0];
+  expect(found).toBeDefined();
   return found!;
 }
 
-function findByAriaLabel(
-  tree: ReactElement<Record<string, unknown>>,
-  label: string,
-): ReactElement<Record<string, unknown>> {
-  const found = visitElements(tree, (element) => element.props["aria-label"] === label);
-  expect(found).not.toBeNull();
+function findByAriaLabel(tree: ReactTestInstance, label: string): ReactTestInstance {
+  const found = tree.findAll((element) => element.props["aria-label"] === label)[0];
+  expect(found).toBeDefined();
   return found!;
 }
 
 async function flushPromises(): Promise<void> {
-  await Promise.resolve();
-  await Promise.resolve();
+  await act(async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+  });
 }
 
 beforeEach(() => {
-  hooks.reset();
   grants.scopes = new Set(["orchestration:read", "orchestration:operate", "providers:manage"]);
   commands.list.mockReset().mockResolvedValue({
     _tag: "Success",
@@ -192,9 +184,14 @@ beforeEach(() => {
   dialogs.confirm.mockReset().mockResolvedValue(true);
 });
 
+afterEach(async () => {
+  await act(() => renderer?.unmount());
+  renderer = undefined;
+});
+
 describe("AcpSessionManagementSection", () => {
   it("lists and imports native sessions through the owning environment", async () => {
-    const initial = render();
+    const initial = await render();
     (findByLabel(initial, "List sessions").props.onClick as (() => void) | undefined)?.();
     await flushPromises();
 
@@ -203,7 +200,7 @@ describe("AcpSessionManagementSection", () => {
       input: { instanceId, projectId },
     });
 
-    const listed = render();
+    const listed = await render();
     (findByLabel(listed, "Import").props.onClick as (() => void) | undefined)?.();
     await flushPromises();
 
@@ -217,11 +214,11 @@ describe("AcpSessionManagementSection", () => {
         updatedAt: session.updatedAt,
       },
     });
-    expect(findByLabel(render(), "Imported")).not.toBeNull();
+    expect(findByLabel(await render(), "Imported")).not.toBeNull();
   });
 
   it("logs out the provider instance through the owning environment", async () => {
-    const tree = render();
+    const tree = await render();
     (findByLabel(tree, "Log out").props.onClick as (() => void) | undefined)?.();
     await flushPromises();
 
@@ -232,9 +229,9 @@ describe("AcpSessionManagementSection", () => {
   });
 
   it("deletes unimported native sessions after destructive confirmation", async () => {
-    (findByLabel(render(), "List sessions").props.onClick as (() => void) | undefined)?.();
+    (findByLabel(await render(), "List sessions").props.onClick as (() => void) | undefined)?.();
     await flushPromises();
-    (findByLabel(render(), "Delete").props.onClick as (() => void) | undefined)?.();
+    (findByLabel(await render(), "Delete").props.onClick as (() => void) | undefined)?.();
     await flushPromises();
 
     expect(dialogs.confirm).toHaveBeenCalledOnce();
@@ -254,27 +251,26 @@ describe("AcpSessionManagementSection", () => {
         resolveProviders = resolve;
       }),
     );
-    (findByLabel(render(), "List providers").props.onClick as (() => void) | undefined)?.();
+    (findByLabel(await render(), "List providers").props.onClick as (() => void) | undefined)?.();
 
-    const projectSelect = visitElements(
-      render(),
+    const projectSelect = (await render()).findAll(
       (element) =>
         element.props.value === projectId && typeof element.props.onValueChange === "function",
-    );
+    )[0];
     expect(projectSelect?.props.disabled).toBe(true);
     resolveProviders({ _tag: "Success", value: { providers: [] } });
     await flushPromises();
   });
 
   it("lists, saves, and disables configurable ACP providers", async () => {
-    (findByLabel(render(), "List providers").props.onClick as (() => void) | undefined)?.();
+    (findByLabel(await render(), "List providers").props.onClick as (() => void) | undefined)?.();
     await flushPromises();
 
     expect(commands.listProviders).toHaveBeenCalledWith({
       environmentId,
       input: { instanceId, projectId },
     });
-    const providers = render();
+    const providers = await render();
     expect(findByAriaLabel(providers, "google protocol").props.size).toBe("sm");
     (findByLabel(providers, "Save").props.onClick as (() => void) | undefined)?.();
     await flushPromises();
@@ -289,7 +285,7 @@ describe("AcpSessionManagementSection", () => {
       },
     });
 
-    (findByLabel(render(), "Disable").props.onClick as (() => void) | undefined)?.();
+    (findByLabel(await render(), "Disable").props.onClick as (() => void) | undefined)?.();
     await flushPromises();
     expect(commands.disableProvider).toHaveBeenCalledWith({
       environmentId,
@@ -300,30 +296,30 @@ describe("AcpSessionManagementSection", () => {
 
 it("imports with task access even when provider configuration is read-only", async () => {
   grants.scopes.delete("providers:manage");
-  (findByLabel(render(true), "List sessions").props.onClick as () => void)();
+  (findByLabel(await render(true), "List sessions").props.onClick as () => void)();
   await flushPromises();
-  (findByLabel(render(true), "Import").props.onClick as () => void)();
+  (findByLabel(await render(true), "Import").props.onClick as () => void)();
   await flushPromises();
   expect(commands.import).toHaveBeenCalledOnce();
 });
 
 it("does not import with provider management alone", async () => {
   grants.scopes.delete("orchestration:operate");
-  (findByLabel(render(), "List sessions").props.onClick as () => void)();
+  (findByLabel(await render(), "List sessions").props.onClick as () => void)();
   await flushPromises();
-  (findByLabel(render(), "Import").props.onClick as () => void)();
+  (findByLabel(await render(), "Import").props.onClick as () => void)();
   await flushPromises();
   expect(commands.import).not.toHaveBeenCalled();
 });
 
 it("rechecks task access after confirming deletion", async () => {
-  (findByLabel(render(), "List sessions").props.onClick as () => void)();
+  (findByLabel(await render(), "List sessions").props.onClick as () => void)();
   await flushPromises();
   dialogs.confirm.mockImplementationOnce(async () => {
     grants.scopes.delete("orchestration:operate");
     return true;
   });
-  (findByLabel(render(), "Delete").props.onClick as () => void)();
+  (findByLabel(await render(), "Delete").props.onClick as () => void)();
   await flushPromises();
   expect(commands.delete).not.toHaveBeenCalled();
 });

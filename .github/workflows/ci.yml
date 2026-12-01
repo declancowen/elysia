@@ -485,15 +485,17 @@ jobs:
       - name: Resolve Playwright version
         id: playwright_version
         if: steps.changes.outputs.test_server != 'false'
-        run: echo "version=$(node -p "require('./apps/server/node_modules/playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "version=$(node -p "require('./apps/server/node_modules/playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
+          echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/elysia-server-browser/tools/chrome-headless-shell" >> "$GITHUB_ENV"
 
       - name: Cache Chromium
         id: chromium_cache
         if: steps.changes.outputs.test_server != 'false'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.cache/ms-playwright
-          key: playwright-chromium-shell-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright_version.outputs.version }}
+          path: ${{ env.PLAYWRIGHT_BROWSERS_PATH }}
+          key: playwright-server-sandbox-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright_version.outputs.version }}
 
       - name: Install Chromium for server browser integration tests
         if: steps.changes.outputs.test_server != 'false' && steps.chromium_cache.outputs.cache-hit != 'true'
@@ -502,11 +504,15 @@ jobs:
       - name: Install missing Chromium system dependencies
         if: steps.changes.outputs.test_server != 'false'
         run: |
-          browser=$(find "$HOME/.cache/ms-playwright" -name chrome-headless-shell -type f -print -quit)
+          browser=$(find "$PLAYWRIGHT_BROWSERS_PATH" -name chrome-headless-shell -type f -print -quit)
           test -n "$browser"
           if ldd "$browser" | grep '=> not found'; then
             node apps/server/node_modules/playwright-core/cli.js install-deps chromium
           fi
+
+      - name: Allow Chrome's sandbox for server integration tests
+        if: steps.changes.outputs.test_server != 'false'
+        run: sudo env "PATH=$PATH" node apps/server/src/bin.ts browser setup --base-dir "$RUNNER_TEMP/elysia-server-browser"
 
       # Each server test file runs in its own Vitest process, and a fresh install starts
       # Vitest's content-keyed module cache empty, so every file re-transformed its imports.

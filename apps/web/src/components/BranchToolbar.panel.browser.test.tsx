@@ -140,7 +140,7 @@ it.each([
     await render({ envMode });
     const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
     await act(async () => {
-      container.querySelector('[aria-label="Run context"]')!.dispatchEvent(event);
+      container.querySelector("[data-composer-context-control]")!.dispatchEvent(event);
     });
     expect(event.defaultPrevented).toBe(copiedPath !== null);
     if (copiedPath === null) {

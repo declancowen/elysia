@@ -1,5 +1,5 @@
 import { RuntimeRequestId } from "@elysiatools/contracts";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderEnglishMarkup as renderToStaticMarkup } from "../../test/englishUi";
 import { describe, expect, it } from "vite-plus/test";
 import { ComposerPendingApprovalPanel } from "./ComposerPendingApprovalPanel";
 

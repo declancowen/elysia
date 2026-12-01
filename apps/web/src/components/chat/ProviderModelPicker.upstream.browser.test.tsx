@@ -177,3 +177,10 @@ vi.mock("@elysiatools/contracts", async (original) => ({
   SINGLE_PROVIDER_UI: false,
   isEnabledProviderDriver: () => true,
 }));
+
+// Retained multi-provider behavior; the shipped native policy remains unchanged.
+vi.mock("../../../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts")>()),
+  SINGLE_PROVIDER_UI: false,
+  isEnabledProviderDriver: () => true,
+}));

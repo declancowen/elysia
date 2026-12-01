@@ -228,7 +228,7 @@ it("drags a Shift-clicked range and closes it from a selected tab's menu", async
     </RightPanelTabs>,
   );
   const diffTab = screen.getByRole("button", { name: "Diff", exact: true });
-  const filesTab = screen.getByRole("button", { name: "Files", exact: true });
+  const filesTab = screen.getByRole("button", { name: "Repo", exact: true });
   const linkedItemsTab = screen.getByRole("button", { name: "Linked items", exact: true });
 
   await userEvent.click(linkedItemsTab, { modifiers: ["Shift"] });

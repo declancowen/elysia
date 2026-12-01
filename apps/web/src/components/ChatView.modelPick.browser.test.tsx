@@ -88,3 +88,10 @@ it("a model picked for an existing thread reaches the server before any message 
     ),
   );
 });
+
+// Retained multi-provider behavior; the shipped native policy remains unchanged.
+vi.mock("../../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts")>()),
+  SINGLE_PROVIDER_UI: false,
+  isEnabledProviderDriver: () => true,
+}));

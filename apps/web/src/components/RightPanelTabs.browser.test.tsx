@@ -235,7 +235,7 @@ it("drags a Shift-clicked range and closes it from a selected tab's menu", async
     </RightPanelTabs>,
   );
   const diffTab = screen.getByRole("button", { name: "Diff", exact: true });
-  const filesTab = screen.getByRole("button", { name: "Files", exact: true });
+  const filesTab = screen.getByRole("button", { name: "Repo", exact: true });
   const linkedItemsTab = screen.getByRole("button", { name: "Linked items", exact: true });
 
   await userEvent.click(linkedItemsTab, { modifiers: ["Shift"] });
@@ -434,14 +434,14 @@ describe("add surface launcher", () => {
       const menuPromise = showContextMenuFallback([{ id: "pin", label: "Pin thread" }]);
       await expect.element(page.getByRole("menuitem", { name: "Pin thread" })).toBeVisible();
 
-      await userEvent.keyboard("f");
+      await userEvent.keyboard("r");
       expect(await pressModT()).toBe(false);
       expect(onAddFiles).not.toHaveBeenCalled();
-      expect(page.getByRole("menuitem", { name: /Files/ }).query()).toBeNull();
+      expect(page.getByRole("menuitem", { name: /Repo/ }).query()).toBeNull();
 
       await userEvent.keyboard("{Escape}");
       await expect(menuPromise).resolves.toBeNull();
-      await userEvent.keyboard("f");
+      await userEvent.keyboard("r");
       expect(onAddFiles).toHaveBeenCalledTimes(1);
     } finally {
       dismissContextMenu(false);
@@ -477,7 +477,7 @@ describe("add surface launcher", () => {
       expect(menu.element().contains(document.activeElement)).toBe(true);
     });
 
-    await userEvent.keyboard("f");
+    await userEvent.keyboard("r");
     await vi.waitFor(() => {
       expect(onAddFiles).toHaveBeenCalledTimes(1);
     });

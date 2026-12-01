@@ -975,7 +975,7 @@ export default function ChatView(props: ChatViewProps) {
     : undefined;
   const isServerThread = serverThread !== null;
   const activeThread = isServerThread ? serverThread : localDraftThread;
-  const chatHeaderPresent = activeThread !== null;
+  const chatHeaderPresent = activeThread != null;
   // oxlint-disable-next-line elysia/no-unreasoned-state-sync -- mounts the persistent chat header DOM node in the active topbar host
   useLayoutEffect(() => {
     const host =
@@ -1282,15 +1282,6 @@ export default function ChatView(props: ChatViewProps) {
     selectActiveRightPanel(state.byThreadKey, activeThreadRef),
   );
   const diffOpen = activeRightPanelKind === "diff";
-  const explicitDiffOpenRef = useRef<ScopedThreadRef | null>(null);
-  // oxlint-disable-next-line elysia/no-unreasoned-state-sync -- reconciles the imperative diff-panel selection when a thread mounts
-  useLayoutEffect(() => {
-    const explicitThreadRef = explicitDiffOpenRef.current;
-    explicitDiffOpenRef.current = null;
-    if (diffOpen && activeThreadRef && explicitThreadRef !== activeThreadRef) {
-      useDiffPanelStore.getState().selectGitScope(activeThreadRef, "branch");
-    }
-  }, [activeThreadRef, diffOpen]);
   const codeWorkspace = useCodeWorkspace();
   const rightPanelState = useRightPanelStore((state) =>
     selectThreadRightPanelState(state.byThreadKey, activeThreadRef),

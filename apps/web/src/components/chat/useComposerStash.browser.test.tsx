@@ -546,7 +546,7 @@ it("leaves the stash and focus alone on Mod+S while a dialog or context menu is 
   );
   const menuPromise = showContextMenuFallback([{ id: "pin", label: "Pin" }]);
   const menuEl = await vi.waitFor(() => {
-    const el = document.querySelector<HTMLElement>('[data-context-menu="true"]');
+    const el = document.querySelector<HTMLElement>('[role="menu"][aria-label="Context menu"]');
     expect(el).not.toBeNull();
     expect(el?.contains(document.activeElement)).toBe(true);
     return el!;
@@ -563,7 +563,7 @@ it("leaves the stash and focus alone on Mod+S while a dialog or context menu is 
   dismissContextMenu(false);
   await expect(menuPromise).resolves.toBeNull();
   await vi.waitFor(() => {
-    expect(document.querySelector('[data-context-menu="true"]')).toBeNull();
+    expect(document.querySelector('[role="menu"][aria-label="Context menu"]')).toBeNull();
   });
   const stashEvent = await dispatchModS(window);
   await vi.waitFor(() => {

@@ -1,6 +1,7 @@
 import { RegistryContext } from "@effect/atom-react";
 import { AtomRegistry } from "effect/reactivity";
 import { act } from "../../../test/act";
+import { englishUi } from "../../test/englishUi";
 import { useEffect, useSyncExternalStore } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { EnvironmentId } from "@elysiatools/contracts";
@@ -156,7 +157,7 @@ async function setup(h264 = false) {
     </RegistryContext.Provider>
   );
   await act(async () => {
-    renderer = create(view(true), {
+    renderer = create(englishUi(view(true)), {
       createNodeMock: (node) => {
         // Re-reading a host ref is not a new image load; keep its decoded dimensions.
         if (node.type === "img") return images[0]!;
@@ -192,11 +193,11 @@ async function setup(h264 = false) {
 it("removes MJPEG requests while hidden and reconnects when shown", async () => {
   const { images, view } = await setup();
   expect(images.some((image) => image.src.includes("stream.mjpeg"))).toBe(true);
-  await act(async () => renderer!.update(view(false)));
+  await act(async () => renderer!.update(englishUi(view(false))));
   expect(renderer!.root.findAllByType("img")).toHaveLength(0);
   expect(images.every((image) => image.src === "")).toBe(true);
   expect(vi.getTimerCount()).toBe(0);
-  await act(async () => renderer!.update(view(true)));
+  await act(async () => renderer!.update(englishUi(view(true))));
   expect(images.at(-1)!.src).toContain("stream.mjpeg");
 });
 
@@ -238,6 +239,9 @@ it("keeps the 3D viewer mounted across iOS video recovery and releases it when h
   await act(async () => configure());
   expect(viewerMounts).toBe(0);
   await act(async () => frame());
+  const showPhone = renderer!.root.findByProps({ title: "Show 3D phone" });
+  expect(showPhone.props.disabled).toBe(false);
+  await act(() => showPhone.props.onClick());
   expect(viewerMounts).toBe(1);
   await act(async () => {
     await vi.advanceTimersByTimeAsync(15_000);
@@ -250,7 +254,7 @@ it("keeps the 3D viewer mounted across iOS video recovery and releases it when h
   });
   await act(async () => frame());
   expect(viewerMounts).toBe(1);
-  await act(async () => renderer!.update(view(false)));
+  await act(async () => renderer!.update(englishUi(view(false))));
   expect(viewerUnmounts).toBe(1);
   expect(vi.getTimerCount()).toBe(0);
 });

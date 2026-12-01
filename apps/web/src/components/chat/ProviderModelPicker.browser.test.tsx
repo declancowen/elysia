@@ -32,6 +32,7 @@ vi.mock("@elysiatools/contracts", async (original) => ({
 vi.mock("../../../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
   ...(await original<typeof import("@elysiatools/contracts")>()),
   isEnabledProviderDriver: () => true,
+  SINGLE_PROVIDER_UI: false,
 }));
 
 const favoritesAtom = Atom.make<ReadonlyArray<{ provider: ProviderInstanceId; model: string }>>(
@@ -175,7 +176,7 @@ describe("ProviderModelPicker", () => {
     const legacyFavorite = page.getByRole("option", { name: /Legacy favorite/ });
     const currentFavorite = page.getByRole("option", { name: /Current favorite/ });
     const current = page.getByRole("option", { name: /Current model/ });
-    const legacySection = page.getByRole("option", { name: /Legacy models/ });
+    const legacySection = page.getByRole("option", { name: /Show more|Show less/ });
 
     await expect.element(legacyFavorite).toBeVisible();
     await expect.element(currentFavorite).toBeVisible();
@@ -208,7 +209,7 @@ describe("ProviderModelPicker", () => {
     await expect
       .element(page.getByRole("option", { name: /Other legacy/ }))
       .not.toBeInTheDocument();
-    await click(page.getByRole("option", { name: /Legacy models/ }));
+    await click(page.getByRole("option", { name: /Show more|Show less/ }));
     await expect.element(page.getByRole("option", { name: /Other legacy/ })).toBeVisible();
   });
 
@@ -256,8 +257,8 @@ describe("ProviderModelPicker", () => {
         ],
       });
 
-      expect(label).toContain("Gemini Pro");
-      expect(label).not.toContain("Gemini Fast");
+      expect(label).toBe("Pro");
+      expect(label).not.toContain("Fast");
       expect(label).not.toContain(ANTIGRAVITY_DEFAULT_MODEL);
     },
   );

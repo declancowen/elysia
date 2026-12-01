@@ -5,12 +5,17 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Ref from "effect/Ref";
 import * as Logger from "effect/Logger";
 import * as Console from "effect/Console";
 import * as NodeUtil from "node:util";
-import type { DatabaseMigrationProgress as Progress } from "@elysiatools/contracts";
+import {
+  type DatabaseMigrationProgress as Progress,
+  OrchestrationV2AppThreadJson,
+  OrchestrationV2ConversationMessageJson,
+} from "@elysiatools/contracts";
 import {
   databaseMigrationProgress,
   DATABASE_MIGRATION_PROGRESS_MESSAGE,
@@ -21,6 +26,12 @@ import { migrationManifest, runMigrations } from "./Migrations.ts";
 
 const v2Migrations = migrationManifest.filter(([id]) => id >= 55);
 const newerMigrationId = Math.max(...migrationManifest.map(([id]) => id)) + 1;
+const decodeThread = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(OrchestrationV2AppThreadJson),
+);
+const decodeMessage = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(OrchestrationV2ConversationMessageJson),
+);
 
 const history = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -83,6 +94,52 @@ describe("runMigrations", () => {
           assert.deepStrictEqual(yield* history, migrationManifest);
         }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: database })));
       }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("upgrades the packaged desktop launch fixture without losing its saved chat", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const directory = yield* fs.makeTempDirectoryScoped({ prefix: "elysia-launch-fixture-" });
+      const database = path.join(directory, "statev2.sqlite");
+      yield* fs.copyFile(
+        path.resolve(
+          import.meta.dirname,
+          "../../../../scripts/fixtures/desktop-launch/statev2.sqlite",
+        ),
+        database,
+      );
+
+      yield* Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const before = yield* history;
+        yield* runMigrations();
+        assert.deepStrictEqual(before, migrationManifest.slice(0, before.length));
+        assert.isBelow(before.length, migrationManifest.length);
+        assert.deepStrictEqual(yield* history, migrationManifest);
+
+        const threads = yield* sql<{ readonly payload_json: string }>`
+          SELECT payload_json FROM orchestration_v2_projection_threads
+          WHERE thread_id = 'launch-check-thread'
+        `;
+        const thread = yield* decodeThread(threads[0]?.payload_json);
+        assert.strictEqual(thread.title, "Release launch check");
+        assert.isNull(thread.activeProviderThreadId);
+        const messages = yield* sql<{ readonly payload_json: string }>`
+          SELECT payload_json FROM orchestration_v2_projection_messages
+          WHERE message_id = 'launch-check-assistant'
+        `;
+        const message = yield* decodeMessage(messages[0]?.payload_json);
+        assert.strictEqual(message.text, "The release opens and shows this thread.");
+        assert.isFalse(message.streaming);
+        assert.deepStrictEqual(
+          yield* sql`SELECT thread_id FROM orchestration_v2_projection_threads ORDER BY thread_id`,
+          [{ thread_id: "launch-check-other" }, { thread_id: "launch-check-thread" }],
+        );
+        assert.deepStrictEqual(yield* sql`SELECT run_id FROM orchestration_v2_projection_runs`, []);
+        assert.deepStrictEqual(yield* runMigrations(), []);
+      }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: database })));
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   it.effect("migrates a fresh database through the whole manifest", () =>

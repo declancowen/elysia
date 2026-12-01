@@ -1,6 +1,7 @@
 import { act } from "../../../test/act";
+import { englishUi } from "../../test/englishUi";
 import { EnvironmentId, ThreadId, type ThreadPullRequestLink } from "@elysiatools/contracts";
-import { create, type ReactTestRenderer } from "react-test-renderer";
+import { create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { ThreadDetailsPrRows } from "./ThreadDetailsPrRows";
 
@@ -68,34 +69,36 @@ afterEach(async () => {
 async function render(links: ReadonlyArray<ThreadPullRequestLink>, current: ThreadPullRequestLink) {
   await act(() => {
     renderer = create(
-      <ThreadDetailsPrRows
-        threadRef={{
-          environmentId: EnvironmentId.make("environment"),
-          threadId: ThreadId.make("thread"),
-        }}
-        links={links}
-        currentLink={current}
-        onOpenLink={vi.fn()}
-        environmentId={EnvironmentId.make("environment")}
-        pr={null}
-        number={current.number}
-        reference={current}
-        status={null}
-        project={null}
-        label={`#${current.number}`}
-        onOpen={vi.fn()}
-      />,
+      englishUi(
+        <ThreadDetailsPrRows
+          threadRef={{
+            environmentId: EnvironmentId.make("environment"),
+            threadId: ThreadId.make("thread"),
+          }}
+          links={links}
+          currentLink={current}
+          onOpenLink={vi.fn()}
+          environmentId={EnvironmentId.make("environment")}
+          pr={null}
+          number={current.number}
+          reference={current}
+          status={null}
+          project={null}
+          label={`#${current.number}`}
+          onOpen={vi.fn()}
+        />,
+      ),
     );
   });
 }
 
 const rows = () => renderer.root.findAllByType("span").map((node) => node.props["data-row"]);
-const toggleLabel = () =>
-  renderer.root
-    .findAllByType("button")
-    .at(-1)
-    ?.children.filter((child) => typeof child === "string")
-    .join("");
+const nodeText = (node: ReactTestInstance | string): string =>
+  typeof node === "string" ? node : node.children.map(nodeText).join("");
+const toggleLabel = () => {
+  const button = renderer.root.findAllByType("button").at(-1);
+  return button ? nodeText(button) : undefined;
+};
 
 async function toggle() {
   await act(() => {

@@ -72,7 +72,7 @@ async function setup() {
   state.href = "/one";
   host = document.createElement("div");
   document.body.append(host);
-  root = resources.use(await renderUi(null, { container: host, router: false }));
+  root = resources.use(await renderUi(null, { container: host, router: false, i18n: true }));
 
   return resources;
 }

@@ -7,7 +7,7 @@ import {
   type ServerProvider,
   type ServerSettings,
 } from "@elysiatools/contracts";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import {
   cliTerminalStep,
   codexCardProvider,
@@ -262,3 +262,9 @@ describe("welcomeOffersPhone", () => {
     expect(offers({ isPrimary: false })).toBe(false);
   });
 });
+
+// Retained provider fixtures exercise the upstream owner without changing Elysia policy.
+vi.mock("../../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts")>()),
+  isEnabledProviderDriver: () => true,
+}));

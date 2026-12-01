@@ -50,7 +50,7 @@ async function setup() {
   state.navigate.mockResolvedValue(undefined);
   host = document.createElement("div");
   document.body.appendChild(host);
-  root = resources.use(await renderUi(null, { container: host, router: false }));
+  root = resources.use(await renderUi(null, { container: host, router: false, i18n: true }));
 
   return resources;
 }

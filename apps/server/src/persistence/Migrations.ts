@@ -140,6 +140,8 @@ import Migration0125 from "./Migrations/125_WorkflowPools.ts";
 import Migration0126 from "./Migrations/126_WorkflowRunSubject.ts";
 
 import Migration0127 from "./Migrations/127_PeerLinkReachabilityErrors.ts";
+import Migration0128 from "./Migrations/128_AgentFeedbackErrorCode.ts";
+import Migration0129 from "./Migrations/129_WorkflowOpenedRunReceipts.ts";
 
 const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -271,6 +273,8 @@ const migrationEntries = [
   [125, "WorkflowPools", Migration0125],
   [126, "WorkflowRunSubject", Migration0126],
   [127, "PeerLinkReachabilityErrors", Migration0127],
+  [128, "AgentFeedbackErrorCode", Migration0128],
+  [129, "WorkflowOpenedRunReceipts", Migration0129],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

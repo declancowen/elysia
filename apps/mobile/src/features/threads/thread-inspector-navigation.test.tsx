@@ -11,6 +11,14 @@ const harness = vi.hoisted(() => ({
   getState: (): unknown => undefined,
   getRoute: (): unknown => undefined,
   inspectorSupported: true,
+  connectionsEnabled: false,
+}));
+
+vi.mock("@elysiatools/contracts", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts")>()),
+  get CONNECTIONS_ENABLED() {
+    return harness.connectionsEnabled;
+  },
 }));
 
 vi.mock("react-native", () => ({ Platform: { OS: "ios" } }));
@@ -40,8 +48,14 @@ const { StackRouter, StackActions } = requireNavigation("@react-navigation/route
   StackActions: typeof import("@react-navigation/native").StackActions;
 };
 
-function setup(fromAgents: boolean, fullscreen = false, inspectorSupported = true) {
+function setup(
+  fromAgents: boolean,
+  fullscreen = false,
+  inspectorSupported = true,
+  connectionsEnabled = false,
+) {
   harness.inspectorSupported = inspectorSupported;
+  harness.connectionsEnabled = connectionsEnabled;
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   const router = StackRouter({});
   const options = {
@@ -157,24 +171,31 @@ it("opens a completion link in the parent inspector", () => {
   });
 });
 
-it.each([
-  { inspectorSupported: true, fromAgents: false },
-  { inspectorSupported: true, fromAgents: true },
-  { inspectorSupported: false, fromAgents: false },
-  { inspectorSupported: false, fromAgents: true },
-])(
-  "opens a linked environment's thread in the inspector where there is one ($inspectorSupported, from Agents $fromAgents)",
-  ({ inspectorSupported, fromAgents }) => {
-    using screen = setup(fromAgents, false, inspectorSupported);
+it.each(
+  [true, false].flatMap((connectionsEnabled) => [
+    { inspectorSupported: true, fromAgents: false, connectionsEnabled },
+    { inspectorSupported: true, fromAgents: true, connectionsEnabled },
+    { inspectorSupported: false, fromAgents: false, connectionsEnabled },
+    { inspectorSupported: false, fromAgents: true, connectionsEnabled },
+  ]),
+)(
+  "opens a linked thread only when connections are enabled ($connectionsEnabled, inspector $inspectorSupported, from Agents $fromAgents)",
+  ({ inspectorSupported, fromAgents, connectionsEnabled }) => {
+    using screen = setup(fromAgents, false, inspectorSupported, connectionsEnabled);
     const thread = {
       environmentId: EnvironmentId.make("linked-vm"),
       threadId: ThreadId.make("there"),
     };
     const linked = { viaEnvironmentId: EnvironmentId.make("remote-environment"), label: "fs-17" };
+    const previousState = screen.state;
     screen.openLinkedRead(thread, linked, "Fix the build", {
       source: screen.source,
       replace: fromAgents,
     });
+    if (!connectionsEnabled) {
+      expect(screen.state).toBe(previousState);
+      return;
+    }
     if (inspectorSupported) {
       // Beside the parent, like a subagent or a side chat; the Agents sheet gives way.
       expect(screen.state.routes.map((route) => route.name)).toEqual(["Home", "Thread"]);

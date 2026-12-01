@@ -2,6 +2,7 @@ import * as Path from "effect/Path";
 import * as AcpError from "./errors.ts";
 import * as Effect from "effect/Effect";
 import * as Deferred from "effect/Deferred";
+import * as Cause from "effect/Cause";
 import * as Fiber from "effect/Fiber";
 import * as Exit from "effect/Exit";
 import * as Logger from "effect/Logger";
@@ -1108,55 +1109,72 @@ it.layer(NodeServices.layer)("effect-acp protocol", (it) => {
     }),
   );
 
-  it.effect("fails current, queued, and future responses when the stdout writer fails", () =>
-    Effect.gen(function* () {
-      const writeStarted = yield* Deferred.make<void>();
-      const releaseFailure = yield* Deferred.make<void>();
-      const failures = yield* Queue.unbounded<string>();
-      const terminated = yield* Deferred.make<AcpError.AcpError>();
-      const stdio = Stdio.make({
-        args: Effect.succeed([]),
-        stdin: Stream.never,
-        stdout: () =>
-          Sink.forEach(() =>
-            Deferred.succeed(writeStarted, undefined).pipe(
-              Effect.andThen(Deferred.await(releaseFailure)),
-              Effect.andThen(Effect.die("stdout failed")),
+  it.effect.each(["absent", "exited", "running"] as const)(
+    "fails current, queued, and future responses when the stdout writer fails (%s)",
+    (processState) =>
+      Effect.gen(function* () {
+        const writeStarted = yield* Deferred.make<void>();
+        const releaseFailure = yield* Deferred.make<void>();
+        const failures = yield* Queue.unbounded<string>();
+        const terminated = yield* Deferred.make<AcpError.AcpError>();
+        const nativeFailure = new AcpError.AcpProcessExitedError({ signal: "SIGABRT", pid: 123 });
+        const stdio = Stdio.make({
+          args: Effect.succeed([]),
+          stdin: Stream.never,
+          stdout: () =>
+            Sink.forEach(() =>
+              Deferred.succeed(writeStarted, undefined).pipe(
+                Effect.andThen(Deferred.await(releaseFailure)),
+                Effect.andThen(Effect.die("stdout failed")),
+              ),
             ),
-          ),
-        stderr: () => Sink.drain,
-      });
-      const transport = yield* AcpProtocol.makeAcpPatchedProtocol({
-        stdio,
-        serverRequestMethods: new Set(),
-        onOutgoingResponseFailure: (requestId) => Queue.offer(failures, requestId),
-        onTermination: (error) => Deferred.succeed(terminated, error).pipe(Effect.asVoid),
-      });
-      const send = (requestId: string) =>
-        transport.serverProtocol
-          .send(0, {
-            _tag: "Exit",
-            requestId,
-            exit: { _tag: "Success", value: { ok: true } },
-          })
-          .pipe(Effect.exit);
-      const current = yield* send("current").pipe(Effect.forkScoped);
-      yield* Deferred.await(writeStarted);
-      const queued = yield* send("queued").pipe(Effect.forkScoped);
-      yield* Effect.yieldNow;
-      assert.isUndefined(current.pollUnsafe());
-      assert.isUndefined(queued.pollUnsafe());
-      yield* Deferred.succeed(releaseFailure, undefined);
-      assert.instanceOf(yield* Deferred.await(terminated), AcpError.AcpTransportError);
-      yield* Fiber.join(current);
-      yield* Fiber.join(queued);
-      yield* send("future");
+          stderr: () => Sink.drain,
+        });
+        const transport = yield* AcpProtocol.makeAcpPatchedProtocol({
+          stdio,
+          ...(processState === "absent"
+            ? {}
+            : {
+                terminationError:
+                  processState === "exited" ? Effect.succeed(nativeFailure) : Effect.never,
+              }),
+          serverRequestMethods: new Set(),
+          onOutgoingResponseFailure: (requestId) => Queue.offer(failures, requestId),
+          onTermination: (error) => Deferred.succeed(terminated, error).pipe(Effect.asVoid),
+        });
+        const send = (requestId: string) =>
+          transport.serverProtocol
+            .send(0, {
+              _tag: "Exit",
+              requestId,
+              exit: { _tag: "Success", value: { ok: true } },
+            })
+            .pipe(Effect.exit);
+        const current = yield* send("current").pipe(Effect.forkScoped);
+        yield* Deferred.await(writeStarted);
+        const queued = yield* send("queued").pipe(Effect.forkScoped);
+        yield* Effect.yieldNow;
+        assert.isUndefined(current.pollUnsafe());
+        assert.isUndefined(queued.pollUnsafe());
+        yield* Deferred.succeed(releaseFailure, undefined);
+        const failure = yield* Deferred.await(terminated);
+        if (processState === "exited") assert.strictEqual(failure, nativeFailure);
+        else assert.instanceOf(failure, AcpError.AcpTransportError);
+        const outcomes = [
+          yield* Fiber.join(current),
+          yield* Fiber.join(queued),
+          yield* send("future"),
+        ];
+        for (const outcome of outcomes) {
+          if (Exit.isFailure(outcome)) assert.strictEqual(Cause.squash(outcome.cause), failure);
+          else assert.fail("a failed writer acknowledged a response");
+        }
 
-      assert.deepEqual(
-        new Set(yield* Queue.takeN(failures, 3)),
-        new Set(["current", "queued", "future"]),
-      );
-    }),
+        assert.deepEqual(
+          new Set(yield* Queue.takeN(failures, 3)),
+          new Set(["current", "queued", "future"]),
+        );
+      }),
   );
 
   it.effect(

@@ -254,6 +254,62 @@ it("keeps the interrupted row for a compaction stopped before its provider start
   ).toContain("run_interrupt_result");
 });
 
+it("folds a stopped run once a newer run has finished after it", () => {
+  const nextRunId = RunId.make("run-2");
+  const next = (item: OrchestrationV2TurnItem) => ({ ...item, runId: nextRunId });
+  const latestRun = {
+    runId: nextRunId,
+    status: "completed" as const,
+    startedAt: "2026-06-20T00:00:10.000Z",
+    completedAt: "2026-06-20T00:00:13.000Z",
+  };
+  const rows = deriveThreadFeedPresentation(
+    buildThreadFeed([
+      projected(userMessage(), 0),
+      projected(command(), 1),
+      projected(
+        {
+          ...base("interrupt-result", "2026-06-20T00:00:04.000Z", 2),
+          type: "run_interrupt_result",
+          status: "interrupted",
+          message: "Stopped by user",
+        },
+        2,
+      ),
+      projected(
+        next({
+          ...userMessage("2026-06-20T00:00:10.000Z"),
+          id: TurnItemId.make("item-user-2"),
+          messageId: MessageId.make("message-user-2"),
+        }),
+        3,
+      ),
+      projected(
+        next({ ...command("2026-06-20T00:00:12.000Z"), id: TurnItemId.make("item-command-2") }),
+        4,
+      ),
+      projected(
+        next({
+          ...assistantMessage("2026-06-20T00:00:13.000Z"),
+          id: TurnItemId.make("item-assistant-2"),
+          messageId: MessageId.make("message-assistant-2"),
+        }),
+        5,
+      ),
+    ]),
+    latestRun,
+    new Set(),
+  );
+
+  expect(rows.find((entry) => entry.id === "run-fold:run-1")).toMatchObject({
+    type: "run-fold",
+    label: "You stopped after 1s",
+  });
+  expect(rows.find((entry) => entry.id === "run-fold:run-2")).toMatchObject({
+    label: "Worked for 3s",
+  });
+});
+
 it.each(["/compact", "Continue"])(
   "keeps a completed compaction divider visible while other settled work folds for %s",
   (promptText) => {
@@ -458,6 +514,33 @@ function assistantMessage(updatedAt = "2026-06-20T00:00:03.000Z") {
 }
 
 describe("buildThreadFeed", () => {
+  it("hides a withdrawn reply after its replacement completes", () => {
+    const reply = assistantMessage();
+    const withdrawn: OrchestrationV2TurnItem = {
+      ...reply,
+      ...base("item-draft", "2026-06-20T00:00:02.000Z", 1),
+      messageId: MessageId.make("message-draft"),
+      status: "cancelled",
+      text: "",
+    };
+    const feed = buildThreadFeed([projected(withdrawn, 0), projected(reply, 1)]);
+    expect(feed).toMatchObject([{ type: "message", message: { text: "Done" } }]);
+  });
+
+  it("times a run from its own rows when the prompt above it is another run's", () => {
+    // After a jump leaves a gap, the rows below it can start mid-run, under an older prompt.
+    const later = RunId.make("run-2");
+    const feed = buildThreadFeed([
+      projected(userMessage("2026-05-20T00:00:01.000Z"), 0),
+      projected({ ...command(), runId: later }, 1),
+      projected({ ...assistantMessage(), runId: later }, 2),
+    ]);
+    const fold = deriveThreadFeedPresentation(feed, null, new Set()).find(
+      (entry) => entry.type === "run-fold",
+    );
+    expect(fold).toMatchObject({ label: "Worked for 1s", createdAt: "2026-06-20T00:00:02.000Z" });
+  });
+
   it("keeps async answers in question history instead of user bubbles", () => {
     const requestId = RuntimeRequestId.make("question");
     const question: OrchestrationV2TurnItem = {
@@ -1815,8 +1898,8 @@ describe("buildThreadFeed", () => {
     it("holds the live slot until a second call makes it a group", () => {
       for (const item of [wait(running), wait()]) {
         const rows = liveRows([item]);
-        expect(rows.map((entry) => entry.type)).toEqual(["activity-group"]);
-        expect(rows[0]).toMatchObject({
+        expect(rows.map((entry) => entry.type)).toEqual(["run-fold", "activity-group"]);
+        expect(rows[1]).toMatchObject({
           id: "live-activity-row",
           activities: [{ live: true, groupStandIn: { label: "Waiting for an Elysia chat" } }],
         });
@@ -1824,15 +1907,19 @@ describe("buildThreadFeed", () => {
 
       const groupId = standIn(liveRows([wait()]))!.groupId;
       const grouped = liveRows([wait(), read(running)], [groupId]);
-      expect(grouped.map((entry) => entry.type)).toEqual(["work-toggle", "activity-group"]);
-      expect(grouped[0]).toMatchObject({
+      expect(grouped.map((entry) => entry.type)).toEqual([
+        "run-fold",
+        "work-toggle",
+        "activity-group",
+      ]);
+      expect(grouped[1]).toMatchObject({
         id: "live-activity-row",
         groupId,
         hiddenCount: 2,
         expanded: true,
         summary: "Reading an Elysia chat",
       });
-      expect(grouped[1]).toMatchObject({
+      expect(grouped[2]).toMatchObject({
         activities: [
           { groupedToolDetail: true, live: false },
           { groupedToolDetail: true, live: true },
@@ -2570,28 +2657,33 @@ describe("MCP apps", () => {
     tool: "get_weather",
     resourceUri: "ui://weather/dashboard",
   };
-  const appCall = (status: OrchestrationV2TurnItem["status"]): OrchestrationV2TurnItem => ({
+  const appCall = (
+    status: OrchestrationV2TurnItem["status"],
+    withApp = true,
+  ): OrchestrationV2TurnItem => ({
     ...base("item-app", "2026-06-20T00:00:02.500Z", 2),
     status,
     type: "dynamic_tool",
     toolName: "weather.get_weather",
     input: { city: "Oslo" },
-    output: { [MCP_APP_OUTPUT_KEY]: app, result: { content: [] } },
+    output: withApp ? { [MCP_APP_OUTPUT_KEY]: app, result: { content: [] } } : null,
   });
-  const feed = (status: OrchestrationV2TurnItem["status"]) =>
+  const feed = (status: OrchestrationV2TurnItem["status"], withApp = true) =>
     buildThreadFeed([
       projected(userMessage(), 0),
-      projected(appCall(status), 1),
+      projected(appCall(status, withApp), 1),
       projected(assistantMessage("2026-06-20T00:00:04.000Z"), 2),
     ]);
 
-  it("hosts a completed app in place of its tool row, owned by its source item", () => {
-    const entry = feed("completed").find((candidate) => candidate.type === "mcp-app");
-    expect(entry).toMatchObject({ type: "mcp-app", app, itemId: "item-app", runId });
+  it("hosts ready apps owned by their source item while running or completed", () => {
+    for (const status of ["running", "completed"] as const) {
+      const entry = feed(status).find((candidate) => candidate.type === "mcp-app");
+      expect(entry).toMatchObject({ type: "mcp-app", app, itemId: "item-app", runId });
+    }
   });
 
-  it("keeps a running app call an ordinary work row", () => {
-    expect(feed("running").some((candidate) => candidate.type === "mcp-app")).toBe(false);
+  it("keeps a running app call without app metadata an ordinary work row", () => {
+    expect(feed("running", false).some((candidate) => candidate.type === "mcp-app")).toBe(false);
   });
 });
 

@@ -44,9 +44,20 @@ vi.mock("../Icons", () => ({ ElysiaIcon: () => null }));
 vi.mock("../ui/button", () => ({ Button: "button" }));
 vi.mock("../ui/sidebar", () => ({ SidebarInset: "div" }));
 vi.mock("../WorkspacePageContainer", () => ({ WorkspacePageContainer: "main" }));
-vi.mock("../WorkspacePageHeader", () => ({ WorkspacePageHeader: "header" }));
+vi.mock("../WorkspaceSurfaceHeader", () => ({
+  WorkspaceSurfaceHeader: ({ title, actions }: { title: string; actions: React.ReactNode }) => (
+    <header>
+      {title}
+      {actions}
+    </header>
+  ),
+}));
 
-vi.mock("./UsageProviderChart", () => ({ UsageProviderChart: () => null }));
+vi.mock("./UsageProviderChart", () => ({
+  UsageProviderChart: ({ metric }: { metric: "cost" | "tokens" }) => (
+    <div data-usage-chart={metric} />
+  ),
+}));
 vi.mock("../ui/toggle-group", () => ({
   ToggleGroup: "toggle-group",
   ToggleGroupItem: "toggle-item",
@@ -208,10 +219,12 @@ it("keeps CLI account totals separate from dated estimates across ranges", async
   await mount();
   expect(displayedValues()).toContain("$12.00");
   expect(displayedValues()).not.toContain("$20.00");
+  expect(displayedValues()).toContain("25%");
   expect(renderer!.root.findByProps({ role: "meter" }).props["aria-valuenow"]).toBe(171.1899);
   await changeScope("lifetime");
   expect(displayedValues()).toContain("$20.00");
   expect(displayedValues()).toContain("9,900");
+  expect(displayedValues()).not.toContain("25%");
   expect(renderer!.root.findByProps({ role: "meter" }).props["aria-valuenow"]).toBe(171.1899);
 });
 it("keeps native account spend until refreshed while updating the calendar pace", async () => {
@@ -246,6 +259,7 @@ it("does not present an unpriced model as zero-dollar usage", async () => {
   const summary = await state.usage();
   state.usage.mockResolvedValue({
     ...summary,
+    pricing: { ...summary.pricing, status: "unavailable", knownModels: 0 },
     buckets: summary.buckets.map((bucket) => ({
       ...bucket,
       costUsd: 0,
@@ -257,6 +271,29 @@ it("does not present an unpriced model as zero-dollar usage", async () => {
   expect(displayedValues()).toContain("Unavailable");
   expect(displayedValues()).toContain("Unpriced");
   expect(statusText().some((text) => text.includes("lack model rates or request"))).toBe(true);
+  expect(statusText().some((text) => text.includes("Elysia CLI model rates are unavailable"))).toBe(
+    true,
+  );
+  expect(renderer!.root.findAllByProps({ "data-usage-chart": "cost" })).toHaveLength(0);
+  await act(async () =>
+    renderer!.root.findByProps({ "aria-label": "Chart metric" }).props.onValueChange(["tokens"]),
+  );
+  expect(renderer!.root.findAllByProps({ "data-usage-chart": "tokens" })).toHaveLength(1);
+  state.usage.mockResolvedValue({
+    ...summary,
+    buckets: summary.buckets.map((bucket) => ({ ...bucket, costUsd: 0 })),
+  });
+  await act(async () =>
+    renderer!.root
+      .findAllByType("button")
+      .find((node) => node.children.includes("Refresh"))!
+      .props.onClick(),
+  );
+  await act(async () =>
+    renderer!.root.findByProps({ "aria-label": "Chart metric" }).props.onValueChange(["cost"]),
+  );
+  expect(renderer!.root.findAllByProps({ "data-usage-chart": "cost" })).toHaveLength(1);
+  expect(displayedValues()).toContain("$0.00");
 });
 
 it("keeps a single API target above both metrics without subscription or share labels", async () => {

@@ -1,28 +1,16 @@
 import { EnvironmentId } from "@elysiatools/contracts";
 import { type ReactElement } from "react";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { visitElements } from "../../test/reactElementTree";
-import { reactHookHarness as hooks } from "../../test/reactHookHarness";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { createElementTreeRenderer, visitElements } from "../../test/reactElementTree";
+
 import { toastManager } from "../ui/toast";
 import {
   canPickExternalProjectFavicon,
   ProjectFaviconPickerDialog,
 } from "./ProjectFaviconPickerDialog";
 
-vi.mock("react", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("react")>();
-  const { reactHookHarness } = await import("../../test/reactHookHarness");
-  return {
-    ...actual,
-    useMemo: reactHookHarness.useMemo,
-    useState: reactHookHarness.useState,
-  };
-});
-
-vi.mock("react/compiler-runtime", async () => {
-  const { reactHookHarness } = await import("../../test/reactHookHarness");
-  return { c: reactHookHarness.useMemoCache };
-});
+const treeRenderer = createElementTreeRenderer(ProjectFaviconPickerDialog);
+afterEach(() => treeRenderer.dispose());
 
 vi.mock("@effect/atom-react", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@effect/atom-react")>()),
@@ -53,7 +41,6 @@ vi.mock("../ui/toast", () => ({
 
 describe("ProjectFaviconPickerDialog", () => {
   beforeEach(() => {
-    hooks.reset();
     vi.stubGlobal("navigator", { platform: "MacIntel" });
   });
 
@@ -61,8 +48,7 @@ describe("ProjectFaviconPickerDialog", () => {
     const onOpenChange = vi.fn();
     const onPickExternal = vi.fn().mockResolvedValue("/Users/me/Pictures/icon.png");
     const onSelect = vi.fn();
-    hooks.beginRender();
-    const picker = ProjectFaviconPickerDialog({
+    const picker = treeRenderer.render({
       cwd: "/Users/me/project",
       environmentId: EnvironmentId.make("local"),
       onOpenChange,
@@ -106,8 +92,7 @@ describe("ProjectFaviconPickerDialog", () => {
       readonly onPickExternal: () => Promise<string | null>;
     };
 
-    hooks.beginRender();
-    const picker = ProjectFaviconPickerDialog(props) as ReactElement<Record<string, unknown>>;
+    const picker = treeRenderer.render(props) as ReactElement<Record<string, unknown>>;
     const button = visitElements(picker, (element) => element.props.children === "Open in Finder");
 
     (button?.props.onClick as (() => void) | undefined)?.();

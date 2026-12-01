@@ -10,6 +10,7 @@ import * as Layer from "effect/Layer";
 import { assert, it } from "@effect/vitest";
 import * as HostProcess from "@elysiatools/shared/HostProcess";
 import * as Deferred from "effect/Deferred";
+import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
@@ -470,9 +471,34 @@ describe("AcpSessionRuntime", () => {
             code: undefined,
             signal: "SIGTERM",
           },
+          ...(["failure", "request-cancel", "scope-cancel"] as const).map((delivery) => ({
+            name:
+              delivery === "scope-cancel"
+                ? "signal from scope cancellation"
+                : `signal with closed transport (${delivery})`,
+            terminate: "process.stdin.resume()",
+            code: undefined,
+            signal: "SIGTERM",
+            delivery,
+          })),
         ]),
   ])("retains the $name and sanitized stderr when ACP exits before initialize", (testCase) =>
     Effect.gen(function* () {
+      const delivery = "delivery" in testCase ? testCase.delivery : undefined;
+      const realSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+      const child = yield* Deferred.make<ChildProcessSpawner.ChildProcessHandle>();
+      const stderrReady = yield* Deferred.make<void>();
+      const transportClosed = yield* Deferred.make<void>();
+      const deliveryBlocked = yield* Deferred.make<void>();
+      const requestScope = yield* Effect.acquireRelease(Scope.make(), (scope) =>
+        Scope.close(scope, Exit.void),
+      );
+      const spawner = ChildProcessSpawner.make((command) =>
+        realSpawner.spawn(command).pipe(
+          Effect.tap((handle) => Deferred.succeed(child, handle)),
+          Effect.tap(() => Effect.addFinalizer(() => Deferred.succeed(transportClosed, undefined))),
+        ),
+      );
       const runtime = yield* AcpSessionRuntime.make({
         ...mockRuntimeOptions,
         spawn: {
@@ -482,8 +508,37 @@ describe("AcpSessionRuntime", () => {
             `process.stderr.write("Invalid project config: Unrecognized key in cli.json\\nAuthorization: Bearer secret-token-value\\n", () => { ${testCase.terminate}; });`,
           ],
         },
-      });
-      const error = yield* runtime.start().pipe(Effect.flip);
+        ...(delivery === undefined
+          ? {}
+          : {
+              onStderr: () => Deferred.succeed(stderrReady, undefined).pipe(Effect.asVoid),
+              requestLogger: (event) =>
+                event.method === "initialize" && event.status === "started"
+                  ? Effect.gen(function* () {
+                      yield* Deferred.await(stderrReady);
+                      if (delivery !== "scope-cancel") {
+                        yield* (yield* Deferred.await(child)).kill().pipe(Effect.orDie);
+                        yield* Deferred.await(transportClosed);
+                      }
+                      yield* Deferred.succeed(deliveryBlocked, undefined);
+                      if (delivery !== "failure") return yield* Effect.never;
+                    })
+                  : Effect.void,
+            }),
+      }).pipe(
+        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+        Effect.provideService(Scope.Scope, requestScope),
+      );
+      const request = yield* runtime.start().pipe(Effect.forkIn(requestScope));
+      if (delivery !== undefined && delivery !== "failure") {
+        yield* Deferred.await(deliveryBlocked);
+        if (delivery === "request-cancel") yield* Fiber.interrupt(request);
+        else yield* Scope.close(requestScope, Exit.void);
+        const exit = yield* Fiber.await(request);
+        assert.isTrue(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause));
+        return;
+      }
+      const error = yield* Fiber.join(request).pipe(Effect.flip);
       assert.instanceOf(error, EffectAcpErrors.AcpProcessExitedError);
       expect(error.code).toBe(testCase.code);
       expect(error.signal).toBe(testCase.signal);
@@ -1247,7 +1302,9 @@ describe("AcpSessionRuntime", () => {
         sessionLoadReplayIdleReadiness: true,
       });
       const started = yield* runtime.start();
-      expect(started.sessionSetupResult._meta).toMatchObject({ t3SessionLoadReady: "replay_idle" });
+      expect(started.sessionSetupResult._meta).toMatchObject({
+        elysiaSessionLoadReady: "replay_idle",
+      });
 
       yield* runtime.getEvents().pipe(
         Stream.filter((event) => event._tag === "ConfigOptionsUpdated"),
@@ -1493,7 +1550,7 @@ describe("AcpSessionRuntime", () => {
       const started = yield* runtime.start();
 
       expect(started.sessionSetupResult._meta).toMatchObject({
-        t3SessionLoadReady: "replay_idle",
+        elysiaSessionLoadReady: "replay_idle",
       });
     }).pipe(
       Effect.provide(

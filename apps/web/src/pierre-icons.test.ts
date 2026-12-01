@@ -7,6 +7,12 @@ import {
 } from "./pierre-icons";
 
 describe("Pierre file icons", () => {
+  it.each(["constructor", "__proto__"])("names %s fences as an ordinary file extension", (id) => {
+    const fileName = syntheticFileNameForLanguageId(id);
+    assert.equal(fileName, `file.${id}`);
+    assert.equal(resolvePierreIconForEntry(fileName, "file")?.name, "elysia-file-icon-file");
+    assert.isFalse(hasSpecificPierreIconForFileName(fileName));
+  });
   it.each(["photo.heic", "photo.heif", "PHOTO.HEIC", "folder/photo.HEIF"])(
     "uses the image icon for %s",
     (name) => {

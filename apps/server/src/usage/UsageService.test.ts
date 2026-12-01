@@ -1,7 +1,6 @@
 import "../testUtils/upstreamForkPolicy.ts";
 // @effect-diagnostics nodeBuiltinImport:off - the suite seeds and grows real
 // transcript trees on disk, outside the service's Effect FileSystem.
-import * as NodeChildProcess from "node:child_process";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -84,7 +83,6 @@ vi.mock("../provider/builtInDrivers.ts", async (importOriginal) => ({
   BUILT_IN_USAGE_DRIVERS: [
     (await import("../provider/Drivers/ClaudeDriver.ts")).ClaudeDriver,
     (await import("../provider/Drivers/CodexDriver.ts")).CodexDriver,
-    (await import("@elysiatools/provider-grok/server")).GrokDriver,
     (await import("@elysiatools/provider-muse/server")).MuseDriver,
     (await import("@elysiatools/provider-pi/server")).PiDriver,
     (await import("@elysiatools/provider-opencode/server")).OpenCodeDriver,
@@ -372,18 +370,6 @@ const NARROW_WINDOW: UsageSummaryInput = {
   sinceDay: UsageDay.make("2026-09-01"),
   untilDay: UsageDay.make("2026-09-02"),
 };
-
-// Each waiting gate holds a libuv thread; allow at most three.
-const makeGate = (path: string, lastWriteSeconds?: number) =>
-  Effect.promise(async () => {
-    NodeChildProcess.execFileSync("mkfifo", [path]);
-    if (lastWriteSeconds !== undefined) {
-      await NodeFSP.utimes(path, lastWriteSeconds, lastWriteSeconds);
-    }
-  });
-
-const openGate = (path: string) =>
-  Effect.promise(async () => (await NodeFSP.open(path, "w")).close());
 
 const replaceFile = (path: string, content: string) =>
   Effect.promise(async () => {
@@ -929,7 +915,7 @@ describe("UsageService", () => {
   );
 
   it.live(
-    "prices native Haiku requests before daily aggregation and keeps their tiers after transcript cleanup",
+    "prices recorded native gateway model identities and preserves tiers after transcript cleanup",
     () =>
       Effect.gen(function* () {
         const { home, settings } = yield* setup;
@@ -945,7 +931,13 @@ describe("UsageService", () => {
             "native",
           );
           const transcript = NodePath.join(directory, "haiku.jsonl");
-          const request = (id: number, input: number, cached = 0, created = 0) =>
+          const request = (
+            id: number,
+            input: number,
+            cached = 0,
+            created = 0,
+            model = "us.anthropic.claude-haiku-5-5",
+          ) =>
             JSON.stringify({
               type: "assistant",
               timestamp: "2026-08-01T10:00:00Z",
@@ -953,7 +945,7 @@ describe("UsageService", () => {
               sessionId: "haiku-session",
               message: {
                 id: `message-${id}`,
-                model: "claude-haiku-5-5",
+                model,
                 usage: {
                   input_tokens: input,
                   cache_read_input_tokens: cached,
@@ -970,6 +962,12 @@ describe("UsageService", () => {
                 request(1, 60_000),
                 request(2, 10_000, 40_000, 10_000),
                 request(3, 1, 90_000, 10_000),
+                request(4, 60_000, 0, 0, "claude-sonnet-5-5"),
+                request(5, 60_000, 0, 0, "claude-sonnet-5"),
+                request(6, 60_000, 0, 0, "us.anthropic.claude-sonnet-5-5"),
+                request(7, 60_000, 0, 0, "eu.anthropic.claude-sonnet-5-5"),
+                request(8, 60_000, 0, 0, "gpt-6.1-sol"),
+                request(9, 60_000, 0, 0, "<synthetic>"),
               ].join("\n") + "\n",
             );
           });
@@ -989,6 +987,14 @@ describe("UsageService", () => {
               home,
               settings,
               nativePricing: Effect.succeed({
+                "gpt-6.1-sol": {
+                  inputCostPerMillionTokens: 2,
+                  outputCostPerMillionTokens: 10,
+                },
+                "claude-sonnet-5-5": {
+                  inputCostPerMillionTokens: 2.2,
+                  outputCostPerMillionTokens: 11,
+                },
                 "claude-haiku-5-5": {
                   inputCostPerMillionTokens: 2,
                   outputCostPerMillionTokens: 8,
@@ -1009,12 +1015,30 @@ describe("UsageService", () => {
           ),
         );
         assert.equal(publicFetches, 0);
-        assert.equal(result.buckets.length, 1);
-        assert.equal(result.buckets[0]?.records, 3);
-        assert.closeTo(result.buckets[0]!.costUsd, 0.740005, 0.00000001);
-        assert.equal(result.buckets[0]?.cacheSavingsUsd, 0);
+        assert.equal(result.buckets.length, 6);
+        const haiku = result.buckets.find(
+          (bucket) => bucket.model === "us.anthropic.claude-haiku-5-5",
+        )!;
+        const sonnet = result.buckets.find((bucket) => bucket.model === "claude-sonnet-5-5")!;
+        const retired = result.buckets.find((bucket) => bucket.model === "claude-sonnet-5")!;
+        assert.equal(haiku.records, 3);
+        assert.closeTo(haiku.costUsd, 0.740005, 0.00000001);
+        assert.equal(haiku.cacheSavingsUsd, 0);
+        assert.equal(haiku.unpricedRecords, 0);
+        assert.closeTo(sonnet.costUsd, 0.132, 0.00000001);
+        assert.equal(sonnet.unpricedRecords, 0);
+        for (const model of ["us.anthropic.claude-sonnet-5-5", "eu.anthropic.claude-sonnet-5-5"]) {
+          const profile = result.buckets.find((bucket) => bucket.model === model)!;
+          assert.closeTo(profile.costUsd, sonnet.costUsd, 0.00000001);
+          assert.equal(profile.unpricedRecords, 0);
+        }
+        const gpt = result.buckets.find((bucket) => bucket.model === "gpt-6.1-sol")!;
+        assert.closeTo(gpt.costUsd, 0.12, 0.00000001);
+        assert.equal(gpt.unpricedRecords, 0);
+        assert.equal(retired.costSource, "unpriced");
+        assert.equal(retired.unpricedRecords, 1);
         assert.equal(result.pricing.source, "elysia-code");
-        assert.equal(result.pricing.knownModels, 1);
+        assert.equal(result.pricing.knownModels, 3);
       }).pipe(Effect.scoped),
   );
 
@@ -4583,34 +4607,42 @@ describe("UsageService", () => {
     }),
   );
 
-  it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
-    "keeps a newer cached read when a slower scan of another window finishes later",
-    () =>
-      Effect.gen(function* () {
-        const { transcript, settings, home } = yield* setup;
-        const dir = NodePath.dirname(transcript);
-        const probe = NodePath.join(dir, "probe.jsonl");
-        const hold = NodePath.join(dir, "hold.jsonl");
-        yield* Effect.promise(() => NodeFSP.writeFile(transcript, claudeLine(1, 5)));
-        yield* makeGate(probe, BEFORE_NARROW_WINDOW);
-        yield* makeGate(hold, BEFORE_NARROW_WINDOW);
-        yield* Effect.gen(function* () {
-          const service = yield* UsageService.make;
-          const wide = yield* service.readSummary(WINDOW).pipe(Effect.forkChild);
-          yield* openGate(probe);
-          yield* replaceFile(transcript, claudeLine(1, 5) + claudeLine(2, 7));
-          yield* service.readSummary(NARROW_WINDOW);
-          yield* openGate(hold);
-          yield* Fiber.join(wide);
+  it.effect("keeps a newer cached read when a slower scan of another window finishes later", () =>
+    Effect.gen(function* () {
+      const { transcript, settings, home } = yield* setup;
+      yield* Effect.promise(() => NodeFSP.writeFile(transcript, claudeLine(1, 5)));
+      // The wide scan opens the old file, then waits until the narrow scan has cached the new one.
+      const opened = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      const { open: realOpen } = yield* Effect.promise(() =>
+        vi.importActual<typeof NodeFSP>("node:fs/promises"),
+      );
+      let held = false;
+      const open = vi.spyOn(NodeFSP, "open").mockImplementation(async (path, flags, mode) => {
+        const handle = await realOpen(path, flags, mode);
+        if (path === transcript && !held) {
+          held = true;
+          opened.resolve();
+          await release.promise;
+        }
+        return handle;
+      });
+      yield* Effect.addFinalizer(() => Effect.sync(() => open.mockRestore()));
+      yield* Effect.gen(function* () {
+        const service = yield* UsageService.make;
+        const wide = yield* service.readSummary(WINDOW).pipe(Effect.forkChild);
+        yield* Effect.promise(() => opened.promise);
+        yield* replaceFile(transcript, claudeLine(1, 5) + claudeLine(2, 7));
+        yield* service.readSummary(NARROW_WINDOW);
+        release.resolve();
+        yield* Fiber.join(wide);
 
-          yield* Effect.promise(() =>
-            Promise.all([transcript, probe, hold].map((path) => NodeFSP.rm(path))),
-          );
-          assert.strictEqual(totalOutputTokens(yield* service.readSummary(WINDOW)), 12);
-        }).pipe(
-          Effect.provide(layerService({ prefix: "usage-service-stale-read-test", home, settings })),
-        );
-      }),
+        yield* Effect.promise(() => NodeFSP.rm(transcript));
+        assert.strictEqual(totalOutputTokens(yield* service.readSummary(WINDOW)), 12);
+      }).pipe(
+        Effect.provide(layerService({ prefix: "usage-service-stale-read-test", home, settings })),
+      );
+    }),
   );
 
   it.effect(

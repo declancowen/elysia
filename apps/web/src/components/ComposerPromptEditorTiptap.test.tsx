@@ -1,8 +1,8 @@
 import { isMacPlatform } from "../lib/utils";
 import { render as renderUi } from "../../test/render";
 import { act } from "../../test/act";
-import { createRef, Suspense } from "react";
-import { expect, it, vi } from "vite-plus/test";
+import { createRef, Suspense, useState } from "react";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import {
   ComposerPromptEditorTiptap,
   type ComposerPromptEditorHandle,
@@ -13,6 +13,22 @@ vi.mock("vite-plus/test/browser", () => ({
 }));
 
 // @vitest-environment jsdom
+
+beforeEach(() => {
+  // JSDOM omits the Range layout methods used by ProseMirror's caret reveal.
+  Object.defineProperty(Range.prototype, "getClientRects", {
+    configurable: true,
+    value: () => [new DOMRect(0, 0, 1, 1)],
+  });
+  Object.defineProperty(Range.prototype, "getBoundingClientRect", {
+    configurable: true,
+    value: () => new DOMRect(0, 0, 1, 1),
+  });
+});
+afterEach(() => {
+  Reflect.deleteProperty(Range.prototype, "getClientRects");
+  Reflect.deleteProperty(Range.prototype, "getBoundingClientRect");
+});
 
 it("preserves the controlled draft when a floating composer suspends and remounts", async () => {
   vi.useFakeTimers();
@@ -69,6 +85,8 @@ it("preserves the controlled draft when a floating composer suspends and remount
     await act(async () => root.unmount());
     container.remove();
     vi.useRealTimers();
+    Reflect.deleteProperty(Range.prototype, "getClientRects");
+    Reflect.deleteProperty(Range.prototype, "getBoundingClientRect");
   }
 });
 
@@ -78,21 +96,28 @@ it("formats a selected word once and leaves an empty bold shortcut unarmed", asy
   await using root = await renderUi(null, { container, router: false });
   const onChange = vi.fn();
   try {
-    await root.rerender(
-      <ComposerPromptEditorTiptap
-        value="ship it"
-        cursor={7}
-        contextRecords={new Map()}
-        skills={[]}
-        disabled={false}
-        richTextEnabled
-        editorRef={createRef<ComposerPromptEditorHandle>()}
-        placeholder="Message"
-        ariaLabel="Message"
-        onChange={onChange}
-        onPaste={() => {}}
-      />,
-    );
+    function ControlledComposer() {
+      const [draft, setDraft] = useState({ value: "ship it", cursor: 7 });
+      return (
+        <ComposerPromptEditorTiptap
+          value={draft.value}
+          cursor={draft.cursor}
+          contextRecords={new Map()}
+          skills={[]}
+          disabled={false}
+          richTextEnabled
+          editorRef={createRef<ComposerPromptEditorHandle>()}
+          placeholder="Message"
+          ariaLabel="Message"
+          onChange={(value, cursor, ...rest) => {
+            onChange(value, cursor, ...rest);
+            setDraft({ value, cursor });
+          }}
+          onPaste={() => {}}
+        />
+      );
+    }
+    await root.rerender(<ControlledComposer />);
     const element = container.querySelector<
       HTMLElement & { editor: import("@tiptap/core").Editor }
     >(".tiptap")!;
@@ -109,6 +134,7 @@ it("formats a selected word once and leaves an empty bold shortcut unarmed", asy
         }),
       );
     await act(async () => {
+      editor.view.focus();
       editor.commands.setTextSelection(8);
       pressBold();
     });
@@ -119,12 +145,7 @@ it("formats a selected word once and leaves an empty bold shortcut unarmed", asy
       editor.commands.setTextSelection({ from: 1, to: 5 });
       pressBold();
     });
-    const boldText: string[] = [];
-    editor.state.doc.descendants((node) => {
-      if (node.isText && node.marks.some((mark) => mark.type.name === "bold"))
-        boldText.push(node.textContent);
-    });
-    expect(boldText).toEqual(["ship"]);
+    expect(onChange.mock.calls.filter(([value]) => value === "**ship** it")).toHaveLength(1);
     expect(onChange.mock.calls.at(-1)?.[0]).toBe("**ship** it");
   } finally {
     await root.unmount();

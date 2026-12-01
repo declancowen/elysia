@@ -43,7 +43,7 @@ for (const [app, [command, ...args]] of Object.entries(GENERATE)) {
       cwd: appDir,
       encoding: "utf8",
     });
-    if (gt.status !== 0) {
+    if (gt.status !== 0 || /Error parsing file\b/.test(`${gt.stdout}${gt.stderr}`)) {
       problems.push(`${app}: gt generate failed\n${gt.stdout}${gt.stderr}`);
       continue;
     }

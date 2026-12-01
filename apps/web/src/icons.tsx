@@ -201,6 +201,7 @@ import MessageSquareOffIconAsset from "@hugeicons/core-free-icons/MessageSquareO
 import MessageSquareWarningIconAsset from "@hugeicons/core-free-icons/MessageSquareWarningIcon";
 import MinusIconAsset from "@hugeicons/core-free-icons/MinusIcon";
 import MonitorIconAsset from "@hugeicons/core-free-icons/MonitorIcon";
+import MonitorUpIconAsset from "@hugeicons/core-free-icons/MonitorUpIcon";
 import MoonAsset from "@hugeicons/core-free-icons/MoonIcon";
 import MoonIconAsset from "@hugeicons/core-free-icons/MoonIcon";
 import MoreHorizontalAsset from "@hugeicons/core-free-icons/MoreHorizontalIcon";
@@ -535,6 +536,7 @@ export const Minimize2Icon = /* @__PURE__ */ createIcon(CollapseIconAsset, "mini
 export const Minus = /* @__PURE__ */ createIcon(MinusAsset, "minus");
 export const MinusIcon = /* @__PURE__ */ createIcon(MinusIconAsset, "minus");
 export const MonitorIcon = /* @__PURE__ */ createIcon(MonitorIconAsset, "monitor");
+export const MonitorUpIcon = /* @__PURE__ */ createIcon(MonitorUpIconAsset, "monitor-up");
 export const Moon = /* @__PURE__ */ createIcon(MoonAsset, "moon");
 export const MoonIcon = /* @__PURE__ */ createIcon(MoonIconAsset, "moon");
 export const MoreHorizontal = /* @__PURE__ */ createIcon(MoreHorizontalAsset, "more-horizontal");

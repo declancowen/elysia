@@ -21,7 +21,7 @@ const inputGroupVariants = cva(
         filled: "border-transparent bg-input/32 shadow-none",
         // Matches floating glass cards (no shadow); focus darkens the hairline instead of a ring.
         popover:
-          "dropdown-glass rounded-2xl has-[input:focus-visible,textarea:focus-visible]:ring-0 has-[input:focus-visible,textarea:focus-visible]:border-[color-mix(in_srgb,var(--contrast-foreground)_18%,transparent)]",
+          "dropdown-glass rounded-2xl **:[input]:ps-[calc(var(--radius-2xl)-1px)] has-[input:focus-visible,textarea:focus-visible]:ring-0 has-[input:focus-visible,textarea:focus-visible]:border-[color-mix(in_srgb,var(--contrast-foreground)_18%,transparent)]",
         ghost:
           "border-transparent bg-transparent shadow-none hover:bg-muted/40 has-[input:focus-visible,textarea:focus-visible]:bg-background",
       },

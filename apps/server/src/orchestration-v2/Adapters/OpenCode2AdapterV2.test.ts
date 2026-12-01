@@ -1062,7 +1062,7 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
       );
       return { attached: Deferred.await(attached), terminal: Fiber.join(terminal) };
     });
-  it.effect.each([false, true, "thread", "failed", "burst", "poll"] as const)(
+  it.effect.each([false, true, "thread", "failed", "burst", "unicode", "poll"] as const)(
     "tracks native background shells through launch, retained output, stop=%s",
     (stop) =>
       Effect.gen(function* () {
@@ -1130,13 +1130,28 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
                     },
                   }),
                 ]).flat()
-              : [
-                  out("shell.output", "<any>"),
-                  reply("shell.output", {
-                    location: { directory: WORK },
-                    data: { output: "", cursor: 9, size: 9, truncated: false },
-                  }),
-                ]),
+              : stop === "unicode"
+                ? ["😀" + "a".repeat(65532), ...Array(3).fill("a".repeat(65536)), "aaa"]
+                    .map((output, page) => [
+                      out("shell.output", { cursor: String(9 + page * 65536) }),
+                      reply("shell.output", {
+                        location: { directory: WORK },
+                        data: {
+                          output,
+                          cursor: 9 + Math.min((page + 1) * 65536, 262147),
+                          size: 9 + 262147,
+                          truncated: false,
+                        },
+                      }),
+                    ])
+                    .flat()
+                : [
+                    out("shell.output", "<any>"),
+                    reply("shell.output", {
+                      location: { directory: WORK },
+                      data: { output: "", cursor: 9, size: 9, truncated: false },
+                    }),
+                  ]),
             ...(stopped
               ? [
                   out("shell.remove", { id: shellID, "location[directory]": WORK }),
@@ -1246,7 +1261,12 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
           type: "command_execution",
           status: stopped ? "interrupted" : stop === "failed" ? "failed" : "completed",
           ...(stop === "failed" ? { exitCode: 7 } : {}),
-          output: stop === "burst" ? "x".repeat(262127) + "FINAL DIAGNOSTIC\n" : "retained\n",
+          output:
+            stop === "burst"
+              ? "x".repeat(262127) + "FINAL DIAGNOSTIC\n"
+              : stop === "unicode"
+                ? "a".repeat(262143)
+                : "retained\n",
         });
         assert.isFalse(items.some((i) => i.type === "subagent"));
       }),
@@ -3597,7 +3617,7 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
     "reconciles a %s steer after reconnect without losing its execution",
     (delivery) =>
       Effect.gen(function* () {
-        const steerId = `msg_t3_steer_${SESSION}:message:opencode2-adapter:steer`;
+        const steerId = `msg_elysia_steer_${SESSION}:message:opencode2-adapter:steer`;
         const reconnect = reconnected(
           {},
           "succeeded",
@@ -3616,7 +3636,12 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
                   }),
                 ]
               : []),
-            out("session.prompt", "<any>"),
+            out("session.prompt", {
+              sessionID: SESSION,
+              id: steerId,
+              text: "<any>",
+              delivery: "steer",
+            }),
             replyData("session.prompt", {
               id: steerId,
               sessionID: SESSION,
@@ -4075,7 +4100,7 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
         promptAccepted,
         out("session.instructions.entry.put", {
           sessionID: otherId,
-          key: "t3-code",
+          key: "elysia",
           value: "<any>",
         }),
         reply("session.instructions.entry.put", null),
@@ -5481,7 +5506,7 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
     Effect.gen(function* () {
       const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
       yield* Effect.addFinalizer(() => mcpSessions.clear(threadId));
-      const server = "t3-code-thread_opencode2-adapter";
+      const server = "elysia-thread_opencode2-adapter";
       const pages = [
         { html: "<p>orbits</p>", title: "Orbits", height: 480 },
         { html: "<p>scale</p>", title: "Scale", height: 1490 },
@@ -5515,7 +5540,7 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
                   input: { html: pages[0]!.html, width: 728 },
                 },
                 { tool: `${server}.html_render`, status: "completed", input: pages[0] },
-                { tool: "t3-code-thread_other.html_render", status: "completed", input: pages[1] },
+                { tool: "elysia-thread_other.html_render", status: "completed", input: pages[1] },
                 { tool: `${server}.html_render`, status: "completed", input: pages[1] },
               ],
               truncated: false,
@@ -5546,7 +5571,7 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
     Effect.gen(function* () {
       const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
       yield* Effect.addFinalizer(() => mcpSessions.clear(threadId));
-      const server = "t3-code-thread_opencode2-adapter";
+      const server = "elysia-thread_opencode2-adapter";
       const messages = ["First mid-turn note", "Second mid-turn note"];
       yield* Effect.forEach(messages, (message) =>
         mcpSessions.recordToolResult(
@@ -5650,7 +5675,7 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
       const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
       yield* Effect.addFinalizer(() => mcpSessions.clear(threadId));
       // Subagent sessions call the root thread's server, which records under the root thread.
-      const server = "t3-code-thread_opencode2-adapter";
+      const server = "elysia-thread_opencode2-adapter";
       const message = "Subagent mid-turn note";
       yield* mcpSessions.recordToolResult(
         threadId,
@@ -5740,7 +5765,7 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
       const metadata = {
         toolCalls: [
           {
-            tool: "t3-code-thread_opencode2-adapter.html_render",
+            tool: "elysia-thread_opencode2-adapter.html_render",
             status: "completed",
             input: page,
           },
@@ -5968,7 +5993,7 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
     }),
   );
 
-  const userMcpName = (server: string) => `t3u-c26f2f1f-${server}`;
+  const userMcpName = (server: string) => `elysia_c26f2f1f-${server}`;
   const setUserTools = (servers: ReadonlyArray<string>, disabledSkills: ReadonlyArray<string>) =>
     Effect.gen(function* () {
       const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
@@ -6047,7 +6072,7 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
           ...addUserMcp("docs_wiki"),
           out("session.instructions.entry.put", {
             sessionID: SESSION,
-            key: "t3-code",
+            key: "elysia",
             value: "<any>",
           }),
           reply("session.instructions.entry.put", null),
@@ -6151,7 +6176,7 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
               { action: "*", resource: "*", effect: "allow" },
               { action: "elysia-*", resource: "*", effect: "deny" },
               { action: `${server}_*`, resource: "*", effect: "allow" },
-              { action: "t3u-*", resource: "*", effect: "deny" },
+              { action: "elysia_*", resource: "*", effect: "deny" },
             ],
           }),
         ),
@@ -8304,7 +8329,7 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
     "reverts a report's continuation at its report after a Stop dropped another client's prompt",
     () =>
       Effect.gen(function* () {
-        const kept = `msg_t3_turn_${SESSION}:attempt:opencode2-adapter`;
+        const kept = `msg_elysia_turn_${SESSION}:attempt:opencode2-adapter`;
         const offers: Array<ProviderContinuationRequests.ProviderContinuationRequest> = [];
         const reportOffered = yield* Deferred.make<void>();
         const { runtime, thread } = yield* resumed([
@@ -8435,7 +8460,7 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
     "reverts a report's continuation at its report after a reconnect lost another client's prompt start",
     () =>
       Effect.gen(function* () {
-        const kept = `msg_t3_turn_${SESSION}:attempt:opencode2-adapter`;
+        const kept = `msg_elysia_turn_${SESSION}:attempt:opencode2-adapter`;
         const offered =
           yield* Deferred.make<ProviderContinuationRequests.ProviderContinuationRequest>();
         const { runtime, thread } = yield* resumed([
@@ -8559,7 +8584,7 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
           item: { type: "user", payload: { text, files: [] }, delivery: "steer" },
         });
       // Elysia's own prompt can be admitted after a failed submit ended its turn.
-      const late = `msg_t3_turn_${SESSION}:attempt:late`;
+      const late = `msg_elysia_turn_${SESSION}:attempt:late`;
       const { runtime, thread } = yield* resumed([
         prompt(late, "mine"),
         prompt("msg_external_a", "first?"),

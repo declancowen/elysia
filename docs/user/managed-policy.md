@@ -33,16 +33,16 @@ A managed policy lets an administrator set defaults, lock settings, and restrict
 
 ## Where the policy goes
 
-Use **one** source per machine (having both a native policy and a policy file prevents Elysia from starting):
+Use **one** source per machine (having both a native policy and a policy file prevents Elysia from starting). Deploy Elysia policy separately from other applications. If you used an older template with upstream identifiers, regenerate and redeploy the Elysia template; those upstream locations are no longer read.
 
 | OS          | Native policy                                                                     | Policy file (admin-writable only)                 |
 | ----------- | --------------------------------------------------------------------------------- | ------------------------------------------------- |
-| **macOS**   | Device configuration profile for `com.t3tools.t3code`                             | `/Library/Application Support/T3Code/policy.json` |
-| **Windows** | GPO template or `Policy` (`REG_SZ`) under `HKLM\SOFTWARE\Policies\T3Tools\T3Code` | `C:\Program Files\T3Code\policy.json`             |
-| **Linux**   | —                                                                                 | `/etc/t3code/policy.json`                         |
+| **macOS**   | Device configuration profile for `com.informa.elysia`                             | `/Library/Application Support/Elysia/policy.json` |
+| **Windows** | GPO template or `Policy` (`REG_SZ`) under `HKLM\SOFTWARE\Policies\Informa\Elysia` | `C:\Program Files\Elysia\policy.json`             |
+| **Linux**   | —                                                                                 | `/etc/elysia/policy.json`                         |
 
-- **macOS profile**: Generate `macos/t3code.mobileconfig` with `elysia policy templates <dir> --policy policy.json` (or `plutil -convert xml1 -o com.t3tools.t3code.plist policy.json`). Deploy as a single device profile (profiles cannot represent `null`; use a policy file if needed).
-- **Windows GPO**: Generate `windows/t3code.admx` and `windows/en-US/t3code.adml` with `elysia policy templates <dir>`, import into `PolicyDefinitions`/Intune under **Computer Configuration → Administrative Templates → Elysia**, set **Organization**, run `gpupdate /target:computer /force`, and restart Elysia.
+- **macOS profile**: Generate `macos/elysia.mobileconfig` with `elysia policy templates <dir> --policy policy.json` (or `plutil -convert xml1 -o com.informa.elysia.plist policy.json`). Deploy as a single device profile (profiles cannot represent `null`; use a policy file if needed).
+- **Windows GPO**: Generate `windows/elysia.admx` and `windows/en-US/elysia.adml` with `elysia policy templates <dir>`, import into `PolicyDefinitions`/Intune under **Computer Configuration → Administrative Templates → Elysia**, set **Organization**, run `gpupdate /target:computer /force`, and restart Elysia.
 - **Windows registry**: Set `Policy` (`REG_SZ`) to single-line JSON (do not mix with GPO template values).
 
 ## Check what the server loaded
@@ -114,7 +114,7 @@ Key constraints:
         }
       }
     },
-    "updates": { "mode": "auto", "feedUrl": "https://updates.example.com/t3code/" }
+    "updates": { "mode": "auto", "feedUrl": "https://updates.example.com/elysia/" }
   }
 }
 ```
@@ -167,7 +167,7 @@ so restart Elysia after that.
 
 ### Providers
 
-- `providers.allowedDrivers`: Whitelist of driver IDs (`codex`, `claudeAgent`, `cursor`, `grok`, `opencode`, `antigravity`, `fx`, `kiro`, `pi`, `muse`, `acpRegistry`).
+- `providers.allowedDrivers`: Whitelist of driver IDs (`codex`, `claudeAgent`, `cursor` (Grok Build), `opencode`, `antigravity`, `fx`, `kiro`, `pi`, `muse`, `acpRegistry`).
 - `providers.instances`: Sets or locks (`"locked": true`) fields across all instances of a driver (e.g., Bedrock/gateway env vars, `binaryPath`, `launchArgs`). Locking `codex` (or using `maxRuntimeMode`) disables ChatGPT-managed Codex; locking `opencode` disables external `serverUrl`.
 
 ### Updates
@@ -179,5 +179,5 @@ so restart Elysia after that.
 ## What a policy does not cover
 
 - **Provider CLIs**: Restrict underlying CLIs with their own managed settings (e.g., Claude Code managed settings).
-- **WSL**: Managed Windows desktop disables its WSL environment; a server started manually inside WSL reads `/etc/t3code/policy.json` in that distro.
+- **WSL**: Managed Windows desktop disables its WSL environment; a server started manually inside WSL reads `/etc/elysia/policy.json` in that distro.
 - **Local admins / port forwarding**: Administrators can modify policies or Elysia binaries, and users can still port-forward loopback sockets with external tools. Use OS/MDM controls for binary integrity and network isolation.

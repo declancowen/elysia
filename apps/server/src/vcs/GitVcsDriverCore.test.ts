@@ -197,7 +197,8 @@ it.effect("runs background Git in its own lane so user commands never queue behi
     }).pipe(Effect.forkChild);
 
     yield* TestClock.adjust("2 seconds");
-    const started = yield* Queue.takeAll(starts);
+    const started = yield* Queue.takeN(starts, 6);
+    assert.equal(yield* Queue.size(starts), 0);
     assert.deepStrictEqual([...started].toSorted(), [
       "background",
       "background",
@@ -975,7 +976,7 @@ it.effect("resolves a branch's base once while its refs and branch config are un
       yield* git(cwd, ["commit", "-m", "feature"]);
       const lookups = () => {
         const count = spawnedArgs.filter((args) =>
-          args.includes("branch.feature/x.t3-merge-base-ref"),
+          args.includes("branch.feature/x.elysia-merge-base-ref"),
         ).length;
         spawnedArgs.length = 0;
         return count;
@@ -1092,7 +1093,7 @@ it.effect("keeps a branch's base cached while only other refs' commits move", ()
       yield* git(cwd, ["pack-refs", "--all"]);
       const lookups = () => {
         const count = spawnedArgs.filter((args) =>
-          args.includes("branch.feature/x.t3-merge-base-ref"),
+          args.includes("branch.feature/x.elysia-merge-base-ref"),
         ).length;
         spawnedArgs.length = 0;
         return count;
@@ -1152,7 +1153,7 @@ it.effect("rereads the base after a nested remote's HEAD is retargeted", () =>
       yield* git(cwd, ["checkout", "-b", "feature/x"]);
       const lookups = () => {
         const count = spawnedArgs.filter((args) =>
-          args.includes("branch.feature/x.t3-merge-base-ref"),
+          args.includes("branch.feature/x.elysia-merge-base-ref"),
         ).length;
         spawnedArgs.length = 0;
         return count;
@@ -1194,7 +1195,7 @@ it.effect("keeps the base cached when a remote branch has a HEAD path component"
       yield* git(cwd, ["checkout", "-b", "feature/x"]);
       const lookups = () => {
         const count = spawnedArgs.filter((args) =>
-          args.includes("branch.feature/x.t3-merge-base-ref"),
+          args.includes("branch.feature/x.elysia-merge-base-ref"),
         ).length;
         spawnedArgs.length = 0;
         return count;
@@ -1215,7 +1216,7 @@ it.effect("keeps one cached base per branch however often its refs change", () =
       const spawner = ChildProcessSpawner.make((command) => {
         if (
           ChildProcess.isStandardCommand(command) &&
-          command.args.map(String).includes("branch.feature/x.t3-merge-base-ref")
+          command.args.map(String).includes("branch.feature/x.elysia-merge-base-ref")
         ) {
           lookupCount++;
         }
@@ -6230,6 +6231,39 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
       }),
     );
 
+    it.effect("polling an unborn branch keeps the upstream the full remote read reports", () =>
+      Effect.gen(function* () {
+        const cwd = yield* makeTmpDir();
+        const driver = yield* GitVcsDriver.GitVcsDriver;
+        yield* driver.initRepo({ cwd });
+        const initialBranch = yield* git(cwd, ["symbolic-ref", "--short", "HEAD"]);
+        const seed = yield* makeTmpDir();
+        const remote = yield* makeTmpDir("git-remote-");
+        yield* initRepoWithCommit(seed);
+        yield* git(remote, ["init", "--bare"]);
+        yield* git(seed, ["push", remote, `HEAD:refs/heads/${initialBranch}`]);
+        yield* git(cwd, ["remote", "add", "origin", remote]);
+        yield* git(cwd, ["fetch", "origin"]);
+        yield* git(cwd, ["config", `branch.${initialBranch}.remote`, "origin"]);
+        yield* git(cwd, ["config", `branch.${initialBranch}.merge`, `refs/heads/${initialBranch}`]);
+
+        const remoteStatus = yield* driver.statusDetailsRemote(cwd, { refreshUpstream: false });
+        const poll = yield* driver.readStatusPoll(cwd, initialBranch, false);
+
+        assert.equal(remoteStatus.hasUpstream, true);
+        assert.equal(remoteStatus.upstreamRef, `origin/${initialBranch}`);
+        assert.equal(remoteStatus.aheadCount, 0);
+        assert.equal(remoteStatus.behindCount, 0);
+        // A null poll falls back to the full read. A poll result must not contradict it.
+        if (poll !== null) {
+          assert.equal(poll.details.hasUpstream, remoteStatus.hasUpstream);
+          assert.equal(poll.details.upstreamRef, remoteStatus.upstreamRef);
+          assert.equal(poll.details.aheadCount, remoteStatus.aheadCount);
+          assert.equal(poll.details.behindCount, remoteStatus.behindCount);
+        }
+      }),
+    );
+
     it.effect("reports no branch while a clone has not checked out HEAD yet", () =>
       Effect.gen(function* () {
         const cwd = yield* makeTmpDir();
@@ -6477,6 +6511,35 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
               ?.baseRef,
             "origin/main",
           );
+          yield* git(linked, [
+            "config",
+            "--worktree",
+            "branch.feature.elysia-merge-base-ref",
+            "refs/remotes/origin/trunk",
+          ]);
+          const canonicalPoll = yield* driver.readStatusPoll(linked, "feature", false);
+          assert.isNotNull(canonicalPoll);
+          assert.notEqual(canonicalPoll?.inputStamp, configuredBase);
+          assert.equal(
+            canonicalPoll?.details.aheadOfDefaultCount,
+            Number(yield* git(linked, ["rev-list", "--count", "refs/remotes/origin/trunk..HEAD"])),
+          );
+          assert.equal(
+            (yield* driver.statusDetailsLocal(linked, { includeBranchChanges: true })).branchChanges
+              ?.baseRef,
+            "origin/trunk",
+          );
+          assert.equal(
+            yield* driver.readConfigValue(linked, "branch.feature.t3-merge-base-ref"),
+            "refs/remotes/origin/main",
+          );
+          yield* git(linked, [
+            "config",
+            "--worktree",
+            "--unset",
+            "branch.feature.elysia-merge-base-ref",
+          ]);
+          assert.equal(yield* readPoll(), configuredBase);
           yield* git(linked, ["branch", "--unset-upstream"]);
           yield* readPoll();
           yield* git(linked, ["checkout", "--detach", "HEAD"]);
@@ -6495,7 +6558,11 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
             newRefName: "local-feature",
           });
           assert.equal(
-            yield* git(localWorktree, ["config", "--get", "branch.local-feature.t3-merge-base"]),
+            yield* git(localWorktree, [
+              "config",
+              "--get",
+              "branch.local-feature.elysia-merge-base",
+            ]),
             "local-base",
           );
           yield* git(localWorktree, ["commit", "--allow-empty", "-m", "local feature"]);
@@ -7027,6 +7094,42 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
   });
 
   describe("refName operations", () => {
+    it.effect("resolves colliding branch names before paginating the mixed ref list", () =>
+      Effect.gen(function* () {
+        const cwd = yield* makeTmpDir();
+        yield* initRepoWithCommit(cwd);
+        const name = "origin/topic";
+        yield* git(cwd, ["remote", "add", "origin", "."]);
+        yield* git(cwd, ["branch", name]);
+        yield* git(cwd, ["update-ref", "refs/remotes/origin/topic", "HEAD"]);
+        yield* git(cwd, ["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/topic"]);
+        const driver = yield* GitVcsDriver.GitVcsDriver;
+
+        for (const { options, isRemote, totalCount } of [
+          { options: {}, isRemote: false, totalCount: 1 },
+          { options: { refKind: "remote" }, isRemote: true, totalCount: 1 },
+          { options: { includeMatchingRemoteRefs: true }, isRemote: true, totalCount: 2 },
+        ] as const) {
+          const first = yield* driver.listRefs({ cwd, query: name, limit: 1, ...options });
+          assert.deepEqual(
+            first.refs.map((ref) => [ref.name, ref.isRemote]),
+            [[name, isRemote]],
+          );
+          assert.equal(first.totalCount, totalCount);
+          if (totalCount === 2) {
+            assert.equal(first.nextCursor, 1);
+            const next = yield* driver.listRefs({ cwd, query: name, cursor: 1, ...options });
+            assert.deepEqual(
+              next.refs.map((ref) => [ref.name, ref.isRemote]),
+              [[name, false]],
+            );
+          } else {
+            assert.isNull(first.nextCursor);
+          }
+        }
+      }),
+    );
+
     it.effect("lists root and upstream metadata and optionally includes matching remote refs", () =>
       Effect.gen(function* () {
         const cwd = yield* makeTmpDir();
@@ -7709,9 +7812,10 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
           yield* git(cwd, ["rev-parse", "HEAD"]),
         );
         assert.equal(
-          yield* git(cwd, ["config", "branch.feature/parallel.t3-merge-base"]),
+          yield* git(cwd, ["config", "branch.feature/parallel.elysia-merge-base"]),
           initialBranch,
         );
+        assert.isNull(yield* driver.readConfigValue(cwd, "branch.feature/parallel.t3-merge-base"));
         for (const [configured, expected] of [
           ["1", "1"],
           ["", "0"],
@@ -7924,7 +8028,7 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
 
           assert.equal(yield* git(worktreePath, ["rev-parse", "HEAD"]), commit);
           assert.equal(
-            yield* driver.readConfigValue(cwd, "branch.feature/revision.t3-merge-base"),
+            yield* driver.readConfigValue(cwd, "branch.feature/revision.elysia-merge-base"),
             null,
           );
         }),
@@ -8056,7 +8160,7 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
           const renamed = `${branch}-renamed`;
           assert.equal(yield* git(cwd, ["config", `branch.${renamed}.remote`]), "origin");
           assert.equal(
-            yield* git(cwd, ["config", `branch.${renamed}.t3-merge-base-ref`]),
+            yield* git(cwd, ["config", `branch.${renamed}.elysia-merge-base-ref`]),
             `refs/remotes/origin/${initialBranch}`,
           );
         }
@@ -8120,7 +8224,7 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
           });
 
           assert.equal(
-            yield* driver.readConfigValue(cwd, "branch.feature/branch.t3-merge-base"),
+            yield* driver.readConfigValue(cwd, "branch.feature/branch.elysia-merge-base"),
             baseBranch,
           );
         }),
@@ -8153,7 +8257,7 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
         });
 
         assert.equal(
-          yield* driver.readConfigValue(cwd, "branch.feature/remote.t3-merge-base"),
+          yield* driver.readConfigValue(cwd, "branch.feature/remote.elysia-merge-base"),
           branch,
         );
         const preview = yield* driver.getReviewDiffPreview({ cwd: worktreePath });
@@ -8309,7 +8413,7 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
       }).pipe(withGitFileProtocol),
     );
 
-    it.effect("sparse worktrees read .gitmodules and t3.json from HEAD", () =>
+    it.effect("sparse worktrees read .gitmodules and elysia.json from HEAD", () =>
       Effect.gen(function* () {
         const fileSystem = yield* FileSystem.FileSystem;
         const pathService = yield* Path.Path;
@@ -8326,7 +8430,7 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
         const worktrees = yield* makeTmpDir("git-worktrees-");
 
         const createSparse = Effect.fn(function* (projectFile: string, branch: string) {
-          yield* writeTextFile(cwd, "t3.json", projectFile);
+          yield* writeTextFile(cwd, "elysia.json", projectFile);
           yield* git(cwd, ["add", "."]);
           yield* git(cwd, ["commit", "-m", branch]);
           const sparsePath = pathService.join(worktrees, branch);
@@ -8338,7 +8442,7 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
             newRefName: branch,
           });
           assert.isFalse(yield* fileSystem.exists(pathService.join(sparsePath, ".gitmodules")));
-          assert.isFalse(yield* fileSystem.exists(pathService.join(sparsePath, "t3.json")));
+          assert.isFalse(yield* fileSystem.exists(pathService.join(sparsePath, "elysia.json")));
           return yield* fileSystem.exists(pathService.join(sparsePath, "shared", "SHARED.md"));
         });
 
@@ -8527,7 +8631,7 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
       }),
     );
 
-    it.effect("resolves the submodule mode from the option, then t3.json", () =>
+    it.effect("resolves the submodule mode from the option, then elysia.json", () =>
       Effect.gen(function* () {
         const fileSystem = yield* FileSystem.FileSystem;
         const pathService = yield* Path.Path;
@@ -8605,7 +8709,7 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
       }).pipe(withGitFileProtocol),
     );
 
-    it.effect("checks out only the t3.json sparse patterns in a new worktree", () =>
+    it.effect("checks out only the elysia.json sparse patterns in a new worktree", () =>
       Effect.gen(function* () {
         const fileSystem = yield* FileSystem.FileSystem;
         const pathService = yield* Path.Path;
@@ -8616,7 +8720,7 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
         yield* writeTextFile(repo, "sparse-patterns.txt", "/*\n!/assets/\n");
         yield* writeTextFile(
           repo,
-          "t3.json",
+          "elysia.json",
           `{ "worktreeSparsePatternsPath": "./sparse-patterns.txt" }`,
         );
         yield* git(repo, ["add", "."]);
@@ -8674,40 +8778,42 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
       }),
     );
 
-    it.effect("fails without a worktree when the t3.json sparse pattern path is not a file", () =>
-      Effect.gen(function* () {
-        const fileSystem = yield* FileSystem.FileSystem;
-        const pathService = yield* Path.Path;
-        const cwd = yield* makeTmpDir();
-        const { initialBranch } = yield* initRepoWithCommit(cwd);
-        yield* writeTextFile(cwd, "patterns/keep.txt", "/*\n");
-        const driver = yield* GitVcsDriver.GitVcsDriver;
-        const worktrees = yield* makeTmpDir("git-worktrees-");
-        for (const patternsPath of ["missing.txt", "patterns"]) {
-          yield* writeTextFile(
-            cwd,
-            "t3.json",
-            JSON.stringify({ worktreeSparsePatternsPath: patternsPath }),
-          );
-          yield* git(cwd, ["add", "."]);
-          yield* git(cwd, ["commit", "-m", "missing sparse patterns"]);
-          const worktreePath = pathService.join(worktrees, patternsPath);
-
-          const error = yield* Effect.flip(
-            driver.createWorktree({
+    it.effect(
+      "fails without a worktree when the elysia.json sparse pattern path is not a file",
+      () =>
+        Effect.gen(function* () {
+          const fileSystem = yield* FileSystem.FileSystem;
+          const pathService = yield* Path.Path;
+          const cwd = yield* makeTmpDir();
+          const { initialBranch } = yield* initRepoWithCommit(cwd);
+          yield* writeTextFile(cwd, "patterns/keep.txt", "/*\n");
+          const driver = yield* GitVcsDriver.GitVcsDriver;
+          const worktrees = yield* makeTmpDir("git-worktrees-");
+          for (const patternsPath of ["missing.txt", "patterns"]) {
+            yield* writeTextFile(
               cwd,
-              path: worktreePath,
-              refName: initialBranch,
-              newRefName: `feature/${patternsPath}`,
-            }),
-          );
+              "elysia.json",
+              JSON.stringify({ worktreeSparsePatternsPath: patternsPath }),
+            );
+            yield* git(cwd, ["add", "."]);
+            yield* git(cwd, ["commit", "-m", "missing sparse patterns"]);
+            const worktreePath = pathService.join(worktrees, patternsPath);
 
-          assert.include(error.detail, patternsPath);
-          assert.isFalse(yield* fileSystem.exists(worktreePath));
-          assert.notInclude(yield* git(cwd, ["worktree", "list"]), worktreePath);
-          assert.equal(yield* git(cwd, ["branch", "--list", `feature/${patternsPath}`]), "");
-        }
-      }),
+            const error = yield* Effect.flip(
+              driver.createWorktree({
+                cwd,
+                path: worktreePath,
+                refName: initialBranch,
+                newRefName: `feature/${patternsPath}`,
+              }),
+            );
+
+            assert.include(error.detail, patternsPath);
+            assert.isFalse(yield* fileSystem.exists(worktreePath));
+            assert.notInclude(yield* git(cwd, ["worktree", "list"]), worktreePath);
+            assert.equal(yield* git(cwd, ["branch", "--list", `feature/${patternsPath}`]), "");
+          }
+        }),
     );
 
     it.effect("still creates the worktree when the base-ref config stays locked", () =>
@@ -8744,7 +8850,10 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
           "# test\n",
         );
         assert.equal(
-          yield* driver.readConfigValue(worktreePath, "branch.feature/locked-config.t3-merge-base"),
+          yield* driver.readConfigValue(
+            worktreePath,
+            "branch.feature/locked-config.elysia-merge-base",
+          ),
           null,
         );
         assert.equal(yield* fileSystem.exists(pathService.join(cwd, ".git/config.lock")), true);
@@ -9255,6 +9364,26 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
         });
         assert.equal(added, "origin-1");
       }),
+    );
+
+    it.effect.each(["team\u00a0remote", "\u00a0"])(
+      "ensureRemote reuses a remote whose name contains Unicode whitespace (%j)",
+      (remoteName) =>
+        Effect.gen(function* () {
+          const cwd = yield* makeTmpDir();
+          const url = "https://github.com/example/repository.git";
+          yield* git(cwd, ["init"]);
+          yield* git(cwd, ["remote", "add", remoteName, url]);
+          const driver = yield* GitVcsDriver.GitVcsDriver;
+
+          assert.equal(yield* driver.ensureRemote({ cwd, preferredName: "fork", url }), remoteName);
+          assert.equal(
+            yield* git(cwd, ["config", "--get-regexp", "^remote\\..*\\.url$"]),
+            `remote.${remoteName}.url ${url}`,
+          );
+          assert.isTrue((yield* driver.statusDetailsLocal(cwd)).hasOriginRemote);
+          assert.isTrue((yield* driver.listRefs({ cwd })).hasPrimaryRemote);
+        }),
     );
 
     it.effect.each(["\n", "\r\n"])(
@@ -9803,6 +9932,8 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
     it.effect.each([
       { location: "root", conflict: false, encoding: "utf8" },
       { location: "nested", conflict: false, encoding: "utf8" },
+      // A project folder that is a symlink to a repository subdirectory.
+      ...(symlinksSupported ? [{ location: "symlinked", conflict: false, encoding: "utf8" }] : []),
       { location: "worktree", conflict: false, encoding: "utf8" },
       { location: "root", conflict: true, encoding: "utf8" },
       { location: "nested", conflict: true, encoding: "utf8" },
@@ -9860,8 +9991,14 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
           });
           assert.equal(merge.exitCode, conflict ? 1 : 0);
           yield* writeTextFile(cwd, "unrelated.txt", "unrelated\n");
-          const commitCwd = location === "nested" ? path.join(cwd, "nested") : cwd;
+          let commitCwd =
+            location === "nested" || location === "symlinked" ? path.join(cwd, "nested") : cwd;
           yield* fs.makeDirectory(commitCwd, { recursive: true });
+          if (location === "symlinked") {
+            const alias = path.join(yield* makeTmpDir(), "alias");
+            yield* fs.symlink(commitCwd, alias);
+            commitCwd = alias;
+          }
           const gitDir = yield* git(cwd, ["rev-parse", "--absolute-git-dir"]);
           const names = ["index", "MERGE_HEAD", "MERGE_MSG", "MERGE_MODE", "ORIG_HEAD"];
           const before = names.map((name) => NodeFS.readFileSync(path.join(gitDir, name)));
@@ -10488,7 +10625,10 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
         );
         // gh pr create consumes this setting verbatim as the hosted target branch.
         assert.equal(
-          yield* driver.readConfigValue(worktreePath, "branch.feature/from-upstream.t3-merge-base"),
+          yield* driver.readConfigValue(
+            worktreePath,
+            "branch.feature/from-upstream.elysia-merge-base",
+          ),
           "release",
         );
         assert.equal(changes.baseRef, "upstream/release");
@@ -10624,11 +10764,11 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
 
           if (autoSetupMerge) {
             assert.equal(
-              yield* driver.readConfigValue(cwd, "branch.feature/push.t3-merge-base"),
+              yield* driver.readConfigValue(cwd, "branch.feature/push.elysia-merge-base"),
               initialBranch,
             );
             assert.equal(
-              yield* driver.readConfigValue(cwd, "branch.feature/push.t3-merge-base-ref"),
+              yield* driver.readConfigValue(cwd, "branch.feature/push.elysia-merge-base-ref"),
               `refs/heads/${initialBranch}`,
             );
           }
@@ -10666,7 +10806,16 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
           `refs/heads/${initialBranch}`,
         );
 
-        const pushed = yield* driver.pushCurrentBranch(cwd, null);
+        // A caller that named another branch pushes nothing from this checkout.
+        const refused = yield* driver
+          .pushCurrentBranch(cwd, null, { expectedBranch: "feature/other" })
+          .pipe(Effect.flip);
+        assert.include(refused.detail, "feature/other is no longer checked out");
+        assert.equal(yield* git(cwd, ["ls-remote", "origin", "refs/heads/feature/push"]), "");
+
+        const pushed = yield* driver.pushCurrentBranch(cwd, null, {
+          expectedBranch: "feature/push",
+        });
 
         assert.deepInclude(pushed, {
           status: "pushed",
@@ -10763,7 +10912,7 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
         assert.equal(
           yield* (yield* GitVcsDriver.GitVcsDriver).readConfigValue(
             cwd,
-            "branch.feature/push.t3-merge-base",
+            "branch.feature/push.elysia-merge-base",
           ),
           "release",
         );
@@ -11010,11 +11159,11 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
             `refs/remotes/origin/${publishBranch}`,
           );
           assert.equal(
-            yield* driver.readConfigValue(cwd, `branch.${branch}.t3-merge-base`),
+            yield* driver.readConfigValue(cwd, `branch.${branch}.elysia-merge-base`),
             baseBranch,
           );
           assert.equal(
-            yield* driver.readConfigValue(cwd, `branch.${branch}.t3-merge-base-ref`),
+            yield* driver.readConfigValue(cwd, `branch.${branch}.elysia-merge-base-ref`),
             local ? `refs/heads/${baseBranch}` : `refs/remotes/upstream/${baseBranch}`,
           );
           assert.equal(yield* git(cwd, ["rev-parse", `refs/heads/${baseBranch}`]), upstreamDevSha);
@@ -11043,6 +11192,7 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
       { upstreamRef: "refs/remotes/origin/main", baseKey: "gh-merge-base" },
       { upstreamRef: "refs/heads/main", baseKey: "gh-merge-base" },
       { upstreamRef: "refs/heads/main", baseKey: "t3-merge-base" },
+      { upstreamRef: "refs/heads/main", baseKey: "elysia-merge-base" },
     ])(
       "keeps a recorded $baseKey when publishing a branch tracking $upstreamRef",
       ({ upstreamRef, baseKey }) =>
@@ -11057,6 +11207,11 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
           yield* git(cwd, ["push", "-u", "origin", "main"]);
           yield* git(cwd, ["checkout", "--track", "-b", "feature/y", upstreamRef]);
           yield* git(cwd, ["config", `branch.feature/y.${baseKey}`, "release/v2"]);
+          if (baseKey === "elysia-merge-base") {
+            yield* git(cwd, ["config", "branch.feature/y.t3-merge-base", "legacy-base"]);
+            yield* git(cwd, ["config", "branch.feature/y.gh-merge-base", "older-base"]);
+          }
+          assert.equal(yield* driver.readBranchBase(cwd, "feature/y"), "release/v2");
           yield* git(cwd, [
             "config",
             "branch.feature/y.t3-merge-base-ref",
@@ -11078,6 +11233,18 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
             yield* driver.readConfigValue(cwd, `branch.feature/y.${baseKey}`),
             "release/v2",
           );
+          assert.equal(yield* driver.readBranchBase(cwd, "feature/y"), "release/v2");
+          if (baseKey === "elysia-merge-base") {
+            assert.equal(
+              yield* driver.readConfigValue(cwd, "branch.feature/y.t3-merge-base"),
+              "legacy-base",
+            );
+            assert.equal(
+              yield* driver.readConfigValue(cwd, "branch.feature/y.gh-merge-base"),
+              "older-base",
+            );
+          }
+          assert.equal((yield* driver.pushCurrentBranch(cwd, null)).status, "skipped_up_to_date");
           assert.equal(yield* driver.readBranchBase(cwd, "feature/y"), "release/v2");
           assert.equal(
             yield* driver.readConfigValue(cwd, "branch.feature/y.t3-merge-base-ref"),
@@ -11748,6 +11915,37 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
       }),
     );
 
+    it.effect("pushes to a reused remote whose name ends in Unicode whitespace", () =>
+      Effect.gen(function* () {
+        const cwd = yield* makeTmpDir();
+        const trimmedRemote = yield* makeTmpDir("git-trimmed-remote-");
+        const publishRemote = yield* makeTmpDir("git-publish-remote-");
+        const remoteName = "team\u00a0";
+        yield* initRepoWithCommit(cwd);
+        const driver = yield* GitVcsDriver.GitVcsDriver;
+        yield* git(cwd, ["branch", "-M", "main"]);
+        yield* git(trimmedRemote, ["init", "--bare"]);
+        yield* git(publishRemote, ["init", "--bare"]);
+        yield* git(cwd, ["remote", "add", "team", trimmedRemote]);
+        yield* git(cwd, ["remote", "add", remoteName, publishRemote]);
+
+        const reused = yield* driver.ensureRemote({
+          cwd,
+          preferredName: "origin",
+          url: publishRemote,
+        });
+        assert.equal(reused, remoteName);
+        const pushed = yield* driver.pushCurrentBranch(cwd, null, { remoteName: reused });
+
+        assert.deepInclude(pushed, { status: "pushed", upstreamBranch: `${remoteName}/main` });
+        assert.equal(
+          yield* git(publishRemote, ["--git-dir=.", "log", "-1", "--pretty=%s", "main"]),
+          "initial commit",
+        );
+        assert.equal(yield* git(trimmedRemote, ["--git-dir=.", "for-each-ref"]), "");
+      }),
+    );
+
     it.effect.each(["branch.topic.pushRemote", "remote.pushDefault"] as const)(
       "pushes a branch tracking its upstream head to the %s remote",
       (configKey) =>
@@ -12170,6 +12368,52 @@ it.layer(layerTest)("branch change totals after a failed read", (it) => {
         insertions: 2,
         deletions: 0,
       });
+    }),
+  );
+});
+
+it.layer(layerTest)("resolveBranchName", (it) => {
+  it.effect("skips the remote lookup for refs a remote branch cannot satisfy", () =>
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+      const nonGitDir = yield* makeTmpDir("git-resolve-branch-non-git-");
+      const sourceDir = yield* makeTmpDir("git-resolve-branch-source-");
+      const cloneParent = yield* makeTmpDir("git-resolve-branch-clone-");
+      const cloneDir = path.join(cloneParent, "work");
+      yield* initRepoWithCommit(sourceDir);
+      yield* git(sourceDir, ["branch", "-M", "main"]);
+      yield* git(sourceDir, ["branch", "remote-only"]);
+      yield* git(cloneParent, ["clone", sourceDir, cloneDir]);
+      yield* git(cloneDir, ["checkout", "--orphan", "unborn"]);
+
+      const observedSpans: Array<string> = [];
+      const failedSpans: Array<string> = [];
+      const tracer = Tracer.make({
+        span(options) {
+          const span = new Tracer.NativeSpan(options);
+          const end = span.end.bind(span);
+          span.end = (endTime, exit) => {
+            observedSpans.push(options.name);
+            if (Exit.isFailure(exit)) failedSpans.push(options.name);
+            end(endTime, exit);
+          };
+          return span;
+        },
+      });
+      const driver = yield* makeGitVcsDriverCore().pipe(Effect.provide(layerServerConfig));
+      const resolve = (cwd: string, refName: string) =>
+        driver.resolveBranchName(cwd, refName).pipe(Effect.withTracer(tracer));
+
+      assert.isNull(yield* resolve(nonGitDir, "main"));
+      // The clone has refs/remotes/origin/HEAD, which must not resolve an unborn HEAD.
+      assert.isNull(yield* resolve(cloneDir, "HEAD"));
+      assert.isNull(yield* resolve(cloneDir, "refs/heads/missing"));
+      assert.notInclude(observedSpans, "resolvePrimaryRemoteName");
+
+      assert.isNull(yield* resolve(sourceDir, "missing"));
+      assert.strictEqual(yield* resolve(cloneDir, "remote-only"), "remote-only");
+      assert.include(observedSpans, "resolvePrimaryRemoteName");
+      assert.deepStrictEqual(failedSpans, []);
     }),
   );
 });

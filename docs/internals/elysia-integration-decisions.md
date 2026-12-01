@@ -32,9 +32,9 @@ Revisit if the CLI exposes a supported per-session configuration interface or th
 
 ## CLI-003: Account totals and model estimates have different evidence
 
-**Accepted, 2026-10-26.** Native rate-card support began with CLI 0.3.10; reviewed against 0.3.11.
+**Accepted, 2026-10-26; reviewed, 2026-12-01.** Native rate-card support began with CLI 0.3.10.
 
-Monthly account spend and allowance reported by the CLI are authoritative account totals. Per-model estimates use the installed native rate card, including short/long input tiers. CLI configuration does not supply an authoritative per-model billing report. Do not label estimates as billed cost or substitute public rates for missing native prices. An unknown pricing tier remains unpriced rather than guessing.
+Monthly account spend and allowance reported by the CLI are authoritative account totals. Per-model estimates use the installed native rate card, including short/long input tiers. Recorded Bedrock provider/geography prefixes can select a canonical model's installed native rate while preserving the recorded identity for attribution. This is not permission to strip deployment suffixes or import public regional prices. CLI configuration does not supply an authoritative per-model billing report. Do not label estimates as billed cost or substitute public rates for missing native prices. An unknown model or pricing tier remains unpriced rather than guessing.
 
 Keep pricing ownership in [ElysiaStats](../../apps/server/src/provider/ElysiaStats.ts) and the existing usage-pricing services. Revisit when a supported native report exposes billed costs by model or new pricing semantics; retain the distinction between observed totals and estimated attribution.
 
@@ -98,6 +98,8 @@ Review the combined behavior, including rightclick and ellipsis entry points, ra
 
 Keep orchestration decisions pure and run provider side effects after committed events, through the existing worker and adapter. Adopt upstream lifecycle repairs for [resumed MCP registration](https://github.com/pingdotgg/t3code/commit/572cf74275), [terminal turn settlement](https://github.com/pingdotgg/t3code/commit/725ada6eaa) and [abandoned-turn continuation](https://github.com/pingdotgg/t3code/commit/6f6f68ad2d), while retaining Elysia's dedicated agent/channel conversations. Agent and channel conversations are persistent: provider turns still complete normally, but their conversations cannot enter inbox settlement through either manual commands or automatic sweeps. A new UI action must not create a second provider execution path.
 
+Channel replies select a member from the canonical stored source run, after reply validation. Explicit member selection or a valid mention takes precedence; an ordinary message falls back to the lead. The client must not manufacture an explicit lead selection that overrides a reply. Recheck current membership and the member's model before dispatch, including retained replies after an agent is removed.
+
 The server's exclusive data-directory ownership lock remains authoritative. Upstream's pre-0.1 version heuristic cannot distinguish Elysia's 0.0.x releases from an old runtime without that lock. Detect the actual ownership capability instead of bypassing the lock, deleting its database or stopping an unrelated process. Revisit capability detection when the upstream ownership protocol changes; verify both supported upgrades and genuine competing owners.
 
 ## UPSTREAM-003: Existing state and disabled capabilities survive merges
@@ -112,9 +114,15 @@ A newly added upstream connection feature must pass the same Elysia policy at th
 
 ## UPSTREAM-004: Elysia and T3 Code own separate application state
 
-**Accepted, 2026-11-20; reviewed, 2026-11-29.** Extends [UPSTREAM-003](#upstream-003-existing-state-and-disabled-capabilities-survive-merges).
+**Accepted, 2026-11-20; reviewed, 2026-12-01.** Extends [UPSTREAM-003](#upstream-003-existing-state-and-disabled-capabilities-survive-merges).
 
 Elysia's default home is `~/.elysia`; upstream T3 Code's is `~/.t3`. Keep application databases, Electron profiles, service identities, app launchers and update feeds separate across installs and upstream merges. Neither app may silently adopt the other's state. Elysia reads `ELYSIA_HOME` for an explicit custom home and ignores the upstream `T3CODE_HOME` variable. An existing custom Elysia home can be selected by setting `ELYSIA_HOME` to its existing path, or by passing `--base-dir`; no directory is copied or adopted automatically. This prevents a global upstream override from joining the two applications.
+
+Service installation may retire a legacy registration only after verifying that its canonical home and pinned executable belong to the requested Elysia installation. A current Elysia registration takes precedence; a foreign legacy registration remains untouched. Do not infer ownership from an upstream service name alone.
+
+Repository-local branch-base metadata is separate from application state. Older Elysia builds wrote upstream-named Git config keys; retain those as read-only compatibility inputs, prefer Elysia keys and write only Elysia keys. Removing the old records would lose existing branch bases, while inconsistent precedence between polling and full reads would show different diffs for the same branch.
+
+Machine policy also has a separate authority: Elysia policy files, the `com.informa.elysia` managed-preference domain and `HKLM\SOFTWARE\Policies\Informa\Elysia`. Upstream policy cannot be attributed to Elysia safely, so do not import it or add a fallback. Administrators using old shared identifiers must regenerate and redeploy Elysia templates. Preserve strict parsing and refusal of competing Elysia policy sources.
 
 The existing desktop renderer origins and preview partitions remain unchanged inside Elysia’s separate Electron user-data directory; changing an origin would otherwise strand local browser storage and authenticated preview sessions. Their spelling does not select the upstream profile. Mobile has no installed Elysia product or profile to migrate, so retained mobile source uses Elysia bundle identifiers and schemes from its first build, without upstream EAS, OTA, store or signing identities. Publishing remains disabled.
 

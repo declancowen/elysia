@@ -2,6 +2,16 @@
 
 Elysia installs and updates the company CLI separately from the app. An app release does not pin every user to one CLI version. The provider snapshot reports the managed CLI version; record that version when testing a release.
 
+## App v0.0.56 upstream integration — 2026-12-01
+
+Integration is pinned to upstream [`89ba000739`](https://github.com/pingdotgg/t3code/commit/89ba000739860234ab35d78ea70b9084c81d23c7), with locked Claude Agent SDK 0.3.332 and Effect 4.1.6. Native authentication, installed-model configuration, required compression and account totals retain their CLI owners. Pending selection, continuation and background wake use the native fresh-session restriction for model changes; cross-machine handoff remains disabled. New schema migrations follow the released ledger at 128/129.
+
+Native estimates now recognize recorded Bedrock provider/geography prefixes only when the installed CLI supplies the canonical model's rate, preserving raw attribution and per-request tiers. This reproduced the work laptop's `us.anthropic.claude-sonnet-5-5`, `eu.anthropic.claude-sonnet-5-5` and `us.anthropic.claude-haiku-5-5` history. A source-only diagnostic returning zero literal prices did not establish that runtime pricing was unavailable.
+
+Elysia service registrations and machine-policy authority are separate from upstream. An explicit service install can retire only a verified Elysia-owned legacy registration; foreign registrations and application data are retained. Administrators using shared upstream policy identifiers must regenerate and redeploy the Elysia templates. Upstream policy is not imported automatically.
+
+Focused isolated checks cover native model reuse, disabled handoff entry points, released-database upgrades, service ownership and repeat installation, policy-source isolation, canonical channel replies, native pricing tiers and unavailable-cost reporting. All three source/catalog checks passed offline. The native CLI is not installed or authenticated on this test Mac; current 0.3.12 source was unavailable, so its earlier source inspection below remains the feature baseline. Actual 0.3.11 metadata and controlled fixtures supplied local rate-card proof. Live company authentication, compression and billing, Windows-native execution and local browser interaction were not verified in this assessment.
+
 ## November upstream integration — 2026-11-29
 
 Integration is pinned to upstream [`cf1f69c289`](https://github.com/pingdotgg/t3code/commit/cf1f69c289c969f193de9ea7d4240a532c7fe3a0), with Claude Agent SDK 0.3.321 and Effect 4.1.6. Native CLI 0.3.12 remains the inspected feature baseline below. Native authentication, model routing, required compression, plugin preparation and account reporting retain their CLI owners. Upstream multi-folder and repository support is adapted through the current project and workspace services. Application analytics and external exporters remain disabled independently of native CLI reporting.

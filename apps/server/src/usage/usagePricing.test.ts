@@ -50,6 +50,14 @@ describe("usage pricing", () => {
       inputCostPerMillionTokens: 3,
       outputCostPerMillionTokens: 7,
     },
+    "claude-sonnet-5-5": {
+      inputCostPerMillionTokens: 2.2,
+      outputCostPerMillionTokens: 11,
+    },
+    "gpt-6.1-sol": {
+      inputCostPerMillionTokens: 2,
+      outputCostPerMillionTokens: 10,
+    },
   });
 
   it("uses the native tier for each request's complete input context, with no invented cache discount", () => {
@@ -105,13 +113,31 @@ describe("usage pricing", () => {
     });
   });
 
-  it("uses exact native model identities and only normalizes case and whitespace", () => {
+  it("prices native inference-profile identities only when their canonical model has a native rate", () => {
     expect(priceUsage(native, record(" DeepSeek-V4.1-Flash ")).costSource).toBe("modelPriced");
+    for (const prefix of ["", "us.", "eu.", "apac.", "ca.", "jp.", "au.", "in.", "global."])
+      expect(priceUsage(native, record(`${prefix}anthropic.claude-sonnet-5-5`))).toEqual(
+        priceUsage(native, record("claude-sonnet-5-5")),
+      );
+    const haiku = "us.anthropic.claude-haiku-5-5";
+    expect(priceUsage(native, record(haiku))).toEqual(
+      priceUsage(native, record("claude-haiku-5-5")),
+    );
+    expect(priceUsage(native, { ...record(haiku), inputContextTokens: null }).costSource).toBe(
+      "unpriced",
+    );
+    expect(priceUsage(native, record("gpt-6.1-sol")).costUsd).toBe(16);
     for (const model of [
-      "us.anthropic.claude-haiku-5-5",
+      "<synthetic>",
       "claude-haiku-4-5",
       "claude-haiku-5-5-20251001-v1:0",
       "claude-haiku-5-5[1m]",
+      "us.anthropic.claude-haiku-4-5",
+      "us.anthropic.claude-haiku-5-5-20251001-v1:0",
+      "us.anthropic.claude-haiku-5-5[1m]",
+      "us.anthropic.claude-opus-5-5",
+      "us-gov.anthropic.claude-sonnet-5-5",
+      "reseller/us.anthropic.claude-sonnet-5-5",
     ])
       expect(priceUsage(native, record(model)).costSource).toBe("unpriced");
     expect(priceUsage(native, record("claude-haiku-5-5", 0.75))).toMatchObject({

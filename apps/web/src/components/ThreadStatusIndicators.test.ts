@@ -115,31 +115,6 @@ describe("linked pull request display", () => {
     baseUrl: "https://github.com",
   };
 
-  it("returns the live merged PR when the checkout matches the feature branch", () => {
-    const gitStatus = status({
-      refName: featureBranch,
-      pr: mergedPr,
-      sourceControlProvider: provider,
-    });
-
-    expect(
-      resolveDisplayedThreadPr({
-        threadBranch: featureBranch,
-        gitStatus,
-        snapshot: undefined,
-        retainTerminalOnBranchMismatch: true,
-      }),
-    ).toBe(mergedPr);
-    expect(
-      resolveDisplayedThreadPrProvider({
-        threadBranch: featureBranch,
-        gitStatus,
-        snapshot: undefined,
-        retainTerminalOnBranchMismatch: true,
-      }),
-    ).toEqual(provider);
-  });
-
   it("shows a linked pull request when the checkout has a different branch", () => {
     const linkedPullRequestStatus = {
       pr: mergedPr,
@@ -253,6 +228,27 @@ describe("linked pull request display", () => {
     },
   );
 
+  it("hides the open branch PR once it is unlinked from the thread", () => {
+    const branchPr = { ...mergedPr, state: "open" as const };
+    const dismissed = {
+      host: "github.com",
+      repository: "pingdotgg/t3code",
+      number: branchPr.number,
+      url: branchPr.url,
+      source: "stack-dismissed" as const,
+      linkedAt: "2026-09-03T00:00:00.000Z",
+      snapshot: null,
+      stack: null,
+    };
+    expect(
+      resolveDisplayedThreadPr({
+        threadBranch: featureBranch,
+        gitStatus: status({ pr: branchPr }),
+        pullRequests: [dismissed],
+      }),
+    ).toBeNull();
+  });
+
   it("never attaches a PR reported by main to the feature thread", () => {
     const mainPr = {
       number: 99,
@@ -357,7 +353,7 @@ describe("linked pull request display", () => {
     expect(
       resolveDisplayedThreadPr({
         threadBranch: null,
-        gitStatus: status({ refName: "main", pr: null }),
+        gitStatus: status({ refName: "main", pr: null, sourceControlProvider: provider }),
         snapshot: terminalSnapshot,
         retainTerminalOnBranchMismatch: true,
       }),
@@ -365,7 +361,7 @@ describe("linked pull request display", () => {
     expect(
       resolveDisplayedThreadPrProvider({
         threadBranch: null,
-        gitStatus: status({ refName: "main", pr: null }),
+        gitStatus: status({ refName: "main", pr: null, sourceControlProvider: provider }),
         snapshot: terminalSnapshot,
         retainTerminalOnBranchMismatch: true,
       }),

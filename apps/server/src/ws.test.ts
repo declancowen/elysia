@@ -80,6 +80,14 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as Statement from "effect/sql/Statement";
 import { vi } from "vite-plus/test";
 
+const forkPolicy = vi.hoisted(() => ({ connectionsEnabled: false }));
+vi.mock("@elysiatools/contracts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@elysiatools/contracts")>()),
+  get CONNECTIONS_ENABLED() {
+    return forkPolicy.connectionsEnabled;
+  },
+}));
+
 import * as AssetSigner from "./assets/AssetSigner.ts";
 import * as WorkspacePreviewRevisions from "./assets/WorkspacePreviewRevisions.ts";
 import * as PreviewAutomationBroker from "./mcp/PreviewAutomationBroker.ts";
@@ -96,6 +104,7 @@ import * as CheckpointDiffQuery from "./checkpointing/CheckpointDiffQuery.ts";
 import * as NativeChildWorkQuery from "./orchestration-v2/NativeChildWorkQuery.ts";
 import * as CommandOutputHub from "./orchestration-v2/CommandOutputHub.ts";
 import * as ThreadViewers from "./orchestration-v2/ThreadViewers.ts";
+import * as BuiltInDrivers from "./sourceControl/builtInDrivers.ts";
 import * as CodexInstallation from "./provider/CodexInstallation.ts";
 import * as DeviceService from "./device/DeviceService.ts";
 import * as DocumentText from "./provider/DocumentText.ts";
@@ -116,6 +125,7 @@ import * as RpcAuthorization from "./auth/RpcAuthorization.ts";
 import * as PeerLinkRequests from "./peer/PeerLinkRequests.ts";
 import * as PeerThreadRelay from "./peer/PeerThreadRelay.ts";
 import * as PeerClientPairing from "./peer/PeerClientPairing.ts";
+import * as ThreadHandoff from "./peer/handoff/ThreadHandoff.ts";
 import * as PeerLinks from "./peer/PeerLinks.ts";
 import * as PortScanner from "./preview/PortScanner.ts";
 import * as PreviewManager from "./preview/Manager.ts";
@@ -628,6 +638,63 @@ it.effect("shell groups read distinct threads once and keep each event's own seq
   }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
 );
 
+it.effect("shell resume keeps a repeated unpin receipt from a later replay batch", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const now = "2026-10-27T00:00:00.000Z";
+    const threadId = ThreadId.make("thread:unpin-replay");
+    const payload = `{"id":"${threadId}","projectId":"project:unpin-replay","title":"Unpin",
+      "createdBy":"user","creationSource":"web","providerInstanceId":"codex","branch":null,
+      "modelSelection":{"instanceId":"codex","model":"default"},"worktreePath":null,
+      "runtimeMode":"full-access","interactionMode":"default","activeProviderThreadId":null,
+      "lineage":{"parentThreadId":null,"relationshipToParent":null,"rootThreadId":"${threadId}"},
+      "forkedFrom":null,"createdAt":"${now}","updatedAt":"${now}","archivedAt":null,
+      "deletedAt":null,"settledOverride":null,"settledAt":null,"lastVisitedAt":null}`;
+    const sequences = yield* Effect.forEach(
+      Array.from({ length: 514 }, (_, version) => version),
+      (version) =>
+        sql<{ sequence: number }>`
+        INSERT INTO orchestration_events (
+          event_id, aggregate_kind, stream_id, stream_version, event_type,
+          occurred_at, actor_kind, payload_json, metadata_json, application_event_version
+        ) VALUES (
+          ${`unpin-replay:${version}`}, 'thread', ${threadId}, ${version}, 'thread.unpinned',
+          ${now}, 'user', ${payload}, '{}', 2
+        ) RETURNING sequence
+      `.pipe(Effect.map(([row]) => row!.sequence)),
+    );
+    const shell = { id: threadId, archivedAt: null } as unknown as OrchestrationV2ThreadShell;
+    const items = yield* subscribeOrchestrationV2Shell({
+      afterSequence: sequences[0]!,
+      requestCompletionMarker: true,
+    }).pipe(
+      Effect.flatMap((stream) =>
+        stream.pipe(
+          Stream.takeUntil((item) => item.kind === "synchronized"),
+          Stream.runCollect,
+        ),
+      ),
+      Effect.provideService(ThreadManagement.ThreadManagementService, {
+        listActiveSubagentThreadIds: () => Effect.succeed([]),
+        getThreadShell: () => Effect.succeed(shell),
+      } as unknown as ThreadManagement.ThreadManagementService["Service"]),
+      Effect.provideService(ProjectStore.ProjectStoreV2, {
+        listShells: () => Effect.succeed([]),
+      } as unknown as ProjectStore.ProjectStoreV2["Service"]),
+      Effect.provideService(ProjectService.ProjectService, {
+        getShell: () => Effect.succeedNone,
+      } as unknown as ProjectService.ProjectService["Service"]),
+      Effect.provideService(ProjectEnrichment.ProjectEnrichmentService, {
+        subscribeChanges: PubSub.subscribe(yield* PubSub.unbounded()),
+      } as unknown as ProjectEnrichment.ProjectEnrichmentService["Service"]),
+    );
+    assert.deepEqual(
+      items.flatMap((item) => (item.kind === "thread.updated" ? [item.sequence] : [])),
+      [sequences[512], sequences[513]],
+    );
+  }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
+);
+
 it.effect("shares each live event item across subscribers and dedupes bodies per subscriber", () =>
   Effect.gen(function* () {
     const threadId = ThreadId.make("thread:shared-live");
@@ -836,6 +903,7 @@ it.effect("shell snapshots omit idle children and older settled threads only on 
 
 // Build the production RPC layer; unrelated capabilities fail if this test calls them.
 const layerUnusedConfigRpcServices = Layer.mergeAll(
+  Layer.succeed(BuiltInDrivers.SourceControlDrivers, []),
   Layer.mock(DocumentText.DocumentText)({}),
   Layer.mock(ServerSecretStore.ServerSecretStore)({}),
   Layer.mock(AgentDelegation.AgentDelegation)({}),
@@ -882,6 +950,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(PeerLinkRequests.PeerLinkRequests)({}),
   Layer.mock(PeerThreadRelay.PeerThreadRelay)({}),
   Layer.mock(PeerClientPairing.PeerClientPairing)({}),
+  Layer.mock(ThreadHandoff.ThreadHandoff)({}),
   Layer.mock(PortScanner.PortDiscovery)({ trackAgent: () => () => undefined }),
   Layer.mock(PreviewManager.PreviewManager)({}),
   Layer.mock(ProcessDiagnostics.ProcessDiagnostics)({}),
@@ -1052,6 +1121,7 @@ it.live.each([
 it.effect.each([
   "pending",
   "cached",
+  "omit-keybindings",
   "direct-pending",
   "direct-cached",
   "direct-failed",
@@ -1076,6 +1146,7 @@ it.effect.each([
       const remoteDiscoveryStarted = yield* Deferred.make<void>();
       const finishRemoteDiscovery = yield* Deferred.make<void>();
       const targets = [{ kind: "mdns" as const, host: "test.local" }];
+      const omitKeybindings = discovery === "omit-keybindings";
       const direct = discovery.startsWith("direct-");
       const bound = [{ kind: "lan" as const, httpBaseUrl: "http://192.168.1.10:3773/" }];
       const endpoints = [
@@ -1092,9 +1163,9 @@ it.effect.each([
           resolveAvailableEditors: () =>
             Deferred.succeed(discoveryStarted, undefined).pipe(
               Effect.andThen(Deferred.await(finishDiscovery)),
-              Effect.as([]),
+              Effect.as(["file-manager"] as const),
             ),
-          resolveFileManagerRevealKind: () => Effect.undefined,
+          resolveFileManagerRevealKind: () => Effect.succeed("file-explorer"),
         }),
         Layer.mock(ProviderRegistry.ProviderRegistry)({
           getProviders: Effect.succeed([]),
@@ -1198,17 +1269,16 @@ it.effect.each([
         _tag: "Request",
         id: requestId,
         tag: WS_METHODS.subscribeServerConfig,
-        payload: {},
+        payload: omitKeybindings ? { omitKeybindings: true } : {},
         headers: Headers.empty,
       });
       yield* Deferred.await(discoveryStarted);
       assert.isTrue(yield* Deferred.isDone(remoteDiscoveryStarted));
 
-      const duringDiscovery = yield* settings.updateSettings({ defaultAutoPull: true });
-      yield* Deferred.succeed(finishDiscovery, undefined);
       const snapshot = yield* Queue.take(responses);
       assert.equal(snapshot.type, "snapshot");
       if (snapshot.type !== "snapshot") return yield* Effect.die("Missing initial snapshot");
+      assert.deepEqual(snapshot.config.availableEditors, []);
       assert.deepEqual(
         snapshot.config.remoteOpenTargets,
         discovery === "cached" || direct ? targets : [],
@@ -1218,13 +1288,14 @@ it.effect.each([
         discovery === "direct-cached" ? endpoints : bound,
       );
       assert.isFalse(snapshot.config.settings.defaultAutoPull);
-      assert.deepEqual(snapshot.config.keybindings, initialKeybindings);
+      assert.deepEqual(snapshot.config.keybindings, omitKeybindings ? [] : initialKeybindings);
+      const duringDiscovery = yield* settings.updateSettings({ defaultAutoPull: true });
       const duringAck = yield* keybindings.upsertKeybindingRule({
         key: "mod+alt+y",
         command: "terminal.toggle",
       });
       yield* acknowledge;
-      yield* Deferred.await(keybindingsSubscribed);
+      if (!omitKeybindings) yield* Deferred.await(keybindingsSubscribed);
       yield* Deferred.await(settingsSubscribed);
 
       // Later updates expose a dropped buffered event as a value mismatch, not a timeout.
@@ -1236,9 +1307,12 @@ it.effect.each([
       const expectedSettings = [duringDiscovery, latestSettings].map((value) =>
         ServerSettings.redactServerSettingsForClient(value, { secretReferences: true }),
       );
-      const expectedKeybindings = [duringAck.keybindings, latestKeybindings.keybindings];
+      const expectedKeybindings = omitKeybindings
+        ? []
+        : [duringAck.keybindings, latestKeybindings.keybindings];
       // The two sources can interleave, but each must retain its own publication order.
-      for (let i = 0; i < 4; i++) {
+      const expectedUpdateCount = expectedSettings.length + expectedKeybindings.length;
+      for (let i = 0; i < expectedUpdateCount; i++) {
         const event = yield* Queue.take(responses);
         if (event.type === "settingsUpdated") {
           assert.deepEqual(event.payload.settings, expectedSettings.shift());
@@ -1292,6 +1366,17 @@ it.effect.each([
           yield* acknowledge;
         }
       }
+      yield* Deferred.succeed(finishDiscovery, undefined);
+      const resolvedEditors = yield* Queue.take(responses);
+      assert.equal(resolvedEditors.type, "snapshot");
+      if (resolvedEditors.type !== "snapshot") return yield* Effect.die("Missing editors");
+      assert.deepEqual(resolvedEditors.config.availableEditors, ["file-manager"]);
+      assert.equal(resolvedEditors.config.shellRevealInFileManagerKind, "file-explorer");
+      assert.deepEqual(
+        resolvedEditors.config.keybindings,
+        omitKeybindings ? [] : latestKeybindings.keybindings,
+      );
+      yield* acknowledge;
       yield* server.write(0, { _tag: "Interrupt", requestId, interruptors: [] });
       if (direct) yield* Deferred.await(directStopped);
     }).pipe(
@@ -1307,6 +1392,15 @@ it.effect.each([
 
 it.effect("access changes made while the snapshot loads reach the client after it", () =>
   Effect.gen(function* () {
+    yield* Effect.acquireRelease(
+      Effect.sync(() => {
+        forkPolicy.connectionsEnabled = true;
+      }),
+      () =>
+        Effect.sync(() => {
+          forkPolicy.connectionsEnabled = false;
+        }),
+    );
     const pairingChanges = yield* PubSub.unbounded<PairingGrantStore.BootstrapCredentialChange>();
     const sessionChanges = yield* PubSub.unbounded<SessionStore.SessionCredentialChange>();
     const subscribed = yield* Queue.unbounded<void>();
@@ -1318,7 +1412,16 @@ it.effect("access changes made while the snapshot loads reach the client after i
         ),
       );
     const revokedElsewhere = AuthSessionId.make("revoked-elsewhere");
-    const responses = yield* Queue.unbounded<AuthAccessStreamEvent>();
+    const responses = yield* Queue.unbounded<AuthAccessStreamEvent | Exit.Exit<unknown, unknown>>();
+    const nextEvent = Effect.gen(function* () {
+      const response = yield* Queue.take(responses);
+      return Exit.isExit(response)
+        ? yield* Exit.match(response, {
+            onFailure: (cause) => Effect.die(Cause.squash(cause)),
+            onSuccess: () => Effect.die("The access stream ended before the next event."),
+          })
+        : response;
+    });
     const server = yield* RpcServer.makeNoSerialization(WsRpcGroup, {
       ...WS_RPC_SERVER_OPTIONS,
       onFromServer: (response) =>
@@ -1330,7 +1433,9 @@ it.effect("access changes made while the snapshot loads reach the client after i
                 discard: true,
               },
             )
-          : Effect.void,
+          : response._tag === "Exit"
+            ? Queue.offer(responses, response.exit)
+            : Effect.void,
     }).pipe(
       Effect.provide(
         layerWsRpc(
@@ -1390,7 +1495,7 @@ it.effect("access changes made while the snapshot loads reach the client after i
       payload: {},
       headers: Headers.empty,
     });
-    const snapshot = yield* Queue.take(responses);
+    const snapshot = yield* nextEvent;
     assert.equal(snapshot.type, "snapshot");
     yield* server.write(0, { _tag: "Ack", requestId });
     yield* Queue.take(subscribed);
@@ -1398,7 +1503,7 @@ it.effect("access changes made while the snapshot loads reach the client after i
 
     // A later change arrives either way, so a dropped revocation fails as a mismatch.
     yield* PubSub.publish(pairingChanges, { type: "pairingLinkRemoved", id: "later" });
-    const next = yield* Queue.take(responses);
+    const next = yield* nextEvent;
     assert.deepEqual(next, {
       version: 1,
       revision: 2,
@@ -1406,12 +1511,12 @@ it.effect("access changes made while the snapshot loads reach the client after i
       payload: { sessionId: revokedElsewhere },
     });
     yield* server.write(0, { _tag: "Ack", requestId });
-    assert.equal((yield* Queue.take(responses)).type, "pairingLinkRemoved");
+    assert.equal((yield* nextEvent).type, "pairingLinkRemoved");
     yield* server.write(0, { _tag: "Ack", requestId });
 
     // Device trust has no incremental event, so a change re-sends the whole snapshot.
     yield* PubSub.publish(pairingChanges, { type: "connectDevicesChanged" });
-    assert.deepEqual(yield* Queue.take(responses), {
+    assert.deepEqual(yield* nextEvent, {
       version: 1,
       revision: 4,
       type: "snapshot",
@@ -2590,6 +2695,7 @@ it.effect.each([
             afterSequence: last!.sequence,
           }).pipe(Effect.as([]));
         }
+        const events = yield* OrchestrationEventStore.OrchestrationEventStore;
         const stream = yield* subscribeOrchestrationV2Shell({
           afterSequence: last!.sequence,
           requestCompletionMarker: true,
@@ -2600,7 +2706,12 @@ it.effect.each([
                 ]),
               }
             : {}),
-        });
+        }).pipe(
+          Effect.provideService(OrchestrationEventStore.OrchestrationEventStore, {
+            ...events,
+            readApplicationEvents: () => Stream.die("A cursor at the head has no events to replay"),
+          }),
+        );
         return yield* stream.pipe(
           Stream.takeUntil((item) => item.kind === "synchronized"),
           Stream.map((item) => item.kind),

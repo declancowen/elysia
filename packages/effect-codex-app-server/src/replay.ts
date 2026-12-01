@@ -251,7 +251,7 @@ function recorderThreadConfigKeys(transcript: CodexAppServerReplayTranscript): R
 
 /**
  * `cwd`, `model`, host-supplied MCP servers (machine-local URLs, short-lived
- * authorization headers) and the T3 thread id vary per machine or run, and
+ * authorization headers) and the host thread id vary per machine or run, and
  * recorder-only keys are not the client's. The config read before a thread
  * request carries the same `cwd`.
  */
@@ -276,12 +276,17 @@ function normalizeThreadRequest(frame: unknown, ignoredConfigKeys: ReadonlySet<s
     return frame;
   }
   const { cwd: _cwd, model: _model, config, ...params } = record.params as Record<string, unknown>;
+  // Older recordings omitted the source for ordinary threads.
+  if (record.method === "thread/start" && params.threadSource === "user") {
+    delete params.threadSource;
+  }
   if (typeof config !== "object" || config === null) return { ...record, params };
   const owned = Object.fromEntries(
     Object.entries(config as Record<string, unknown>).filter(
       ([key]) =>
         key !== "mcp_servers" &&
         !key.startsWith("mcp_servers.") &&
+        key !== "shell_environment_policy.set.ELYSIA_THREAD_ID" &&
         key !== "shell_environment_policy.set.T3CODE_THREAD_ID",
     ),
   );

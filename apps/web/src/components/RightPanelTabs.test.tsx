@@ -1,3 +1,5 @@
+import { GTProvider } from "gt-react";
+import { createElement } from "react";
 import {
   EnvironmentId,
   type ThreadPullRequestLink,
@@ -70,6 +72,7 @@ function overlay(
 ) {
   return {
     hasWebContents: true,
+    viewerSize: null,
     navStatus: sessions["tab-1"]!.navStatus,
     canGoBack: false,
     canGoForward: false,
@@ -91,56 +94,60 @@ function renderTabs(
   previewRuntimeTabId: ((tabId: string) => string) | null = (tabId) => `runtime:${tabId}`,
 ) {
   return renderToStaticMarkup(
-    <RightPanelTabs
-      mode="inline"
-      keybindings={DEFAULT_RESOLVED_KEYBINDINGS}
-      getShortcutContext={() => ({
-        terminalFocus: false,
-        terminalOpen: false,
-        previewFocus: false,
-        previewOpen: false,
-        isWeb: true,
-        isDesktop: false,
-      })}
-      surfaces={second ? [previewSurface, secondSurface] : [previewSurface]}
-      environmentId={null}
-      activeSurfaceId={previewSurface.id}
-      pendingSurfaceIds={new Set()}
-      previewSessions={sessions}
-      desktopByTabId={{
-        "tab-1": overlay(first, audio),
-        ...(second ? { "tab-2": overlay(second) } : {}),
-      }}
-      {...(previewRuntimeTabId ? { previewRuntimeTabId } : {})}
-      terminalLabelsById={new Map()}
-      onActivate={() => undefined}
-      onCloseSurface={() => undefined}
-      onCloseSelectedSurfaces={() => undefined}
-      onCloseOtherSurfaces={() => undefined}
-      onCloseSurfacesToRight={() => undefined}
-      onCloseAllSurfaces={() => undefined}
-      onCopyFilePath={() => undefined}
-      onAddBrowser={() => undefined}
-      onAddBrowserInProfile={() => undefined}
-      onAddTerminal={() => undefined}
-      onAddPullRequest={() => undefined}
-      onAddPullRequests={() => undefined}
-      onAddDiff={() => undefined}
-      onAddFiles={() => undefined}
-      onAddAgents={() => undefined}
-      agentsAvailable={false}
-      liveAgentCount={0}
-      onAddDevice={() => undefined}
-      browserAvailable
-      terminalAvailable={false}
-      diffAvailable={false}
-      filesAvailable={false}
-      pullRequestAvailable={false}
-      pullRequestsAvailable={false}
-      deviceAvailable={false}
-    >
-      <div>content</div>
-    </RightPanelTabs>,
+    createElement(
+      GTProvider,
+      { locale: "en", translations: {} },
+      <RightPanelTabs
+        mode="inline"
+        keybindings={DEFAULT_RESOLVED_KEYBINDINGS}
+        getShortcutContext={() => ({
+          terminalFocus: false,
+          terminalOpen: false,
+          previewFocus: false,
+          previewOpen: false,
+          isWeb: true,
+          isDesktop: false,
+        })}
+        surfaces={second ? [previewSurface, secondSurface] : [previewSurface]}
+        environmentId={null}
+        activeSurfaceId={previewSurface.id}
+        pendingSurfaceIds={new Set()}
+        previewSessions={sessions}
+        desktopByTabId={{
+          "tab-1": overlay(first, audio),
+          ...(second ? { "tab-2": overlay(second) } : {}),
+        }}
+        {...(previewRuntimeTabId ? { previewRuntimeTabId } : {})}
+        terminalLabelsById={new Map()}
+        onActivate={() => undefined}
+        onCloseSurface={() => undefined}
+        onCloseSelectedSurfaces={() => undefined}
+        onCloseOtherSurfaces={() => undefined}
+        onCloseSurfacesToRight={() => undefined}
+        onCloseAllSurfaces={() => undefined}
+        onCopyFilePath={() => undefined}
+        onAddBrowser={() => undefined}
+        onAddBrowserInProfile={() => undefined}
+        onAddTerminal={() => undefined}
+        onAddPullRequest={() => undefined}
+        onAddPullRequests={() => undefined}
+        onAddDiff={() => undefined}
+        onAddFiles={() => undefined}
+        onAddAgents={() => undefined}
+        agentsAvailable={false}
+        liveAgentCount={0}
+        onAddDevice={() => undefined}
+        browserAvailable
+        terminalAvailable={false}
+        diffAvailable={false}
+        filesAvailable={false}
+        pullRequestAvailable={false}
+        pullRequestsAvailable={false}
+        deviceAvailable={false}
+      >
+        <div>content</div>
+      </RightPanelTabs>,
+    ),
   );
 }
 

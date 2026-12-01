@@ -2,20 +2,28 @@ import "../testUtils/upstreamForkPolicy.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as HostProcess from "@elysiatools/shared/HostProcess";
+import * as Console from "effect/Console";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as TestClock from "effect/testing/TestClock";
+import { Command } from "effect/cli";
 
 import packageJson from "../../package.json" with { type: "json" };
 import { posixLauncherScript } from "../cloud/pinnedRuntime.ts";
-import { installCli, isForegroundProcStat, isForegroundPs, offerCliInstall } from "./install.ts";
+import {
+  installCli,
+  installCommand,
+  isForegroundProcStat,
+  isForegroundPs,
+  offerCliInstall,
+} from "./install.ts";
 
 const VERSION = packageJson.version;
 
-/** A standalone runtime in a temp T3 home, started by the npm launcher from an npx cache. */
+/** A standalone runtime in a temp Elysia home, started by the npm launcher from an npx cache. */
 const setup = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -28,7 +36,7 @@ const setup = Effect.gen(function* () {
   yield* fs.makeDirectory(path.join(npmPackage, "bin"), { recursive: true });
   yield* fs.writeFileString(
     path.join(npmPackage, "package.json"),
-    JSON.stringify({ name: "t3", version: VERSION }),
+    JSON.stringify({ name: "elysia", version: VERSION }),
   );
   const binDir = path.join(root, "bin");
   const provide = <A, E, R>(effect: Effect.Effect<A, E, R>, env: NodeJS.ProcessEnv = {}) =>
@@ -63,7 +71,7 @@ it.layer(NodeServices.layer)("t3 install", (it) => {
       assert.isFalse(installed.onPath);
       assert.include(installed.pathCommand, "$HOME/bin");
 
-      // A link written through a symlinked T3 home is still ours.
+      // A link written through a symlinked Elysia home is still ours.
       const alias = path.join(root, "alias");
       yield* fs.symlink(path.join(root, ".t3"), alias);
       yield* fs.remove(link);
@@ -190,6 +198,31 @@ it.layer(NodeServices.layer)("t3 install", (it) => {
     }),
   );
 
+  it.effect("prints a shell-ready launcher command when another t3 runs first", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { root, provide } = yield* setup;
+      const otherBin = path.join(root, "other-bin");
+      const newBin = path.join(root, "new bin");
+      yield* fs.makeDirectory(otherBin);
+      yield* fs.writeFileString(path.join(otherBin, "t3"), "", { mode: 0o755 });
+      const output: Array<string> = [];
+      yield* provide(Command.runWith(installCommand, { version: VERSION })([]), {
+        PATH: `${otherBin}:${newBin}`,
+        T3CODE_INSTALL_BIN_DIR: newBin,
+      }).pipe(
+        Effect.provideService(Console.Console, {
+          ...globalThis.console,
+          log: (...args: ReadonlyArray<unknown>) => {
+            output.push(args.join(" "));
+          },
+        }),
+      );
+      assert.include(output.join("\n"), `so run '${path.join(newBin, "t3")}' to use this one.`);
+    }),
+  );
+
   it.effect("asks npx users without a t3 command once per minor release and installs on yes", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -272,7 +305,7 @@ it.layer(NodeServices.layer)("t3 install", (it) => {
       assert.equal(asked, 1);
       assert.isFalse(yield* fs.exists(link));
 
-      yield* fs.writeFileString(path.join(runtimeDir, "install-prompt-declined"), "0.0\n");
+      yield* fs.writeFileString(path.join(runtimeDir, "install-prompt-declined"), "0.1\n");
       yield* offer(true);
       assert.equal(asked, 2);
       assert.equal(yield* fs.readFileString(link), posixLauncherScript(executable));

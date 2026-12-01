@@ -144,12 +144,14 @@ const createFixtureSource = Effect.fn("createMigrateDevDbFixtureSource")(functio
           created_at, updated_at, last_run_status, run_count)
         VALUES ('task-1', 'Nightly', 'Run it', 1, '{}', 'project-kept', '{}', '{}',
           'full-access', 'default', 'user', 'user', '2026-08-01', '2026-08-01', 'never', 0)`;
-      yield* sql`INSERT INTO scheduled_task_webhook_replay_keys
-        (task_id, replay_key, delivery_id, expires_at)
-        VALUES ('task-1', 'replay-1', 'delivery-1', 1900000000000)`;
-      yield* sql`INSERT INTO scheduled_task_webhook_pending
-        (delivery_id, task_id, coalesce_key, due_at, task_json, request_json, delivery_ids_json)
-        VALUES ('delivery-1', 'task-1', 'key-1', 1900000000000, '{}', '{}', '[]')`;
+      if (toMigrationInclusive === undefined || toMigrationInclusive >= 74) {
+        yield* sql`INSERT INTO scheduled_task_webhook_replay_keys
+          (task_id, replay_key, delivery_id, expires_at)
+          VALUES ('task-1', 'replay-1', 'delivery-1', 1900000000000)`;
+        yield* sql`INSERT INTO scheduled_task_webhook_pending
+          (delivery_id, task_id, coalesce_key, due_at, task_json, request_json, delivery_ids_json)
+          VALUES ('delivery-1', 'task-1', 'key-1', 1900000000000, '{}', '{}', '[]')`;
+      }
       yield* sql`INSERT INTO auth_sessions (session_id, subject, scopes, method, issued_at, expires_at)
         VALUES ('session-1', 'user', '[]', 'pairing', '2026-08-01', '2027-08-01')`;
       if (toMigrationInclusive === undefined) yield* insertPeerLink(sql);
@@ -526,7 +528,7 @@ it.layer(Layer.merge(NodeServices.layer, NodeCrypto.layerDigest))("migrate-dev-d
       assert.equal(error._tag, "MigrateDevDbPhaseError");
       if (error._tag === "MigrateDevDbPhaseError") {
         assert.equal(error.phase, "migrate");
-        assert.include(String(error.cause), "60_ThreadSnapshotWindowIndexes");
+        assert.include(String(error.cause), "60_WorkspaceChatLinks");
       }
       assert.deepStrictEqual(yield* fs.readFile(source), sourceBefore);
       assert.deepStrictEqual(yield* fs.readFile(destination), destinationBefore);
@@ -539,7 +541,7 @@ it.layer(Layer.merge(NodeServices.layer, NodeCrypto.layerDigest))("migrate-dev-d
       const sourceDir = yield* fs.makeTempDirectoryScoped({ prefix: "migrate-dev-db-peer-" });
       const destDir = yield* fs.makeTempDirectoryScoped({ prefix: "migrate-dev-db-peer-dest-" });
       const source = yield* createFixtureSource(sourceDir, 67);
-      // Mirrors a real ~/.t3 seed written by a build whose 68-70 differ from main's.
+      // Compatible preview builds recorded peer links in slots 68-70.
       yield* withDatabase(
         source,
         Effect.gen(function* () {

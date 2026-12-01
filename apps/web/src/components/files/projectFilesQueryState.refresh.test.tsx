@@ -207,6 +207,7 @@ describe("project query refresh", () => {
       );
       expect(useElysiaProjectFileState(environmentId, "/repo")).toEqual({
         status: "valid",
+        refresh: expect.any(Function),
         file: config,
         scripts: config.scripts,
       });
@@ -248,6 +249,7 @@ describe("project query refresh", () => {
         });
         expect(useElysiaProjectFileState(environmentId, "/repo")).toEqual({
           status: "valid",
+          refresh: expect.any(Function),
           file: config,
           scripts: config.scripts,
         });

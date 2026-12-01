@@ -100,11 +100,6 @@ export function SidebarUpdateCapsule({
   const failed = machines.some(({ status }) => status === "failed");
   const settled = !hasActiveMachine && run.localVersion === null;
   const restartSeconds = restartSecondsLeft(run, now);
-  const expandedControlClassName =
-    restartSeconds === null
-      ? "@min-[5rem]/sidebar-update:block"
-      : "@min-[12rem]/sidebar-update:block";
-
   const actionLabel =
     view.action === "later" ? gt("Later") : view.action === "retry" ? gt("Retry") : gt("Dismiss");
   const runAction = () => {
@@ -123,64 +118,31 @@ export function SidebarUpdateCapsule({
 
   return (
     <Popover>
-      <div
-        className={cn(
-          "relative ml-auto flex h-8 w-8 shrink-0 items-center justify-end rounded-full bg-sidebar-control-surface text-sidebar-foreground transition-[width] duration-200 ease-out motion-reduce:transition-none",
-          restartSeconds === null
-            ? "@min-[5rem]/sidebar-update:w-full"
-            : "@min-[12rem]/sidebar-update:w-full",
-          view.tone === "slow" && "ring-1 ring-warning/40 ring-inset",
-          view.tone === "failed" && "ring-1 ring-destructive/40 ring-inset",
-        )}
-      >
-        <PopoverTrigger
-          render={
-            <button
-              type="button"
-              aria-label={
-                view.slow ? `${view.label} ${view.slow.status} ${view.slow.elapsed}` : view.label
-              }
-              className="absolute inset-0 cursor-pointer rounded-full outline-hidden ring-ring hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset"
-            />
-          }
-        />
-        <span
-          className={cn(
-            "pointer-events-none relative hidden min-w-0 flex-1 truncate pl-3 text-xs transition-opacity duration-200 ease-out starting:opacity-0 motion-reduce:transition-none",
-            expandedControlClassName,
-          )}
-        >
-          <span className={cn(view.tone === "failed" && "text-destructive")}>{view.label}</span>
-          {view.slow ? (
-            <span className="text-warning tabular-nums"> {view.slow.elapsed}</span>
-          ) : null}
-        </span>
-        {view.action !== null ? (
+      <PopoverTrigger
+        render={
           <button
             type="button"
+            aria-label={
+              view.slow ? `${view.label} ${view.slow.status} ${view.slow.elapsed}` : view.label
+            }
             className={cn(
-              "relative hidden shrink-0 cursor-pointer pr-3 pl-1.5 text-xs underline decoration-muted-foreground/60 underline-offset-3 hover:decoration-current transition-opacity duration-200 ease-out starting:opacity-0 motion-reduce:transition-none",
-              expandedControlClassName,
+              "inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-sidebar-control-surface text-sidebar-foreground outline-hidden ring-ring transition-colors hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset",
+              view.tone === "slow" && "ring-1 ring-warning/40 ring-inset",
+              view.tone === "failed" && "ring-1 ring-destructive/40 ring-inset",
             )}
-            onClick={runAction}
           >
-            {actionLabel}
+            <span
+              className={cn(
+                "pointer-events-none grid size-8 place-items-center",
+                restartSeconds !== null &&
+                  "rounded-full text-xs font-medium tabular-nums ring-1 ring-current/22 ring-inset",
+              )}
+            >
+              {restartSeconds !== null ? m(msg("{seconds}s", { seconds: restartSeconds })) : icon}
+            </span>
           </button>
-        ) : null}
-        <span
-          className={cn(
-            "pointer-events-none relative grid size-8 shrink-0 place-items-center",
-            view.action !== null &&
-              (restartSeconds === null
-                ? "@min-[5rem]/sidebar-update:hidden"
-                : "@min-[12rem]/sidebar-update:hidden"),
-            restartSeconds !== null &&
-              "rounded-full text-xs font-medium tabular-nums ring-1 ring-current/22 ring-inset",
-          )}
-        >
-          {restartSeconds !== null ? m(msg("{seconds}s", { seconds: restartSeconds })) : icon}
-        </span>
-      </div>
+        }
+      />
       <PopoverPopup side="top" align="end" padding="compact" width="sm">
         <div className="flex flex-col gap-1 text-xs">
           {run.localVersion !== null ? (

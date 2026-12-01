@@ -46,12 +46,12 @@ import { pullRequestFilterProjects } from "@elysiatools/client-runtime/pull-requ
 import { pullRequestListEntryId } from "./pullRequestListGroups.logic";
 
 export interface PullRequestsSearch extends PullRequestListPreferences {
-  readonly selectedUrl?: string;
-  readonly environmentId?: EnvironmentId;
-  readonly projectId?: ProjectId;
+  readonly selectedUrl?: string | undefined;
+  readonly environmentId?: EnvironmentId | undefined;
+  readonly projectId?: ProjectId | undefined;
   readonly host?: string | undefined;
-  readonly repository?: string;
-  readonly number?: number;
+  readonly repository?: string | undefined;
+  readonly number?: number | undefined;
   readonly selectedProjectId?: ProjectId | undefined;
   readonly selectedHost?: string | undefined;
   readonly selectedEnvironmentId?: EnvironmentId | undefined;

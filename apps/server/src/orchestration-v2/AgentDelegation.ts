@@ -179,8 +179,11 @@ const delegateToPersistentAgentImpl = Effect.fn("delegateToPersistentAgent")(fun
       !group.memberProjectIds.includes(input.agentProjectId) ||
       (Option.isSome(retainedRouting) && retainedRouting.value.groupMemberProjectId
         ? retainedRouting.value.groupMemberProjectId
-        : agentGroupResponder(group, stripGroupRouting(input.text, source.projectId))) !==
-        input.agentProjectId)
+        : agentGroupResponder(
+            group,
+            stripGroupRouting(input.text, source.projectId),
+            input.agentProjectId,
+          )) !== input.agentProjectId)
   )
     return yield* fail("Choose an agent who belongs to this channel.");
   const existingRequest = sourceRecords.messages[0];

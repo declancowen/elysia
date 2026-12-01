@@ -119,10 +119,16 @@ export const make = Effect.gen(function* () {
       Effect.provideService(HostProcess.Platform, platform),
     );
 
-  // Termux and similar hosts have no /bin/sh, only an `sh` on PATH.
+  // systemd-run does not search the caller's cwd, so anchor a relative path to it. Keep ".."
+  // as spelled: collapsing it would skip a symlinked parent directory.
+  const anchor = (resolved: string) =>
+    path.isAbsolute(resolved) ? resolved : `${process.cwd()}${path.sep}${resolved}`;
+
+  // Termux and similar hosts have no /bin/sh, only an `sh` on PATH. Launcher
+  // scripts put it in a shebang, which needs an absolute path.
   const shell = (yield* fileSystem.exists("/bin/sh").pipe(Effect.orElseSucceed(() => false)))
     ? "/bin/sh"
-    : ((yield* resolve("sh", hostEnvironment)) ?? "/bin/sh");
+    : anchor((yield* resolve("sh", hostEnvironment)) ?? "/bin/sh");
 
   const run = (command: string, args: ReadonlyArray<string>) =>
     runner.run({ command, args, timeout: "5 seconds" }).pipe(Effect.option);
@@ -451,7 +457,7 @@ export const make = Effect.gen(function* () {
     return {
       slice: sliceControlGroup,
       scopes: entries.flatMap((unit) => {
-        const agent = /^t3code-(.+)-[0-9a-f]{8}\.scope$/.exec(unit)?.[1];
+        const agent = /^elysia-(.+)-[0-9a-f]{8}\.scope$/.exec(unit)?.[1];
         return agent === undefined
           ? []
           : [{ path: path.join(ownedControlGroup, unit), threadId: threadByUnit.get(unit), agent }];
@@ -502,13 +508,8 @@ export const make = Effect.gen(function* () {
           ...(owned ? [] : ["--collect"]),
         ],
       };
-      // systemd-run does not search the caller's cwd, so anchor a relative path to it. Keep ".."
-      // as spelled: collapsing it would skip a symlinked parent directory.
-      const executable = path.isAbsolute(resolved)
-        ? resolved
-        : `${process.cwd()}${path.sep}${resolved}`;
       return {
-        ...agentScopeCommand({ command: executable, args, scope: systemdScope, shell }),
+        ...agentScopeCommand({ command: anchor(resolved), args, scope: systemdScope, shell }),
         unit,
       };
     }),

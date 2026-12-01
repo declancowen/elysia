@@ -30,13 +30,19 @@ const state = vi.hoisted(() => ({
     >(),
 }));
 
-vi.mock("@effect/atom-react", () => ({ useAtomValue: () => null, useAtomMount: () => {} }));
+vi.mock("@effect/atom-react", () => ({
+  useAtomValue: () => ({ isReady: false, data: null, error: null }),
+  useAtomMount: () => {},
+}));
 vi.mock("../hooks/useSettings", () => ({
   getClientSettings: () => DEFAULT_CLIENT_SETTINGS,
   useClientSettings: (select: (settings: typeof DEFAULT_CLIENT_SETTINGS) => unknown) =>
     select(DEFAULT_CLIENT_SETTINGS),
 }));
 vi.mock("../editorPreferences", () => ({ useOpenInPreferredEditor: () => state.otherCommand }));
+vi.mock("../browser/useOpenInSystemBrowser", () => ({
+  useOpenInSystemBrowser: () => state.otherCommand,
+}));
 vi.mock("../localApi", () => ({ readLocalApi: () => null }));
 vi.mock("../state/server", () => ({
   serverEnvironment: { configValueAtom: () => "config" },

@@ -1,3 +1,5 @@
+import { GTProvider } from "gt-react";
+import { createElement } from "react";
 import { act } from "../../../test/act";
 import {
   SourceControlProviderKind,
@@ -34,7 +36,10 @@ vi.mock("~/state/session", async (original) => ({
   readEnvironmentScope: () => true,
 }));
 vi.mock("@effect/atom-react", () => ({ useAtomValue: () => [] }));
-vi.mock("~/state/server", () => ({ primaryServerKeybindingsAtom: {} }));
+vi.mock("~/state/server", async (original) => ({
+  ...(await original<typeof import("~/state/server")>()),
+  primaryServerKeybindingsAtom: {},
+}));
 vi.mock("~/state/entities", () => ({ useProjects: () => [], useServerConfigs: () => new Map() }));
 vi.mock("~/state/environments", () => ({
   useEnvironments: () => ({ environments: [] }),
@@ -89,6 +94,7 @@ vi.mock("../ui/tooltip", () => ({
   Tooltip: Wrapper,
   TooltipTrigger: Trigger,
   TooltipPopup: () => null,
+  useTooltipScrollTracker: () => null,
 }));
 vi.mock("../ui/menu", () => ({
   Menu: Wrapper,
@@ -234,7 +240,12 @@ beforeEach(() => {
     .mockResolvedValue({ draftId: newDraftId, threadId: ThreadId.make("new-thread") });
   prepareThread.mockReset().mockResolvedValue({
     _tag: "Success",
-    value: { branch: "feature", worktreePath: "/workspace/pr" },
+    value: {
+      branch: "feature",
+      worktreePath: "/workspace/pr",
+      pullRequest: detail,
+      isOnPullRequestHead: true,
+    },
   });
 });
 afterEach(async () => {
@@ -305,21 +316,25 @@ describe.each([
 
   function render() {
     renderer = create(
-      <PullRequestDetailPanel
-        environmentId={threadRef.environmentId}
-        reference={detail}
-        context={context}
-        {...(target ? { composerDraftTarget: target, threadRef } : {})}
-        shortcutsEnabled={false}
-        getShortcutContext={() => ({
-          terminalFocus: false,
-          terminalOpen: false,
-          previewFocus: false,
-          previewOpen: false,
-          isWeb: true,
-          isDesktop: false,
-        })}
-      />,
+      createElement(
+        GTProvider,
+        { locale: "en", translations: {} },
+        <PullRequestDetailPanel
+          environmentId={threadRef.environmentId}
+          reference={detail}
+          context={context}
+          {...(target ? { composerDraftTarget: target, threadRef } : {})}
+          shortcutsEnabled={false}
+          getShortcutContext={() => ({
+            terminalFocus: false,
+            terminalOpen: false,
+            previewFocus: false,
+            previewOpen: false,
+            isWeb: true,
+            isDesktop: false,
+          })}
+        />,
+      ),
     );
   }
 
@@ -345,7 +360,12 @@ describe.each([
     if (action === "Add to agent") {
       expect(draft?.prompt).toContain("Fix this line");
       expect(draft?.reviewComments).toEqual(
-        expect.arrayContaining([expect.objectContaining({ id: "note-1", diff: "+broken()" })]),
+        expect.arrayContaining([
+          expect.objectContaining({
+            id: `pull-request-selection:${detail.url}:note-1`,
+            diff: "+broken()",
+          }),
+        ]),
       );
     }
     if (target) {
@@ -362,20 +382,24 @@ it("changes the title only for the active tab's main scroller", async () => {
   const scrollers = new Map<string, { scrollTop: number; scrollHeight: number }>();
   await act(async () => {
     renderer = create(
-      <PullRequestDetailPanel
-        environmentId={threadRef.environmentId}
-        reference={detail}
-        context="page"
-        shortcutsEnabled={false}
-        getShortcutContext={() => ({
-          terminalFocus: false,
-          terminalOpen: false,
-          previewFocus: false,
-          previewOpen: false,
-          isWeb: true,
-          isDesktop: false,
-        })}
-      />,
+      createElement(
+        GTProvider,
+        { locale: "en", translations: {} },
+        <PullRequestDetailPanel
+          environmentId={threadRef.environmentId}
+          reference={detail}
+          context="page"
+          shortcutsEnabled={false}
+          getShortcutContext={() => ({
+            terminalFocus: false,
+            terminalOpen: false,
+            previewFocus: false,
+            previewOpen: false,
+            isWeb: true,
+            isDesktop: false,
+          })}
+        />,
+      ),
       {
         createNodeMock: (element) => {
           const props = element.props as Record<string, unknown>;

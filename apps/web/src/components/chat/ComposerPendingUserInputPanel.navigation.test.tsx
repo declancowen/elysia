@@ -1,3 +1,4 @@
+import { GTProvider } from "gt-react";
 import { act } from "../../../test/act";
 import { EnvironmentId, RuntimeRequestId, ThreadId } from "@elysiatools/contracts";
 import { useState, type ReactNode } from "react";
@@ -114,7 +115,11 @@ function activeIndex() {
 
 it("does not skip the next unanswered question after manual advance", async () => {
   await act(async () => {
-    renderer = create(<Questions />);
+    renderer = create(
+      <GTProvider locale="en" translations={{}}>
+        {<Questions />}
+      </GTProvider>,
+    );
   });
   await chooseOption();
   await navigate("Next");
@@ -129,7 +134,11 @@ it("does not skip the next unanswered question after manual advance", async () =
 
 it("does not undo previous-question navigation with a stale timer", async () => {
   await act(async () => {
-    renderer = create(<Questions initialIndex={1} />);
+    renderer = create(
+      <GTProvider locale="en" translations={{}}>
+        {<Questions initialIndex={1} />}
+      </GTProvider>,
+    );
   });
   await chooseOption();
   await navigate("Previous");
@@ -139,7 +148,11 @@ it("does not undo previous-question navigation with a stale timer", async () => 
 
 it("still auto-advances once after the answer draft rerenders the same question", async () => {
   await act(async () => {
-    renderer = create(<Questions />);
+    renderer = create(
+      <GTProvider locale="en" translations={{}}>
+        {<Questions />}
+      </GTProvider>,
+    );
   });
   await chooseOption();
   await act(async () => vi.advanceTimersByTime(200));

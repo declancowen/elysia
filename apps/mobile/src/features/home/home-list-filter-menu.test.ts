@@ -1,6 +1,7 @@
 import { EnvironmentId } from "@elysiatools/contracts";
 import { expect, it, vi } from "vite-plus/test";
 
+import { findAppBarMenuItem } from "../../components/ui/menuActionItems";
 import type { WorkspaceEnvironment } from "../../state/workspaceModel";
 import { buildHomeListFilterMenuItems, homeListFilterEnvironments } from "./home-list-filter-menu";
 
@@ -72,4 +73,18 @@ it("keeps equally named choices distinct, including selection and reset", () => 
   }
   expect(onEnvironmentChange).toHaveBeenLastCalledWith(null);
   expect(onProjectChange).toHaveBeenLastCalledWith(null);
+});
+
+it("filters to an environment whose ID is all instead of resetting on Android", () => {
+  const changes: (EnvironmentId | null)[] = [];
+  const items = buildHomeListFilterMenuItems({
+    environments: [{ environmentId: "all" as EnvironmentId, label: "Alpha" }],
+    projects: [],
+    selectedEnvironmentId: null,
+    selectedProjectKey: null,
+    onEnvironmentChange: (environmentId) => changes.push(environmentId),
+    onProjectChange: () => {},
+  });
+  findAppBarMenuItem(items, "environment:all")?.onPress();
+  expect(changes).toEqual(["all"]);
 });

@@ -7,9 +7,10 @@ import {
   Minimize2Icon,
 } from "~/icons";
 import { useGT } from "gt-react";
-import { memo } from "react";
+import { memo, useRef } from "react";
 
-import { type ThreadPanelPresentation } from "../../rightPanelLayout";
+import { requestWorkspaceContentFocus } from "~/lib/workspaceFocus";
+import type { ThreadPanelPresentation } from "../../rightPanelLayout";
 import { PopoverCreateHandle, PopoverTrigger } from "../ui/popover";
 
 import { Toggle } from "../ui/toggle";
@@ -59,6 +60,7 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
   onToggleRightPanel,
 }: PanelLayoutControlsProps) {
   const gt = useGT();
+  const closeFromPanelByPointer = useRef(false);
   const threadPanelToggle = (
     <Toggle
       className="relative shrink-0 [-webkit-app-region:no-drag]"
@@ -135,7 +137,19 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
           <Toggle
             className="shrink-0 [-webkit-app-region:no-drag]"
             pressed={rightPanelOpen}
-            onPressedChange={onToggleRightPanel}
+            onPointerDown={() => {
+              // The press moves focus onto this button, so read where it was first.
+              closeFromPanelByPointer.current =
+                rightPanelOpen &&
+                document.activeElement?.closest('[data-workspace-area="panel"]') != null;
+            }}
+            onPressedChange={(_pressed, { event }) => {
+              const isPointerClick = event instanceof MouseEvent && event.detail > 0;
+              const shouldFocusChat = isPointerClick && closeFromPanelByPointer.current;
+              closeFromPanelByPointer.current = false;
+              onToggleRightPanel();
+              if (shouldFocusChat) requestWorkspaceContentFocus();
+            }}
             aria-label={
               liveAgentCount > 0
                 ? gt("Toggle right panel, {count} agents working", { count: liveAgentCount })

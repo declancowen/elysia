@@ -67,7 +67,7 @@ it("reads the served Elysia home and log back out of a rendered unit, plist, or 
     program: [`${baseDir}/runtime/versions/1.2.3/t3`, "__service-launcher"],
     baseDir,
     logPath: `${baseDir}/userdata/logs/boot-service.log`,
-    unitPath: "/home/theo/.config/systemd/user/t3code.service",
+    unitPath: "/home/theo/.config/systemd/user/elysia.service",
   });
 
   expect(
@@ -110,7 +110,7 @@ it("protects the server unit from agents under CPU and memory pressure", () => {
     program: ["/home/theo/.t3/runtime/versions/1.2.3/t3", "__service-launcher"],
     baseDir: "/home/theo/.t3",
     logPath: "/home/theo/.t3/userdata/logs/boot-service.log",
-    unitPath: "/home/theo/.config/systemd/user/t3code.service",
+    unitPath: "/home/theo/.config/systemd/user/elysia.service",
   });
   const service = unit.slice(unit.indexOf("[Service]"), unit.indexOf("[Install]"));
   for (const line of [
@@ -153,14 +153,14 @@ it.each([
   ["a single quote", "/home/theo/Theo's T3"],
   ["a backslash", "/home/theo/T3\\Data"],
   ["a newline", "/home/theo/T3\nData"],
-])("renders a loadable unit, or refuses, for a T3 home with %s", (_, baseDir) => {
+])("renders a loadable unit, or refuses, for a Elysia home with %s", (_, baseDir) => {
   let unit: string;
   try {
     unit = BootService.renderBootServiceUnit({
       program: [`${baseDir}/runtime/versions/1.2.3/t3`, "__service-launcher"],
       baseDir,
       logPath: `${baseDir}/userdata/logs/boot-service.log`,
-      unitPath: "/home/theo/.config/systemd/user/t3code.service",
+      unitPath: "/home/theo/.config/systemd/user/elysia.service",
     });
   } catch {
     return;
@@ -202,7 +202,7 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
     "systemd",
     "user",
   );
-  const baseDir = path.join(home, ".t3");
+  const baseDir = path.join(home, ".elysia");
   const statePath = path.join(baseDir, "runtime", "service-state.json");
   const runtime = pinnedRuntimePaths(path, baseDir, "1.2.3", platform);
   yield* fs.makeDirectory(path.dirname(runtime.entryPath), { recursive: true });
@@ -232,6 +232,7 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
     launcher?: { readonly close: () => void };
     /** Task Scheduler's own copy of the task. */
     task?: { xml: string; enabled: boolean };
+    legacyTask?: { xml: string; enabled: boolean };
   } = {
     failCommand: undefined,
     linger: "yes",
@@ -250,9 +251,9 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
       commands.push(command);
       const marker = path.join(baseDir, "runtime", DESKTOP_UPDATE_RESTART_MARKER_FILE);
       if (
-        command === "systemctl --user stop t3code.service" ||
-        command === "systemctl --user disable --now t3code.service" ||
-        command === "systemctl --user restart --no-block t3code.service" ||
+        command === "systemctl --user stop elysia.service" ||
+        command === "systemctl --user disable --now elysia.service" ||
+        command === "systemctl --user restart --no-block elysia.service" ||
         command.startsWith("launchctl bootout --wait ") ||
         (input.command === SCHTASKS && input.args[0] === "/End")
       ) {
@@ -267,34 +268,41 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
       if (command === control.interruptCommand) return yield* Effect.interrupt;
       invocations.push(input);
       timeouts.set(command, input.timeout);
-      if (command === "systemctl --user reset-failed t3code.service") control.startLimitHit = false;
+      if (command === "systemctl --user reset-failed elysia.service") control.startLimitHit = false;
       const refusedStart = control.startLimitHit && command.startsWith("systemctl --user restart ");
       // `--no-block` only queues the job, so systemd reports success even when it refuses it.
       const failed =
         command === control.failCommand ||
-        (refusedStart && command === "systemctl --user restart t3code.service");
+        (refusedStart && command === "systemctl --user restart elysia.service");
       if (!failed && command.startsWith("loginctl enable-linger --no-ask-password ")) {
         control.linger = "yes";
         control.managerReachable ||= control.lingerStartsManager;
       }
       if (
         !failed &&
-        (command === "systemctl --user enable t3code.service" ||
+        (command === "systemctl --user enable elysia.service" ||
           command.startsWith("launchctl enable "))
       ) {
         control.enabled = true;
       }
+      const legacyTask = input.args[input.args.indexOf("/TN") + 1] === "t3code-PC-theo";
+      const registeredTask = legacyTask ? control.legacyTask : control.task;
       const taskMissing =
-        input.command === SCHTASKS && input.args[0] !== "/Create" && control.task === undefined;
+        input.command === SCHTASKS && input.args[0] !== "/Create" && registeredTask === undefined;
       if (input.command === SCHTASKS && !failed) {
         if (input.args[0] === "/Create") {
           const xml = decodeServiceUnit(yield* fs.readFile(input.args[2] ?? ""));
-          control.task = { xml, enabled: !serviceTaskIsDisabled(xml) };
+          const task = { xml, enabled: !serviceTaskIsDisabled(xml) };
+          if (legacyTask) control.legacyTask = task;
+          else control.task = task;
         }
-        if (control.task !== undefined && input.args[0] === "/Change") {
-          control.task.enabled = input.args.includes("/ENABLE");
+        if (registeredTask !== undefined && input.args[0] === "/Change") {
+          registeredTask.enabled = input.args.includes("/ENABLE");
         }
-        if (input.args[0] === "/Delete") delete control.task;
+        if (input.args[0] === "/Delete") {
+          if (legacyTask) delete control.legacyTask;
+          else delete control.task;
+        }
         if (input.args[0] === "/End") control.launcher?.close();
       }
       if (
@@ -307,18 +315,18 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
       }
       // The manager loads units only from its own unit directory.
       const unitOutsideManager =
-        command === "systemctl --user enable t3code.service" &&
-        !(yield* fs.exists(path.join(managerUnitDir, "t3code.service")));
+        command === "systemctl --user enable elysia.service" &&
+        !(yield* fs.exists(path.join(managerUnitDir, "elysia.service")));
       // A timed-out stop may still stop the service.
       if (
-        command === "systemctl --user stop t3code.service" ||
+        command === "systemctl --user stop elysia.service" ||
         command.startsWith("launchctl bootout --wait ")
       ) {
         control.active = false;
       }
       if (
         control.stateAfterStop !== undefined &&
-        (command === "systemctl --user stop t3code.service" ||
+        (command === "systemctl --user stop elysia.service" ||
           command.startsWith("launchctl bootout --wait "))
       ) {
         yield* fs.writeFileString(statePath, control.stateAfterStop);
@@ -339,9 +347,9 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
             : input.args[0] === "--version"
               ? `t3 v${/versions[\\/]([^\\/]+)[\\/]/.exec(input.command)?.[1] ?? "1.2.3"}\n`
               : input.command === SCHTASKS && input.args.includes("/XML")
-                ? control.task?.enabled === false
-                  ? disabledServiceTask(control.task.xml)
-                  : (control.task?.xml ?? "")
+                ? registeredTask?.enabled === false
+                  ? disabledServiceTask(registeredTask.xml)
+                  : (registeredTask?.xml ?? "")
                 : input.command === "loginctl" && input.args[0] === "show-user"
                   ? `${control.linger ?? ""}\n`
                   : input.command === "launchctl" && input.args[0] === "print-disabled"
@@ -428,7 +436,7 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
                 ...(insideService
                   ? {
                       T3_BOOT_SERVICE_UNIT:
-                        platform === "win32" ? "t3code-task.xml" : "t3code.service",
+                        platform === "win32" ? "elysia-task.xml" : "elysia.service",
                     }
                   : {}),
                 ...(underSudo ? { SUDO_USER: "julius" } : {}),
@@ -481,7 +489,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
         expect(markersAtStop).toEqual([true, true]);
         expect(yield* fs.exists(marker)).toBe(false);
 
-        control.failCommand = "systemctl --user stop t3code.service";
+        control.failCommand = "systemctl --user stop elysia.service";
         const error = yield* next.restart.pipe(Effect.flip);
         expect(error._tag).toBe("BootServiceCommandError");
         expect(markersAtStop).toEqual([true, true, true]);
@@ -545,7 +553,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
         );
         expect(yield* fs.readFileString(statePath)).toBe(before);
         expect(yield* fs.readFileString(plan.unitPath)).toBe(unit);
-        expect(commands).not.toContain("systemctl --user stop t3code.service");
+        expect(commands).not.toContain("systemctl --user stop elysia.service");
       }),
   );
 
@@ -599,7 +607,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
         _tag: "BootServicePrerequisiteError",
         problem: "user-manager-unavailable",
       });
-      expect(commands).not.toContain("systemctl --user enable t3code.service");
+      expect(commands).not.toContain("systemctl --user enable elysia.service");
     }),
   );
 
@@ -636,7 +644,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
 
       const plan = yield* service.install();
 
-      const unitPath = path.join(home, ".config", "systemd", "user", "t3code.service");
+      const unitPath = path.join(home, ".config", "systemd", "user", "elysia.service");
       expect(plan.unitPath).toBe(unitPath);
       expect(yield* service.status).toMatchObject({ current: true, unitPath });
     }),
@@ -818,7 +826,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
           : path.join(home, ".config"),
         "systemd",
         "user",
-        "t3code.service",
+        "elysia.service",
       );
       expect(yield* service.status).toMatchObject({ installed: false, unitPath });
       const plan = yield* service.install();
@@ -865,7 +873,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       expect(yield* fs.exists(unitPath)).toBe(false);
       expect((yield* discoveredService.status).installed).toBe(false);
       // systemd can take 90s to stop, exceeding the runner's 60s default.
-      expect(timeouts.get("systemctl --user disable --now t3code.service")).toEqual(
+      expect(timeouts.get("systemctl --user disable --now elysia.service")).toEqual(
         Duration.seconds(120),
       );
     }),
@@ -944,12 +952,12 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
         ).toEqual(
           platform === "linux"
             ? [
-                "systemctl --user stop t3code.service",
-                "systemctl --user reset-failed t3code.service",
-                "systemctl --user restart t3code.service",
+                "systemctl --user stop elysia.service",
+                "systemctl --user reset-failed elysia.service",
+                "systemctl --user restart elysia.service",
               ]
             : [
-                "launchctl bootout --wait gui/501/com.t3tools.t3code.service",
+                "launchctl bootout --wait gui/501/com.elysiatools.elysia.service",
                 `launchctl bootstrap gui/501 ${plan.unitPath}`,
               ],
         );
@@ -1252,7 +1260,7 @@ process.disconnect();
       expect(markersAtStop).toEqual([false]);
       expect(control.active).toBe(true);
 
-      control.failCommand = "systemctl --user stop t3code.service";
+      control.failCommand = "systemctl --user stop elysia.service";
       let ran = false;
       const stopFailure = yield* service
         .withStopped(
@@ -1273,12 +1281,12 @@ process.disconnect();
       commands.length = 0;
       yield* service.withStopped(Effect.sync(() => commands.push("repair")));
       expect(commands).toEqual([
-        "systemctl --user is-enabled t3code.service",
-        "systemctl --user is-active t3code.service",
-        "systemctl --user stop t3code.service",
+        "systemctl --user is-enabled elysia.service",
+        "systemctl --user is-active elysia.service",
+        "systemctl --user stop elysia.service",
         "repair",
-        "systemctl --user reset-failed t3code.service",
-        "systemctl --user restart t3code.service",
+        "systemctl --user reset-failed elysia.service",
+        "systemctl --user restart elysia.service",
       ]);
       expect(control.active).toBe(true);
       control.enabled = false;
@@ -1288,8 +1296,8 @@ process.disconnect();
       control.enabled = false;
       commands.length = 0;
       yield* service.withStopped(Effect.sync(() => commands.push("repair")));
-      expect(commands).toContain("systemctl --user stop t3code.service");
-      expect(commands).not.toContain("systemctl --user restart t3code.service");
+      expect(commands).toContain("systemctl --user stop elysia.service");
+      expect(commands).not.toContain("systemctl --user restart elysia.service");
       expect(control.active).toBe(false);
       control.enabled = true;
       control.active = true;
@@ -1340,7 +1348,7 @@ process.disconnect();
     }),
   );
 
-  it.effect("treats a symlinked T3 home path as the same home", () =>
+  it.effect("treats a symlinked Elysia home path as the same home", () =>
     Effect.gen(function* () {
       const { service, fs, baseDir, commands, makeService } = yield* makeHarness();
       yield* service.install();
@@ -1355,7 +1363,7 @@ process.disconnect();
       expect(yield* alias.restart).toBe("restarted");
       commands.length = 0;
       yield* alias.withStopped(Effect.void);
-      expect(commands).toContain("systemctl --user stop t3code.service");
+      expect(commands).toContain("systemctl --user stop elysia.service");
       expect((yield* alias.install()).baseDir).toBe(aliasDir);
       expect(yield* service.status).toMatchObject({ current: true });
       expect((yield* service.status).otherBaseDir).toBeUndefined();
@@ -1381,7 +1389,7 @@ process.disconnect();
 
       expect(yield* fs.readFileString(statePath)).toBe(state);
       expect(yield* fs.readFileString(plan.unitPath)).toBe(unit);
-      expect(commands).not.toContain("systemctl --user stop t3code.service");
+      expect(commands).not.toContain("systemctl --user stop elysia.service");
       expect(result).toMatchObject({ handedOff: true, logPath: plan.logPath });
       const handoffs = invocations.filter(({ command }) => command === "systemd-run");
       expect(handoffs).toHaveLength(1);
@@ -1407,7 +1415,7 @@ process.disconnect();
       expect(yield* fs.readFileString(statePath)).toBe(state);
       expect(yield* fs.readFileString(plan.unitPath)).toBe(unit);
       expect(control.active).toBe(true);
-      expect(commands).not.toContain("systemctl --user stop t3code.service");
+      expect(commands).not.toContain("systemctl --user stop elysia.service");
     }),
   );
 
@@ -1442,7 +1450,7 @@ process.disconnect();
         expect(markersAtPreparation.at(-1)).toBe(false);
         expect(markersAtStop).toEqual([]);
 
-        const queueCommand = "systemctl --user restart --no-block t3code.service";
+        const queueCommand = "systemctl --user restart --no-block elysia.service";
         control.failCommand = queueCommand;
         expect((yield* inside.restart.pipe(Effect.flip))._tag).toBe("BootServiceCommandError");
         expect(markersAtStop).toEqual([true]);
@@ -1462,9 +1470,9 @@ process.disconnect();
         expect(commands).toEqual([
           "systemctl --user daemon-reload",
           `/bin/sh -c ${RESTORE_OOMD_WATCH_SCRIPT}`,
-          "systemctl --user enable t3code.service",
-          "systemctl --user reset-failed t3code.service",
-          "systemctl --user restart --no-block t3code.service",
+          "systemctl --user enable elysia.service",
+          "systemctl --user reset-failed elysia.service",
+          "systemctl --user restart --no-block elysia.service",
         ]);
         expect(outcome).toBe("queued");
         expect(markersAtStop).toEqual([true, true, true]);
@@ -1508,10 +1516,10 @@ process.disconnect();
           (command) => command.startsWith("systemctl ") && !command.includes("show-environment"),
         ),
       ).toEqual([
-        "systemctl --user stop t3code.service",
+        "systemctl --user stop elysia.service",
         "systemctl --user daemon-reload",
-        "systemctl --user reset-failed t3code.service",
-        "systemctl --user restart t3code.service",
+        "systemctl --user reset-failed elysia.service",
+        "systemctl --user restart elysia.service",
       ]);
     }),
   );
@@ -1543,9 +1551,9 @@ process.disconnect();
             (command) => command.startsWith("systemctl ") && !command.includes("show-environment"),
           ),
         ).toEqual([
-          "systemctl --user stop t3code.service",
-          "systemctl --user reset-failed t3code.service",
-          "systemctl --user restart t3code.service",
+          "systemctl --user stop elysia.service",
+          "systemctl --user reset-failed elysia.service",
+          "systemctl --user restart elysia.service",
         ]);
       }
     }),
@@ -1560,7 +1568,7 @@ process.disconnect();
 
       expect(
         plan.unitPath.endsWith(
-          path.join("Library", "LaunchAgents", "com.t3tools.t3code.service.plist"),
+          path.join("Library", "LaunchAgents", "com.elysiatools.elysia.service.plist"),
         ),
       ).toBe(true);
       expect(yield* fs.readFileString(plan.unitPath)).toContain(
@@ -1594,9 +1602,9 @@ process.disconnect();
       expect((yield* service.status).installed).toBe(false);
       expect(commands.some((command) => command.startsWith("systemctl "))).toBe(false);
       // launchd can take 90s to bootout; the runner's 60s default could let bootstrap race it.
-      expect(timeouts.get("launchctl bootout --wait gui/501/com.t3tools.t3code.service")).toEqual(
-        Duration.seconds(120),
-      );
+      expect(
+        timeouts.get("launchctl bootout --wait gui/501/com.elysiatools.elysia.service"),
+      ).toEqual(Duration.seconds(120));
     }),
   );
 
@@ -1608,7 +1616,7 @@ process.disconnect();
       const task = decodeServiceUnit(yield* fs.readFile(plan.unitPath));
 
       expect(plan.unitPath).toBe(
-        path.join(path.dirname(plan.baseDir), "AppData", "Local", "t3code", "t3code-task.xml"),
+        path.join(path.dirname(plan.baseDir), "AppData", "Local", "elysia", "elysia-task.xml"),
       );
       expect(BootService.bootServiceProgramOf(task)).toBe(runtime.entryPath);
       expect(BootService.bootServiceBaseDirOf(task)).toBe(plan.baseDir);
@@ -1621,8 +1629,8 @@ process.disconnect();
         activeVersion: "1.2.3",
       });
       expect(commands.filter((command) => command.startsWith(`${SCHTASKS} `))).toEqual([
-        `${SCHTASKS} /Create /XML ${plan.unitPath} /TN t3code-PC-theo /F`,
-        `${SCHTASKS} /Run /TN t3code-PC-theo`,
+        `${SCHTASKS} /Create /XML ${plan.unitPath} /TN elysia-PC-theo /F`,
+        `${SCHTASKS} /Run /TN elysia-PC-theo`,
       ]);
       // No launcher holds the lock here.
       expect(yield* service.status).toMatchObject({
@@ -1632,7 +1640,7 @@ process.disconnect();
       });
 
       // A task that Task Scheduler refuses to delete stays installed, so a retry finds it.
-      control.failCommand = `${SCHTASKS} /Delete /TN t3code-PC-theo /F`;
+      control.failCommand = `${SCHTASKS} /Delete /TN elysia-PC-theo /F`;
       expect((yield* service.uninstall.pipe(Effect.flip))._tag).toBe("BootServiceCommandError");
       expect((yield* service.status).installed).toBe(true);
       control.failCommand = undefined;
@@ -1640,9 +1648,9 @@ process.disconnect();
       commands.length = 0;
       expect(yield* service.uninstall).toBe(true);
       expect(commands).toEqual([
-        `${SCHTASKS} /Change /TN t3code-PC-theo /DISABLE`,
-        `${SCHTASKS} /End /TN t3code-PC-theo`,
-        `${SCHTASKS} /Delete /TN t3code-PC-theo /F`,
+        `${SCHTASKS} /Change /TN elysia-PC-theo /DISABLE`,
+        `${SCHTASKS} /End /TN elysia-PC-theo`,
+        `${SCHTASKS} /Delete /TN elysia-PC-theo /F`,
       ]);
       expect(control.task).toBeUndefined();
       expect((yield* service.status).installed).toBe(false);
@@ -1652,6 +1660,92 @@ process.disconnect();
       delete control.task;
       expect(yield* service.uninstall).toBe(true);
     }),
+  );
+
+  it.effect.each(
+    (["linux", "darwin", "win32"] as const).flatMap((platform) => [
+      ...(["owned", "other-home", "outside-runtime", "new-wins", "new-wins-foreign"] as const).map(
+        (ownership) => ({
+          platform,
+          ownership,
+        }),
+      ),
+      ...(platform === "win32" ? [{ platform, ownership: "registered-foreign" as const }] : []),
+    ]),
+  )(
+    "isolates $platform services while migrating only an owned legacy unit ($ownership)",
+    ({ platform, ownership }) =>
+      Effect.gen(function* () {
+        const { service, fs, home, baseDir, commands, control, runtime } =
+          yield* makeHarness(platform);
+        const path = yield* Path.Path;
+        const plan = yield* service.install();
+        expect(plan.unitPath).not.toContain("t3code");
+        const current = decodeServiceUnit(yield* fs.readFile(plan.unitPath));
+        const legacyPath =
+          platform === "linux"
+            ? path.join(path.dirname(plan.unitPath), "t3code.service")
+            : platform === "darwin"
+              ? path.join(path.dirname(plan.unitPath), "com.t3tools.t3code.service.plist")
+              : path.join(home, "AppData", "Local", "t3code", "t3code-task.xml");
+        let legacy = current
+          .replaceAll("com.elysiatools.elysia.service", "com.t3tools.t3code.service")
+          .replaceAll("elysia.service", "t3code.service")
+          .replaceAll("elysia-task.xml", "t3code-task.xml");
+        if (ownership === "other-home" || ownership === "new-wins-foreign")
+          legacy = legacy.replaceAll(baseDir, path.join(home, ".t3"));
+        if (ownership === "outside-runtime")
+          legacy = legacy.replaceAll(runtime.entryPath, "/opt/upstream/bin/t3");
+        yield* fs.makeDirectory(path.dirname(legacyPath), { recursive: true });
+        yield* fs.writeFileString(legacyPath, legacy);
+        const content = path.join(baseDir, "keep-my-history.txt");
+        yield* fs.writeFileString(content, "saved history");
+        if (platform === "win32")
+          control.legacyTask = {
+            xml:
+              ownership === "registered-foreign"
+                ? legacy.replaceAll(baseDir, path.join(home, ".t3"))
+                : legacy,
+            enabled: true,
+          };
+        if (ownership !== "new-wins" && ownership !== "new-wins-foreign") {
+          yield* fs.remove(plan.unitPath);
+          delete control.task;
+          expect((yield* service.status).installed).toBe(false);
+          commands.length = 0;
+          expect(yield* service.restart).toBe("skipped");
+          expect(commands.every((command) => !command.includes("t3code"))).toBe(true);
+        }
+        commands.length = 0;
+        if (ownership === "registered-foreign") {
+          expect((yield* service.install().pipe(Effect.flip))._tag).toBe("BootServiceInstallError");
+          expect(yield* fs.readFileString(legacyPath)).toBe(legacy);
+          expect(yield* fs.exists(plan.unitPath)).toBe(false);
+          expect(
+            commands.filter((command) => /\/(?:Change|End|Delete) .*t3code/.test(command)),
+          ).toEqual([]);
+          return;
+        }
+        yield* service.install();
+        expect(yield* fs.exists(plan.unitPath)).toBe(true);
+        if (ownership === "new-wins" || ownership === "new-wins-foreign") {
+          expect(decodeServiceUnit(yield* fs.readFile(plan.unitPath))).toBe(current);
+        }
+        expect(yield* fs.readFileString(content)).toBe("saved history");
+        const retiresLegacy = ownership === "owned" || ownership === "new-wins";
+        expect(yield* fs.exists(legacyPath)).toBe(!retiresLegacy);
+        if (retiresLegacy) {
+          expect(commands.some((command) => command.includes("t3code"))).toBe(true);
+          if (platform === "win32") expect(control.legacyTask).toBeUndefined();
+        } else {
+          expect(yield* fs.readFileString(legacyPath)).toBe(legacy);
+          expect(commands.every((command) => !command.includes("t3code"))).toBe(true);
+        }
+        commands.length = 0;
+        yield* service.install();
+        expect(commands.every((command) => !command.includes("t3code"))).toBe(true);
+        expect(yield* fs.exists(legacyPath)).toBe(!retiresLegacy);
+      }),
   );
 
   it.effect("stops a Windows launcher by ending its task, and restarts one left disabled", () =>
@@ -1682,11 +1776,11 @@ process.disconnect();
       commands.length = 0;
       yield* service.withStopped(Effect.sync(() => commands.push("repair")));
       expect(commands.filter((command) => !command.includes("/Query"))).toEqual([
-        `${SCHTASKS} /Change /TN t3code-PC-theo /DISABLE`,
-        `${SCHTASKS} /End /TN t3code-PC-theo`,
+        `${SCHTASKS} /Change /TN elysia-PC-theo /DISABLE`,
+        `${SCHTASKS} /End /TN elysia-PC-theo`,
         "repair",
-        `${SCHTASKS} /Change /TN t3code-PC-theo /ENABLE`,
-        `${SCHTASKS} /Run /TN t3code-PC-theo`,
+        `${SCHTASKS} /Change /TN elysia-PC-theo /ENABLE`,
+        `${SCHTASKS} /Run /TN elysia-PC-theo`,
       ]);
     }),
   );
@@ -1707,9 +1801,9 @@ process.disconnect();
       const inside = yield* makeService(undefined, "1.2.4", undefined, true);
       const relayMarker = `${plan.baseDir}/runtime/${DESKTOP_UPDATE_RESTART_MARKER_FILE}`;
       const handoff = [
-        `${SCHTASKS} /Create /XML ${plan.unitPath} /TN t3code-PC-theo /F`,
-        `${SCHTASKS} /End /TN t3code-PC-theo`,
-        `${SCHTASKS} /Run /TN t3code-PC-theo`,
+        `${SCHTASKS} /Create /XML ${plan.unitPath} /TN elysia-PC-theo /F`,
+        `${SCHTASKS} /End /TN elysia-PC-theo`,
+        `${SCHTASKS} /Run /TN elysia-PC-theo`,
       ];
       commands.length = 0;
 
@@ -1819,7 +1913,7 @@ process.disconnect();
     Effect.gen(function* () {
       const { service, control } = yield* makeHarness("darwin");
       yield* service.install();
-      control.failCommand = "launchctl bootout --wait gui/501/com.t3tools.t3code.service";
+      control.failCommand = "launchctl bootout --wait gui/501/com.elysiatools.elysia.service";
 
       yield* service.install();
       expect((yield* service.status).current).toBe(true);

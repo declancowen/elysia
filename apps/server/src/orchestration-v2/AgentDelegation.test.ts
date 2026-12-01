@@ -171,6 +171,7 @@ describe("V2 persistent delegation", () => {
     "legacy",
     "group",
     "group-new-work",
+    "group-specialist",
     "group-nonmember",
     "target-group",
     "target-group-member",
@@ -243,7 +244,11 @@ describe("V2 persistent delegation", () => {
                       ProjectId.make("second"),
                     ],
                     leadProjectId:
-                      scenario === "group-nonmember" ? ProjectId.make("other") : agentId,
+                      scenario === "group-nonmember"
+                        ? ProjectId.make("other")
+                        : scenario === "group-specialist"
+                          ? ProjectId.make("second")
+                          : agentId,
                   },
                 },
               }
@@ -592,7 +597,7 @@ describe("V2 persistent delegation", () => {
       const changed = yield* delegate({ ...input, text: "Different task" }).pipe(Effect.flip);
       assert.include(changed.message, "different task");
       const source = yield* projections.getThreadProjection(sourceId);
-      if (scenario === "group" || scenario === "group-new-work" || targetGroup) {
+      if (scenario.startsWith("group") || targetGroup) {
         const channelId = targetGroup ? groupThreadId : sourceId;
         const shared = yield* projections.getThreadProjection(channelId);
         assert.lengthOf(shared.runs, 1);

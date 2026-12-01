@@ -31,6 +31,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   agentGroupResponder,
   agentHandoffTargets,
+  mentionedAgentProjectIds,
   channelConversationItems,
   channelWorkStartedAt,
   delegatedAgentsFromTurnItems,
@@ -56,7 +57,7 @@ import {
 } from "@elysiatools/client-runtime/state/threads";
 import { resolveThreadWorkingStartedAt } from "@elysiatools/client-runtime/state/models";
 import { deriveThreadTitleSeed } from "@elysiatools/client-runtime/operations";
-import { upgradeLegacyContextMessage } from "@elysiatools/shared/composerContextLegacy";
+import type { UpgradedLegacyContext } from "@elysiatools/shared/composerContextLegacy";
 import { restoreAttachmentOnlyBootstrapPrompt } from "@elysiatools/shared/composerContextReferences";
 import {
   composerContextSendBlockReason,
@@ -117,6 +118,7 @@ import { projectEnvironment } from "./projects";
 import {
   endQueuedRunEdit,
   getQueuedRunEdit,
+  keptQueuedEditAttachments,
   queuedEditDraftKey,
   removeQueuedRunEditAttachment,
   resolveQueuedEditPayload,
@@ -176,15 +178,14 @@ const EMPTY_THREAD_SEQUENCE_ATOM = Atom.make(0);
 export function appendReviewCommentToDraft(input: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
-  readonly text: string;
+  readonly draft: UpgradedLegacyContext;
   readonly attachments?: ReadonlyArray<DraftComposerImageAttachment>;
 }): void {
   const threadKey = scopedThreadKey(input.environmentId, input.threadId);
-  const upgraded = upgradeLegacyContextMessage(input.text);
   if (
     !insertComposerDraftContext(
       threadKey,
-      reidentifyComposerContext(upgraded.text, upgraded.records, uuidv4),
+      reidentifyComposerContext(input.draft.text, input.draft.records, uuidv4),
     )
   ) {
     Dialog.alert(
@@ -576,18 +577,12 @@ export function useThreadComposerState(input: {
     if (edit === null) return;
     const draft = getComposerDraftSnapshot(queuedEditDraftKey(threadKey, edit.runId));
     const text = draft.text.trim();
-    if (
-      text.length === 0 &&
-      edit.existingAttachments.length === 0 &&
-      draft.attachments.length === 0
-    ) {
+    const keptAttachments = keptQueuedEditAttachments(edit, draft.context);
+    if (text.length === 0 && keptAttachments.length === 0 && draft.attachments.length === 0) {
       Dialog.alert(m(msg("Add a message")), m(msg("A queued message cannot be left empty.")));
       return;
     }
-    if (
-      edit.existingAttachments.length + draft.attachments.length >
-      PROVIDER_SEND_TURN_MAX_ATTACHMENTS
-    ) {
+    if (keptAttachments.length + draft.attachments.length > PROVIDER_SEND_TURN_MAX_ATTACHMENTS) {
       Dialog.alert(
         m(msg("Too many attachments")),
         m(
@@ -767,8 +762,10 @@ export function useThreadComposerState(input: {
       );
       return null;
     }
-    const agentIds = responder
-      ? [responder]
+    const agentIds = group
+      ? responder && mentionedAgentProjectIds(text).length > 0
+        ? [responder]
+        : []
       : agentHandoffTargets(
           text,
           projects.flatMap((project) =>

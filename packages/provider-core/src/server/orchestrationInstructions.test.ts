@@ -11,9 +11,18 @@ import {
 
 describe("Elysia device instructions", () => {
   it("route device work through device_open and give Claude the line that loads the tools", () => {
-    for (const intent of ["`device_list`", "`device_open`", "`agent-device`", "ssh", "`hostId`"]) {
+    for (const intent of [
+      "`device_list`",
+      "`device_open`",
+      "`agent-device`",
+      "ssh",
+      "`hostId`",
+      "`deviceId`",
+    ]) {
       assert.include(ELYSIA_DEVICE_TOOL_INSTRUCTIONS, intent);
     }
+    // device_open rejects `id`, which is only device_list's field for the device.
+    assert.notInclude(ELYSIA_DEVICE_TOOL_INSTRUCTIONS, "`id`");
     assert.notInclude(ELYSIA_DEVICE_TOOL_INSTRUCTIONS, "ToolSearch");
     const loadLine =
       " Load them with ToolSearch `select:mcp__elysia__device_list,mcp__elysia__device_open,mcp__elysia__device_screenshot,mcp__elysia__device_close`.";

@@ -239,8 +239,12 @@ import { useThreadSearch } from "../state/queries";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { threadTriagePermitted, useOrchestrationCommand } from "../state/use-orchestration-command";
 import { readEnvironmentScope, useEnvironmentScope } from "../state/session";
-import { threadEnvironment } from "../state/threads";
 
+import { canShareWithGuestAtom } from "./chat/guestShareAvailability";
+import { openGuestShareDialog } from "./chat/guestShareDialogState";
+import { threadCanStartHandoff } from "@elysiatools/client-runtime/state/peerLinks";
+import { openThreadHandoffDialog, readCanMoveThreads } from "../state/threadHandoff";
+import { threadEnvironment } from "../state/threads";
 import {
   buildThreadRouteParams,
   resolveActiveThreadRouteRef,
@@ -273,8 +277,7 @@ import {
   type SnoozePreset,
 } from "./Sidebar.snooze";
 import { AgentRoster } from "./agents/AgentRoster";
-import { canShareWithGuestAtom } from "./chat/guestShareAvailability";
-import { openGuestShareDialog } from "./chat/guestShareDialogState";
+
 import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
 import {
   useSidebarSectionExpansion,
@@ -294,6 +297,8 @@ import { stackedThreadToast, toastManager } from "./ui/toast";
 import { titleRegenerationToast } from "./threadTitleRegenerationToast";
 import { copyThreadReference } from "../lib/copyThreadReference";
 import { threadChipCopyTarget } from "@elysiatools/client-runtime/thread-reference";
+
+import { isInsideConfirmation } from "../shortcuts/dispatcher";
 import {
   Combobox,
   ComboboxEmpty,
@@ -910,11 +915,11 @@ function useSidebarLookups() {
   );
   const projectDisplayNameByKey = new Map(
     projectGroups.flatMap((group) =>
-      group.memberProjects.map(
+      group.memberProjectRefs.map(
         (project) =>
           [
-            `${project.environmentId}:${project.id}`,
-            projectlessKeys.has(`${project.environmentId}:${project.id}`)
+            `${project.environmentId}:${project.projectId}`,
+            projectlessKeys.has(`${project.environmentId}:${project.projectId}`)
               ? "Chats"
               : group.displayName,
           ] as const,
@@ -1774,7 +1779,8 @@ export default function Sidebar({
     const orderedKeys = orderedThreadKeysRef.current;
     const settledKeys = settledThreadKeysRef.current;
     const snoozedKeys = snoozedThreadKeysRef.current;
-    const currentIndex = orderedKeys.indexOf(threadKey);
+    const anchorKey = routeThreadKey === threadKey ? routeRowThreadKey : null;
+    const currentIndex = orderedKeys.indexOf(anchorKey ?? threadKey);
     const nextCardKey =
       currentIndex === -1
         ? null
@@ -2089,7 +2095,6 @@ export default function Sidebar({
       }
     })();
   };
-  const attemptPinStable = useStableCallback(attemptPin);
   const attemptUnpin = (threadRef: ScopedThreadRef) => {
     void (async () => {
       const result = await confirmAndUnpinThread(threadRef);
@@ -3008,6 +3013,9 @@ export default function Sidebar({
               canShareWithGuest: appAtomRegistry.get(
                 canShareWithGuestAtom(threadRef.environmentId),
               ),
+              canContinueElsewhere:
+                threadCanStartHandoff(thread.handoff) &&
+                readCanMoveThreads(threadRef.environmentId),
               canTurnIntoProject: canTurnThreadIntoProject(threadRef),
               canRename: !fromSearch,
               supports: {
@@ -3149,6 +3157,9 @@ export default function Sidebar({
           case "share-guest":
             openGuestShareDialog(threadRef);
             return;
+          case "continue-elsewhere":
+            openThreadHandoffDialog(threadRef);
+            return;
           case "regenerate-title": {
             if (isRegeneratingTitle) return;
             const toast = titleRegenerationToast([
@@ -3287,6 +3298,12 @@ export default function Sidebar({
         return true;
       };
       const traversalDirection = threadTraversalDirectionFromCommand(command);
+      const jumpIndex = threadJumpIndexFromCommand(command ?? "");
+      if (traversalDirection === null && jumpIndex === null) return;
+      if (isInsideConfirmation(event.target)) {
+        event.preventDefault();
+        return;
+      }
       if (traversalDirection !== null) {
         navigateToRowKey(
           resolveAdjacentThreadId({
@@ -3297,7 +3314,6 @@ export default function Sidebar({
         );
         return;
       }
-      const jumpIndex = threadJumpIndexFromCommand(command ?? "");
       if (jumpIndex === null) return;
       navigateToRowKey(orderedRowKeys[jumpIndex] ?? null);
     };
@@ -3881,7 +3897,6 @@ export default function Sidebar({
                           onUnsettle={attemptUnsettle}
                           onSnooze={attemptSnooze}
                           onUnsnooze={attemptUnsnooze}
-                          onPin={attemptPinStable}
                           onUnpin={attemptUnpin}
                           onAcknowledgeWoke={acknowledgeWoke}
                           onFileDropThreads={handleThreadFileDrop}
@@ -3899,6 +3914,7 @@ export default function Sidebar({
                         projectByKey={projectByKey}
                         projectDisplayNameByKey={projectDisplayNameByKey}
                         routeDraftId={routeDraftIdForRows}
+                        layout={rowLayout}
                         onNavigateToDraft={navigateToDraft}
                         onDraftContextMenu={handleDraftContextMenu}
                       />,

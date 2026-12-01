@@ -1,3 +1,4 @@
+import { GTProvider } from "gt-react";
 import { EnvironmentId, RuntimeRequestId, ThreadId } from "@elysiatools/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
@@ -27,17 +28,21 @@ const prompt: PendingUserInput = {
 
 function renderPanel(pendingUserInput: PendingUserInput = prompt) {
   return renderToStaticMarkup(
-    <ComposerPendingUserInputPanel
-      pendingUserInputs={[pendingUserInput]}
-      cwd="/repo"
-      threadRef={threadRef}
-      respondingRequestIds={[]}
-      answers={{}}
-      questionIndex={0}
-      onToggleOption={() => {}}
-      onAdvance={() => {}}
-      onDismiss={() => {}}
-    />,
+    <GTProvider locale="en" translations={{}}>
+      {
+        <ComposerPendingUserInputPanel
+          pendingUserInputs={[pendingUserInput]}
+          cwd="/repo"
+          threadRef={threadRef}
+          respondingRequestIds={[]}
+          answers={{}}
+          questionIndex={0}
+          onToggleOption={() => {}}
+          onAdvance={() => {}}
+          onDismiss={() => {}}
+        />
+      }
+    </GTProvider>,
   );
 }
 

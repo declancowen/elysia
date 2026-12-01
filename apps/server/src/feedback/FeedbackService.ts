@@ -1,6 +1,7 @@
 import * as NodeOS from "node:os";
 
 import { UPSTREAM_ANALYTICS_ENABLED, type ThreadId } from "@elysiatools/contracts";
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
@@ -8,6 +9,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import * as ToolFailures from "../mcp/ToolFailures.ts";
 import * as Threads from "../orchestration-v2/ThreadManagementService.ts";
 import * as Projects from "../project/ProjectService.ts";
 import * as Providers from "../provider/ProviderRegistry.ts";
@@ -97,6 +99,7 @@ const make = Effect.fn("FeedbackService.make")(function* (
   const settings = yield* Settings.ServerSettingsService;
   const random = yield* SecureRandom.SecureRandom;
   const store = yield* Store.FeedbackStore;
+  const failures = yield* ToolFailures.ToolFailures;
 
   const submit = Effect.fn("FeedbackService.submit")(function* (
     input: FeedbackInput,
@@ -158,6 +161,10 @@ const make = Effect.fn("FeedbackService.make")(function* (
         source: caller.source,
         threadId: caller.threadId ?? null,
         runId,
+        errorCode:
+          caller.threadId === undefined
+            ? undefined
+            : failures.latest(caller.threadId, subject, yield* Clock.currentTimeMillis),
         dimensions:
           caller.source === "mcp" && thread !== undefined
             ? providerDimensions(providerList, thread.modelSelection)
@@ -200,7 +207,7 @@ const make = Effect.fn("FeedbackService.make")(function* (
           turns: input.turns,
           withText,
           sensitive,
-          t3Tools: mcpToolNames(),
+          elysiaTools: mcpToolNames(),
           driverOf: (candidate) =>
             providerList.find((provider) => provider.instanceId === candidate.providerInstanceId)
               ?.driver,

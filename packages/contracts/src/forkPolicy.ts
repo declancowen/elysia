@@ -12,6 +12,7 @@ export const isConnectionsRpcMethod = (method: string): boolean =>
   method.startsWith("cloud.") ||
   method.startsWith("peerLinks.") ||
   method.startsWith("guestShare.") ||
+  method.startsWith("threadHandoff.") ||
   method === "subscribeDiscoveredLocalServers" ||
   method === "subscribeAuthAccess";
 

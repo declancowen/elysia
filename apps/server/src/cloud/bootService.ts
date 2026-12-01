@@ -61,11 +61,11 @@ export {
   serviceUnitProgramOf as bootServiceProgramOf,
 } from "./serviceProtocol.ts";
 
-const BOOT_SERVICE_NAME = "t3code";
+const BOOT_SERVICE_NAME = "elysia";
 export const BOOT_SERVICE_UNIT_FILE = `${BOOT_SERVICE_NAME}.service`;
 // `.service` suffix keeps the label distinct from the desktop app's bundle id
-// (com.t3tools.t3code), so launchd and TCC records never collide.
-export const BOOT_SERVICE_LAUNCHD_LABEL = "com.t3tools.t3code.service";
+// (com.elysiatools.elysia), so launchd and TCC records never collide.
+export const BOOT_SERVICE_LAUNCHD_LABEL = "com.elysiatools.elysia.service";
 export const BOOT_SERVICE_PLIST_FILE = `${BOOT_SERVICE_LAUNCHD_LABEL}.plist`;
 export const BOOT_SERVICE_LOG_FILE = "boot-service.log";
 /** `schtasks /Query /HRESULT` exits with this when the task is not registered. */
@@ -99,7 +99,7 @@ export interface BootServicePlan {
 }
 
 // systemd refuses an executable with a quote, backslash or control character even when
-// quoted. The executable lives under the T3 home, so this also catches a home with a newline.
+// quoted. The executable lives under the Elysia home, so this also catches a home with a newline.
 const systemdUnsafeValue = (plan: BootServicePlan) =>
   /[\x00-\x1f\x7f"'\\]/.test(plan.program[0] ?? "");
 
@@ -137,8 +137,8 @@ export function renderBootServiceUnit(plan: BootServicePlan): string {
     // Reclaim takes the agents' unprotected pages first. The kernel caps this at the
     // protection of user.slice and user@.service, which only root can grant.
     "MemoryLow=1536M",
-    // A user manager's own score, the lowest it may set: below its other services (200) and agents (800).
-    // `t3 service protect` lowers it further through a drop-in.
+    // A user manager's own score, the lowest it may set: below its other services (200) and agents (300).
+    // `elysia service protect` lowers it further through a drop-in.
     "OOMScoreAdjust=100",
     // systemd-oomd ignores this preference when the watched cgroup is root-owned, as user-1000.slice usually is.
     "ManagedOOMPreference=avoid",
@@ -316,7 +316,7 @@ const defaultSystemdUnitDir = (path: Path.Path, homeDir: string, xdgConfigHome: 
   );
 
 const scheduledTaskPath = (path: Path.Path, localAppData: string) =>
-  path.join(localAppData, "t3code", BOOT_SERVICE_TASK_FILE);
+  path.join(localAppData, "elysia", BOOT_SERVICE_TASK_FILE);
 
 const launchdPlistPath = (path: Path.Path, homeDir: string) =>
   path.join(homeDir, "Library", "LaunchAgents", BOOT_SERVICE_PLIST_FILE);
@@ -677,8 +677,8 @@ type BootServiceProblem = typeof BootServiceProblem.Type;
 export function formatBootServiceProblem(
   problem: BootServiceProblem,
   commands: { readonly install: string; readonly restart: string } = {
-    install: "t3 service install",
-    restart: "t3 service restart",
+    install: "elysia service install",
+    restart: "elysia service restart",
   },
 ): string {
   switch (problem) {
@@ -691,7 +691,7 @@ export function formatBootServiceProblem(
     case "service-disabled":
       return `The service is not enabled to start automatically. Run \`${commands.install}\` to repair it.`;
     case "service-stopped":
-      return `The service is not running. Check the service log (on Linux, also \`systemctl --user status t3code.service\`), then run \`${commands.install}\`.`;
+      return `The service is not running. Check the service log (on Linux, also \`systemctl --user status elysia.service\`), then run \`${commands.install}\`.`;
     case "restart-pending":
       return `A newer version is installed but the service is still running the previous one. Run \`${commands.restart}\` to switch.`;
   }
@@ -726,7 +726,7 @@ export class BootServiceDowngradeRefusedError extends Schema.TaggedError<BootSer
   },
 ) {
   override get message(): string {
-    return `Refusing to replace t3@${this.installedVersion} with older t3@${this.targetVersion}. Run the command again with --allow-downgrade to continue.`;
+    return `Refusing to replace Elysia@${this.installedVersion} with older Elysia@${this.targetVersion}. Run the command again with --allow-downgrade to continue.`;
   }
 }
 
@@ -755,7 +755,7 @@ export class BootServiceBaseDirUnsupportedError extends Schema.TaggedError<BootS
   { baseDir: Schema.String },
 ) {
   override get message(): string {
-    return `systemd cannot run Elysia from ${JSON.stringify(this.baseDir)}: the path contains a quote, backslash or control character. Choose another T3 home with --base-dir.`;
+    return `systemd cannot run Elysia from ${JSON.stringify(this.baseDir)}: the path contains a quote, backslash or control character. Choose another Elysia home with --base-dir.`;
   }
 
   override get [CliError.userMessage]() {
@@ -779,7 +779,7 @@ export interface BootServiceStatus {
   readonly current: boolean;
   readonly installedVersion?: string;
   readonly installedBaseDir?: string;
-  /** Set when the installed unit serves a different T3 home than this CLI. */
+  /** Set when the installed unit serves a different Elysia home than this CLI. */
   readonly otherBaseDir?: string;
   readonly problems?: ReadonlyArray<BootServiceProblem>;
   readonly unitPath: string;
@@ -916,16 +916,18 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
     step: string,
     verb: string,
     flag: string,
+    taskName = windowsSession.taskName,
   ) {
+    const task = ["/TN", taskName];
     const toError = (cause: unknown) => new BootServiceCommandError({ step, cause });
     const changed = yield* runner
-      .run({ command: schtasks, args: [verb, ...windowsTask, flag] })
+      .run({ command: schtasks, args: [verb, ...task, flag] })
       .pipe(Effect.mapError(toError));
     if (changed.code === 0) return;
     const queried = yield* runner
       .run({
         command: schtasks,
-        args: ["/Query", ...windowsTask, "/HRESULT"],
+        args: ["/Query", ...task, "/HRESULT"],
         timeout: Duration.seconds(5),
       })
       .pipe(Effect.mapError(toError));
@@ -1281,6 +1283,112 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
   const handOffRestart = (handoff: BootServiceHandoff) =>
     runSteps(handoff.prepare).pipe(Effect.andThen(stopForRestart(handoff.restart, true)));
 
+  const migrateOwnedLegacyService = Effect.fn("cloud.boot_service.migrate_owned_legacy")(function* (
+    manager: BootServiceManager,
+  ) {
+    const currentInstalled = yield* fs
+      .exists(unitPath)
+      .pipe(Effect.mapError((cause) => new BootServiceInstallError({ cause })));
+    const legacyPath =
+      manager.kind === "systemd"
+        ? path.join(path.dirname(unitPath), "t3code.service")
+        : manager.kind === "launchd"
+          ? path.join(path.dirname(unitPath), "com.t3tools.t3code.service.plist")
+          : path.join(windowsSession.localAppData, "t3code", "t3code-task.xml");
+    if (
+      !(yield* fs
+        .exists(legacyPath)
+        .pipe(Effect.mapError((cause) => new BootServiceInstallError({ cause }))))
+    )
+      return;
+    const readLegacy = () =>
+      fs.readFile(legacyPath).pipe(
+        Effect.map(decodeServiceUnit),
+        Effect.mapError((cause) => new BootServiceInstallError({ cause })),
+      );
+    const ownsLegacy = Effect.fn("cloud.boot_service.owns_legacy")(function* (definition: string) {
+      const home = bootServiceBaseDirOf(definition);
+      const program = bootServiceProgramOf(definition);
+      return (
+        home !== undefined &&
+        program !== undefined &&
+        (yield* isThisHome(home)) &&
+        isVersionExecutable(path, yield* canonicalPath(versionsDir), yield* canonicalPath(program))
+      );
+    });
+    const definition = yield* readLegacy();
+    if (!(yield* ownsLegacy(definition))) return;
+    // Only explicit installation may retire the exact old registration owned by this home.
+    if (manager.kind === "schtasks") {
+      const legacyName = `t3code-${windowsSession.userId.replace("\\", "-")}`;
+      const task = ["/TN", legacyName];
+      const registered = yield* probe(schtasks, ["/Query", ...task, "/XML", "/HRESULT"]);
+      if (
+        Option.isNone(registered) ||
+        (registered.value.code !== 0 &&
+          Number(registered.value.code) >>> 0 !== WINDOWS_TASK_NOT_FOUND) ||
+        (registered.value.code === 0 && !(yield* ownsLegacy(registered.value.stdout)))
+      ) {
+        return yield* new BootServiceInstallError({
+          cause: new Error("The legacy service task ownership could not be verified."),
+        });
+      }
+      if (registered.value.code === 0) {
+        yield* changeWindowsTask(
+          "disabling the legacy scheduled task",
+          "/Change",
+          "/DISABLE",
+          legacyName,
+        );
+        yield* runner.run({ command: schtasks, args: ["/End", ...task] }).pipe(Effect.ignore);
+        // A new registration may already hold this home's launcher lock.
+        if (!currentInstalled)
+          yield* Effect.tryPromise({
+            try: (signal) =>
+              waitForServiceLauncherExit(serviceLauncherLockPath(input.baseDir), signal),
+            catch: (cause) =>
+              new BootServiceCommandError({ step: "stopping the legacy service", cause }),
+          });
+        yield* changeWindowsTask("removing the legacy scheduled task", "/Delete", "/F", legacyName);
+      }
+    } else if (manager.kind === "systemd") {
+      yield* stopForRestart([
+        {
+          step: "stopping the legacy service",
+          command: "systemctl",
+          args: ["--user", "disable", "--now", "t3code.service"],
+          timeout: STOP_STEP_TIMEOUT,
+        },
+      ]);
+    } else {
+      yield* stopForRestart([
+        {
+          step: "stopping the legacy launch agent",
+          command: "launchctl",
+          args: ["bootout", "--wait", `gui/${uid}/com.t3tools.t3code.service`],
+          optional: true,
+          timeout: STOP_STEP_TIMEOUT,
+        },
+      ]);
+    }
+    yield* withSelectionLock(
+      legacyPath,
+      Effect.gen(function* () {
+        const current = yield* readLegacy();
+        if (current !== definition || !(yield* ownsLegacy(current))) {
+          return yield* new BootServiceInstallError({
+            cause: new Error("The legacy service definition changed during migration."),
+          });
+        }
+        yield* fs
+          .remove(legacyPath)
+          .pipe(Effect.mapError((cause) => new BootServiceInstallError({ cause })));
+      }),
+    );
+    if (manager.kind === "systemd")
+      yield* runStep("reloading service units", "systemctl", ["--user", "daemon-reload"]);
+  });
+
   const install = Effect.fn("cloud.boot_service.install")(function* (options?: {
     readonly allowDowngrade?: boolean;
     readonly start?: boolean;
@@ -1347,7 +1455,7 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
             Effect.mapError(
               (cause) =>
                 new PinnedRuntimeInstallError({
-                  step: "verifying the pinned t3 runtime",
+                  step: "verifying the pinned Elysia runtime",
                   cause,
                 }),
             ),
@@ -1357,7 +1465,7 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
                 ? Effect.void
                 : Effect.fail(
                     new PinnedRuntimeInstallError({
-                      step: "verifying the pinned t3 runtime",
+                      step: "verifying the pinned Elysia runtime",
                       exitCode: Number(result.code),
                       stdoutLength: result.stdout.length,
                       stderrLength: result.stderr.length,
@@ -1378,6 +1486,7 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
           : new BootServiceInstallError({ cause: error }),
       ),
     );
+    yield* migrateOwnedLegacyService(manager);
     const installed = yield* fs
       .exists(unitPath)
       .pipe(Effect.mapError((cause) => new BootServiceInstallError({ cause })));

@@ -1,9 +1,15 @@
+import { GTProvider } from "gt-react";
 import { act } from "../../test/act";
-import { AuthSourceControlWriteScope, EnvironmentId, ThreadId } from "@elysiatools/contracts";
+import {
+  AuthSourceControlWriteScope,
+  EnvironmentId,
+  ThreadId,
+  type GitRunStackedActionResult,
+} from "@elysiatools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import GitActionsControl from "./GitActionsControl";
-import { createElement, memo } from "react";
+import { cloneElement, createElement, memo, type ReactElement, type ReactNode } from "react";
 import { create } from "react-test-renderer";
 
 const state = vi.hoisted(() => ({
@@ -25,17 +31,25 @@ vi.mock("~/state/entities", () => ({
   useThreadShell: (ref: { threadId: string }) => ({ branch: "main", id: ref.threadId }),
   useQuietThreadShell: (ref: { threadId: string }) => ({ branch: "main", id: ref.threadId }),
 }));
-vi.mock("~/state/session", () => ({
+vi.mock("~/state/session", async (original) => ({
+  ...(await original<typeof import("~/state/session")>()),
+  environmentSession: { sessionStateAtom: () => "session" },
   useEnvironmentScope: (environmentId: unknown, scope: string) =>
     (environmentId === "environment" ? state.scopes : state.primaryScopes).has(scope),
   readEnvironmentScope: (environmentId: unknown, scope: string) =>
     (environmentId === "environment" ? state.scopes : state.primaryScopes).has(scope),
 }));
+vi.mock("~/state/presentation", () => ({
+  useEnvironmentPresentation: () => ({
+    isReady: true,
+    presentation: { connection: { phase: "connected" } },
+  }),
+}));
 vi.mock("~/state/use-atom-command", () => ({ useAtomCommand: (command: unknown) => command }));
 vi.mock("~/state/server", () => ({ serverEnvironment: { configValueAtom: () => null } }));
 vi.mock("~/state/sourceControl", () => ({ sourceControlEnvironment: { discovery: () => null } }));
 vi.mock("~/state/vcs", () => ({
-  vcsEnvironment: { status: () => null },
+  vcsEnvironment: { status: () => "status" },
   vcsStatusRevalidation: () => null,
   vcsActionManager: { stateAtom: () => "vcs-state" },
 }));
@@ -43,20 +57,25 @@ vi.mock("~/state/threads", () => ({
   threadEnvironment: { updateMetadata: async () => AsyncResult.success(undefined) },
 }));
 vi.mock("~/state/query", () => ({
-  useEnvironmentQuery: () => ({
-    data: {
-      sourceControlProviders: [],
-      isRepo: true,
-      refName: "main",
-      isDefaultRef: false,
-      hasPrimaryRemote: true,
-      hasWorkingTreeChanges: true,
-      workingTree: {
-        files: [{ path: "file.ts", status: "modified", insertions: 1, deletions: 0 }],
-      },
-    },
-    error: null,
-  }),
+  useEnvironmentQuery: (atom: unknown) =>
+    atom === null
+      ? { data: null, error: null }
+      : atom === "session"
+        ? { data: { authenticated: true, scopes: [...state.scopes] }, error: null }
+        : {
+            data: {
+              sourceControlProviders: [],
+              isRepo: true,
+              refName: "main",
+              isDefaultRef: false,
+              hasPrimaryRemote: true,
+              hasWorkingTreeChanges: true,
+              workingTree: {
+                files: [{ path: "file.ts", status: "modified", insertions: 1, deletions: 0 }],
+              },
+            },
+            error: null,
+          },
 }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => () => {} }));
 vi.mock("~/composerDraftStore", () => ({
@@ -79,11 +98,18 @@ vi.mock("~/state/sourceControlActions", () => ({
   useVcsPullAction: () => ({}),
   useSourceControlPublishRepositoryAction: () => ({}),
   useGitStackedAction: (scope: { environmentId: string | null; cwd: string | null }) => ({
-    run: async (input: { featureBranch?: boolean; threadId?: string; action: string }) => {
+    run: async (input: {
+      featureBranch?: boolean;
+      threadId?: string;
+      action: GitRunStackedActionResult["action"];
+    }) => {
       state.actions.push({ scope, input });
       return {
         _tag: "Success",
         value: {
+          action: input.action,
+          commit: { status: "skipped_not_requested" },
+          push: { status: "skipped_not_requested" },
           branch: { status: "skipped_not_requested" },
           pr: { status: "skipped_not_requested" },
           toast: {
@@ -95,13 +121,14 @@ vi.mock("~/state/sourceControlActions", () => ({
               action: { kind: "commit_push_pr" },
             },
           },
-        },
+        } satisfies GitRunStackedActionResult,
       };
     },
   }),
 }));
 vi.mock("~/lib/utils", () => ({ cn: () => "", randomUUID: () => "action" }));
 vi.mock("~/editorPreferences", () => ({ useOpenInPreferredEditor: () => () => {} }));
+vi.mock("~/browser/useOpenInSystemBrowser", () => ({ useOpenInSystemBrowser: () => () => {} }));
 vi.mock("~/browser/useOpenLink", () => ({ useOpenLink: () => () => {} }));
 vi.mock("~/lib/openPullRequestLink", () => ({ useOpenPrLink: () => () => {} }));
 vi.mock("~/components/ui/toast", () => ({
@@ -142,9 +169,11 @@ vi.mock("~/components/ui/popover", () => ({
   PopoverTrigger: "PopoverTrigger",
 }));
 vi.mock("~/components/ui/tooltip", () => ({
+  useTooltipScrollTracker: () => null,
   Tooltip: "Tooltip",
   TooltipPopup: "TooltipPopup",
-  TooltipTrigger: "TooltipTrigger",
+  TooltipTrigger: ({ render, children }: { render?: ReactElement; children?: ReactNode }) =>
+    render ? cloneElement(render, undefined, children) : children,
 }));
 vi.mock("~/components/ui/button", () => ({ Button: "button" }));
 vi.mock("~/components/ui/checkbox", () => ({ Checkbox: "Checkbox" }));
@@ -171,7 +200,13 @@ const props = (thread: string, cwd: string) => ({
 async function renderActions(thread: string, cwd: string) {
   let renderer!: ReturnType<typeof create>;
   await act(async () => {
-    renderer = create(createElement(MemoGitActionsControl, props(thread, cwd)));
+    renderer = create(
+      createElement(
+        GTProvider,
+        { locale: "en", translations: {} },
+        createElement(MemoGitActionsControl, props(thread, cwd)),
+      ),
+    );
   });
   renderers.push(renderer);
   return renderer;
@@ -180,7 +215,12 @@ async function renderActions(thread: string, cwd: string) {
 async function clickQuickAction(renderer: ReturnType<typeof create>) {
   const button = renderer.root
     .findAllByType("button")
-    .find((button) => button.props.onClick && !button.props.disabled);
+    .find(
+      (button) =>
+        button.props["data-toolbar-control"] !== undefined &&
+        button.props.onClick &&
+        !button.props.disabled,
+    );
   expect(button).toBeDefined();
   await act(async () => {
     button!.props.onClick({});
@@ -188,7 +228,13 @@ async function clickQuickAction(renderer: ReturnType<typeof create>) {
 }
 
 beforeEach(() => {
+  const storage = new Map<string, string>();
   vi.stubGlobal("window", {
+    localStorage: {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+      removeItem: (key: string) => storage.delete(key),
+    },
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
     setTimeout,
@@ -218,7 +264,13 @@ describe("Git action targets across thread navigation", () => {
     await clickQuickAction(renderer);
     expect(renderer.root.findAllByProps({ role: "status" })).toHaveLength(1);
     await act(async () => {
-      renderer.update(createElement(MemoGitActionsControl, props("second", "/second")));
+      renderer.update(
+        createElement(
+          GTProvider,
+          { locale: "en", translations: {} },
+          createElement(MemoGitActionsControl, props("second", "/second")),
+        ),
+      );
     });
     expect(renderer.root.findAllByProps({ role: "status" })).toHaveLength(0);
   });
@@ -231,7 +283,13 @@ describe("Git action targets across thread navigation", () => {
       ["first", "/first"],
     ] as const) {
       await act(async () => {
-        renderer.update(createElement(MemoGitActionsControl, props(thread, cwd)));
+        renderer.update(
+          createElement(
+            GTProvider,
+            { locale: "en", translations: {} },
+            createElement(MemoGitActionsControl, props(thread, cwd)),
+          ),
+        );
       });
       await clickQuickAction(renderer);
       expect(state.actions.at(-1)).toMatchObject({ scope: { cwd }, input: { threadId: thread } });

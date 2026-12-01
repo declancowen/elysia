@@ -1,3 +1,4 @@
+import { GTProvider } from "gt-react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { EnvironmentId } from "@elysiatools/contracts";
 import { describe, expect, it } from "vite-plus/test";
@@ -6,41 +7,45 @@ import { ComposerStashMenu } from "./ComposerStashMenu";
 describe("ComposerStashMenu", () => {
   it("shows saved image thumbnails and incomplete image states", () => {
     const markup = renderToStaticMarkup(
-      <ComposerStashMenu
-        composerFormRef={{ current: null }}
-        entries={[
-          {
-            id: "with-images",
-            createdAt: new Date(0).toISOString(),
-            prompt: "Compare these screenshots",
-            attachments: [
+      <GTProvider locale="en" translations={{}}>
+        {
+          <ComposerStashMenu
+            composerFormRef={{ current: null }}
+            entries={[
               {
-                id: "image-one",
-                name: "before.png",
-                mimeType: "image/png",
-                sizeBytes: 128,
-                dataUrl: "data:image/png;base64,AA==",
+                id: "with-images",
+                createdAt: new Date(0).toISOString(),
+                prompt: "Compare these screenshots",
+                attachments: [
+                  {
+                    id: "image-one",
+                    name: "before.png",
+                    mimeType: "image/png",
+                    sizeBytes: 128,
+                    dataUrl: "data:image/png;base64,AA==",
+                  },
+                ],
+                droppedImageNames: ["after.png"],
+                unreadableImageNames: [],
+                pendingImageCount: 0,
               },
-            ],
-            droppedImageNames: ["after.png"],
-            unreadableImageNames: [],
-            pendingImageCount: 0,
-          },
-          {
-            id: "saving-images",
-            createdAt: new Date(0).toISOString(),
-            prompt: "Save this image",
-            attachments: [],
-            droppedImageNames: [],
-            unreadableImageNames: [],
-            pendingImageCount: 1,
-          },
-        ]}
-        stashShortcutLabel="Ctrl+S"
-        onRestore={() => {}}
-        onDelete={() => {}}
-        onClose={() => {}}
-      />,
+              {
+                id: "saving-images",
+                createdAt: new Date(0).toISOString(),
+                prompt: "Save this image",
+                attachments: [],
+                droppedImageNames: [],
+                unreadableImageNames: [],
+                pendingImageCount: 1,
+              },
+            ]}
+            stashShortcutLabel="Ctrl+S"
+            onRestore={() => {}}
+            onDelete={() => {}}
+            onClose={() => {}}
+          />
+        }
+      </GTProvider>,
     );
 
     expect(markup).toContain('src="data:image/png;base64,AA=="');
@@ -50,40 +55,44 @@ describe("ComposerStashMenu", () => {
 
   it("labels mixed file and image stashes without treating images as files", () => {
     const markup = renderToStaticMarkup(
-      <ComposerStashMenu
-        composerFormRef={{ current: null }}
-        entries={[
-          {
-            id: "mixed-attachments",
-            createdAt: new Date(0).toISOString(),
-            prompt: "",
-            attachments: [
+      <GTProvider locale="en" translations={{}}>
+        {
+          <ComposerStashMenu
+            composerFormRef={{ current: null }}
+            entries={[
               {
-                id: "image-one",
-                name: "before.png",
-                mimeType: "image/png",
-                sizeBytes: 128,
-                dataUrl: "data:image/png;base64,AA==",
+                id: "mixed-attachments",
+                createdAt: new Date(0).toISOString(),
+                prompt: "",
+                attachments: [
+                  {
+                    id: "image-one",
+                    name: "before.png",
+                    mimeType: "image/png",
+                    sizeBytes: 128,
+                    dataUrl: "data:image/png;base64,AA==",
+                  },
+                ],
+                files: [
+                  {
+                    id: "file-one",
+                    name: "report.pdf",
+                    mimeType: "application/pdf",
+                    sizeBytes: 42,
+                    attachmentId: "pending-report-pdf",
+                    environmentId: EnvironmentId.make("environment-1"),
+                  },
+                ],
+                droppedImageNames: [],
               },
-            ],
-            files: [
-              {
-                id: "file-one",
-                name: "report.pdf",
-                mimeType: "application/pdf",
-                sizeBytes: 42,
-                attachmentId: "pending-report-pdf",
-                environmentId: EnvironmentId.make("environment-1"),
-              },
-            ],
-            droppedImageNames: [],
-          },
-        ]}
-        stashShortcutLabel={null}
-        onRestore={() => {}}
-        onDelete={() => {}}
-        onClose={() => {}}
-      />,
+            ]}
+            stashShortcutLabel={null}
+            onRestore={() => {}}
+            onDelete={() => {}}
+            onClose={() => {}}
+          />
+        }
+      </GTProvider>,
     );
 
     expect(markup).toContain("(2 attachments)");

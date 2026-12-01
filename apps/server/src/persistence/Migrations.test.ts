@@ -39,46 +39,50 @@ const v2TableCount = Effect.gen(function* () {
 });
 
 describe("runMigrations", () => {
-  it.effect.each([61, 65, 86])("upgrades Elysia history at %s without changing saved pages", (id) =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const directory = yield* fs.makeTempDirectoryScoped({ prefix: "elysia-migration-upgrade-" });
-      const database = path.join(directory, "statev2.sqlite");
-      const { before, oldHistory } = yield* Effect.gen(function* () {
-        const sql = yield* SqlClient.SqlClient;
-        yield* runMigrations({ toMigrationInclusive: id });
-        yield* sql`INSERT INTO pages
+  it.effect.each([61, 65, 86, 127])(
+    "upgrades Elysia history at %s without changing saved pages",
+    (id) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const directory = yield* fs.makeTempDirectoryScoped({
+          prefix: "elysia-migration-upgrade-",
+        });
+        const database = path.join(directory, "statev2.sqlite");
+        const { before, oldHistory } = yield* Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient;
+          yield* runMigrations({ toMigrationInclusive: id });
+          yield* sql`INSERT INTO pages
           (id, title, content, project_id, created_at, updated_at, revision)
           VALUES ('kept-page', 'Saved page', 'elysia-context://v1/task/TASK-1', 'kept-project',
             '2026-10-01', '2026-10-01', 3)`;
-        return {
-          before: yield* sql`SELECT id, title, content, project_id, revision FROM pages`,
-          oldHistory: yield* history,
-        };
-      }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: database })));
+          return {
+            before: yield* sql`SELECT id, title, content, project_id, revision FROM pages`,
+            oldHistory: yield* history,
+          };
+        }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: database })));
 
-      yield* Effect.gen(function* () {
-        const sql = yield* SqlClient.SqlClient;
-        yield* runMigrations();
-        assert.deepStrictEqual(
-          yield* sql`SELECT id, title, content, project_id, revision FROM pages`,
-          before,
-        );
-        const updated = yield* history;
-        assert.deepStrictEqual(updated.slice(0, oldHistory.length), oldHistory);
-        assert.deepStrictEqual(updated, migrationManifest);
-        assert.deepStrictEqual(yield* runMigrations(), []);
-        yield* sql`DELETE FROM pages WHERE id = 'kept-page'`;
-      }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: database })));
+        yield* Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient;
+          yield* runMigrations();
+          assert.deepStrictEqual(
+            yield* sql`SELECT id, title, content, project_id, revision FROM pages`,
+            before,
+          );
+          const updated = yield* history;
+          assert.deepStrictEqual(updated.slice(0, oldHistory.length), oldHistory);
+          assert.deepStrictEqual(updated, migrationManifest);
+          assert.deepStrictEqual(yield* runMigrations(), []);
+          yield* sql`DELETE FROM pages WHERE id = 'kept-page'`;
+        }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: database })));
 
-      yield* Effect.gen(function* () {
-        const sql = yield* SqlClient.SqlClient;
-        assert.deepStrictEqual(yield* runMigrations(), []);
-        assert.deepStrictEqual(yield* sql`SELECT id FROM pages`, []);
-        assert.deepStrictEqual(yield* history, migrationManifest);
-      }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: database })));
-    }).pipe(Effect.provide(NodeServices.layer)),
+        yield* Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient;
+          assert.deepStrictEqual(yield* runMigrations(), []);
+          assert.deepStrictEqual(yield* sql`SELECT id FROM pages`, []);
+          assert.deepStrictEqual(yield* history, migrationManifest);
+        }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: database })));
+      }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   it.effect("migrates a fresh database through the whole manifest", () =>

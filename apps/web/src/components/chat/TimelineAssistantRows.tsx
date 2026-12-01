@@ -75,7 +75,9 @@ export function AssistantTimelineRow({
   );
   const text = liveText ?? row.message.text;
   const messageText =
-    text || (row.message.streaming || row.suppressEmptyResponse ? "" : gt("(empty response)"));
+    !row.message.streaming && !row.suppressEmptyResponse && text.trim().length === 0
+      ? gt("(empty response)")
+      : text;
 
   const taskSummary = ctx.agentAvatar && /^\*\*Task:\*\*\s*/i.test(messageText);
   return (

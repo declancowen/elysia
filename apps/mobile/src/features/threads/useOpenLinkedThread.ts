@@ -1,6 +1,6 @@
 import { StackActions, useNavigation, useRoute, type Route } from "@react-navigation/native";
 import { use } from "react";
-import type { EnvironmentId, ThreadId } from "@elysiatools/contracts";
+import { CONNECTIONS_ENABLED, type EnvironmentId, type ThreadId } from "@elysiatools/contracts";
 
 import { linkedThreadStep } from "../../lib/android-workspace-navigation";
 import { linkedThreadRouteParams } from "./linkedThreadRoute";
@@ -58,6 +58,7 @@ export function useOpenLinkedThreadRead() {
       readonly replace?: boolean;
     },
   ) => {
+    if (!CONNECTIONS_ENABLED) return;
     const params = linkedThreadRouteParams(thread, linked, title);
     const target: ThreadInspectorTarget = {
       type: "linkedThread",

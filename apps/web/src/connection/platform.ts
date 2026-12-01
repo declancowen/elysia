@@ -27,6 +27,7 @@ import {
   managedRelaySessionAtom,
 } from "@elysiatools/client-runtime/relay";
 import { EnvironmentRpcRequestObserver } from "@elysiatools/client-runtime/rpc";
+import { clearIssueCommentDraftsEnvironment } from "@elysiatools/client-runtime/state/issues";
 import {
   AuthStandardClientScopes,
   CONNECTIONS_ENABLED,
@@ -900,6 +901,7 @@ const layerEnvironmentOwnedDataCleanup = Layer.succeed(
     clear: Effect.fn("Persistence.EnvironmentOwnedDataCleanup.clear")(function (environmentId) {
       return Effect.sync(() => {
         clearComposerDraftsEnvironment(environmentId);
+        clearIssueCommentDraftsEnvironment(appAtomRegistry, environmentId);
       }).pipe(
         Effect.andThen(
           Effect.ignore(browserThreadTriageOutboxStore.clearEnvironment(environmentId)),

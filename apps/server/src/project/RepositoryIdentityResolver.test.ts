@@ -53,7 +53,7 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
       const resolvedCwd = NodeFS.realpathSync.native(cwd);
 
       expect(identity).not.toBeNull();
-      expect(identity?.canonicalKey).toBe("github.com/t3tools/t3code");
+      expect(identity?.canonicalKey).toBe("github.com/elysiatools/t3code");
       expect(normalizeResolvedPath(resolvedIdentityRoot)).toBe(normalizeResolvedPath(resolvedCwd));
       expect(identity?.displayName).toBe("ElysiaTools/t3code");
       expect(identity?.provider).toBe("github");
@@ -76,7 +76,7 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
       const resolver = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
       const identity = yield* resolver.resolve(cwd);
 
-      expect(identity?.canonicalKey).toBe("github.com/t3tools/t3code");
+      expect(identity?.canonicalKey).toBe("github.com/elysiatools/t3code");
       expect(identity?.provider).toBe("github");
       expect(identity?.displayName).toBe("ElysiaTools/t3code");
     }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
@@ -128,45 +128,62 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
     }).pipe(Effect.provide(ProcessRunner.layer)),
   );
 
-  it.effect("keys a remote by its configured URL when insteadOf rewrites it", () =>
-    Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const cwd = yield* fileSystem.makeTempDirectoryScoped({
-        prefix: "t3-repository-identity-instead-of-test-",
-      });
+  it.effect.each(["origin", "team\u3000"])(
+    "keys remote %j by its configured URL when insteadOf rewrites it",
+    (remoteName) =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const cwd = yield* fileSystem.makeTempDirectoryScoped({
+          prefix: "t3-repository-identity-instead-of-test-",
+        });
 
-      yield* git(cwd, ["init"]);
-      yield* git(cwd, ["remote", "add", "origin", "https://github.com/T3Tools/t3code.git"]);
-      yield* git(cwd, ["config", "url.https://proxy.example/.insteadOf", "https://github.com/"]);
-      yield* git(cwd, ["config", "remote.origin.gh-resolved", "base"]);
-      const remotes = yield* git(cwd, ["remote", "-v"]);
-      expect(remotes.stdout).toContain("https://proxy.example/T3Tools/t3code.git (fetch)");
+        yield* git(cwd, ["init"]);
+        yield* git(cwd, ["remote", "add", remoteName, "https://github.com/T3Tools/t3code.git"]);
+        yield* git(cwd, ["config", "url.https://proxy.example/.insteadOf", "https://github.com/"]);
+        yield* git(cwd, ["config", `remote.${remoteName}.gh-resolved`, "base"]);
+        const remotes = yield* git(cwd, ["remote", "-v"]);
+        expect(remotes.stdout).toContain("https://proxy.example/T3Tools/t3code.git (fetch)");
 
-      const resolver = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
-      const identity = yield* resolver.resolve(cwd);
+        const resolver = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
+        const identity = yield* resolver.resolve(cwd);
 
-      expect(identity?.canonicalKey).toBe("github.com/t3tools/t3code");
-      expect(identity?.provider).toBe("github");
-      expect(identity?.displayName).toBe("T3Tools/t3code");
-      expect(identity?.locator).toEqual({
-        source: "git-remote",
-        remoteName: "origin",
-        remoteUrl: "https://github.com/T3Tools/t3code.git",
-      });
+        expect(identity?.canonicalKey).toBe("github.com/t3tools/t3code");
+        expect(identity?.provider).toBe("github");
+        expect(identity?.displayName).toBe("T3Tools/t3code");
+        expect(identity?.locator).toEqual({
+          source: "git-remote",
+          remoteName,
+          remoteUrl: "https://github.com/T3Tools/t3code.git",
+        });
 
-      const shorthandCwd = yield* fileSystem.makeTempDirectoryScoped({
-        prefix: "t3-repository-identity-instead-of-shorthand-test-",
-      });
-      yield* git(shorthandCwd, ["init"]);
-      yield* git(shorthandCwd, ["remote", "add", "origin", "gh:T3Tools/t3code.git"]);
-      yield* git(shorthandCwd, ["config", "url.https://github.com/.insteadOf", "gh:"]);
+        const shorthandCwd = yield* fileSystem.makeTempDirectoryScoped({
+          prefix: "t3-repository-identity-instead-of-shorthand-test-",
+        });
+        yield* git(shorthandCwd, ["init"]);
+        for (const [prefix, target, provider, canonicalKey, keepConfigured] of [
+          ["gh:", "https://github.com/", "github", "github.com/t3tools/t3code", false],
+          ["github:", "https://github.com/", "github", "github.com/t3tools/t3code", false],
+          ["https://gitlab/", "https://github.com/", "gitlab", "gitlab/t3tools/t3code", true],
+        ] as const) {
+          yield* git(shorthandCwd, ["config", `url.${target}.insteadOf`, prefix]);
+          yield* git(shorthandCwd, [
+            "remote",
+            prefix === "gh:" ? "add" : "set-url",
+            remoteName,
+            `${prefix}T3Tools/t3code.git`,
+          ]);
+          const rewritten = yield* git(shorthandCwd, ["remote", "-v"]);
+          expect(rewritten.stdout).toContain(`${target}T3Tools/t3code.git (fetch)`);
 
-      const shorthandIdentity = yield* resolver.resolve(shorthandCwd);
+          const shorthandIdentity = yield* resolver.resolve(shorthandCwd, { refresh: true });
 
-      expect(shorthandIdentity?.canonicalKey).toBe("github.com/t3tools/t3code");
-      expect(shorthandIdentity?.provider).toBe("github");
-      expect(shorthandIdentity?.locator.remoteUrl).toBe("https://github.com/T3Tools/t3code.git");
-    }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
+          expect(shorthandIdentity?.canonicalKey).toBe(canonicalKey);
+          expect(shorthandIdentity?.provider).toBe(provider);
+          expect(shorthandIdentity?.locator.remoteUrl).toBe(
+            `${keepConfigured ? prefix : target}T3Tools/t3code.git`,
+          );
+        }
+      }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
   );
 
   it.effect("keeps a literal .git in an Azure DevOps repository name", () =>
@@ -217,7 +234,7 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
 
       const resolver = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
       const identity = yield* resolver.resolve(cwd);
-      expect(identity?.canonicalKey).toBe("github.com/t3tools/t3code");
+      expect(identity?.canonicalKey).toBe("github.com/elysiatools/t3code");
       expect(identity?.locator.remoteUrl).toBe("git@github.com:ElysiaTools/t3code.git");
       expect(identity?.locator.remoteName).toBe("origin");
     }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
@@ -332,7 +349,7 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
 
         const resolver = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
         const checkoutIdentity = yield* resolver.resolve(checkout);
-        expect(checkoutIdentity?.canonicalKey).toBe("github.com/t3tools/t3code");
+        expect(checkoutIdentity?.canonicalKey).toBe("github.com/elysiatools/t3code");
         const resolvedBareGitDir = NodeFS.realpathSync.native(bareGitDir);
         const projectRoots = layout === "dot-bare" ? [root, bareGitDir] : [root];
 
@@ -417,7 +434,7 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
 
       const mixedIdentity = yield* resolver.resolve(mixedDir);
       expect(mixedIdentity?.locator.remoteName).toBe("mirror");
-      expect(mixedIdentity?.canonicalKey).toBe("github.com/t3tools/t3code");
+      expect(mixedIdentity?.canonicalKey).toBe("github.com/elysiatools/t3code");
     }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
   );
 
@@ -439,7 +456,7 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
         const resolver = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
         const initialIdentity = yield* resolver.resolve(cwd);
         expect(initialIdentity?.canonicalKey).toBe(
-          change === "add" ? "github.com/julius/t3code" : "github.com/t3tools/previous",
+          change === "add" ? "github.com/julius/t3code" : "github.com/elysiatools/previous",
         );
 
         yield* git(cwd, [
@@ -453,7 +470,7 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
 
         expect(identity).not.toBeNull();
         expect(identity?.locator.remoteName).toBe("upstream");
-        expect(identity?.canonicalKey).toBe("github.com/t3tools/t3code");
+        expect(identity?.canonicalKey).toBe("github.com/elysiatools/t3code");
         expect(identity?.displayName).toBe("ElysiaTools/t3code");
         expect(yield* resolver.resolve(cwd)).toEqual(identity);
       }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
@@ -473,7 +490,7 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
       const resolver = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
       const identity = yield* resolver.resolve(cwd);
 
-      expect(identity?.canonicalKey).toBe("github.com/t3tools/t3code");
+      expect(identity?.canonicalKey).toBe("github.com/elysiatools/t3code");
       expect(identity?.displayName).toBe("ElysiaTools/t3code");
       expect(identity?.origin).toEqual({
         canonicalKey: "github.com/julius/t3code-fork",
@@ -591,7 +608,7 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
       const identity = yield* resolver.resolve(cwd);
 
       expect(identity).not.toBeNull();
-      expect(identity?.canonicalKey).toBe("gitlab.com/t3tools/platform/t3code");
+      expect(identity?.canonicalKey).toBe("gitlab.com/elysiatools/platform/t3code");
       expect(identity?.displayName).toBe("ElysiaTools/platform/t3code");
       expect(identity?.owner).toBe("ElysiaTools");
       expect(identity?.name).toBe("t3code");

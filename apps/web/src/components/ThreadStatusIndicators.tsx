@@ -26,6 +26,7 @@ import { useEnvironment, usePrimaryEnvironmentId } from "../state/environments";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
 import { useProject } from "../state/entities";
 import {
+  isThreadPullRequestDismissed,
   pullRequestListLines,
   resolveThreadCurrentPullRequestLink,
   resolveThreadPullRequestBadge,
@@ -805,6 +806,7 @@ export function resolveDisplayedThreadPr(input: {
   retainTerminalOnBranchMismatch?: boolean;
   linkedPullRequest?: ThreadLinkedPullRequest | null | undefined;
   linkedPullRequestStatus?: LinkedThreadPullRequestStatus | null | undefined;
+  pullRequests?: ReadonlyArray<ThreadPullRequestLink> | undefined;
 }): ThreadPr | null {
   const {
     threadBranch,
@@ -826,7 +828,8 @@ export function resolveDisplayedThreadPr(input: {
     threadBranch !== null &&
     gitStatus !== null &&
     gitStatus.refName === threadBranch &&
-    gitStatus.pr?.state === "open"
+    gitStatus.pr?.state === "open" &&
+    !isThreadPullRequestDismissed(input.pullRequests ?? [], gitStatus.pr.url)
   ) {
     return gitStatus.pr;
   }
@@ -873,8 +876,8 @@ export function resolveDisplayedThreadPrProvider(input: {
         : undefined)
     );
   }
-  if (resolveDisplayedThreadPr(input) !== null) {
-    return gitStatus?.sourceControlProvider;
+  if (gitStatus?.pr != null && resolveDisplayedThreadPr(input) === gitStatus.pr) {
+    return gitStatus.sourceControlProvider;
   }
   if (
     gitStatus === null &&
@@ -1008,38 +1011,31 @@ export function ThreadStatusLabel({
 }) {
   const m = useMessages();
   const label = m(status.label);
-  if (compact) {
-    return (
-      <SharedTooltipTrigger
-        render={
-          <span
-            className={`size-[9px] rounded-full ${status.dotClass} ${status.pulse ? "motion-safe:animate-status-pulse" : ""}`}
-          />
-        }
-        label={label}
-      >
-        <span
-          className={`size-[9px] rounded-full ${status.dotClass} ${
-            status.pulse ? "motion-safe:animate-status-pulse" : ""
-          }`}
-        />
-      </SharedTooltipTrigger>
-    );
-  }
-  return (
+  const dot = (
+    <span
+      className={cn(
+        "shrink-0 rounded-full",
+        compact ? "size-[9px]" : "size-1.5",
+        status.dotClass,
+        status.pulse && "motion-safe:animate-status-pulse",
+      )}
+    />
+  );
+  return compact ? (
+    <SharedTooltipTrigger render={dot} label={label} />
+  ) : (
     <SharedTooltipTrigger
       render={
         <span
-          className={`h-1.5 w-1.5 rounded-full ${status.dotClass} ${status.pulse ? "motion-safe:animate-status-pulse" : ""}`}
+          className={cn(
+            "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs font-medium",
+            status.colorClass,
+          )}
         />
       }
       label={label}
     >
-      <span
-        className={`h-1.5 w-1.5 rounded-full ${status.dotClass} ${
-          status.pulse ? "motion-safe:animate-status-pulse" : ""
-        }`}
-      />
+      {dot}
       <span className="hidden md:inline">{label}</span>
     </SharedTooltipTrigger>
   );
@@ -1096,6 +1092,7 @@ export function ThreadRowLeadingStatus({
     retainTerminalOnBranchMismatch: thread.worktreePath === null,
     linkedPullRequest: thread.linkedPullRequest,
     linkedPullRequestStatus: linkedPullRequest,
+    pullRequests: thread.pullRequests,
   };
   const pr = linkedPullRequest?.pr ?? resolveDisplayedThreadPr(displayedPrInput);
   const prStatus = prStatusIndicator(

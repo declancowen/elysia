@@ -462,7 +462,7 @@ describe("theme files", () => {
       },
     });
 
-    applyThemeColorPreview(ELYSIA_CHAT_THEME.colors, "light");
+    applyThemeColorPreview(ELYSIA_CHAT_THEME.colors, "light", ELYSIA_CHAT_THEME.syntax);
     expect(getThemePreviewSidebarArtwork()).toBe(false);
     expect(listener).toHaveBeenCalledTimes(1);
 

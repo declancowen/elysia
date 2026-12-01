@@ -12,7 +12,9 @@ export const FEEDBACK_TRACE_TURNS = 5;
 
 const reportFields = {
   kind: AgentFeedbackKind,
-  subject: Schema.String.annotate({ description: "T3 tool name, `t3` command, or `general`." }),
+  subject: Schema.String.annotate({
+    description: "Elysia tool name, `elysia` command, or `general`.",
+  }),
   expected: FeedbackText,
   actual: FeedbackText,
   workaround: FeedbackText.annotate({ description: "What you did instead, or empty." }),
@@ -48,7 +50,7 @@ export const FeedbackReport = Schema.Struct({
   trace: Schema.NullOr(FeedbackTrace),
 });
 
-/** What `t3_feedback` answers: the report, with only the size of what its trace attached. */
+/** What `elysia_feedback` answers: the report, with only the size of what its trace attached. */
 export const FeedbackSubmitResult = Schema.Struct({
   ...reportFields,
   ...storedFields,
@@ -58,7 +60,7 @@ export const FeedbackSubmitResult = Schema.Struct({
 export const FEEDBACK_AWAITING_APPROVAL_NOTE =
   "The user sees this report in a card and chooses there whether to send it and whether to include the conversation. Nothing is sent until they do, and you will not learn their choice. Do not wait for it or send it another way. Call again only if the user asks to change it; that shows a new card.";
 
-/** What `t3_feedback` answers for a requested report: shown to the user, not yet sent. */
+/** What `elysia_feedback` answers for a requested report: shown to the user, not yet sent. */
 export const FeedbackAwaitingApproval = Schema.Struct({
   status: Schema.Literal("awaiting_approval"),
   note: Schema.String,
@@ -81,8 +83,12 @@ export type FeedbackSource = "mcp" | "cli";
 
 // Requested reports count when their card is shown, unprompted ones when stored.
 export const MAX_REPORTS_PER_TURN = 3;
-// Reports from no turn, such as `t3 feedback`, have no turn to count in.
+// Reports from no turn, such as `elysia feedback`, have no turn to count in.
 export const MAX_REPORTS_OUTSIDE_TURNS_PER_HOUR = 10;
+
+// One machine sends a problem (a subject and the failed call it follows) once in this long, so a
+// day's reports of a problem count machines. Repeats are kept here and not sent.
+export const REPEAT_REPORT_WINDOW_HOURS = 24;
 
 export class FeedbackLimitError extends Schema.TaggedError<FeedbackLimitError>()(
   "FeedbackLimitError",
@@ -120,117 +126,117 @@ export class FeedbackStorageError extends Schema.TaggedError<FeedbackStorageErro
   }
 }
 
-/** The MCP client label `t3 feedback` signs in with, so its reports count as `cli`. */
-export const FEEDBACK_CLI_CLIENT_LABEL = "t3 feedback cli";
+/** The MCP client label `elysia feedback` signs in with, so its reports count as `cli`. */
+export const FEEDBACK_CLI_CLIENT_LABEL = "elysia feedback cli";
 
-/** Listed `t3` command paths a report may name. A CLI test keeps this in step with binCli. */
-export const T3_CLI_COMMANDS: ReadonlyArray<string> = [
-  "t3",
-  "t3 help",
-  "t3 serve",
-  "t3 app",
-  "t3 pair",
-  "t3 auth",
-  "t3 auth connect-device",
-  "t3 auth connect-device approve",
-  "t3 auth connect-device list",
-  "t3 auth connect-device revoke",
-  "t3 auth pairing",
-  "t3 auth pairing create",
-  "t3 auth pairing list",
-  "t3 auth pairing revoke",
-  "t3 auth session",
-  "t3 auth session issue",
-  "t3 auth session list",
-  "t3 auth session revoke",
-  "t3 environment",
-  "t3 environment link",
-  "t3 environment list",
-  "t3 environment unlink",
-  "t3 browser",
-  "t3 browser setup",
-  "t3 project",
-  "t3 project add",
-  "t3 project remove",
-  "t3 project rename",
-  "t3 thread",
-  "t3 thread list",
-  "t3 thread start",
-  "t3 thread send",
-  "t3 thread show",
-  "t3 feedback",
-  "t3 feedback list",
-  "t3 workflow",
-  "t3 workflow start",
-  "t3 workflow list",
-  "t3 workflow show",
-  "t3 workflow resume",
-  "t3 workflow cancel",
-  "t3 workflow signal",
-  "t3 workflow withdraw",
-  "t3 workflow questions",
-  "t3 workflow hooks",
-  "t3 workflow store",
-  "t3 workflow store list",
-  "t3 workflow store set",
-  "t3 workflow store delete",
-  "t3 up",
-  "t3 status",
-  "t3 service",
-  "t3 service install",
-  "t3 service restart",
-  "t3 service uninstall",
-  "t3 service status",
-  "t3 service protect",
-  "t3 update",
-  "t3 install",
-  "t3 uninstall",
-  "t3 theme",
-  "t3 theme set",
-  "t3 theme clear",
-  "t3 theme show",
-  "t3 trace",
-  "t3 trace summary",
-  "t3 doctor",
-  "t3 policy",
-  "t3 policy show",
-  "t3 policy check",
-  "t3 policy templates",
-  "t3 policy settings",
-  "t3 triage",
-  "t3 connect",
-  "t3 connect link",
-  "t3 connect login",
-  "t3 connect logout",
-  "t3 connect publish",
-  "t3 connect status",
-  "t3 connect unlink",
+/** Listed `elysia` command paths a report may name. A CLI test keeps this in step with binCli. */
+export const ELYSIA_CLI_COMMANDS: ReadonlyArray<string> = [
+  "elysia",
+  "elysia help",
+  "elysia serve",
+  "elysia app",
+  "elysia pair",
+  "elysia auth",
+  "elysia auth connect-device",
+  "elysia auth connect-device approve",
+  "elysia auth connect-device list",
+  "elysia auth connect-device revoke",
+  "elysia auth pairing",
+  "elysia auth pairing create",
+  "elysia auth pairing list",
+  "elysia auth pairing revoke",
+  "elysia auth session",
+  "elysia auth session issue",
+  "elysia auth session list",
+  "elysia auth session revoke",
+  "elysia environment",
+  "elysia environment link",
+  "elysia environment list",
+  "elysia environment unlink",
+  "elysia browser",
+  "elysia browser setup",
+  "elysia project",
+  "elysia project add",
+  "elysia project remove",
+  "elysia project rename",
+  "elysia thread",
+  "elysia thread list",
+  "elysia thread start",
+  "elysia thread send",
+  "elysia thread show",
+  "elysia feedback",
+  "elysia feedback list",
+  "elysia workflow",
+  "elysia workflow start",
+  "elysia workflow list",
+  "elysia workflow show",
+  "elysia workflow resume",
+  "elysia workflow cancel",
+  "elysia workflow signal",
+  "elysia workflow withdraw",
+  "elysia workflow questions",
+  "elysia workflow hooks",
+  "elysia workflow store",
+  "elysia workflow store list",
+  "elysia workflow store set",
+  "elysia workflow store delete",
+  "elysia up",
+  "elysia status",
+  "elysia service",
+  "elysia service install",
+  "elysia service restart",
+  "elysia service uninstall",
+  "elysia service status",
+  "elysia service protect",
+  "elysia update",
+  "elysia install",
+  "elysia uninstall",
+  "elysia theme",
+  "elysia theme set",
+  "elysia theme clear",
+  "elysia theme show",
+  "elysia trace",
+  "elysia trace summary",
+  "elysia doctor",
+  "elysia policy",
+  "elysia policy show",
+  "elysia policy check",
+  "elysia policy templates",
+  "elysia policy settings",
+  "elysia triage",
+  "elysia connect",
+  "elysia connect link",
+  "elysia connect login",
+  "elysia connect logout",
+  "elysia connect publish",
+  "elysia connect status",
+  "elysia connect unlink",
 ];
 
 export type FeedbackInput = typeof FeedbackInput.Type;
 export type FeedbackReport = typeof FeedbackReport.Type;
 
 export const FEEDBACK_SUBJECT_MESSAGE =
-  "Set subject to the exact T3 tool name, the t3 command, or `general`.";
+  "Set subject to the exact Elysia tool name, the Elysia command, or `general`.";
 
 // The shared resolver knows the presented tools; the prefix covers the rest, such as these.
-// Codex also registers `t3-code-direct` for T3 tools it keeps out of Code Mode.
-const T3_PREFIX = /^(?:mcp__t3[-_]?code(?:[-_]direct)?__|t3[-_]?code(?:[-_]direct)?[.:/])/iu;
+// Codex also registers `elysia-direct` for Elysia tools it keeps out of Code Mode.
+const ELYSIA_PREFIX = /^(?:mcp__elysia(?:[-_]direct)?__|elysia(?:[-_]direct)?[.:/])/iu;
 
-/** The bare name of a registered T3 tool however a provider prefixed it, else undefined. */
-export const resolveT3ToolName = (name: string, toolNames: ReadonlyArray<string>) => {
-  const tool = resolveElysiaMcpToolId(name) ?? name.replace(T3_PREFIX, "");
+/** The bare name of a registered Elysia tool however a provider prefixed it, else undefined. */
+export const resolveElysiaToolName = (name: string, toolNames: ReadonlyArray<string>) => {
+  const tool = resolveElysiaMcpToolId(name) ?? name.replace(ELYSIA_PREFIX, "");
   if (toolNames.includes(tool)) return tool;
-  // OpenCode 2 prefixes tools with `t3-code-<thread>_`, underscores and all: the longest name wins.
-  if (!/^t3-code-/iu.test(name)) return undefined;
+  // OpenCode 2 prefixes tools with `elysia-<thread>_`, underscores and all: the longest name wins.
+  if (!/^elysia-/iu.test(name)) return undefined;
   return toolNames
     .filter((candidate) => name.endsWith(`_${candidate}`))
     .toSorted((a, b) => b.length - a.length)[0];
 };
 
-/** The stored subject, or undefined when the value names no T3 tool, `t3` command, or `general`. */
+/** The stored subject, or undefined when the value names no Elysia tool, `elysia` command, or `general`. */
 export const resolveFeedbackSubject = (value: string, toolNames: ReadonlyArray<string>) => {
   const subject = value.trim();
-  if (subject === "general" || T3_CLI_COMMANDS.includes(subject)) return subject;
-  return resolveT3ToolName(subject, toolNames);
+  if (subject === "general" || ELYSIA_CLI_COMMANDS.includes(subject)) return subject;
+  return resolveElysiaToolName(subject, toolNames);
 };

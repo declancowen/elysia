@@ -3,9 +3,9 @@ import {
   ProviderDriverKind,
   type AcpRegistrySearchAgent,
 } from "@elysiatools/contracts";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { visitElements } from "../../test/reactElementTree";
-import { reactHookHarness as hooks } from "../../test/reactHookHarness";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { createElementTreeRenderer, elementText, visitElements } from "../../test/reactElementTree";
+
 import { AddProviderInstanceDialog } from "./AddProviderInstanceDialog";
 
 const actions = vi.hoisted(() => ({
@@ -21,20 +21,8 @@ const settingsHooks = vi.hoisted(() => ({
   useMutation: vi.fn(),
 }));
 
-vi.mock("react", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("react")>();
-  const { reactHookHarness } = await import("../../test/reactHookHarness");
-  return {
-    ...actual,
-    useMemo: reactHookHarness.useMemo,
-    useState: reactHookHarness.useState,
-  };
-});
-
-vi.mock("react/compiler-runtime", async () => {
-  const { reactHookHarness } = await import("../../test/reactHookHarness");
-  return { c: reactHookHarness.useMemoCache };
-});
+const treeRenderer = createElementTreeRenderer(AddProviderInstanceDialog);
+afterEach(() => treeRenderer.dispose());
 
 vi.mock("@elysiatools/client-runtime/state/runtime", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@elysiatools/client-runtime/state/runtime")>()),
@@ -89,8 +77,7 @@ const preparedAgent: AcpRegistrySearchAgent = {
 };
 
 function render(onOpenChange = vi.fn()) {
-  hooks.beginRender();
-  return AddProviderInstanceDialog({
+  return treeRenderer.render({
     open: true,
     environmentId: remoteEnvironmentId,
     environmentLabel: "Remote device",
@@ -99,7 +86,14 @@ function render(onOpenChange = vi.fn()) {
 }
 
 function findByChildren(tree: ReturnType<typeof render>, children: string) {
-  const result = visitElements(tree, (element) => element.props.children === children);
+  const clickable = visitElements(
+    tree,
+    (element) =>
+      elementText(element.props.children) === children &&
+      typeof element.props.onClick === "function",
+  );
+  const result =
+    clickable ?? visitElements(tree, (element) => elementText(element.props.children) === children);
   expect(result).not.toBeNull();
   return result!;
 }
@@ -118,8 +112,7 @@ async function selectPreparedAcp() {
 }
 
 function renderDialog() {
-  hooks.beginRender();
-  return AddProviderInstanceDialog({
+  return treeRenderer.render({
     open: true,
     environmentId: remoteEnvironmentId,
     environmentLabel: "Remote device",
@@ -130,7 +123,8 @@ function renderDialog() {
 function button(dialog: unknown, label: string) {
   const element = visitElements(
     dialog,
-    (entry) => entry.props.children === label && typeof entry.props.onClick === "function",
+    (entry) =>
+      elementText(entry.props.children) === label && typeof entry.props.onClick === "function",
   );
   if (!element) throw new Error(`Missing button: ${label}`);
   return element;
@@ -152,7 +146,6 @@ function prepareInstance() {
 
 describe("AddProviderInstanceDialog environment routing", () => {
   beforeEach(() => {
-    hooks.reset();
     actions.canManageProviders = true;
     actions.toast.mockReset();
     actions.onOpenChange.mockReset();
@@ -167,7 +160,7 @@ describe("AddProviderInstanceDialog environment routing", () => {
       tree,
       (element) => element.props["aria-labelledby"] === "add-instance-driver-label",
     );
-    (group!.props.onValueChange as (value: string) => void)("grok");
+    (group!.props.onValueChange as (value: string) => void)("cursor");
     tree = render();
     (findByChildren(tree, "Next").props.onClick as () => void)();
     tree = render();
@@ -177,8 +170,8 @@ describe("AddProviderInstanceDialog environment routing", () => {
     await Promise.resolve();
     expect(settingsHooks.mutate).toHaveBeenCalledWith({
       operation: "create",
-      instanceId: "grok",
-      instance: { driver: "grok", enabled: true, displayName: "Grok" },
+      instanceId: "cursor",
+      instance: { driver: "cursor", enabled: true, displayName: "Grok Build" },
     });
   });
 
@@ -228,7 +221,7 @@ describe("AddProviderInstanceDialog environment routing", () => {
     const identityStep = render(onOpenChange);
     expect(
       visitElements(identityStep, (element) => {
-        const content = JSON.stringify(element.props.children);
+        const content = elementText(element.props.children);
         return content?.includes("4.2.0") === true && content.includes("binary");
       }),
     ).not.toBeNull();
@@ -443,3 +436,10 @@ describe("AddProviderInstanceDialog environment routing", () => {
     expect(actions.onOpenChange).toHaveBeenCalledWith(false);
   });
 });
+
+// Retained upstream provider flows run only in this fixture; production stays native-only.
+vi.mock("../../../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts")>()),
+  SINGLE_PROVIDER_UI: false,
+  isEnabledProviderDriver: () => true,
+}));

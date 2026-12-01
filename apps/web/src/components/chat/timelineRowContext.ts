@@ -23,10 +23,11 @@ import {
   ThreadId,
   type TurnItemId,
 } from "@elysiatools/contracts";
-import { type AsyncResult, type Atom } from "effect/reactivity";
-import { type CommandOutputView } from "@elysiatools/client-runtime/state/command-output";
-import { type WorkflowOpening } from "@elysiatools/client-runtime/state/subagentRuntime";
-import { createContext, type MouseEvent, type ReactNode, useEffect, useRef } from "react";
+import type { AsyncResult, Atom } from "effect/reactivity";
+import type { CommandOutputView } from "@elysiatools/client-runtime/state/command-output";
+import type { WorkflowOpening } from "@elysiatools/client-runtime/state/subagentRuntime";
+import { createContext, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useRef } from "react";
 import { type LegendListRef } from "@legendapp/list/react";
 import { type CodexArtifactTemplate } from "@elysiatools/shared/codexArtifactTemplates";
 import { type PendingApproval } from "../../session-logic";
@@ -107,8 +108,8 @@ export interface TimelineRowSharedState {
   onFileDownload: (attachment: ChatFileAttachment) => void;
   openPullRequest: (event: MouseEvent<HTMLElement>, url: string) => void;
   onToggleWorkGroup: (groupId: string, anchorKey: string) => void;
-  onToggleWorkEntry: (anchorKey: string, collapsed: boolean, entryId?: string) => void;
-  onWorkEntryContentReady?: (anchorKey: string, entryId: string) => void;
+  onToggleWorkEntry: (anchorKey: string, collapsed: boolean, entryId: string) => void;
+  onWorkEntryContentReady?: ((anchorKey: string, entryId: string) => void) | undefined;
   onCancelWorktreeSetup: (() => void) | null;
   retryableWorkspacePreparationRunIds: ReadonlySet<RunId>;
   onRetryWorkspacePreparation: ((runId: RunId) => void) | null;

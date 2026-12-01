@@ -16,9 +16,17 @@ import * as TestConsole from "effect/testing/TestConsole";
 import { Command } from "effect/cli";
 import { vi } from "vite-plus/test";
 
+const forkPolicy = vi.hoisted(() => ({ analyticsEnabled: false }));
+vi.mock("@elysiatools/contracts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@elysiatools/contracts")>()),
+  get UPSTREAM_ANALYTICS_ENABLED() {
+    return forkPolicy.analyticsEnabled;
+  },
+}));
+
 import { makeCli } from "../binCli.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
-import { FEEDBACK_OFF_MESSAGE, T3_CLI_COMMANDS } from "../feedback/FeedbackReport.ts";
+import { FEEDBACK_OFF_MESSAGE, ELYSIA_CLI_COMMANDS } from "../feedback/FeedbackReport.ts";
 import * as McpBridge from "../mcp/AcpMcpStdioBridge.ts";
 import {
   makePersistedServerRuntimeState,
@@ -51,9 +59,9 @@ const listedPaths = (command: Command.Command.Any, path: string): ReadonlyArray<
   ),
 ];
 
-it("feedback subjects name every listed t3 command", () => {
-  expect([...T3_CLI_COMMANDS].sort()).toEqual(
-    [...listedPaths(makeCli({ cloudEnabled: true }), "t3")].sort(),
+it("feedback subjects name every listed Elysia command", () => {
+  expect([...ELYSIA_CLI_COMMANDS].sort()).toEqual(
+    [...listedPaths(makeCli({ cloudEnabled: true }), "elysia")].sort(),
   );
 });
 
@@ -160,6 +168,16 @@ it.effect("points to Labs only when the server hides the feedback tool", () =>
     yield* fs.makeDirectory(path.join(damaged, "userdata"), { recursive: true });
     yield* turnOn(damaged);
     yield* fs.writeFileString(path.join(damaged, "userdata", "statev2.sqlite"), "not a database");
+    yield* expectOneLine(["list"], damaged, FEEDBACK_OFF_MESSAGE);
+    yield* Effect.acquireRelease(
+      Effect.sync(() => {
+        forkPolicy.analyticsEnabled = true;
+      }),
+      () =>
+        Effect.sync(() => {
+          forkPolicy.analyticsEnabled = false;
+        }),
+    );
     yield* expectOneLine(["list"], damaged, "Could not read this machine's feedback reports: ");
 
     // A database from before agent feedback, with no table for it, lists nothing.

@@ -86,26 +86,36 @@ it.effect(
     }),
 );
 
-it.effect(
-  "hides and refuses linked-environment MCP tools over the transport despite a persisted enabled setting",
-  () =>
+it.effect.each([false, true])(
+  "hides and refuses linked-environment MCP tools with retained linked client %s",
+  (linkedClient) =>
     Effect.scoped(
       Effect.gen(function* () {
         const environmentId = EnvironmentId.make("here");
         const token = "policy-fixture-token";
-        const scope: McpInvocationContext.McpThreadInvocationScope = {
+        const scope: McpInvocationContext.McpInvocationScope = {
           environmentId,
           requestNamespace: token,
           issuedAt: 1,
-          thread: {
-            threadId: ThreadId.make("thread"),
-            providerSessionId: token,
-            providerInstanceId: ProviderInstanceId.make("claudeAgent"),
-          },
-          client: undefined,
+          thread: linkedClient
+            ? undefined
+            : {
+                threadId: ThreadId.make("thread"),
+                providerSessionId: token,
+                providerInstanceId: ProviderInstanceId.make("claudeAgent"),
+              },
+          client: linkedClient
+            ? { sessionId: token, label: "Saved peer", access: "full-access", linked: true }
+            : undefined,
           capabilities: new Set(["orchestration"]),
           linkedEnvironments: true,
         };
+        expect(
+          yield* Effect.sync(() => ({
+            links: McpInvocationContext.hiddenWhileLinksOff(),
+            imports: McpInvocationContext.linkedCallersOnly(),
+          })).pipe(Effect.provideService(McpInvocationContext.McpInvocationContext, scope)),
+        ).toEqual({ links: false, imports: false });
         const fixture = Toolkit.make(
           Tool.make("links", {
             description: "Lists links",
@@ -113,6 +123,12 @@ it.effect(
             failure: OrchestratorMcpFailure,
             failureMode: "return",
           }).annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWhileLinksOff),
+          Tool.make("thread_import", {
+            description: "Imports a handed-off thread",
+            success: Schema.Struct({}),
+            failure: OrchestratorMcpFailure,
+            failureMode: "return",
+          }).annotate(McpSchema.EnabledWhen, McpInvocationContext.linkedCallersOnly),
         );
         const settingsContext = yield* Layer.build(
           ServerSettings.layerTest({ linkedEnvironmentsEnabled: true }),
@@ -126,14 +142,32 @@ it.effect(
             fixture,
             McpToolAccess.toLayer(fixture, {
               links: McpToolAccess.reads(() => Effect.die("Disabled links must not be invoked")),
+              thread_import: McpToolAccess.reads(() =>
+                Effect.die("Disabled handoffs must not be invoked"),
+              ),
             }),
           ),
         ).pipe(
           Layer.provide(Layer.succeedContext(settingsContext)),
           Layer.provide(McpToolAccessTestkit.liveThreadsLayer),
           Layer.provide(
+            Layer.succeed(McpHttpServer.McpClientAuthenticator, {
+              authenticate: (request) =>
+                Effect.succeed(
+                  linkedClient && request.headers.authorization === `Bearer ${token}`
+                    ? scope
+                    : undefined,
+                ),
+            }),
+          ),
+          Layer.provide(
             Layer.mock(McpSessionRegistry.McpSessionRegistry)({
-              resolve: (presented) => Effect.succeed(presented === token ? scope : undefined),
+              resolve: (presented) => {
+                const thread = scope.thread;
+                return Effect.succeed(
+                  presented === token && thread !== undefined ? { ...scope, thread } : undefined,
+                );
+              },
             }),
           ),
         );
@@ -175,10 +209,21 @@ it.effect(
               ),
             })
             .pipe(Effect.flatMap((response) => response.json));
-        expect(yield* rpc("tools/list", {})).toMatchObject({ result: { tools: [] } });
-        expect(yield* rpc("tools/call", { name: "links", arguments: {} })).toMatchObject({
-          error: { message: expect.stringContaining("not found") },
-        });
+        if (linkedClient) {
+          expect(yield* rpc("tools/list", {})).toMatchObject({ error: "linked_environments_off" });
+          for (const name of ["links", "thread_import"]) {
+            expect(yield* rpc("tools/call", { name, arguments: {} })).toMatchObject({
+              error: "linked_environments_off",
+            });
+          }
+        } else {
+          expect(yield* rpc("tools/list", {})).toMatchObject({ result: { tools: [] } });
+          for (const name of ["links", "thread_import"]) {
+            expect(yield* rpc("tools/call", { name, arguments: {} })).toMatchObject({
+              error: { message: expect.stringContaining("not found") },
+            });
+          }
+        }
       }),
     ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

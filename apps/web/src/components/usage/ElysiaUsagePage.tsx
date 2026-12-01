@@ -409,7 +409,7 @@ export function ElysiaUsagePage() {
                           : gt("Unavailable")}
                   </dd>
                 </dl>
-                {periods.length ? (
+                {periods.length && (metric === "tokens" || pricedRecords > 0) ? (
                   <UsageProviderChart
                     providerLabel="Elysia"
                     providers={["claude"]}
@@ -425,11 +425,15 @@ export function ElysiaUsagePage() {
                   />
                 ) : (
                   <p className="text-sm text-muted-foreground">
-                    {missingUsageHistory
+                    {periods.length
                       ? gt(
-                          "No usage history for this Elysia profile yet. Start a chat, then refresh to see its usage.",
+                          "Cost estimates are unavailable for this range. Switch to Tokens to view usage.",
                         )
-                      : gt("No dated Elysia usage records in this range.")}
+                      : missingUsageHistory
+                        ? gt(
+                            "No usage history for this Elysia profile yet. Start a chat, then refresh to see its usage.",
+                          )
+                        : gt("No dated Elysia usage records in this range.")}
                   </p>
                 )}
                 <div
@@ -452,6 +456,14 @@ export function ElysiaUsagePage() {
                     records.
                   </T>
                 </p>
+                {unpricedRecords > 0 && summary?.pricing.status === "unavailable" ? (
+                  <p role="status" className="text-sm text-muted-foreground">
+                    <T>
+                      Elysia CLI model rates are unavailable. Check Elysia CLI in Providers, then
+                      refresh these statistics.
+                    </T>
+                  </p>
+                ) : null}
                 {unpricedRecords > 0 ? (
                   <p role="status" className="text-sm text-muted-foreground">
                     {numberFormat.format(unpricedRecords)}
@@ -520,6 +532,9 @@ export function ElysiaUsagePage() {
                       : gt("Current compression session")
                   }
                   totals={totals}
+                  {...(scope === "current" && snapshot?.status === "available"
+                    ? { savingsPercent: snapshot.session.savingsPercent }
+                    : {})}
                 />
               ) : (
                 <p role="status" className="text-sm text-muted-foreground">

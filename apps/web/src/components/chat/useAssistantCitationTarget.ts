@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  type AssistantCitationRequest,
-  type AssistantCitationTarget,
-} from "./AssistantCitationSource";
-import { type CitationPhase } from "./citationProcedure";
+import { isInSideChatPane } from "../../lib/sideChatPane";
+import type { AssistantCitationRequest, AssistantCitationTarget } from "./AssistantCitationSource";
+import type { CitationPhase } from "./citationProcedure";
 
 const CITATION_SCROLL_KEYS = new Set([
   "ArrowUp",
@@ -94,6 +92,12 @@ export function useAssistantCitationTarget({
       const onKeyDown = (event: KeyboardEvent) => {
         if (event.isComposing || event.keyCode === 229) return;
         if (event.key === "Escape") {
+          // Find in Thread closes on window bubble after this document listener.
+          if (!event.defaultPrevented) {
+            const inSideChat = isInSideChatPane(event.target);
+            const findBars = document.querySelectorAll("[data-thread-find-bar]");
+            if (Array.from(findBars).some((bar) => isInSideChatPane(bar) === inSideChat)) return;
+          }
           dismiss(false);
         } else if (
           CITATION_SCROLL_KEYS.has(event.key) &&

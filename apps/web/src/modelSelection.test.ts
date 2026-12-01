@@ -14,8 +14,10 @@ import {
 } from "@elysiatools/contracts/settings";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { createModelSelection } from "@elysiatools/shared/model";
-import { getComposerProviderState } from "./components/chat/composerProviderState";
+import { resolveProjectSettings } from "@elysiatools/shared/projectSettings";
 import { deriveEffectiveComposerModelState } from "./composerDraftStore";
+import { getComposerProviderState } from "./components/chat/composerProviderState";
+
 import { resolveComposerProviderSelection } from "./components/ChatView.logic";
 import {
   deriveProviderInstanceEntries,
@@ -530,6 +532,20 @@ describe("instance-scoped model selection", () => {
     });
   });
 
+  it("keeps an unavailable selection on an instance named constructor without model preferences", () => {
+    const providers = [
+      provider({
+        provider: ProviderDriverKind.make("opencode"),
+        instanceId: "constructor",
+        models: [],
+      }),
+    ];
+    const entry = deriveProviderInstanceEntries(providers)[0]!;
+    expect(
+      getAppModelOptionsForInstance(settingsWithProviderInstances(), entry, "opencode/kimi-k3"),
+    ).toEqual([expect.objectContaining({ slug: "opencode/kimi-k3", isUnavailable: true })]);
+  });
+
   it("falls back from an explicit draft with a missing model on a static catalog", () => {
     const instanceId = ProviderInstanceId.make("claudeAgent");
     const driver = ProviderDriverKind.make("claudeAgent");
@@ -890,7 +906,7 @@ describe("instance-scoped model selection", () => {
     });
   });
 
-  it("keeps a custom-instance draft model while dropping unsupported options", () => {
+  it("keeps a custom-instance draft model and its options until the catalog knows it", () => {
     const instanceId = ProviderInstanceId.make("codex_custom");
     const driver = ProviderDriverKind.make("codex");
     const providers = [
@@ -925,7 +941,7 @@ describe("instance-scoped model selection", () => {
 
     expect(
       createModelSelection(instanceId, state.selectedModel, dispatch.modelOptionsForDispatch),
-    ).toEqual(createModelSelection(instanceId, "openai/gpt-5.5"));
+    ).toEqual(draftSelection);
   });
 
   it("preserves custom provider instances in settings model selection", () => {
@@ -1166,6 +1182,50 @@ describe("instance-scoped model selection", () => {
         .get(pi.instanceId)
         ?.map((option) => option.slug),
     ).toEqual(["default", "demo/demo-model", "unknown/model"]);
+  });
+});
+
+describe("resolveAppModelSelectionState in a project scope", () => {
+  it("skips a provider the project turned off", () => {
+    const projectId = ProjectId.make("project");
+    const codex = ProviderInstanceId.make("codex");
+    const lab = ProviderInstanceId.make("lab");
+    // The registry's shape for a provider it could not start.
+    const unavailableClaude: ServerProvider = {
+      ...provider({ provider: ProviderDriverKind.make("claudeAgent"), instanceId: "claudeAgent" }),
+      enabled: false,
+      installed: false,
+      status: "error",
+      auth: { status: "unknown" },
+      availability: "unavailable",
+    };
+    const providers = [
+      provider({ instanceId: "codex", models: ["gpt-6-luna"] }),
+      unavailableClaude,
+      provider({ instanceId: "lab", models: ["gpt-6-sol"] }),
+    ];
+    const environmentSettings: UnifiedSettings = {
+      ...DEFAULT_UNIFIED_SETTINGS,
+      providerInstances: { [lab]: { driver: ProviderDriverKind.make("codex"), enabled: true } },
+      projectSettingsOverrides: {
+        [projectId]: { providerInstances: { [codex]: { enabled: false } } },
+      },
+      textGenerationModelSelection: createModelSelection(codex, "gpt-6-luna"),
+    };
+    // What Settings → Threads receives for the project scope.
+    const settings = {
+      ...environmentSettings,
+      textGenerationModelSelection: resolveProjectSettings(environmentSettings, projectId).settings
+        .textGenerationModelSelection,
+    };
+
+    expect(
+      resolveAppModelSelectionState(
+        settings,
+        providers,
+        providerInstanceEntriesFor(providers, settings, projectId),
+      ),
+    ).toEqual(createModelSelection(lab, "gpt-6-sol"));
   });
 });
 

@@ -75,7 +75,7 @@ export class PreviewBrowserRootError extends Schema.TaggedError<PreviewBrowserRo
   {},
 ) {
   override get message(): string {
-    return "T3 server is running as root; Chrome's sandbox cannot start. Run T3 as a nonroot user. Otherwise set `ELYSIA_SERVER_BROWSER_SANDBOX=0` in the Elysia server's environment and restart the server; this disables Chrome's sandbox. Manual: `ELYSIA_SERVER_BROWSER_SANDBOX=0 t3 serve`. Systemd: add `Environment=ELYSIA_SERVER_BROWSER_SANDBOX=0` under `[Service]`, reload systemd, then restart the service. `elysia browser setup` cannot fix root sandboxing.";
+    return "Elysia server is running as root; Chrome's sandbox cannot start. Run Elysia as a nonroot user. Otherwise set `ELYSIA_SERVER_BROWSER_SANDBOX=0` in the Elysia server's environment and restart the server; this disables Chrome's sandbox. Manual: `ELYSIA_SERVER_BROWSER_SANDBOX=0 elysia serve`. Systemd: add `Environment=ELYSIA_SERVER_BROWSER_SANDBOX=0` under `[Service]`, reload systemd, then restart the service. `elysia browser setup` cannot fix root sandboxing.";
   }
 }
 

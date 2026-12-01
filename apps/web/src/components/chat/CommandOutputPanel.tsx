@@ -36,10 +36,10 @@ export function CommandOutputPanel(props: {
       ? props.source(input)
       : orchestrationEnvironment.v2.commandOutput({ environmentId: props.environmentId, input }),
   );
-  useInitialOutputReady(data === null && !error, props.onInitialOutputReady);
   const scrollRef = useRef<HTMLDivElement>(null);
   const followRef = useRef(true);
   const text = data?.output.text ?? "";
+  useInitialOutputReady(data === null && error === null, props.onInitialOutputReady);
   const { resolvedTheme } = useTheme();
 
   // oxlint-disable-next-line elysia/no-unreasoned-state-sync -- pins the output scroller's scrollTop to the bottom after each commit while the user follows

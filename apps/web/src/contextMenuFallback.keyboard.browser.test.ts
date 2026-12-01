@@ -1,5 +1,8 @@
+import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
+import { createElement } from "react";
 import { expect, it } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
+import { render } from "../test/render";
 import {
   dismissContextMenu,
   isContextMenuOpen,
@@ -74,8 +77,8 @@ it("opens and cancels one submenu level at a time, then returns to the thread", 
   expect(document.activeElement).toBe(parent);
   expect(isContextMenuOpen()).toBe(true);
   press("Escape");
-  expect(document.activeElement).toBe(fixture.origin);
   await expect(result).resolves.toBeNull();
+  expect(document.activeElement).toBe(fixture.origin);
 });
 
 it("activates the focused action with Space or Enter", async () => {
@@ -128,4 +131,75 @@ it("starts a keyboard-sourced menu on its first action when the opener was focus
   expect(fixture.origin.matches(":focus-visible")).toBe(false);
   void createLocalApi().contextMenu.show(items, { x: 0, y: 0 }, "keyboard");
   expect(label()).toBe("Rename");
+});
+
+it("keeps focus on the parent menu when leaving a submenu onto a non-action area", async () => {
+  using fixture = setup();
+  const result = showContextMenuFallback(items);
+  const parentMenu = page.getByRole("menu", { name: "Context menu" }).element();
+  const copyTrigger = page.getByRole("menuitem", { name: "Copy", exact: true }).element();
+  await userEvent.hover(copyTrigger);
+  const submenu = page.getByRole("menu", { name: "Copy", exact: true });
+  await expect.element(submenu).toBeVisible();
+  const path = page.getByRole("menuitem", { name: "Path", exact: true });
+  await userEvent.hover(path);
+  expect(label()).toBe("Path");
+  const separator = parentMenu.querySelector<HTMLElement>('[role="separator"]')!;
+  await userEvent.hover(separator);
+  await expect.element(submenu).not.toBeInTheDocument();
+  expect(isContextMenuOpen()).toBe(true);
+  expect(parentMenu.contains(document.activeElement)).toBe(true);
+
+  press("ArrowDown");
+  expect(label()).toBe("Rename");
+  press("Escape");
+  await expect(result).resolves.toBeNull();
+  expect(document.activeElement).toBe(fixture.origin);
+});
+
+it("closes an open menu and submenu on Escape before a Base UI dialog beneath it", async () => {
+  await using _screen = await render(
+    createElement(
+      DialogPrimitive.Root,
+      { defaultOpen: true },
+      createElement(
+        DialogPrimitive.Portal,
+        null,
+        createElement(
+          DialogPrimitive.Popup,
+          null,
+          createElement("button", { type: "button" }, "Dialog action"),
+        ),
+      ),
+    ),
+  );
+  using _menuCleanup = { [Symbol.dispose]: () => dismissContextMenu() };
+
+  const dialog = page.getByRole("dialog");
+  await expect.element(dialog).toBeVisible();
+  // The dialog moves focus to its first action a frame after it opens. Opening the menu
+  // before that frame lets that late focus close the menu.
+  const openerLocator = page.getByRole("button", { name: "Dialog action" });
+  await expect.element(openerLocator).toHaveFocus();
+  const opener = openerLocator.element() as HTMLButtonElement;
+
+  const result = showContextMenuFallback(items, undefined, "keyboard");
+  press("End");
+  const parent = document.activeElement;
+  press("ArrowRight");
+  expect(label()).toBe("Path");
+
+  await userEvent.keyboard("{Escape}");
+  expect(document.activeElement).toBe(parent);
+  expect(isContextMenuOpen()).toBe(true);
+  await expect.element(dialog).toBeVisible();
+
+  await userEvent.keyboard("{Escape}");
+  await expect(result).resolves.toBeNull();
+  expect(isContextMenuOpen()).toBe(false);
+  expect(document.activeElement).toBe(opener);
+  await expect.element(dialog).toBeVisible();
+
+  await userEvent.keyboard("{Escape}");
+  await expect.element(dialog).not.toBeInTheDocument();
 });

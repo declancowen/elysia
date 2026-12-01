@@ -418,7 +418,7 @@ describe("thread execution presentation", () => {
     };
     const starting = { ...v2Projection, runs: [openRun], providerSessions: [session] };
 
-    expect(deriveThreadActivityRun(starting)?.providerStartingLabel).toBe("Starting Claude");
+    expect(deriveThreadActivityRun(starting)?.providerStartingLabel).toBe("Starting Elysia");
     expect(deriveThreadActivityRun(starting)?.providerStarting).toEqual({
       instanceId: openRun.providerInstanceId,
       driver: session.driver,
@@ -428,21 +428,21 @@ describe("thread execution presentation", () => {
         ...starting,
         providerSessions: [{ ...session, startupPhase: "plugins" }],
       })?.providerStartingLabel,
-    ).toBe("Loading Claude plugins");
+    ).toBe("Loading Elysia plugins");
     expect(
       deriveThreadActivityRun({
         ...starting,
         providerSessions: [{ ...session, startupPhase: "a-later-server's-phase" }],
       })?.providerStartingLabel,
-    ).toBe("Starting Claude");
+    ).toBe("Starting Elysia");
     // A session shared by several threads shows its phase only on the thread it names.
     const sharedPhase = (threadId: ThreadId) =>
       deriveThreadActivityRun({
         ...starting,
         providerSessions: [{ ...session, startupPhase: "mcp", startupPhaseThreadId: threadId }],
       })?.providerStartingLabel;
-    expect(sharedPhase(v2Projection.thread.id)).toBe("Starting Claude MCP servers");
-    expect(sharedPhase(ThreadId.make("another-thread"))).toBe("Starting Claude");
+    expect(sharedPhase(v2Projection.thread.id)).toBe("Starting Elysia MCP servers");
+    expect(sharedPhase(ThreadId.make("another-thread"))).toBe("Starting Elysia");
     expect(
       deriveThreadActivityRun({ ...starting, providerSessions: [] })?.providerStartingLabel,
     ).toBe("Starting");
@@ -450,7 +450,7 @@ describe("thread execution presentation", () => {
     const unopened = deriveThreadActivityRun({ ...starting, providerSessions: [] }, [
       { instanceId: openRun.providerInstanceId, driver: session.driver },
     ]);
-    expect(unopened?.providerStartingLabel).toBe("Starting Claude");
+    expect(unopened?.providerStartingLabel).toBe("Starting Elysia");
     expect(unopened?.providerStarting).toEqual({
       instanceId: openRun.providerInstanceId,
       driver: session.driver,
@@ -463,13 +463,13 @@ describe("thread execution presentation", () => {
         ...live,
         providerSessions: [{ ...session, status: "ready" as const, startupPhase: "launch" }],
       })?.providerStartingLabel,
-    ).toBe("Starting Claude");
+    ).toBe("Starting Elysia");
     expect(
       deriveThreadActivityRun({
         ...starting,
         providerSessions: [{ ...session, status: "stopped" as const }],
       })?.providerStartingLabel,
-    ).toBe("Starting Claude");
+    ).toBe("Starting Elysia");
     expect(pendingProviderStartup(live, openRun.providerInstanceId)).toBeNull();
     // Another provider's live session does not launch the one a send switches to.
     expect(pendingProviderStartup(live, ProviderInstanceId.make("other-provider"))).toEqual({
@@ -528,7 +528,7 @@ describe("thread execution presentation", () => {
       ...turnStarted,
       providerSessions: [{ ...session, startupPhase: "connecting" }],
     };
-    expect(deriveThreadActivityRun(connecting)?.providerStartingLabel).toBe("Connecting to Claude");
+    expect(deriveThreadActivityRun(connecting)?.providerStartingLabel).toBe("Connecting to Elysia");
     const reasoning = {
       id: TurnItemId.make("first-output"),
       threadId: v2Projection.thread.id,

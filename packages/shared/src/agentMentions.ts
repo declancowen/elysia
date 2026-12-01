@@ -35,16 +35,17 @@ export function mentionedAgentProjectIds(text: string): ProjectId[] {
   ];
 }
 
-/** One member owns a group turn; the latest explicit mention overrides its lead. */
+/** One member owns a group turn; the latest explicit mention overrides its fallback. */
 export function agentGroupResponder(
   group: NonNullable<AgentProfile["group"]>,
   text: string,
+  fallbackProjectId: ProjectId = group.leadProjectId,
 ): ProjectId | null {
   const mentioned = collectComposerContextReferences(text)
     .filter((reference) => reference.kind === "agent")
     .map((reference) => ProjectId.make(reference.contextId));
   if (mentioned.some((id) => !group.memberProjectIds.includes(id))) return null;
-  const target = mentioned.at(-1) ?? group.leadProjectId;
+  const target = mentioned.at(-1) ?? fallbackProjectId;
   return group.memberProjectIds.includes(target) ? target : null;
 }
 

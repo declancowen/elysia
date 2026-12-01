@@ -9,7 +9,7 @@ export function elysiaUsageModelName(
   model: string,
   catalog: readonly Pick<ServerProviderModel, "slug" | "name" | "aliases">[] = [],
 ): string {
-  const slug = model.replace(/^(?:(?:us|eu|apac|global)\.)?anthropic\./i, "");
+  const slug = model.replace(/^(?:(?:us|eu|apac|ca|jp|au|in|global)\.)?anthropic\./i, "");
   // Native Claude usage can include a deployment date and Bedrock revision.
   const name = /^claude-(?:opus|sonnet|haiku|fable)-\d/i.test(slug)
     ? slug.replace(/(?:-\d{8})?(?:-v\d+(?::\d+)?)?$/, "")

@@ -162,7 +162,7 @@ describe("QueuedRunsControl attachments and edit mode", () => {
         );
       });
       expect(renderer!.root.findByType("img").props.src).toBe("https://assets.test/attachment-1");
-      expect(renderer!.root.findByProps({ children: "Queued with a screenshot" })).toBeDefined();
+      expect(renderer!.root.findByProps({ text: "Queued with a screenshot" })).toBeDefined();
       await act(() => {
         expect(control.current!.editLatest(false)).toBe(true);
       });

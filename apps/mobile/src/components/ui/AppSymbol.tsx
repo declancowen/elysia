@@ -4,8 +4,8 @@ import IconMessageDots from "@tabler/icons-react-native/IconMessageDots";
 import IconFlask from "@tabler/icons-react-native/IconFlask";
 import IconClipboard from "@tabler/icons-react-native/IconClipboard";
 import IconAlarm from "@tabler/icons-react-native/IconAlarm";
-import type { Icon } from "@tabler/icons-react-native/types";
-/* Package-root imports eagerly register the entire Tabler icon set in Metro. */
+import type { Icon } from "@tabler/icons-react-native";
+/* Keep value imports per icon; the package barrel eagerly registers the whole set in Metro. */
 import IconAdjustmentsHorizontal from "@tabler/icons-react-native/IconAdjustmentsHorizontal";
 import IconAlignLeft from "@tabler/icons-react-native/IconAlignLeft";
 import IconAlertCircle from "@tabler/icons-react-native/IconAlertCircle";

@@ -1,6 +1,8 @@
 import { assert, it } from "@effect/vitest";
 import { ProviderDriverKind } from "@elysiatools/contracts";
 import {
+  WINDOWS_POLICY_KEY,
+  MACOS_MANAGED_PREFERENCES_PATH,
   WINDOWS_POLICY_GROUPS,
   WINDOWS_POLICY_LISTS,
   WINDOWS_POLICY_VALUES,
@@ -10,11 +12,13 @@ import { macosProfile, windowsAdmx } from "./policyTemplates.ts";
 
 it("gives every registry value the Windows reader accepts a Group Policy control", () => {
   const admx = windowsAdmx();
+  assert.equal(WINDOWS_POLICY_KEY, "HKLM\\SOFTWARE\\Policies\\Informa\\Elysia");
+  assert.include(admx, 'namespace="Informa.Policies.Elysia"');
   for (const name of Object.keys(WINDOWS_POLICY_VALUES)) {
     assert.include(admx, `valueName="${name}"`);
   }
   for (const key of Object.keys(WINDOWS_POLICY_LISTS)) {
-    assert.include(admx, `key="SOFTWARE\\Policies\\T3Tools\\T3Code\\${key}"`);
+    assert.include(admx, `key="SOFTWARE\\Policies\\Informa\\Elysia\\${key}"`);
   }
   for (const name of Object.keys(WINDOWS_POLICY_GROUPS)) {
     assert.include(admx, `valueName="${name}"`);
@@ -56,5 +60,10 @@ it("keeps carriage returns in the macOS profile's provider environment strings",
     { profile: "profile-uuid", payload: "payload-uuid" },
   );
   assert(profile._tag === "Valid");
+  const domain = MACOS_MANAGED_PREFERENCES_PATH.split("/")
+    .at(-1)!
+    .replace(/\.plist$/, "");
+  assert.equal(domain, "com.informa.elysia");
+  assert.include(profile.profile, `<string>${domain}</string>`);
   assert.include(profile.profile, "<string>first&#13;\nsecond&#13;third\n&lt;&amp;&gt;</string>");
 });

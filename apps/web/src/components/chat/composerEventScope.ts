@@ -75,6 +75,14 @@ export function focusCheckedPermission(trigger: HTMLElement | null): void {
     ?.focus({ preventScroll: true });
 }
 
+/**
+ * composer.effort marks the model picker trigger it opens; the picker then moves focus to the
+ * selected effort level once its popup is open.
+ */
+export function markOpenToEffort(trigger: HTMLElement): void {
+  trigger.dataset.openToEffort = "true";
+}
+
 /** Reads and clears an open-to mark: effort from composer.effort, permissions from composer.mode. */
 export function takeOpenTarget(trigger: HTMLElement | null): "effort" | "permissions" | null {
   if (trigger?.dataset.openToEffort) {

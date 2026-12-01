@@ -131,7 +131,7 @@ function statusVariant(status: ScheduledTask["lastRunStatus"]) {
 }
 
 type ScheduledTasksTarget = {
-  readonly environmentId?: EnvironmentId;
+  readonly environmentId?: EnvironmentId | undefined;
   readonly taskId?: ScheduledTaskId | undefined;
 };
 

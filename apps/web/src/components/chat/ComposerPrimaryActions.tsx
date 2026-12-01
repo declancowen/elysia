@@ -272,12 +272,16 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
   onPreviousPendingQuestion,
   onInterrupt,
   onImplementPlanInNewThread,
-  allowImplementPlanInNewThread = onImplementPlanInNewThread !== undefined,
+  allowImplementPlanInNewThread: allowImplementPlanInNewThreadOverride,
   compactBeforeSendTokens = null,
   hideCompactToggle = false,
   keepFullHistory = false,
   onToggleKeepFullHistory,
 }: ComposerPrimaryActionsProps) {
+  const allowImplementPlanInNewThread =
+    allowImplementPlanInNewThreadOverride === undefined
+      ? onImplementPlanInNewThread !== undefined
+      : allowImplementPlanInNewThreadOverride;
   const gt = useGT();
   const m = useMessages();
   const [stopPhase, setStopPhase] = useStopPhase({ runId, canInterrupt, canOperateThread });
@@ -295,7 +299,9 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
       running: isRunning,
       activeTurnDefault: followUpBehavior,
       canSteer,
-      alternateModifier: shortcutModifiers.metaKey || shortcutModifiers.ctrlKey,
+      alternateModifier: isMacPlatform(navigator.platform)
+        ? shortcutModifiers.metaKey
+        : shortcutModifiers.ctrlKey,
     }) === "queue";
   const alternateAction = alternateComposerDispatchAction(followUpBehavior);
   const isSendDisabled = !canOperateThread || sendDisabledReason !== null;

@@ -7,8 +7,10 @@ import { cn } from "../../lib/utils";
 import {
   getCustomThemes,
   installCustomTheme,
+  isReservedThemeId,
   removeCustomTheme,
   renameTheme,
+  themeIdFromName,
   updateCustomTheme,
   type ThemeDefinition,
 } from "../../themePalette";
@@ -234,6 +236,7 @@ function ThemeImportBody({
   const [isReading, setIsReading] = useState(false);
   const [isDropTarget, setIsDropTarget] = useState(false);
   const [conflicts, setConflicts] = useState<ReadonlyArray<ThemeDefinition> | null>(null);
+  const [conflictFileName, setConflictFileName] = useState<string | null>(null);
   // A new file selection supersedes a pending import even if the selection is rejected.
   const importRequestRef = useRef(0);
   const isCurrentRequest = (requestId: number) =>
@@ -311,6 +314,7 @@ function ThemeImportBody({
     if (installed.length > 0) onImportedMany(installed, { updated: false });
     setError(failures.length > 0 ? failures.join("; ") : null);
     if (conflicting.length > 0) {
+      setConflictFileName(null);
       setConflicts(conflicting);
     } else if (installed.length > 0 && failures.length === 0) {
       onClose();
@@ -360,7 +364,11 @@ function ThemeImportBody({
     // renameTheme leaves the collection behind: updating a collection replaces every theme in it.
     if (preferredName) {
       const name = truncateThemeName(preferredName).trimEnd();
-      if (name && name.toLowerCase() !== theme.label.toLowerCase()) {
+      if (
+        name &&
+        name.toLowerCase() !== theme.label.toLowerCase() &&
+        !isReservedThemeId(themeIdFromName(name))
+      ) {
         const candidate = renameTheme(theme, name);
         if (!isThemeIdTaken(candidate.id)) return candidate;
       }
@@ -377,8 +385,8 @@ function ThemeImportBody({
     const resolved: ThemeDefinition[] = [];
     const failures: string[] = [];
     const preferredName =
-      conflicts.length === 1 && fileName
-        ? humanizeThemeName(fileName.replace(/\.[^.]+$/, ""))
+      conflicts.length === 1 && conflictFileName
+        ? humanizeThemeName(conflictFileName.replace(/\.[^.]+$/, ""))
         : null;
     for (const theme of conflicts) {
       try {
@@ -412,7 +420,7 @@ function ThemeImportBody({
   };
 
   const handleSubmit = () => {
-    const oversized = describeOversizedThemeFile(json.length);
+    const oversized = describeOversizedThemeFile(new TextEncoder().encode(json).byteLength);
     if (oversized) {
       setError(oversized);
       return;
@@ -421,6 +429,7 @@ function ThemeImportBody({
       const theme = parseThemeImport(json);
       if (isThemeIdTaken(theme.id)) {
         setError(null);
+        setConflictFileName(fileName);
         setConflicts([theme]);
         return;
       }

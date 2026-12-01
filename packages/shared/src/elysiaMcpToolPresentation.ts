@@ -89,6 +89,7 @@ export type ElysiaMcpToolSummaryAction =
   | "list-thread-issues"
   | "read-pr"
   | "list-repo-prs"
+  | "search-repo-prs"
   | "create-pr"
   | "update-pr"
   | "respond-pr"
@@ -120,6 +121,12 @@ function tool(
 
 // Direct tools stay out of Code Mode in providers that support it.
 const ELYSIA_MCP_SERVER_ALIASES = new Set(["elysia", "elysia-direct", "elysia_direct"]);
+
+const PULL_REQUEST_SEARCH = tool(
+  ["Search", "Searching", "Searched", "pull requests"],
+  "search-repo-prs",
+  "pull-request",
+);
 
 const ELYSIA_MCP_TOOLS: Readonly<Record<string, ElysiaMcpToolDefinition>> = {
   elysia_task_list: tool(["List", "Listing", "Listed", "tasks"], "work-task-list"),
@@ -455,6 +462,10 @@ const ELYSIA_MCP_TOOLS: Readonly<Record<string, ElysiaMcpToolDefinition>> = {
     ["Read", "Reading", "Read", "environment preferences"],
     "environment-read",
   ),
+  elysia_thread_handoff: tool(
+    ["Ask", "Asking", "Asked", "to move this thread to another environment"],
+    "thread-update",
+  ),
   elysia_environment_links: tool(
     ["List", "Listing", "Listed", "linked environments"],
     "environment-links",
@@ -475,6 +486,10 @@ const ELYSIA_MCP_TOOLS: Readonly<Record<string, ElysiaMcpToolDefinition>> = {
   elysia_theme_set: tool(["Set", "Setting", "Set", "the theme"], "theme-set"),
   elysia_thread_launch: tool(
     ["Launch", "Launching", "Launched", "a project thread"],
+    "thread-create",
+  ),
+  elysia_thread_import: tool(
+    ["Import", "Importing", "Imported", "a thread from another environment"],
     "thread-create",
   ),
   elysia_project_list: tool(["List", "Listing", "Listed", "projects"], "project-list"),
@@ -588,7 +603,12 @@ export function resolveElysiaMcpToolDefinition(
 ): ElysiaMcpToolDefinition | null {
   const name = toolName == null ? null : resolveElysiaMcpToolName(toolName);
   if (name === null || !Object.hasOwn(ELYSIA_MCP_TOOLS, name)) return null;
-  const action = asSummaryInput(input)?.action;
+  const fields = asSummaryInput(input);
+  if (name === "pull_request_list") {
+    const query = fields?.query ?? asSummaryInput(fields?.args)?.query;
+    if (typeof query === "string" && query.trim() !== "") return PULL_REQUEST_SEARCH;
+  }
+  const action = fields?.action;
   const actionTool = typeof action === "string" ? ACTION_TOOLS[name]?.(action) : undefined;
   return actionTool !== undefined && Object.hasOwn(ELYSIA_MCP_TOOLS, actionTool)
     ? ELYSIA_MCP_TOOLS[actionTool]!

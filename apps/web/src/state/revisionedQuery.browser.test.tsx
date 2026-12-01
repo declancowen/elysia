@@ -2,7 +2,7 @@ import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { render } from "../../test/render";
-import { revisionedQuery } from "./revisionedQuery";
+import { revisionedQuery } from "@elysiatools/client-runtime/state/revisionedQuery";
 
 describe("revisionedQuery in React", () => {
   it("refetches for a new revision without updating a component during render", async () => {

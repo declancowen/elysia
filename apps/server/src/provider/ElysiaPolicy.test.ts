@@ -86,6 +86,9 @@ it("blocks connection management while allowing the app's authenticated session"
   expect(isConnectionsRpcMethod("cloud.installRelayClient")).toBe(true);
   expect(isConnectionsHttpPath("/api/connect/link-proof")).toBe(true);
   expect(isConnectionsRpcMethod("guestShare.create")).toBe(true);
+  for (const method of ["options", "start", "cancel", "adopt"]) {
+    expect(isConnectionsRpcMethod(`threadHandoff.${method}`)).toBe(true);
+  }
   expect(isConnectionsHttpPath("/api/guest/session")).toBe(true);
   expect(isConnectionsHttpPath("/api/guest/messages")).toBe(true);
   expect(isConnectionsHttpPath("/api/auth/pairing-token")).toBe(true);

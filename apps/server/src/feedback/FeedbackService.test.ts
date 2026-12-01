@@ -34,6 +34,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
 
 import { liveThreadShell } from "../mcp/McpToolAccess.testkit.ts";
+import * as ToolFailures from "../mcp/ToolFailures.ts";
 import * as Threads from "../orchestration-v2/ThreadManagementService.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as Projects from "../project/ProjectService.ts";
@@ -85,7 +86,7 @@ const turnItems = [
   item(5, { type: "assistant_message", text: "Done in /srv/checkouts/acme-app-7." }),
   item(6, {
     type: "dynamic_tool",
-    toolName: "mcp__t3-code__t3_thread_read",
+    toolName: "mcp__elysia__elysia_thread_read",
     status: "failed",
     startedAt: at(0),
     completedAt: at(1_500),
@@ -107,12 +108,12 @@ const turnItems = [
       item(turn, { type: "assistant_message", text: "z".repeat(2_000) }),
     ),
   ),
-  item(6, { type: "dynamic_tool", toolName: "t3-code.elysia_thread_read", status: "running" }),
-  item(5, { type: "dynamic_tool", toolName: "mcp__t3-code__t3_feedback", status: "running" }),
-  item(6, { type: "dynamic_tool", toolName: "mcp__t3-code__t3_feedback", status: "failed" }),
+  item(6, { type: "dynamic_tool", toolName: "elysia.elysia_thread_read", status: "running" }),
+  item(5, { type: "dynamic_tool", toolName: "mcp__elysia__elysia_feedback", status: "running" }),
+  item(6, { type: "dynamic_tool", toolName: "mcp__elysia__elysia_feedback", status: "failed" }),
   // The call making the card in the active run, as Claude names it and as OpenCode 2 does.
-  item(6, { type: "dynamic_tool", toolName: "mcp__t3-code__t3_feedback", status: "running" }),
-  item(6, { type: "dynamic_tool", toolName: "t3-code-thread_1_t3_feedback", status: "running" }),
+  item(6, { type: "dynamic_tool", toolName: "mcp__elysia__elysia_feedback", status: "running" }),
+  item(6, { type: "dynamic_tool", toolName: "elysia-thread_1_elysia_feedback", status: "running" }),
 ];
 
 it("says so when the report asks for more turns than a trace can hold", () => {
@@ -124,7 +125,7 @@ it("says so when the report asks for more turns than a trace can hold", () => {
       turns,
       withText: true,
       sensitive: [],
-      t3Tools: [],
+      elysiaTools: [],
       driverOf: () => undefined,
       submittingRunId: many.at(-1)!.id,
     });
@@ -279,7 +280,7 @@ const harness = Effect.gen(function* () {
       });
     }),
   );
-  const layer = Feedback.layer(() => ["elysia_thread_read", "t3_feedback"]).pipe(
+  const layer = Feedback.layer(() => ["elysia_thread_read", "elysia_feedback"]).pipe(
     Layer.provideMerge(Store.layer),
     Layer.provideMerge(
       Layer.mergeAll(
@@ -327,6 +328,7 @@ const harness = Effect.gen(function* () {
           ]),
         }),
         SecureRandom.layerWebCrypto,
+        ToolFailures.layer,
       ),
     ),
     Layer.provideMerge(SqlitePersistence.layerMemory),
@@ -431,7 +433,7 @@ it.effect("scrubs the caller's private values and sends only the event contract"
         cards,
         {
           kind: "other",
-          subject: "mcp__t3-code__t3_thread_read",
+          subject: "mcp__elysia__elysia_thread_read",
           expected: `Reading /srv/checkouts/acme-app-7 on acme/secret-launch as ${NodeOS.userInfo().username}`,
           actual:
             "git@github.com:acme/payments.git in Acme Payments with sk-proj-abcdefghij1234567890",
@@ -459,14 +461,14 @@ it.effect("scrubs the caller's private values and sends only the event contract"
       expect(closed.conversationTrace).toBeUndefined();
 
       yield* Ref.set(telemetry, true);
-      const sent = yield* feedback.submit({ ...input, subject: "t3 thread show" }, fromThread);
+      const sent = yield* feedback.submit({ ...input, subject: "elysia thread show" }, fromThread);
       expect("sent" in sent && sent.sent).toBe(true);
       expect(yield* Ref.get(events)).toEqual([
         [
           "agent.feedback",
           {
             kind: "bug",
-            subject: "t3 thread show",
+            subject: "elysia thread show",
             userRequested: false,
             trace: null,
             source: "mcp",
@@ -486,11 +488,11 @@ it.effect("scrubs the caller's private values and sends only the event contract"
           source: "cli",
         },
       ]);
-      yield* feedback.submit({ ...input, subject: "mcp__t3_code__t3_thread_read" }, fromThread);
-      // Codex's second server, for T3 tools kept out of Code Mode, in both of its forms.
+      yield* feedback.submit({ ...input, subject: "mcp__elysia__elysia_thread_read" }, fromThread);
+      // Codex's second server, for Elysia tools kept out of Code Mode, in both of its forms.
       for (const subject of [
-        "t3-code-direct.elysia_thread_read",
-        "mcp__t3-code-direct__t3_thread_read",
+        "elysia-direct.elysia_thread_read",
+        "mcp__elysia-direct__elysia_thread_read",
       ])
         yield* feedback.submit({ ...input, subject }, { source: "cli" });
       expect(
@@ -501,13 +503,62 @@ it.effect("scrubs the caller's private values and sends only the event contract"
           threadId,
         })),
       ).toEqual([
-        { subject: "elysia_thread_read", userRequested: false, sent: true, threadId: null },
-        { subject: "elysia_thread_read", userRequested: false, sent: true, threadId: null },
+        // The same problem again within a day stays on this machine.
+        { subject: "elysia_thread_read", userRequested: false, sent: false, threadId: null },
+        { subject: "elysia_thread_read", userRequested: false, sent: false, threadId: null },
         { subject: "elysia_thread_read", userRequested: false, sent: true, threadId },
         { subject: "general", userRequested: false, sent: true, threadId: null },
-        { subject: "t3 thread show", userRequested: false, sent: true, threadId },
+        { subject: "elysia thread show", userRequested: false, sent: true, threadId },
         { subject: "elysia_thread_read", userRequested: true, sent: false, threadId },
       ]);
+    }).pipe(Effect.provide(layer));
+  }),
+);
+
+it.effect("names the failed call a report follows, and sends each problem once a day", () =>
+  Effect.gen(function* () {
+    const { runId, events, cards, layer } = yield* harness;
+    yield* Effect.gen(function* () {
+      const feedback = yield* Feedback.FeedbackService;
+      const failures = yield* ToolFailures.ToolFailures;
+      const sentCodes = Ref.get(events).pipe(
+        Effect.map((rows) =>
+          rows.map(([, properties]) => (properties as { errorCode?: string }).errorCode),
+        ),
+      );
+      const report = feedback
+        .submit(input, fromThread)
+        .pipe(Effect.map((stored) => "sent" in stored && stored.sent));
+
+      failures.note(threadId, "elysia_thread_read", "thread_not_found", 0);
+      expect(yield* report).toBe(true);
+      // The agent's kind does not make a new problem, and neither does a new turn.
+      expect(yield* feedback.submit({ ...input, kind: "confusing" }, fromThread)).toMatchObject({
+        sent: false,
+      });
+      yield* Ref.set(runId, RunId.make("run:2"));
+      expect(yield* report).toBe(false);
+      expect(yield* sentCodes).toEqual(["thread_not_found"]);
+
+      // Another failure of the same tool is another problem.
+      failures.note(threadId, "elysia_thread_read", "invalid_request", 0);
+      expect(yield* report).toBe(true);
+      // A failure too long ago is not what the report is about, and no failure is a problem too.
+      yield* TestClock.adjust(ToolFailures.TOOL_FAILURE_REPORT_WINDOW_MS + 1);
+      expect(yield* report).toBe(true);
+      expect(yield* sentCodes).toEqual(["thread_not_found", "invalid_request", undefined]);
+      yield* Ref.set(runId, RunId.make("run:3"));
+      expect(yield* report).toBe(false);
+
+      // A report the user approves is always sent, and carries no code.
+      yield* approved(cards, requested);
+      expect((yield* Ref.get(events)).at(-1)?.[1]).not.toHaveProperty("errorCode");
+
+      // A day on, each problem is sent again, so a fix shows as reports that stop.
+      yield* TestClock.adjust("24 hours");
+      yield* Ref.set(runId, RunId.make("run:4"));
+      expect(yield* report).toBe(true);
+      expect(yield* listFeedbackReports).toHaveLength(8);
     }).pipe(Effect.provide(layer));
   }),
 );
@@ -522,10 +573,10 @@ it.effect(
         const limited = Effect.flip(feedback.submit(input, fromThread)).pipe(
           Effect.map((error) => error._tag),
         );
-        for (const subject of ["", "acme payments roadmap", "mcp__other__t3_thread_read"]) {
+        for (const subject of ["", "acme payments roadmap", "mcp__other__elysia_thread_read"]) {
           const error = yield* Effect.flip(feedback.submit({ ...input, subject }, fromThread));
           expect(error.message).toBe(
-            "Set subject to the exact T3 tool name, the t3 command, or `general`.",
+            "Set subject to the exact Elysia tool name, the Elysia command, or `general`.",
           );
         }
         const refused = (report: Partial<typeof input>, caller: Feedback.FeedbackCaller) =>
@@ -561,7 +612,7 @@ it.effect(
         expect((yield* Effect.flip(feedback.submit(input, fromThread))).message).toBe(
           "This turn already sent 3 agent feedback reports; nothing was sent.",
         );
-        // Outside a turn, such as `t3 feedback`, 10 an hour.
+        // Outside a turn, such as `elysia feedback`, 10 an hour.
         const fromCli = { source: "cli" as const };
         yield* Effect.replicateEffect(feedback.submit(input, fromCli), 10, { discard: true });
         expect((yield* Effect.flip(feedback.submit(input, fromCli))).message).toBe(
@@ -599,11 +650,11 @@ it.effect("a card holds the outline and the conversation, and sends the one the 
         { turn: 5, type: "tool", tool: "Read", outcome: "ok" },
         { turn: 5, type: "tool", tool: "shell", outcome: "error" },
         { turn: 5, type: "tool", tool: "elysia_thread_read", outcome: "unfinished" },
-        { turn: 5, type: "tool", tool: "t3_feedback", outcome: "error" },
+        { turn: 5, type: "tool", tool: "elysia_feedback", outcome: "error" },
       ]);
-      expect(outline.entries.filter((entry) => entry.tool === "t3_feedback")).toEqual([
-        { turn: 4, type: "tool", tool: "t3_feedback", outcome: "unfinished" },
-        { turn: 5, type: "tool", tool: "t3_feedback", outcome: "error" },
+      expect(outline.entries.filter((entry) => entry.tool === "elysia_feedback")).toEqual([
+        { turn: 4, type: "tool", tool: "elysia_feedback", outcome: "unfinished" },
+        { turn: 5, type: "tool", tool: "elysia_feedback", outcome: "error" },
       ]);
 
       // The conversation is the same outline with the scrubbed text of its turns, newest kept

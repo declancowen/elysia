@@ -1,4 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
+import { vi } from "vite-plus/test";
 import { EnvironmentId } from "@elysiatools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -18,6 +19,12 @@ import * as ConnectionProfileStore from "./profileStore.ts";
 import * as EnvironmentRegistry from "./registry.ts";
 import { connectionRoutes } from "./routes.ts";
 import * as ConnectionWakeups from "./wakeups.ts";
+
+// These fixtures exercise retained SSH onboarding; production connection policy stays disabled.
+vi.mock("@elysiatools/contracts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@elysiatools/contracts")>()),
+  CONNECTIONS_ENABLED: true,
+}));
 
 const environmentId = EnvironmentId.make("saved-environment");
 const saved = new BearerConnectionTarget({

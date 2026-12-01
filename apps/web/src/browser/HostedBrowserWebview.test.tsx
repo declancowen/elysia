@@ -37,6 +37,7 @@ vi.mock("~/components/preview/previewBridge", () => ({
     closeTab: mocks.closeTab,
     registerWebview: mocks.registerWebview,
     getPreviewConfig: mocks.getPreviewConfig,
+    onStateChange: () => () => {},
   },
 }));
 
@@ -177,7 +178,11 @@ describe("HostedBrowserWebview settings hydration", () => {
     });
 
     expect(acquire).toHaveBeenCalledExactlyOnceWith(runtimeTabId, undefined);
-    expect(mocks.getPreviewConfig).toHaveBeenCalledExactlyOnceWith(threadRef.environmentId, "work");
+    expect(mocks.getPreviewConfig).toHaveBeenCalledExactlyOnceWith(
+      threadRef.environmentId,
+      "work",
+      false,
+    );
     expect(createGuest).toHaveBeenCalledOnce();
     expect(createGuest).toHaveBeenCalledWith(
       expect.objectContaining({

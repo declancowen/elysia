@@ -1578,11 +1578,11 @@ describe("AcpRegistryAdapterV2", () => {
       const http = (authorization: string) => [
         {
           type: "http",
-          name: "t3-code",
+          name: "elysia",
           url: endpoint,
           headers: [
             { name: "Authorization", value: authorization },
-            { name: "t3-tool-exposure", value: "deferred" },
+            { name: "elysia-tool-exposure", value: "deferred" },
           ],
         },
       ];
@@ -1593,8 +1593,8 @@ describe("AcpRegistryAdapterV2", () => {
           args: [...selfInvocationArgs(selfInvocation, ["acp-mcp-bridge"])],
           env: [
             { name: "ELECTRON_RUN_AS_NODE", value: "1" },
-            { name: "T3_ACP_MCP_ENDPOINT", value: endpoint },
-            { name: "T3_ACP_MCP_AUTHORIZATION", value: authorization },
+            { name: "ELYSIA_ACP_MCP_ENDPOINT", value: endpoint },
+            { name: "ELYSIA_ACP_MCP_AUTHORIZATION", value: authorization },
           ],
         },
       ];
@@ -1607,7 +1607,7 @@ describe("AcpRegistryAdapterV2", () => {
       assert.deepEqual(
         yield* sessionMcpServers(
           { agentId: "github-copilot-cli" },
-          { T3_ACP_MCP_HTTP: "1", T3_ACP_MCP_ACP: "1" },
+          { T3_ACP_MCP_HTTP: "1", ELYSIA_ACP_MCP_ACP: "1" },
         ),
         { new: acp, load: acp },
       );
@@ -1624,7 +1624,10 @@ describe("AcpRegistryAdapterV2", () => {
       const expectedAgyStdio = [
         {
           ...agyStdio[0],
-          env: [...agyStdio[0]!.env, { name: "T3_ACP_MCP_TOOL_EXPOSURE", value: "deferred-proxy" }],
+          env: [
+            ...agyStdio[0]!.env,
+            { name: "ELYSIA_ACP_MCP_TOOL_EXPOSURE", value: "deferred-proxy" },
+          ],
         },
       ];
       assert.deepEqual(
@@ -1741,8 +1744,8 @@ describe("AcpRegistryAdapterV2", () => {
       );
       assert.isDefined(agentEnvironment, "the agent itself must have been spawned");
       assert.equal(agentEnvironment?.ELYSIA_THREAD_ID, "thread-acp-registry-thread-env");
-      assert.equal(agentEnvironment?.T3_ACP_MCP_ENDPOINT, endpoint);
-      assert.equal(agentEnvironment?.T3_ACP_MCP_AUTHORIZATION, "Bearer thread-env-token");
+      assert.equal(agentEnvironment?.ELYSIA_ACP_MCP_ENDPOINT, endpoint);
+      assert.equal(agentEnvironment?.ELYSIA_ACP_MCP_AUTHORIZATION, "Bearer thread-env-token");
     }).pipe(Effect.provide(layerTest)),
   );
 

@@ -1,5 +1,5 @@
-import type { Icon } from "@tabler/icons-react-native/types";
-/* Package-root imports eagerly register the entire Tabler icon set in Metro. */
+import type { Icon } from "@tabler/icons-react-native";
+/* Keep value imports per icon; the package barrel eagerly registers the whole set in Metro. */
 import IconAdjustmentsHorizontal from "@tabler/icons-react-native/IconAdjustmentsHorizontal";
 import IconAlarm from "@tabler/icons-react-native/IconAlarm";
 import IconAlignLeft from "@tabler/icons-react-native/IconAlignLeft";

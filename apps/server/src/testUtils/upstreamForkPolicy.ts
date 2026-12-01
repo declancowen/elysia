@@ -32,11 +32,10 @@ vi.mock("../provider/builtInDrivers.ts", async (importOriginal) => {
   const { FxDriver } = await import("@elysiatools/provider-fx/server");
   const { KiroDriver } = await import("@elysiatools/provider-kiro/server");
   const { AcpRegistryDriver } = await import("@elysiatools/provider-acp-registry/server");
-  const [codex, claude, cursor, grok, openCode, antigravity, pi] = await Promise.all([
+  const [codex, claude, cursor, openCode, antigravity, pi] = await Promise.all([
     import("../provider/Drivers/CodexDriver.ts"),
     import("../provider/Drivers/ClaudeDriver.ts"),
     import("@elysiatools/provider-cursor/server"),
-    import("@elysiatools/provider-grok/server"),
     import("@elysiatools/provider-opencode/server"),
     import("../provider/Drivers/AntigravityDriver.ts"),
     import("@elysiatools/provider-pi/server"),
@@ -45,7 +44,6 @@ vi.mock("../provider/builtInDrivers.ts", async (importOriginal) => {
     codex.CodexDriver,
     claude.ClaudeDriver,
     cursor.CursorDriver,
-    grok.GrokDriver,
     FxDriver,
     KiroDriver,
     AcpRegistryDriver,

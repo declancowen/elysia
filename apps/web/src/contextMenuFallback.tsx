@@ -1,6 +1,14 @@
-import { Fragment, useState, useSyncExternalStore, type ComponentProps } from "react";
+import {
+  Fragment,
+  useState,
+  useSyncExternalStore,
+  type ComponentProps,
+  type MouseEvent,
+} from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
+import { msg } from "gt-react";
+import { m } from "./i18n/messages";
 import { Button } from "./components/ui/button";
 import {
   Menu,
@@ -10,6 +18,7 @@ import {
   MenuSeparator,
   MenuGroupLabel,
   MenuGroup,
+  MenuItemDetail,
   MenuCheckboxItem,
   MenuSub,
   MenuSubTrigger,
@@ -48,11 +57,13 @@ import {
   FolderClosedIcon,
   FolderFileStorageIcon,
   FolderIcon,
+  FolderPlusIcon,
   FolderTreeIcon,
   GitBranchIcon,
   Link2Icon,
   MailIcon,
   MessageSquareIcon,
+  MonitorUpIcon,
   TextSearchIcon,
   PinIcon,
   PinOffIcon,
@@ -84,11 +95,13 @@ const MENU_ICONS: Record<string, LucideIcon> = {
   copy: CopyIcon,
   clipboard: ClipboardIcon,
   folder: FolderIcon,
+  "folder-plus": FolderPlusIcon,
   "git-branch": GitBranchIcon,
   hash: ChannelIcon,
   "mail-open": MailIcon,
   "message-square-plus": MessageSquareIcon,
   "message-square": MessageSquareIcon,
+  "monitor-up": MonitorUpIcon,
   "text-search": TextSearchIcon,
   pin: PinIcon,
   "pin-off": PinOffIcon,
@@ -147,6 +160,7 @@ function ContextMenuItems<T extends string>({
           <>
             {item.icon ? <ContextMenuIcon name={item.icon} /> : null}
             <span className="min-w-0 flex-1 truncate">{item.label}</span>
+            {item.detail ? <MenuItemDetail>{item.detail}</MenuItemDetail> : null}
           </>
         );
         return (
@@ -224,16 +238,25 @@ function deepestFocusedElement(): Element | null {
   return element;
 }
 
+function preventHistoryNavigation(event: MouseEvent) {
+  if (event.button === 3 || event.button === 4) event.preventDefault();
+}
+
 /** Imperative entry point using the same menu primitives as button menus. */
 export function showContextMenuFallback<T extends string>(
   items: readonly ContextMenuItem<T>[],
   position = { x: 0, y: 0 },
-  _source?: ContextMenuSource,
+  source?: ContextMenuSource,
 ): Promise<T | null> {
   const focusedElement = deepestFocusedElement();
   const previousFocus =
     activeContextMenu?.previousFocus ??
     (focusedElement instanceof HTMLElement ? focusedElement : null);
+  const openedFromKeyboard =
+    source === "keyboard" ||
+    (source === undefined &&
+      previousFocus?.matches(":focus-visible") &&
+      !previousFocus.matches('input, textarea, select, [contenteditable="true"]'));
   dismissContextMenu();
   return new Promise((resolve) => {
     const host = document.createElement("div");
@@ -244,7 +267,7 @@ export function showContextMenuFallback<T extends string>(
       if (element) popups.add(element);
     };
     let disposed = false;
-    let canSelect = false;
+    let canSelect = Boolean(openedFromKeyboard);
     const cleanup = (result: T | null, restoreFocusRequested = true) => {
       if (disposed) return;
       disposed = true;
@@ -280,10 +303,17 @@ export function showContextMenuFallback<T extends string>(
           {/* The trigger registers the root for submenu navigation; the anchor below positions it. */}
           <MenuTrigger hidden tabIndex={-1} aria-hidden />
           <MenuPopup
+            aria-label={m(msg("Context menu"))}
             align="start"
             sideOffset={0}
             finalFocus={false}
             ref={registerPopup}
+            onMouseDownCapture={preventHistoryNavigation}
+            onMouseUpCapture={preventHistoryNavigation}
+            onKeyDownCapture={(event) => {
+              if (!event.nativeEvent.isComposing && (event.key === "Enter" || event.key === " "))
+                canSelect = true;
+            }}
             anchor={{ getBoundingClientRect: () => new DOMRect(position.x, position.y, 0, 0) }}
           >
             <ContextMenuItems
@@ -297,6 +327,14 @@ export function showContextMenuFallback<T extends string>(
         </Menu>,
       ),
     );
+    if (openedFromKeyboard)
+      popups
+        .values()
+        .next()
+        .value?.querySelector<HTMLElement>(
+          '[role^="menuitem"]:not([data-disabled]):not([aria-disabled="true"])',
+        )
+        ?.focus({ preventScroll: true });
     requestAnimationFrame(() => {
       canSelect = true;
     });

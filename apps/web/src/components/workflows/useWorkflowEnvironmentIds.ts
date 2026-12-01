@@ -1,10 +1,21 @@
-import { type EnvironmentId } from "@elysiatools/contracts";
-import { useServerConfigs } from "../../state/entities";
-import { useConnectedEnvironmentIds } from "../../state/environments";
+import { useAtomValue } from "@effect/atom-react";
+import type { EnvironmentId } from "@elysiatools/contracts";
+import { Atom } from "effect/reactivity";
+
+import { appAtomRegistry } from "../../rpc/atomRegistry";
+import { environmentPresentations, environmentSummaries } from "../../state/presentation";
+
+const workflowEnvironmentIdsAtom = Atom.make((get) => {
+  const connectedIds = get(environmentSummaries.connectedEnvironmentIdsAtom);
+  const configs = get(environmentPresentations.serverConfigsAtom);
+  return connectedIds.filter((id) => configs.get(id)?.settings.workflowsEnabled === true);
+});
 
 /** The connected environments whose server has workflows turned on in Labs. */
 export function useWorkflowEnvironmentIds(): ReadonlyArray<EnvironmentId> {
-  const connectedIds = useConnectedEnvironmentIds();
-  const configs = useServerConfigs();
-  return connectedIds.filter((id) => configs.get(id)?.settings.workflowsEnabled === true);
+  return useAtomValue(workflowEnvironmentIdsAtom);
+}
+
+export function readWorkflowEnvironmentIds(): ReadonlyArray<EnvironmentId> {
+  return appAtomRegistry.get(workflowEnvironmentIdsAtom);
 }

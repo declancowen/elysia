@@ -1,7 +1,7 @@
 import type { UsageProviderKind } from "@elysiatools/contracts";
 import type { TranscriptUsageFormat } from "@elysiatools/provider-core/server/usage";
 import { piUsageFormat } from "@elysiatools/provider-pi/server/usage";
-import { grokUsageFormat } from "@elysiatools/provider-grok/server/usage";
+import { grokUsageFormat } from "./grokTranscriptUsage.ts";
 import { museUsageFormat } from "@elysiatools/provider-muse/server/usage";
 
 import { claudeUsageFormat } from "../provider/Drivers/claudeUsage.ts";

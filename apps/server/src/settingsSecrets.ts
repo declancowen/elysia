@@ -18,7 +18,6 @@ import {
 import * as Predicate from "effect/Predicate";
 import { acpRegistryClient } from "@elysiatools/provider-acp-registry/client";
 import { cursorClient } from "@elysiatools/provider-cursor/client";
-import { grokClient } from "@elysiatools/provider-grok/client";
 import { kiroClient } from "@elysiatools/provider-kiro/client";
 import { museClient } from "@elysiatools/provider-muse/client";
 import { openCodeClient } from "@elysiatools/provider-opencode/client";
@@ -36,15 +35,7 @@ const providerSecretFields = new Map([
   ["codex", secretSettingsFields(CodexSettings)],
   ["claudeAgent", secretSettingsFields(ClaudeSettings)],
   ["antigravity", secretSettingsFields(AntigravitySettings)],
-  ...[
-    cursorClient,
-    grokClient,
-    kiroClient,
-    museClient,
-    openCodeClient,
-    piClient,
-    acpRegistryClient,
-  ].map(
+  ...[cursorClient, kiroClient, museClient, openCodeClient, piClient, acpRegistryClient].map(
     (definition) =>
       [definition.driverKind, secretSettingsFields(definition.settingsSchema)] as const,
   ),

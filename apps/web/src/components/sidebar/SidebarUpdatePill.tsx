@@ -452,7 +452,7 @@ function SidebarUpdateControl() {
           ? { status: "downloading", percent: state.downloadPercent }
           : { status: "waiting" };
     return (
-      <SidebarMenuItem className="@container/sidebar-update ml-auto flex min-w-8 flex-1">
+      <SidebarMenuItem className="shrink-0">
         <SidebarUpdateCapsule
           run={run}
           current={everything.machines}

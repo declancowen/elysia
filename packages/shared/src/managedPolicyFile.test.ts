@@ -112,6 +112,76 @@ const read = (
   );
 
 describe("readManagedPolicy", () => {
+  it.effect.each(["linux", "darwin", "win32"] as const)(
+    "reads only Elysia policy authorities on %s and leaves upstream policy untouched",
+    (platform) =>
+      Effect.gen(function* () {
+        const file =
+          platform === "darwin"
+            ? "/Library/Application Support/Elysia/policy.json"
+            : platform === "win32"
+              ? "C:\\Program Files\\Elysia\\policy.json"
+              : "/etc/elysia/policy.json";
+        const preference = "/Library/Managed Preferences/com.informa.elysia.plist";
+        const reads: string[] = [];
+        const keys: string[] = [];
+        const foreign = JSON.stringify({ schemaVersion: 1, organization: "Upstream policy" });
+        const files = {
+          [file]: policy,
+          "/Library/Application Support/T3Code/policy.json": foreign,
+          "/Library/Managed Preferences/com.t3tools.t3code.plist": "foreign plist",
+          "C:\\Program Files\\T3Code\\policy.json": foreign,
+          "/etc/t3code/policy.json": foreign,
+        };
+        const layer = machine(files, { "/usr/bin/plutil": { stdout: foreign, exitCode: 0 } }, {});
+        yield* Effect.gen(function* () {
+          for (let attempt = 0; attempt < 2; attempt++) {
+            const found = yield* readManagedPolicy(platform);
+            assert.deepStrictEqual(found, {
+              source: file,
+              document: { schemaVersion: 1, organization: "Example Corp" },
+            });
+          }
+          assert.isTrue(reads.every((path) => path === file || path === preference));
+          assert.isTrue(reads.includes(file));
+          assert.deepStrictEqual(
+            keys,
+            platform === "win32"
+              ? ["SOFTWARE\\Policies\\Informa\\Elysia", "SOFTWARE\\Policies\\Informa\\Elysia"]
+              : [],
+          );
+        }).pipe(
+          Effect.provideService(
+            FileSystem.FileSystem,
+            FileSystem.makeNoop({
+              exists: (path) => {
+                reads.push(path);
+                return Effect.succeed(path in files);
+              },
+              readFileString: (path) =>
+                Effect.sync(() => {
+                  reads.push(path);
+                  return files[path as keyof typeof files] ?? "";
+                }),
+            }),
+          ),
+          Effect.provideService(
+            WindowsRegistry,
+            WindowsRegistry.of({
+              readMachineKey: (subkey) =>
+                Effect.sync(() => {
+                  keys.push(subkey);
+                  return subkey === "SOFTWARE\\Policies\\T3Tools\\T3Code"
+                    ? { values: [text("Policy", foreign)], subkeys: [] }
+                    : undefined;
+                }),
+            }),
+          ),
+          Effect.provide(layer),
+        );
+      }),
+  );
+
   it.effect("reads a macOS configuration profile, and refuses one beside a policy file", () =>
     Effect.gen(function* () {
       const plutil = { "/usr/bin/plutil": { stdout: policy, exitCode: 0 } };

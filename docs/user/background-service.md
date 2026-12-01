@@ -112,7 +112,7 @@ Run `elysia service status` on the host to see the log path and health checks:
 | `linger-disabled`                      | Run `sudo loginctl enable-linger "$(id -un)"` (or `ssh -t your-server '...'`), then retry setup as your normal user. Never run Elysia as root. |
 | `linger-unavailable`                   | Check `loginctl show-user "$(id -un)" --property=Linger` and verify `systemd-logind`.                                                          |
 | `user-manager-unavailable`             | Run `systemctl --user status` in a login session to verify systemd user support.                                                               |
-| `service-disabled` / `service-stopped` | Check the log and `systemctl --user status t3code.service`, then run `elysia service install`.                                                 |
+| `service-disabled` / `service-stopped` | Check the log and `systemctl --user status elysia.service`, then run `elysia service install`.                                                 |
 | `restart-pending`                      | Run `elysia service restart` to switch to the newly installed version.                                                                         |
 
 ```sh
@@ -134,14 +134,14 @@ that session open.
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | `linger-unavailable`                    | Run `loginctl show-user "$(id -un)" --property=Linger` and check that systemd-logind is available.                             |
 | `user-manager-unavailable`              | Run `systemctl --user status` in a login session for the service user; check your distribution's systemd user-session support. |
-| `service-disabled` or `service-stopped` | Read the log and `systemctl --user status t3code.service`, then use the repair command printed by Elysia.                      |
+| `service-disabled` or `service-stopped` | Read the log and `systemctl --user status elysia.service`, then use the repair command printed by Elysia.                      |
 | `restart-pending`                       | A newer version is installed but the service still runs the previous one. Run `elysia service restart`.                        |
 
 On macOS, check **System Settings → General → Login Items** if the service no
 longer starts at login. If agent work cannot access Desktop, Documents, or
 Downloads, it may need Full Disk Access for the `elysia` executable listed in
 `ProgramArguments` in
-`~/Library/LaunchAgents/com.t3tools.t3code.service.plist`.
+`~/Library/LaunchAgents/com.elysiatools.elysia.service.plist`.
 
 For failures after signing in to Elysia Connect, see
 [connection troubleshooting](./elysia-connect-troubleshooting.md).

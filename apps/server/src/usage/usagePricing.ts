@@ -369,6 +369,13 @@ function resolveRate(table: RateTable, model: string): ModelRate | null {
   if (bareName.length === 0 || UNPRICEABLE_MODELS.has(bareName)) return null;
   const exact = table.get(key);
   if (exact?.exactModelId) return exact;
+  // Native gateway records can carry Bedrock profile prefixes; only the native card supplies their rates.
+  const nativeKey = key.replace(
+    /^(?:(?:us|eu|apac|ca|jp|au|in|global)\.)?anthropic\.(?=claude-)/,
+    "",
+  );
+  const nativeRate = exact === undefined && nativeKey !== key ? table.get(nativeKey) : undefined;
+  if (nativeRate?.exactModelId) return nativeRate;
   const variant = table.get(baseKey);
   return variant?.exactModelId ? null : (variant ?? null);
 }

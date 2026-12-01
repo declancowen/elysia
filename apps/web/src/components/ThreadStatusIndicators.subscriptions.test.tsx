@@ -1,3 +1,5 @@
+import { GTProvider } from "gt-react";
+import { createElement } from "react";
 import { act } from "../../test/act";
 import { ProjectId, ThreadId, type VcsStatusResult } from "@elysiatools/contracts";
 import { type ComponentProps, type ReactNode } from "react";
@@ -87,6 +89,7 @@ vi.mock("./ui/tooltip", async () => {
       return isValidElement(render) ? cloneElement(render, undefined, children) : children;
     },
     TooltipPopup: () => null,
+    useTooltipScrollTracker: () => null,
   };
 });
 
@@ -136,32 +139,36 @@ it("leases only visible palette results while retaining observed and cached PR b
   try {
     await act(async () => {
       renderer = create(
-        <AppAtomRegistryProvider>
-          {threads.map((thread, index) => (
-            <span key={thread.id}>
-              <ThreadRowLeadingStatus
-                thread={thread}
-                snapshot={
-                  index === 126
-                    ? {
-                        branch: "feature/test",
-                        sourceControlProvider: undefined,
-                        pr: {
-                          number: 126,
-                          title: "Cached badge",
-                          url: "https://github.com/example/repo/pull/126",
-                          baseRef: "main",
-                          headRef: "feature/test",
-                          state: "open",
-                        },
-                      }
-                    : undefined
-                }
-              />
-              {thread.title}
-            </span>
-          ))}
-        </AppAtomRegistryProvider>,
+        createElement(
+          GTProvider,
+          { locale: "en", translations: {} },
+          <AppAtomRegistryProvider>
+            {threads.map((thread, index) => (
+              <span key={thread.id}>
+                <ThreadRowLeadingStatus
+                  thread={thread}
+                  snapshot={
+                    index === 126
+                      ? {
+                          branch: "feature/test",
+                          sourceControlProvider: undefined,
+                          pr: {
+                            number: 126,
+                            title: "Cached badge",
+                            url: "https://github.com/example/repo/pull/126",
+                            baseRef: "main",
+                            headRef: "feature/test",
+                            state: "open",
+                          },
+                        }
+                      : undefined
+                  }
+                />
+                {thread.title}
+              </span>
+            ))}
+          </AppAtomRegistryProvider>,
+        ),
         { createNodeMock: () => ({ parentElement: { closest: () => scrollRoot } }) },
       );
     });

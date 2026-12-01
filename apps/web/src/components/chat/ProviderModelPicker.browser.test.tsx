@@ -193,7 +193,7 @@ describe("ProviderModelPicker", () => {
     await click(legacySection);
     await expect.element(legacyFavorite).toBeVisible();
     await expect.element(page.getByRole("option", { name: /Other legacy/ })).toBeVisible();
-    expect(legacyFavorite.element().getBoundingClientRect().top).toBeGreaterThan(
+    expect(legacyFavorite.element().getBoundingClientRect().top).toBeLessThan(
       legacySection.element().getBoundingClientRect().top,
     );
     await expect

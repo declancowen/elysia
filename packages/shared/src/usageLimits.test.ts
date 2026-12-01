@@ -1,5 +1,6 @@
 import {
   DEFAULT_SERVER_SETTINGS,
+  PROVIDER_DISPLAY_NAMES,
   EnvironmentId,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -885,7 +886,7 @@ describe("pools", () => {
     const native = provider({
       driver: claude,
       instanceId: ProviderInstanceId.make("claudeAgent"),
-      displayName: "Claude",
+      displayName: PROVIDER_DISPLAY_NAMES[claude],
       auth: { status: "authenticated", email: "a@example.com" },
       usageLimits: { checkedAt, windows: [window] },
     });

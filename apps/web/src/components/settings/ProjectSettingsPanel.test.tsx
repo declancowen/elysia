@@ -1,3 +1,4 @@
+import { englishUi } from "../../test/englishUi";
 import { act } from "../../../test/act";
 import { RegistryContext } from "@effect/atom-react";
 import {
@@ -76,9 +77,12 @@ vi.mock("~/rpc/atomRegistry", () => ({
 vi.mock("~/state/environments", () => ({
   useEnvironments: () => ({ environments }),
   usePrimaryEnvironmentId: () => primaryId,
+  readEnvironment: (id: EnvironmentId) => environments.find((entry) => entry.environmentId === id),
 }));
 vi.mock("~/state/entities", () => ({
   useProjects: () => state.projects,
+  useServerConfigs: () =>
+    new Map(environments.map((entry) => [entry.environmentId, entry.serverConfig])),
   useThreadShells: () => [],
   waitForProjectRemoval: async () => true,
 }));
@@ -101,7 +105,8 @@ vi.mock("~/state/use-atom-command", () => ({
   ) => state[command],
 }));
 vi.mock("~/hooks/useSettings", () => ({
-  useClientSettings: () => DEFAULT_CLIENT_SETTINGS,
+  useClientSettings: (select?: (settings: typeof DEFAULT_CLIENT_SETTINGS) => unknown) =>
+    select ? select(DEFAULT_CLIENT_SETTINGS) : DEFAULT_CLIENT_SETTINGS,
   useUpdateClientSettings: () => state.updateClientSettings,
   usePrimarySettings: () => DEFAULT_SERVER_SETTINGS,
   useEnvironmentSettings: () => DEFAULT_SERVER_SETTINGS,
@@ -190,6 +195,9 @@ vi.mock("./settingsLayout", () => ({
     onClick: () => void;
   }) => <button {...props} aria-label={`Reset ${label} to default`} />,
 }));
+vi.mock("~/state/assets", () => ({ refreshProjectFaviconUrl: vi.fn() }));
+vi.mock("./ProjectRepositoriesSettings", () => ({ ProjectRepositoriesSettings: () => null }));
+vi.mock("./ProjectWorktreeLayoutSettings", () => ({ ProjectWorktreeLayoutSettings: () => null }));
 vi.mock("./ProjectDefaultsSettings", () => ({ ProjectDefaultsSettings: () => null }));
 vi.mock("./ProjectActionsSettings", () => ({ ProjectActionsSettings: () => null }));
 vi.mock("../ProjectFavicon", () => ({ ProjectFavicon: () => null }));
@@ -212,7 +220,11 @@ const environments = [primaryId, remoteId].map((environmentId) => ({
   environmentId,
   label: environmentId,
   connection: { phase: "connected" },
-  serverConfig: { keybindings: DEFAULT_RESOLVED_KEYBINDINGS },
+  serverConfig: {
+    keybindings: DEFAULT_RESOLVED_KEYBINDINGS,
+    settings: DEFAULT_SERVER_SETTINGS,
+    environment: { capabilities: { projectOrganization: true } },
+  },
 }));
 const session = (scopes: ReadonlyArray<AuthEnvironmentScope>): AuthSessionState => ({
   authenticated: true,
@@ -312,9 +324,11 @@ function group() {
 async function mountPanel() {
   await act(() => {
     renderer = create(
-      <RegistryContext.Provider value={state.registry!}>
-        <ProjectSettingsPanel projectKey={group().projectKey} />
-      </RegistryContext.Provider>,
+      englishUi(
+        <RegistryContext.Provider value={state.registry!}>
+          <ProjectSettingsPanel projectKey={group().projectKey} />
+        </RegistryContext.Provider>,
+      ),
     );
   });
   return renderer!.root;

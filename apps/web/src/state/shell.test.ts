@@ -168,7 +168,7 @@ it("calls an environment unreachable only once primary discovery can prove it ab
   }
 });
 
-it("expects a primary environment only on desktops with the local environment enabled", () => {
+it("keeps the primary Elysia environment despite a legacy remote-only desktop setting", () => {
   const desktop = (enabled: boolean) => {
     vi.stubGlobal("window", { desktopBridge: { getLocalEnvironmentEnabled: () => enabled } });
     try {
@@ -178,7 +178,7 @@ it("expects a primary environment only on desktops with the local environment en
     }
   };
   expect(desktop(true)).toBe(true);
-  expect(desktop(false)).toBe(false);
+  expect(desktop(false)).toBe(true);
 });
 
 it.each([undefined, "", "Server update required"])(

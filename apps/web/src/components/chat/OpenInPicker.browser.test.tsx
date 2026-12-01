@@ -226,7 +226,9 @@ it.each(["local-exec", "remote-links"] as const)(
       } else {
         expect
           .soft(state.openUrl, surface)
-          .toHaveBeenCalledExactlyOnceWith(`vscode://vscode-remote/ssh-remote+test-host${cwd}`);
+          .toHaveBeenCalledExactlyOnceWith(
+            `vscode://vscode-remote/ssh-remote+test-host${cwd}${previewVisible ? ":1:1" : "?windowId=_blank"}`,
+          );
         expect.soft(state.run, surface).not.toHaveBeenCalled();
       }
     }
@@ -234,7 +236,7 @@ it.each(["local-exec", "remote-links"] as const)(
 );
 
 it.each(["remote-links", "remote-unavailable"] as const)(
-  "does not launch an editor from the %s fallback when no picker is mounted",
+  "uses only an available remote route from the %s fallback when no picker is mounted",
   async (mode) => {
     await using fixture = await setup();
     const { screen, pressOpenFavorite, FavoriteEditorFallback } = fixture;
@@ -246,7 +248,15 @@ it.each(["remote-links", "remote-unavailable"] as const)(
     await pressOpenFavorite();
 
     expect.soft(state.run).not.toHaveBeenCalled();
-    expect.soft(state.openUrl).not.toHaveBeenCalled();
+    if (mode === "remote-links") {
+      expect
+        .soft(state.openUrl)
+        .toHaveBeenCalledExactlyOnceWith(
+          "vscode://vscode-remote/ssh-remote+test-host/work/project?windowId=_blank",
+        );
+    } else {
+      expect.soft(state.openUrl).not.toHaveBeenCalled();
+    }
   },
 );
 
@@ -276,7 +286,7 @@ it.each(["local-exec", "remote-links"] as const)(
       });
     } else {
       expect(state.openUrl).toHaveBeenCalledExactlyOnceWith(
-        "vscode://vscode-remote/ssh-remote+test-host/work/project",
+        "vscode://vscode-remote/ssh-remote+test-host/work/project?windowId=_blank",
       );
     }
   },

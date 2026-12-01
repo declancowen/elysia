@@ -1,3 +1,4 @@
+import { englishUi } from "../../test/englishUi";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { type ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vite-plus/test";
@@ -50,14 +51,16 @@ it("opens without a render loop and retains the closing details until motion fin
   useRightPanelStore.getState().setThreadPanelOpen(threadRef, "inline", true);
   await act(() => {
     renderer = create(
-      <ThreadDetailsCard
-        threadRef={threadRef}
-        anchor={{ current: null }}
-        handle={PopoverCreateHandle()}
-        contentKey="test"
-      >
-        {() => <p>Thread details content</p>}
-      </ThreadDetailsCard>,
+      englishUi(
+        <ThreadDetailsCard
+          threadRef={threadRef}
+          anchor={{ current: null }}
+          handle={PopoverCreateHandle()}
+          contentKey="test"
+        >
+          {() => <p>Thread details content</p>}
+        </ThreadDetailsCard>,
+      ),
     );
   });
   expect(renderer!.root.findAllByType("aside")).toHaveLength(1);

@@ -123,8 +123,8 @@ describe("LocalApi", () => {
 
       if (elysia) {
         expect(showContextMenu).not.toHaveBeenCalled();
-        expect(showContextMenuFallbackMock).toHaveBeenCalledWith(items, undefined);
-      } else expect(showContextMenu).toHaveBeenCalledWith(items, undefined);
+        expect(showContextMenuFallbackMock).toHaveBeenCalledWith(items, undefined, undefined);
+      } else expect(showContextMenu).toHaveBeenCalledWith(items, undefined, undefined);
       await api.contextMenu.close();
       expect(dismissContextMenuMock).toHaveBeenCalledTimes(elysia ? 1 : 0);
       expect(pickFolder).toHaveBeenCalledWith({ initialPath: "/tmp" });

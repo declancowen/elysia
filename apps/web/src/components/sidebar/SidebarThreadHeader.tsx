@@ -27,6 +27,8 @@ export interface SidebarThreadHeaderProps {
   showNewThreadInProjectHint: boolean;
 }
 export interface SidebarThreadSearchProps {
+  open?: boolean | undefined;
+  onOpenChange?: ((open: boolean) => void) | undefined;
   searchResultsId: string;
   searchFieldRef?: RefObject<HTMLDivElement | null>;
   shortcutLabel?: string | null;
@@ -40,6 +42,8 @@ export interface SidebarThreadSearchProps {
   onClearSearch: () => void;
 }
 export function SidebarThreadSearch({
+  open,
+  onOpenChange,
   searchResultsId,
   searchFieldRef,
   shortcutLabel,
@@ -59,7 +63,7 @@ export function SidebarThreadSearch({
   return (
     <div ref={searchFieldRef} className="flex h-8 items-center gap-1">
       <SidebarCommandShortcut shortcutLabel={shortcutLabel} />
-      <Popover>
+      <Popover open={open} onOpenChange={onOpenChange}>
         <PopoverTrigger
           render={<Button variant="ghost" size="icon-sm" aria-label={gt("Search threads")} />}
         >

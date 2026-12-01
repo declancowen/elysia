@@ -27,11 +27,13 @@ import { ConfirmDialogHost } from "../ConfirmDialogHost";
 vi.mock("@elysiatools/contracts", async (original) => ({
   ...(await original<typeof import("@elysiatools/contracts")>()),
   SINGLE_PROVIDER_UI: false,
+  CONNECTIONS_ENABLED: true,
   isEnabledProviderDriver: () => true,
 }));
 vi.mock("../../../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
   ...(await original<typeof import("@elysiatools/contracts")>()),
   SINGLE_PROVIDER_UI: false,
+  CONNECTIONS_ENABLED: true,
   isEnabledProviderDriver: () => true,
 }));
 
@@ -204,11 +206,14 @@ vi.mock(import("../../state/environments"), async (original) => ({
 }));
 vi.mock(import("../../state/entities"), async (original) => ({
   ...(await original()),
-  useProjects: (() => [{ id: projectId, environmentId, title: "Project" }]) as never,
+  useProjects: (() => [
+    { id: projectId, environmentId, title: "Project", workspaceRoot: "/fixture/project" },
+  ]) as never,
 }));
 vi.mock(import("../../hooks/useSettings"), async (original) => ({
   ...(await original()),
   useEnvironmentSettings: (() => state.settings) as never,
+  useCodeWorkspace: () => true,
 }));
 
 function setupEffortTask() {

@@ -3,7 +3,7 @@ import * as NodeSqliteClient from "@elysiatools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
-import { runMigrations } from "../Migrations.ts";
+import { migrationManifest, runMigrations } from "../Migrations.ts";
 
 const layer = it.layer(NodeSqliteClient.layer({ filename: ":memory:" }));
 
@@ -68,25 +68,10 @@ layer("070_DropUnusedV1Projections", (it) => {
       const ledgerBefore = yield* sql`
         SELECT migration_id, name FROM effect_sql_migrations ORDER BY migration_id
       `;
-      assert.deepEqual(yield* runMigrations(), [
-        [70, "DropUnusedV1Projections"],
-        [71, "CanonicalizeThreadPullRequestLinks"],
-        [72, "CodexUsageNativeTurnIndex"],
-        [73, "RepairClientSettlementTimestamps"],
-        [74, "WebhookDedupe"],
-        [75, "ShellStopRequestIndex"],
-        [76, "ThreadMessageSearch"],
-        [77, "PeerLinks"],
-        [78, "PeerLinkFence"],
-        [79, "WaitingLinkRequestIndex"],
-        [80, "ActiveTurnItemIndexes"],
-        [81, "ExcludeAttachmentPlaceholdersFromSearch"],
-        [82, "SubagentDeliveryState"],
-        [83, "ProjectionProjectsPinArchive"],
-        [84, "RepairBooleanSettledOverride"],
-        [85, "DropOrchestrationEventCorrelationIndex"],
-        [86, "DelegatedRecoveryIndexes"],
-      ]);
+      assert.deepEqual(
+        yield* runMigrations(),
+        migrationManifest.filter(([id]) => id > 69),
+      );
       assert.deepEqual(
         yield* sql`
           SELECT migration_id, name FROM effect_sql_migrations

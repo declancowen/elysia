@@ -227,7 +227,7 @@ jobs:
             --artifacts-dir "$RUNNER_TEMP/desktop-launch-check"
 
       - name: Upload desktop launch check
-        if: ${{ failure() && steps.desktop_launch.outcome == 'failure' }}
+        if: ${{ !cancelled() && (steps.desktop_launch.outcome == 'success' || steps.desktop_launch.outcome == 'failure') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-launch-check
@@ -431,6 +431,16 @@ jobs:
       - name: Test
         run: vp run --filter @elysiatools/web test --shard ${{ matrix.shard }}/${{ strategy.job-total }}
 
+      - name: Upload web failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-failure-${{ matrix.shard }}
+          path: apps/web/.vitest-diagnostics
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 3
+
       # Exercise the production chunk graph as well as source modules.
       - name: Boot the built web client
         run: |
@@ -535,6 +545,9 @@ jobs:
         run: >-
           vp run test:cached -- --shard ${{ matrix.shard }}/${{ strategy.job-total }} --concurrency 4
           --uncached apps/server/integration/transferBudgetV2.integration.test.ts
+          --uncached apps/server/src/preview/ServerBrowser.test.ts
+          --uncached apps/server/src/preview/ServerBrowserContexts.test.ts
+          --uncached apps/server/src/preview/ServerBrowserPage.test.ts
           --verify-hits 1 apps/server
 
       - name: Save Vitest module cache

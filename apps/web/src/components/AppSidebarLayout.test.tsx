@@ -1,3 +1,4 @@
+import { DEFAULT_CLIENT_SETTINGS } from "@elysiatools/contracts/settings";
 vi.mock("vite-plus/test/browser", () => ({
   page: { elementLocator: () => ({}) },
   utils: { getElementLocatorSelectors: () => ({}) },
@@ -41,6 +42,8 @@ vi.mock("./chat/ConversationTabs", () => ({
 }));
 vi.mock("../hooks/useSettings", () => ({
   useLegacySidebarEnabled: () => state.legacy,
+  useClientSettings: (select: (settings: typeof DEFAULT_CLIENT_SETTINGS) => unknown) =>
+    select(DEFAULT_CLIENT_SETTINGS),
   getEnvironmentIdentificationMode: () => "pill",
 }));
 vi.mock("../hooks/useThreadVisitedMigration", () => ({ useThreadVisitedMigration: () => {} }));
@@ -50,6 +53,7 @@ vi.mock("../hooks/useLocalStorage", () => ({
     delete state.widths[key];
   },
   setLocalStorageItem: () => {},
+  writeLocalStorageValue: () => {},
 }));
 vi.mock("../hooks/useConversationTabNavigation", () => ({ useArchivedConversationTabs: () => {} }));
 vi.mock("../state/entities", () => ({ useProjects: () => [] }));
@@ -105,7 +109,7 @@ it("opens and closes the mobile sidebar from the main page", async () => {
   });
   const container = document.createElement("div");
   document.body.append(container);
-  await using root = await renderUi(null, { container: container, router: false });
+  await using root = await renderUi(null, { container: container, router: false, i18n: true });
   try {
     await act(async () =>
       root.rerender(
@@ -158,7 +162,7 @@ it("retains Agents beside its conversations and restores each Home sidebar and u
   }));
   const host = document.createElement("div");
   document.body.append(host);
-  await using root = await renderUi(null, { container: host, router: false });
+  await using root = await renderUi(null, { container: host, router: false, i18n: true });
   const render = async () =>
     await act(async () =>
       root.rerender(
@@ -250,7 +254,7 @@ it("restores each surface width and resets only the current surface", async () =
   };
   const host = document.createElement("div");
   document.body.append(host);
-  await using root = await renderUi(null, { container: host, router: false });
+  await using root = await renderUi(null, { container: host, router: false, i18n: true });
   const render = async (pathname: string) => {
     state.pathname = pathname;
     return await act(async () =>

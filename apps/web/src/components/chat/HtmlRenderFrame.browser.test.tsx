@@ -64,9 +64,16 @@ describe("HtmlRenderFrame", () => {
   });
   it("grows past the agent's height to fit the page the client lays out", async () => {
     const url = URL.createObjectURL(
-      new Blob([injectHtmlRenderBootstrap('<div style="height:2345px"></div>')], {
-        type: "text/html",
-      }),
+      new Blob(
+        [
+          injectHtmlRenderBootstrap(
+            '<body style="margin:0"><div style="height:2345px"></div></body>',
+          ),
+        ],
+        {
+          type: "text/html",
+        },
+      ),
     );
     using _url = {
       [Symbol.dispose]() {

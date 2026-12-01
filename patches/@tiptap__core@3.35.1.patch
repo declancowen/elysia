@@ -1,0 +1,33 @@
+diff --git a/src/InputRule.ts b/src/InputRule.ts
+--- a/src/InputRule.ts
++++ b/src/InputRule.ts
+@@ -165,6 +165,7 @@
+   }
+ 
+   if (inputTransaction) {
++    inputTransaction.setMeta('inputRuleInput', true)
+     view.dispatch(inputTransaction)
+ 
+     if (!view.state.doc.eq(inputTransaction.doc)) {
+diff --git a/dist/index.js b/dist/index.js
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -5200,6 +5200,7 @@
+ 		can
+ 	}) === null || !tr.steps.length) return false;
+ 	if (inputTransaction) {
++		inputTransaction.setMeta("inputRuleInput", true);
+ 		view.dispatch(inputTransaction);
+ 		if (!view.state.doc.eq(inputTransaction.doc)) return true;
+ 	}
+diff --git a/dist/index.cjs b/dist/index.cjs
+--- a/dist/index.cjs
++++ b/dist/index.cjs
+@@ -5212,6 +5212,7 @@
+ 		can
+ 	}) === null || !tr.steps.length) return false;
+ 	if (inputTransaction) {
++		inputTransaction.setMeta("inputRuleInput", true);
+ 		view.dispatch(inputTransaction);
+ 		if (!view.state.doc.eq(inputTransaction.doc)) return true;
+ 	}

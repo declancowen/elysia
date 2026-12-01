@@ -113,3 +113,13 @@ it("keeps the Escape that cancels a rename from also reaching window shortcuts",
   expect(persisted.title).toBe("New thread");
   expect(windowEscapes).toEqual([true]);
 });
+
+// Retained upstream breadcrumb controls; Elysia owns conversation titles in its global tabs.
+vi.mock("@elysiatools/contracts", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts")>()),
+  SINGLE_PROVIDER_UI: false,
+}));
+vi.mock("../../../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts")>()),
+  SINGLE_PROVIDER_UI: false,
+}));

@@ -1,4 +1,3 @@
-import { pipe } from "effect/Function";
 import {
   ACP_REGISTRY_MAX_AGENTS,
   AuthProvidersManageScope,
@@ -16,7 +15,7 @@ import {
 } from "@elysiatools/client-runtime/state/runtime";
 import { ExternalLinkIcon, SearchIcon } from "~/icons";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useDeadlinePassed } from "../../hooks/useDeadline";
 import { m } from "../../i18n/messages";
 import { serverEnvironment } from "../../state/server";
@@ -70,8 +69,25 @@ export function useAcpRegistrySearch(environmentId: EnvironmentId, enabled: bool
     input.typedAt === null ? null : input.typedAt + ACP_REGISTRY_SEARCH_DEBOUNCE_MS,
   );
   const submittedQuery = typingSettled ? input.text.trim() : input.submitted;
-  const [preparingId, setPreparingId] = useState<string | null>(null);
-  const [prepareError, setPrepareError] = useState<string | null>(null);
+  const [preparation, setPreparation] = useState<{
+    readonly environmentId: EnvironmentId;
+    readonly id: string | null;
+    readonly error: string | null;
+  } | null>(null);
+  const activePreparation =
+    preparation?.environmentId === environmentId && enabled ? preparation : null;
+
+  const prepareAttempt = useRef({ environmentId, enabled, version: 0 });
+  // oxlint-disable-next-line elysia/no-unreasoned-state-sync -- Invalidates external preparation requests when their environment or wizard step is disposed.
+  useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- A disposed preparation must not resume when its wizard step reopens.
+    setPreparation(null);
+    prepareAttempt.current.environmentId = environmentId;
+    prepareAttempt.current.enabled = enabled;
+    return () => {
+      prepareAttempt.current.version += 1;
+    };
+  }, [environmentId, enabled]);
   const search = useEnvironmentQuery(
     enabled
       ? serverEnvironment.searchAcpRegistry({
@@ -90,10 +106,10 @@ export function useAcpRegistrySearch(environmentId: EnvironmentId, enabled: bool
   return {
     query: input.text,
     search,
-    preparingId,
-    prepareError,
+    preparingId: activePreparation?.id ?? null,
+    prepareError: activePreparation?.error ?? null,
     type: (text: string) => {
-      setPrepareError(null);
+      setPreparation((current) => (current ? { ...current, error: null } : null));
       setInput({
         text: text.slice(0, ACP_REGISTRY_SEARCH_QUERY_MAX_LENGTH),
         submitted: submittedQuery,
@@ -102,7 +118,7 @@ export function useAcpRegistrySearch(environmentId: EnvironmentId, enabled: bool
     },
     submit: () => {
       const trimmed = input.text.trim();
-      setPrepareError(null);
+      setPreparation((current) => (current ? { ...current, error: null } : null));
       setInput({ text: trimmed, submitted: trimmed, typedAt: null });
       if (trimmed === submittedQuery) search.refresh();
     },
@@ -111,16 +127,26 @@ export function useAcpRegistrySearch(environmentId: EnvironmentId, enabled: bool
       onPrepared: (agent: AcpRegistrySearchAgent) => void,
     ) => {
       if (!readEnvironmentScope(environmentId, AuthProvidersManageScope)) return;
-      setPrepareError(null);
-      setPreparingId(agent.id);
+      const attempt = ++prepareAttempt.current.version;
+      setPreparation({ environmentId, id: agent.id, error: null });
       const result = await prepareAgent({ environmentId, input: { agentId: agent.id } });
-      setPreparingId(null);
+      if (
+        attempt !== prepareAttempt.current.version ||
+        prepareAttempt.current.environmentId !== environmentId ||
+        !prepareAttempt.current.enabled
+      )
+        return;
+      setPreparation(null);
       if (result._tag === "Success") {
         onPrepared(applyAcpRegistryPrepareResult(agent, result.value));
         return;
       }
       if (!isAtomCommandInterrupted(result)) {
-        pipe(squashAtomCommandFailure(result), errorMessage, setPrepareError);
+        setPreparation({
+          environmentId,
+          id: null,
+          error: errorMessage(squashAtomCommandFailure(result)),
+        });
       }
     },
   };

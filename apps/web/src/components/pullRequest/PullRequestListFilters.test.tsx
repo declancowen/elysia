@@ -1,7 +1,8 @@
+import { createElementTreeRenderer } from "../../test/reactElementTree";
 import { type EnvironmentId, type ProjectId } from "@elysiatools/contracts";
 import { CircleIcon } from "~/icons";
 import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { PullRequestFiltersMenu, pullRequestProjectKey } from "./PullRequestListFilters";
 
 function findValueChange(
@@ -32,7 +33,10 @@ function findLabeledGroup(node: ReactNode, label: string): ReactNode {
     if (!isValidElement(child)) continue;
     const props = child.props as { readonly children?: ReactNode; readonly label?: string };
     if (props.label === label && typeof child.type === "function") {
-      const rendered = (child.type as (properties: unknown) => ReactNode)(child.props);
+      const render = child.type as (properties: unknown) => ReactNode;
+      const renderer = createElementTreeRenderer((properties: typeof props) => render(properties));
+      const rendered = renderer.render(props);
+      renderer.dispose();
       return findLabeledGroup(rendered, label) ?? rendered;
     }
     const nested = findLabeledGroup(props.children, label);
@@ -41,8 +45,12 @@ function findLabeledGroup(node: ReactNode, label: string): ReactNode {
   return undefined;
 }
 
+const menuRenderer = createElementTreeRenderer(PullRequestFiltersMenu);
+afterEach(() => menuRenderer.dispose());
+
 function menu(overrides: Partial<Parameters<typeof PullRequestFiltersMenu>[0]>) {
-  return PullRequestFiltersMenu({
+  menuRenderer.dispose();
+  return menuRenderer.render({
     optionScope: [],
     state: "open",
     stateOptions: [

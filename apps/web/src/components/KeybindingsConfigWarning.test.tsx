@@ -1,3 +1,4 @@
+import { englishUi } from "../test/englishUi";
 import { act } from "../../test/act";
 import { RegistryContext } from "@effect/atom-react";
 import {
@@ -79,14 +80,16 @@ afterEach(async () => {
 it("updates a visible warning on revocation and blocks its retained action until regrant", async () => {
   await act(async () => {
     renderer = create(
-      <RegistryContext.Provider value={state.registry!}>
-        <KeybindingsConfigWarning
-          environmentId={environmentId}
-          configPath="/t3/keybindings.json"
-          availableEditors={["vscode"]}
-          message="Invalid shortcut"
-        />
-      </RegistryContext.Provider>,
+      englishUi(
+        <RegistryContext.Provider value={state.registry!}>
+          <KeybindingsConfigWarning
+            environmentId={environmentId}
+            configPath="/t3/keybindings.json"
+            availableEditors={["vscode"]}
+            message="Invalid shortcut"
+          />
+        </RegistryContext.Provider>,
+      ),
     );
   });
   const open = renderer!.root.findByType("button").props.onClick;

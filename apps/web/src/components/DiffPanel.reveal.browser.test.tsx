@@ -24,6 +24,7 @@ vi.mock("../hooks/useThreadRouteTarget", () => ({
 }));
 vi.mock("../state/entities", () => ({
   useQuietThreadShell: () => thread,
+  useQuietThreadProjection: () => null,
   useThreadCheckpointSummaries: () => turns,
   useProject: () => ({ workspaceRoot: "/repo", repositoryIdentity: null }),
   useQuietThreadVisibleTurnItems: () => [],

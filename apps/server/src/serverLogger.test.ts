@@ -174,8 +174,8 @@ describe("ServerLoggerLive", () => {
       });
 
       const body = requests.map((request) => request.body).join("\n");
-      assert.include(body, '"key":"t3code.server.managed_by","value":{"stringValue":"desktop"}');
-      assert.notInclude(body, "service.mode");
+      assert.include(body, '"key":"elysia.server.managed_by","value":{"stringValue":"desktop"}');
+      assert.notInclude(body, "t3code.server.managed_by");
     }),
   );
 

@@ -748,10 +748,9 @@ function AnchoredToasts() {
   return (
     <Toast.Portal data-slot="toast-portal-anchored">
       <Toast.Viewport
-        aria-label=""
         className="outline-none"
         data-slot="toast-viewport-anchored"
-        role="presentation"
+        render={(props) => <div {...props} role="presentation" aria-label="" />}
       >
         {toasts
           .filter((toast) => shouldRenderThreadScopedToast(toast.data, activeThreadRef))

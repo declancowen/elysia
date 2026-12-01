@@ -130,6 +130,30 @@ function statusVariant(status: ScheduledTask["lastRunStatus"]) {
   return "outline";
 }
 
+const scheduledTaskCreatePermissionsAtom = environmentAtomList(
+  "web-scheduled-task-create-permissions",
+  (environmentId) => serverEnvironment.upsertScheduledTask.permissionAtom(environmentId),
+);
+
+function useScheduledTaskCreationEnvironment(
+  connectedEnvironments: ReadonlyArray<EnvironmentPresentation>,
+  defaultEnvironment: EnvironmentPresentation | undefined | null,
+) {
+  const createPermissions = useAtomValue(
+    scheduledTaskCreatePermissionsAtom(
+      environmentIdsKey(connectedEnvironments.map((entry) => entry.environmentId)),
+    ),
+  );
+  const permittedEnvironments = connectedEnvironments.filter(
+    (_entry, index) => createPermissions[index],
+  );
+  return (
+    permittedEnvironments.find(
+      (entry) => entry.environmentId === defaultEnvironment?.environmentId,
+    ) ?? permittedEnvironments[0]
+  );
+}
+
 type ScheduledTasksTarget = {
   readonly environmentId?: EnvironmentId | undefined;
   readonly taskId?: ScheduledTaskId | undefined;
@@ -154,8 +178,9 @@ function LegacyScheduledTasksSettings(target: ScheduledTasksTarget) {
     setEditor({ environmentId, task });
   };
   const defaultEnvironment = environment ?? connectedEnvironments[0];
-  const canCreate = useAtomValue(
-    serverEnvironment.upsertScheduledTask.permissionAtom(defaultEnvironment?.environmentId ?? null),
+  const creationEnvironment = useScheduledTaskCreationEnvironment(
+    connectedEnvironments,
+    defaultEnvironment,
   );
   return (
     <SettingsPageContainer>
@@ -166,10 +191,10 @@ function LegacyScheduledTasksSettings(target: ScheduledTasksTarget) {
           <Button
             size="xs"
             variant="ghost-muted"
-            disabled={!defaultEnvironment || !canCreate}
+            disabled={!creationEnvironment}
             onClick={() =>
-              defaultEnvironment &&
-              setEditor({ environmentId: defaultEnvironment.environmentId, task: null })
+              creationEnvironment &&
+              setEditor({ environmentId: creationEnvironment.environmentId, task: null })
             }
           >
             <PlusIcon className="size-3" />
@@ -267,6 +292,10 @@ function ScheduledTasksWorkspace(target: ScheduledTasksTarget) {
     else open({ kind: "empty" });
   }, [open]);
   const defaultEnvironment = environment ?? connectedEnvironments[0];
+  const creationEnvironment = useScheduledTaskCreationEnvironment(
+    connectedEnvironments,
+    defaultEnvironment,
+  );
   const linkedEnvironment = environments.find(
     (entry) => entry.environmentId === (target.environmentId ?? defaultEnvironment?.environmentId),
   );
@@ -292,8 +321,8 @@ function ScheduledTasksWorkspace(target: ScheduledTasksTarget) {
     if (isMobile) setOpenMobile(false);
   };
   const createTask = () => {
-    if (!defaultEnvironment) return;
-    open({ kind: "task", environmentId: defaultEnvironment.environmentId, task: null });
+    if (!creationEnvironment) return;
+    open({ kind: "task", environmentId: creationEnvironment.environmentId, task: null });
     if (isMobile) setOpenMobile(false);
   };
   // oxlint-disable-next-line elysia/no-unreasoned-state-sync -- Opens a requested scheduled-task deep link once its remote record arrives.
@@ -319,7 +348,7 @@ function ScheduledTasksWorkspace(target: ScheduledTasksTarget) {
               variant="ghost"
               size="icon-sm"
               aria-label={gt("Create scheduled task")}
-              disabled={!defaultEnvironment}
+              disabled={!creationEnvironment}
               onClick={createTask}
             >
               <PlusIcon />

@@ -132,7 +132,7 @@ describe("readEnvironmentFromLoginShell", () => {
           encoding: "utf8",
           env: { PATH: process.env.PATH },
         }).trim();
-        NodeFS.copyFileSync(printenv, NodePath.join(tools, "printenv"));
+        NodeFS.symlinkSync(printenv, NodePath.join(tools, "printenv"));
         vi.stubEnv("PATH", tools);
         const shellPath = NodePath.join(home, "bin");
         const bashEnv = NodePath.join(home, "env.bash");
@@ -168,7 +168,7 @@ describe("readEnvironmentFromLoginShell", () => {
   it.runIf(NodeFS.existsSync("/bin/bash"))(
     "keeps PATH entries that contain the capture end marker",
     () => {
-      const path = "/opt/__T3CODE_ENV_PATH_END__/bin:/usr/bin:/bin";
+      const path = "/opt/__ELYSIA_ENV_PATH_END__/bin:/usr/bin:/bin";
       expect(
         readEnvironmentFromLoginShell("/bin/bash", ["PATH"], (file, [, command = ""], options) =>
           NodeChildProcess.execFileSync(file, ["--noprofile", "--norc", "-c", command], {
@@ -182,14 +182,14 @@ describe("readEnvironmentFromLoginShell", () => {
 
   it("reads CRLF-framed values that contain the capture end marker", () => {
     const output = [
-      "__T3CODE_ENV_PATH_START__",
-      "/opt/__T3CODE_ENV_PATH_END__/bin:/usr/bin",
-      "__T3CODE_ENV_PATH_END__",
+      "__ELYSIA_ENV_PATH_START__",
+      "/opt/__ELYSIA_ENV_PATH_END__/bin:/usr/bin",
+      "__ELYSIA_ENV_PATH_END__",
       "",
     ].join("\r\n");
 
     expect(readEnvironmentFromLoginShell("/bin/zsh", ["PATH"], () => output)).toEqual({
-      PATH: "/opt/__T3CODE_ENV_PATH_END__/bin:/usr/bin",
+      PATH: "/opt/__ELYSIA_ENV_PATH_END__/bin:/usr/bin",
     });
   });
 

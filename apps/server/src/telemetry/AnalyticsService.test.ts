@@ -123,8 +123,8 @@ const recordTwentyEvents = Effect.gen(function* () {
 const analyticsLayerWith = (
   client: HttpClient.HttpClient,
   policy?: ManagedPolicyDocument,
-  telemetryEnv: { readonly T3CODE_TELEMETRY_ENABLED?: boolean } = {
-    T3CODE_TELEMETRY_ENABLED: true,
+  telemetryEnv: { readonly ELYSIA_TELEMETRY_ENABLED?: boolean } = {
+    ELYSIA_TELEMETRY_ENABLED: true,
   },
 ) =>
   AnalyticsService.layer.pipe(
@@ -337,7 +337,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AnalyticsService
           Effect.provideService(HostProcess.Environment, { GITHUB_ACTIONS: "true" }),
         );
       assert.deepEqual(yield* onCi({}), []);
-      assert.equal((yield* onCi({ T3CODE_TELEMETRY_ENABLED: true })).length, 1);
+      assert.equal((yield* onCi({ ELYSIA_TELEMETRY_ENABLED: true })).length, 1);
     }),
   );
 

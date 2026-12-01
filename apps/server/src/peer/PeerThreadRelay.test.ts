@@ -1,3 +1,4 @@
+import "../testUtils/upstreamForkPolicy.ts";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import {
   EnvironmentId,

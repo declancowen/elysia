@@ -6,7 +6,7 @@ import { act, render } from "../../../test/render";
 import { AppRouteModal } from "../AppRouteModal";
 import { SidebarProvider } from "../ui/sidebar";
 import { SettingsSidebarNav } from "./SettingsSidebarNav";
-import { settingsNavGroups, SETTINGS_SECTION_LABELS } from "./settingsSearch";
+import { memo, type ReactNode } from "react";
 
 vi.mock("./useAvailableSettingsSearchItems", () => ({
   useAvailableSettingsSearchItems: () => [
@@ -15,6 +15,11 @@ vi.mock("./useAvailableSettingsSearchItems", () => ({
   useHasSecretProvidersEnvironment: () => false,
 }));
 vi.mock("../chat/GlobalVoiceInputIndicator", () => ({ GlobalVoiceInputIndicator: () => null }));
+vi.mock(import("../sidebar/SidebarChrome"), async (original) => ({
+  ...(await original()),
+  SidebarChromeHeader: memo(({ search }: { search?: ReactNode }) => <div>{search}</div>),
+  SidebarUtilityMenu: memo(() => <></>),
+}));
 
 it("ignores composing keys in the search", async () => {
   await using screen = await render(
@@ -23,6 +28,7 @@ it("ignores composing keys in the search", async () => {
     </SidebarProvider>,
     { router: "/settings/general" },
   );
+  await userEvent.click(page.getByRole("button", { name: "Search settings", exact: true }));
   const search = page.getByRole("combobox", { name: "Search settings" });
   await search.fill("theme");
   await expect.element(page.getByRole("option", { name: /Theme/ })).toBeVisible();
@@ -60,6 +66,7 @@ it("Esc clears a search of spaces and a held Esc keeps Settings open", async () 
   const settings = page.getByRole("dialog", { name: "Settings" });
   const search = page.getByRole("combobox", { name: "Search settings" });
   await expect.element(settings).toHaveFocus();
+  await userEvent.click(page.getByRole("button", { name: "Search settings", exact: true }));
 
   for (const text of ["theme", "   "]) {
     await search.fill(text);
@@ -136,40 +143,36 @@ it("ignores / and Mod+F while a fallback context menu is open", async () => {
 it("moves Tab through every settings section", async () => {
   await page.viewport(1280, 800);
   await using _screen = await renderNav();
+  await userEvent.click(page.getByRole("button", { name: "Search settings", exact: true }));
   await userEvent.click(page.getByRole("combobox", { name: "Search settings" }));
 
-  const sections = settingsNavGroups(false)
-    .flatMap((group) => group.paths)
-    .map((to) => SETTINGS_SECTION_LABELS[to]);
+  const sections = page
+    .getByRole("button")
+    .elements()
+    .filter((button) => button.matches('[data-slot="sidebar-menu-button"]'))
+    .map((button) => button.textContent ?? "");
   const tabbed: string[] = [];
   for (let step = 0; step < sections.length; step += 1) {
     await userEvent.tab();
-    const section = document.activeElement?.closest("[data-settings-section]");
+    const section = document.activeElement?.closest('[data-slot="sidebar-menu-button"]');
     if (!section) break;
     tabbed.push(section.textContent ?? "");
   }
   expect(tabbed).toEqual(sections);
 });
 
-it.each([1280, 390])("names each group by a heading outside it at %ipx wide", async (width) => {
-  await page.viewport(width, 800);
-  await using _screen = await renderNav();
+it.each([1280, 390])(
+  "names the flat settings entries and hides disabled connections at %ipx wide",
+  async (width) => {
+    await page.viewport(width, 800);
+    await using _screen = await renderNav();
 
-  for (const name of ["Agents", "Code", "Connections"]) {
-    const heading = page.getByRole("heading", { name, level: 3 });
-    await expect.element(heading).toBeInTheDocument();
-    const group = page.getByRole("group", { name }).element();
-    expect(group.getAttribute("aria-labelledby")).toBe(heading.element().id);
-    expect(group.contains(heading.element()), `the ${name} heading is inside its group`).toBe(
-      false,
-    );
-  }
-  const groups = page.getByRole("group").elements();
-  expect(groups).toHaveLength(settingsNavGroups(false).length);
-  for (const group of groups) {
-    const first = group.querySelector("[data-settings-section]")?.textContent;
-    const heading = document.getElementById(group.getAttribute("aria-labelledby") ?? "");
-    expect(heading?.tagName, `the group starting at ${first} has no heading`).toBe("H3");
-  }
-  expect(page.getByRole("tree").query()).toBeNull();
-});
+    for (const name of ["General", "Appearance", "Providers", "MCP"]) {
+      await expect.element(page.getByRole("button", { name, exact: true })).toBeVisible();
+    }
+    for (const name of ["Environments", "Sharing & access", "Scheduled tasks"]) {
+      await expect.element(page.getByRole("button", { name, exact: true })).not.toBeInTheDocument();
+    }
+    expect(page.getByRole("tree").query()).toBeNull();
+  },
+);

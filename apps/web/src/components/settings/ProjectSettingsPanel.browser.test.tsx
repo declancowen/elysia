@@ -517,7 +517,6 @@ describe("project settings permissions", () => {
 });
 
 describe("project identity reset", () => {
-  const scratchIcon = { kind: "lucide", name: "message-square-dashed", color: "gray" } as const;
   const resetButton = (screen: Screen, label: string) =>
     screen.container.querySelector<HTMLButtonElement>(`[aria-label="Reset ${label} to default"]`);
   const asScratch = (project: Project): Project => ({
@@ -546,7 +545,7 @@ describe("project identity reset", () => {
     await vi.waitFor(() =>
       expect(state.update).toHaveBeenLastCalledWith({
         environmentId: primaryId,
-        input: { projectId: state.projects[0]!.id, faviconPath: null, projectIcon: scratchIcon },
+        input: { projectId: state.projects[0]!.id, faviconPath: null, projectIcon: null },
       }),
     );
     expect(document.activeElement).toBe(iconRow);
@@ -564,7 +563,7 @@ describe("project identity reset", () => {
     expect(state.update.mock.calls.map(([request]) => request)).toEqual([
       {
         environmentId: primaryId,
-        input: { projectId: primary!.id, faviconPath: null, projectIcon: scratchIcon },
+        input: { projectId: primary!.id, faviconPath: null, projectIcon: null },
       },
       {
         environmentId: remoteId,

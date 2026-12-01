@@ -36,6 +36,7 @@ export const ModelListRow = memo(function ModelListRow(props: {
   showSelection?: boolean;
   readOnlyFavorites?: boolean;
   showProvider: boolean;
+  showInstanceBadge?: boolean;
   preferShortName?: boolean;
   useTriggerLabel?: boolean;
   showNewBadge?: boolean;
@@ -133,6 +134,8 @@ export const ModelListRow = memo(function ModelListRow(props: {
             <ProviderInstanceIcon
               driverKind={props.driverKind}
               displayName={props.providerDisplayName}
+              accentColor={props.providerAccentColor}
+              showBadge={props.showInstanceBadge ?? false}
               acpRegistryAgentId={props.acpRegistryAgentId}
               acpRegistryIconUrl={props.acpRegistryIconUrl}
               className="size-3"

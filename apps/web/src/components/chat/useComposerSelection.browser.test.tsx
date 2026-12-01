@@ -232,3 +232,15 @@ it("keeps a queued edit's model pick in its own draft", async () => {
   expect(store.getComposerDraft(threadRef)).toBeNull();
   expect(setModelSelection).not.toHaveBeenCalled();
 });
+
+// Retained upstream multi-provider selection fixtures; native Elysia routing remains unchanged.
+vi.mock("@elysiatools/contracts", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts")>()),
+  SINGLE_PROVIDER_UI: false,
+  isEnabledProviderDriver: () => true,
+}));
+vi.mock("../../../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts")>()),
+  SINGLE_PROVIDER_UI: false,
+  isEnabledProviderDriver: () => true,
+}));

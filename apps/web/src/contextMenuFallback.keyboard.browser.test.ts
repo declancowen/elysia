@@ -2,7 +2,8 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { createElement } from "react";
 import { expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
-import { render } from "../test/render";
+import { act, render } from "../test/render";
+import "./index.css";
 import {
   dismissContextMenu,
   isContextMenuOpen,
@@ -40,68 +41,74 @@ function setup() {
   };
 }
 
-function press(key: string, shiftKey = false) {
-  const event = new KeyboardEvent("keydown", { key, shiftKey, bubbles: true, cancelable: true });
-  document.activeElement!.dispatchEvent(event);
-  return event;
+async function press(key: string) {
+  await userEvent.keyboard(key === " " ? " " : `{${key}}`);
+}
+
+async function openMenu(source?: Parameters<typeof showContextMenuFallback>[2]) {
+  let result!: Promise<string | null>;
+  await act(() => {
+    result = showContextMenuFallback(items, undefined, source);
+  });
+  return { result };
 }
 
 const label = () => document.activeElement?.textContent;
 
-it("starts a keyboard-opened menu on its first action and wraps through enabled actions", () => {
+it("starts a keyboard-opened menu on its first action and wraps through enabled actions", async () => {
   using _fixture = setup();
-  void showContextMenuFallback(items);
+  await openMenu();
   expect(label()).toBe("Rename");
-  press("ArrowUp");
+  await press("ArrowUp");
   expect(label()).toBe("Copy");
-  press("ArrowDown");
+  await press("ArrowDown");
   expect(label()).toBe("Rename");
-  press("End");
+  await press("End");
   expect(label()).toBe("Copy");
-  press("Home");
+  await press("Home");
   expect(label()).toBe("Rename");
 });
 
 it("opens and cancels one submenu level at a time, then returns to the thread", async () => {
   using fixture = setup();
-  const result = showContextMenuFallback(items);
-  press("End");
+  const { result } = await openMenu();
+  await press("End");
   const parent = document.activeElement;
-  press("ArrowRight");
+  await press("ArrowRight");
   expect(label()).toBe("Path");
-  press("ArrowLeft");
+  await press("ArrowLeft");
   expect(document.activeElement).toBe(parent);
-  press("Enter");
+  await press("Enter");
   expect(label()).toBe("Path");
-  press("Escape");
+  await press("Escape");
   expect(document.activeElement).toBe(parent);
   expect(isContextMenuOpen()).toBe(true);
-  press("Escape");
+  await press("Escape");
   await expect(result).resolves.toBeNull();
   expect(document.activeElement).toBe(fixture.origin);
 });
 
 it("activates the focused action with Space or Enter", async () => {
   using _fixture = setup();
-  const first = showContextMenuFallback(items);
-  press(" ");
+  const { result: first } = await openMenu();
+  await press(" ");
   await expect(first).resolves.toBe("rename");
-  const second = showContextMenuFallback(items);
-  press("Enter");
+  const { result: second } = await openMenu();
+  await press("Enter");
   await expect(second).resolves.toBe("rename");
 });
 
 it("closes on Tab and returns focus to the opener so Tab continues from there", async () => {
   using fixture = setup();
-  const result = showContextMenuFallback(items);
-  expect(press("Tab").defaultPrevented).toBe(false);
+  const { result } = await openMenu();
+  await press("Tab");
   await expect(result).resolves.toBeNull();
   expect(document.activeElement).toBe(fixture.origin);
 });
 
 it("closes without taking focus back when focus moves elsewhere", async () => {
   using _fixture = setup();
-  const result = showContextMenuFallback(items);
+  const { result } = await openMenu();
   const destination = document.createElement("button");
   document.body.append(destination);
   using _destination = { [Symbol.dispose]: () => destination.remove() };
@@ -110,9 +117,9 @@ it("closes without taking focus back when focus moves elsewhere", async () => {
   expect(document.activeElement).toBe(destination);
 });
 
-it("takes thumb Back and Forward presses so the app router stays put", () => {
+it("takes thumb Back and Forward presses so the app router stays put", async () => {
   using _fixture = setup();
-  void showContextMenuFallback(items);
+  await openMenu();
   for (const button of [3, 4]) {
     const event = new MouseEvent("mouseup", { button, bubbles: true, cancelable: true });
     document.activeElement!.dispatchEvent(event);
@@ -129,13 +136,15 @@ it("starts a keyboard-sourced menu on its first action when the opener was focus
   fixture.origin.blur();
   await userEvent.click(fixture.origin);
   expect(fixture.origin.matches(":focus-visible")).toBe(false);
-  void createLocalApi().contextMenu.show(items, { x: 0, y: 0 }, "keyboard");
+  await act(() => {
+    void createLocalApi().contextMenu.show(items, { x: 0, y: 0 }, "keyboard");
+  });
   expect(label()).toBe("Rename");
 });
 
 it("keeps focus on the parent menu when leaving a submenu onto a non-action area", async () => {
   using fixture = setup();
-  const result = showContextMenuFallback(items);
+  const { result } = await openMenu();
   const parentMenu = page.getByRole("menu", { name: "Context menu" }).element();
   const copyTrigger = page.getByRole("menuitem", { name: "Copy", exact: true }).element();
   await userEvent.hover(copyTrigger);
@@ -150,9 +159,9 @@ it("keeps focus on the parent menu when leaving a submenu onto a non-action area
   expect(isContextMenuOpen()).toBe(true);
   expect(parentMenu.contains(document.activeElement)).toBe(true);
 
-  press("ArrowDown");
+  await press("ArrowDown");
   expect(label()).toBe("Rename");
-  press("Escape");
+  await press("Escape");
   await expect(result).resolves.toBeNull();
   expect(document.activeElement).toBe(fixture.origin);
 });
@@ -183,10 +192,10 @@ it("closes an open menu and submenu on Escape before a Base UI dialog beneath it
   await expect.element(openerLocator).toHaveFocus();
   const opener = openerLocator.element() as HTMLButtonElement;
 
-  const result = showContextMenuFallback(items, undefined, "keyboard");
-  press("End");
+  const { result } = await openMenu("keyboard");
+  await press("End");
   const parent = document.activeElement;
-  press("ArrowRight");
+  await press("ArrowRight");
   expect(label()).toBe("Path");
 
   await userEvent.keyboard("{Escape}");

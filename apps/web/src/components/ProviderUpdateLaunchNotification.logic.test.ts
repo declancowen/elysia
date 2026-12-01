@@ -309,7 +309,7 @@ describe("provider update launch notification logic", () => {
         oneClickProviders: [],
       }).description,
     ).toBe(
-      "Cursor can be updated from provider settings. Update Codex with the app or tool that installed it.",
+      "Grok Build can be updated from provider settings. Update Codex with the app or tool that installed it.",
     );
     const oneClick = updateCandidate({ driver: driver("claudeAgent") });
     expect(
@@ -411,7 +411,7 @@ describe("provider update launch notification logic", () => {
       phase: "unchanged",
       type: "warning",
       title: "Provider still needs an update",
-      description: "Cursor still appears outdated. Check provider settings for details.",
+      description: "Grok Build still appears outdated. Check provider settings for details.",
     });
   });
 
@@ -506,7 +506,7 @@ describe("provider update launch notification logic", () => {
     expect(view).toMatchObject({
       tone: "loading",
       title: "Updating 2 providers",
-      description: "Codex and Cursor updates are in progress.",
+      description: "Codex and Grok Build updates are in progress.",
     });
   });
 
@@ -669,7 +669,7 @@ describe("provider update launch notification logic", () => {
     expect(view).toMatchObject({
       key: "unchanged:cursor:2026-04-23T10:00:00.000Z:still old",
       tone: "warning",
-      title: "Cursor still needs an update",
+      title: "Grok Build still needs an update",
       dismissible: true,
     });
   });

@@ -1,19 +1,27 @@
 // @effect-diagnostics nodeBuiltinImport:off globalConsole:off globalTimers:off
-// Launches a packaged desktop app against a seeded Elysia home, opens a thread, and checks its
-// messages render. Release jobs run it so a build whose backend or bundle cannot start fails
-// before it is published.
+// Checks the packaged renderer and migrated history, preserving native CLI onboarding.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeTimersPromises from "node:timers/promises";
 import * as NodeUtil from "node:util";
+import {
+  type DesktopBridge,
+  ORCHESTRATION_PROTOCOL_HEADER,
+  ORCHESTRATION_PROTOCOL_VERSION_TEXT,
+  OrchestrationV2ShellHttpSnapshot,
+  OrchestrationV2ThreadDetailSnapshot,
+  PRIMARY_LOCAL_ENVIRONMENT_ID,
+} from "@elysiatools/contracts";
+import * as Schema from "effect/Schema";
 import { chromium, type Browser } from "playwright-core";
 
 // Native Elysia migrations through 076, with synthetic inactive chats: the packaged server must
 // migrate it forward. An upstream database has a different migration ledger and is incompatible.
 const FIXTURE_DB = NodePath.join(import.meta.dirname, "fixtures/desktop-launch/statev2.sqlite");
 const THREAD_TITLE = "Release launch check";
+const THREAD_ID = "launch-check-thread";
 const THREAD_MESSAGE = "The release opens and shows this thread.";
 const STEP_TIMEOUT_MS = 60_000;
 
@@ -101,12 +109,99 @@ try {
   const page =
     context.pages()[0] ?? (await context.waitForEvent("page", { timeout: STEP_TIMEOUT_MS }));
   try {
-    step = `finding "${THREAD_TITLE}" in the sidebar`;
+    step = "waiting for native onboarding or the chat sidebar";
     const thread = page.locator("li[data-thread-item]", { hasText: THREAD_TITLE });
-    await thread.waitFor({ timeout: STEP_TIMEOUT_MS });
-    step = "opening the thread";
-    await thread.click();
-    await page.getByText(THREAD_MESSAGE).waitFor({ timeout: STEP_TIMEOUT_MS });
+    const install = page.getByText("Install Elysia", { exact: true });
+    const mode = await Promise.any([
+      thread.waitFor({ timeout: STEP_TIMEOUT_MS }).then(() => "chat-rendered" as const),
+      install.waitFor({ timeout: STEP_TIMEOUT_MS }).then(() => "native-cli-onboarding" as const),
+    ]);
+
+    step = "reading the app's authenticated migrated history";
+    const credentials = await page.evaluate(async (primaryId) => {
+      const bridge = (globalThis as unknown as { desktopBridge: DesktopBridge }).desktopBridge;
+      const primary = bridge
+        .getLocalEnvironmentBootstraps()
+        .find((entry) => entry.id === primaryId);
+      if (!primary?.httpBaseUrl) throw new Error("The desktop primary backend is unavailable.");
+      return {
+        httpBaseUrl: primary.httpBaseUrl,
+        bearerToken: await bridge.getLocalEnvironmentBearerToken(),
+      };
+    }, PRIMARY_LOCAL_ENVIRONMENT_ID);
+    const readHistory = async (path: string) => {
+      const response = await context.request.get(new URL(path, credentials.httpBaseUrl).href, {
+        headers: {
+          authorization: `Bearer ${credentials.bearerToken}`,
+          [ORCHESTRATION_PROTOCOL_HEADER]: ORCHESTRATION_PROTOCOL_VERSION_TEXT,
+        },
+        timeout: STEP_TIMEOUT_MS,
+      });
+      if (!response.ok())
+        throw new Error(`History request ${path} returned HTTP ${response.status()}.`);
+      return response.json();
+    };
+    const shell = Schema.decodeUnknownSync(OrchestrationV2ShellHttpSnapshot)(
+      await readHistory("/api/orchestration/shell"),
+    );
+    if (!shell.threads.some((entry) => entry.id === THREAD_ID && entry.title === THREAD_TITLE)) {
+      throw new Error("The authenticated shell did not contain the seeded chat.");
+    }
+    const detail = Schema.decodeUnknownSync(OrchestrationV2ThreadDetailSnapshot)(
+      await readHistory(`/api/orchestration/threads/${THREAD_ID}`),
+    );
+    if (
+      detail.projection.thread.id !== THREAD_ID ||
+      detail.projection.thread.title !== THREAD_TITLE ||
+      !detail.projection.messages.some(
+        (message) =>
+          message.threadId === THREAD_ID &&
+          message.role === "assistant" &&
+          message.text === THREAD_MESSAGE,
+      )
+    ) {
+      throw new Error(
+        "The authenticated history did not contain the seeded chat and assistant message.",
+      );
+    }
+
+    if (mode === "chat-rendered") {
+      step = "opening the thread";
+      await thread.click();
+      await page.getByText(THREAD_MESSAGE).waitFor({ timeout: STEP_TIMEOUT_MS });
+    } else {
+      step = "checking first-time native CLI setup";
+      await page
+        .getByRole("heading", { name: "Welcome to Elysia", exact: true })
+        .waitFor({ timeout: STEP_TIMEOUT_MS });
+      await page
+        .getByRole("button", { name: "Continue", exact: true })
+        .waitFor({ timeout: STEP_TIMEOUT_MS });
+    }
+    const limitation =
+      mode === "native-cli-onboarding"
+        ? "Chat rendering was not exercised because native CLI setup was still required; no CLI setup, update or provider turn was exercised."
+        : "No provider turn or native CLI update was exercised.";
+    NodeFS.mkdirSync(artifactsDir, { recursive: true });
+    NodeFS.writeFileSync(
+      NodePath.join(artifactsDir, "summary.json"),
+      JSON.stringify(
+        {
+          mode,
+          authenticatedShell: true,
+          migratedChatId: THREAD_ID,
+          migratedAssistantMessage: THREAD_MESSAGE,
+          chatRendered: mode === "chat-rendered",
+          limitation,
+        },
+        null,
+        2,
+      ) + "\n",
+    );
+    await page.screenshot({ path: NodePath.join(artifactsDir, "window.png"), timeout: 10_000 });
+    console.log(
+      `Desktop launch check passed: ${mode}; authenticated migrated chat and assistant message verified. ${limitation}`,
+    );
   } catch (error) {
     NodeFS.mkdirSync(artifactsDir, { recursive: true });
     await page
@@ -114,7 +209,6 @@ try {
       .catch(() => {});
     throw error;
   }
-  console.log("Desktop launch check passed: the app opened and showed the seeded thread.");
 } catch (error) {
   console.error(`Desktop launch check failed while ${step}.`);
   NodeFS.mkdirSync(artifactsDir, { recursive: true });

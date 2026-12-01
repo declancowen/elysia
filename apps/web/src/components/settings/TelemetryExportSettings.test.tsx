@@ -1,3 +1,4 @@
+import { GTProvider } from "gt-react";
 import { act } from "../../../test/act";
 import { DEFAULT_SERVER_SETTINGS } from "@elysiatools/contracts";
 import { type ReactNode } from "react";
@@ -59,14 +60,24 @@ describe("TelemetryExportSettings", () => {
       otlpTracesUrl: "http://old/v1/traces",
     };
     await act(() => {
-      renderer = create(<TelemetryExportSettings />);
+      renderer = create(
+        <GTProvider locale="en" translations={{}}>
+          <TelemetryExportSettings />
+        </GTProvider>,
+      );
     });
 
     await type("otlpTracesUrl", "http://draft/v1/traces");
     await type("otlpTracesUrl", "http://old/v1/traces");
     // Another client saves a new traces endpoint.
     state.observability = { ...state.observability, otlpTracesUrl: "http://other/v1/traces" };
-    await act(() => renderer!.update(<TelemetryExportSettings />));
+    await act(() =>
+      renderer!.update(
+        <GTProvider locale="en" translations={{}}>
+          <TelemetryExportSettings />
+        </GTProvider>,
+      ),
+    );
     await type("otlpMetricsUrl", "http://new/v1/metrics");
     await act(() => renderer!.root.findByType("form").props.onSubmit({ preventDefault() {} }));
 

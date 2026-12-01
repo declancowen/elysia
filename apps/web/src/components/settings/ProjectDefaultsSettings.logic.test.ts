@@ -78,11 +78,11 @@ describe("resolveDefaultModelSettingsPresentation", () => {
     // Settings turn Claude off before the server snapshot reflects it.
     expect(present(claudeAndCodex, claudeOff)).toEqual({
       selection: savedClaude,
-      providerNote: "Claude is turned off.",
+      providerNote: "Elysia is turned off.",
     });
     expect(present(claudeUnavailable)).toEqual({
       selection: savedClaude,
-      providerNote: "Claude is unavailable.",
+      providerNote: "Elysia is unavailable.",
     });
     expect(present(withoutClaude)).toEqual({
       selection: savedClaude,

@@ -232,7 +232,7 @@ describe("DesktopPreReadyPlatform", () => {
     vi.stubEnv("VITE_DEV_SERVER_URL", "");
     vi.stubEnv("XDG_DATA_HOME", "/xdg");
     vi.stubEnv("APPIMAGE", "/Applications/current.AppImage");
-    vi.stubEnv("T3CODE_DESKTOP_LAUNCHER_PATH", " /opt/Elysia/t3code ");
+    vi.stubEnv("T3CODE_DESKTOP_LAUNCHER_PATH", " /opt/Elysia App/elysia ");
     getSwitchValueMock.mockReturnValue("");
 
     return Effect.scoped(
@@ -244,7 +244,7 @@ describe("DesktopPreReadyPlatform", () => {
               DesktopConfig.layerTest({
                 XDG_DATA_HOME: "/xdg",
                 APPIMAGE: "/Applications/current.AppImage",
-                T3CODE_DESKTOP_LAUNCHER_PATH: " /opt/Elysia/t3code ",
+                T3CODE_DESKTOP_LAUNCHER_PATH: " /opt/Elysia App/elysia ",
               }),
             ),
           ),
@@ -252,7 +252,7 @@ describe("DesktopPreReadyPlatform", () => {
         const entry = writeFileSyncMock.mock.calls.find(
           ([path]) => path === "/xdg/applications/com.informa.elysia.desktop",
         )?.[1];
-        assert.include(entry, 'Exec="/opt/Elysia/t3code" %U');
+        assert.include(entry, 'Exec="/opt/Elysia App/elysia" %U');
       }),
     ).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs())));
   });

@@ -544,7 +544,7 @@ it("leaves the stash and focus alone on Mod+S while a dialog or context menu is 
       <div role="dialog" aria-modal="false" />
     </>,
   );
-  const menuPromise = showContextMenuFallback([{ id: "pin", label: "Pin" }]);
+  const menuPromise = showContextMenuFallback([{ id: "pin", label: "Pin" }], undefined, "keyboard");
   const menuEl = await vi.waitFor(() => {
     const el = document.querySelector<HTMLElement>('[role="menu"][aria-label="Context menu"]');
     expect(el).not.toBeNull();

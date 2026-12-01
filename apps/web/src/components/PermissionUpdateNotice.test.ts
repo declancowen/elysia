@@ -34,6 +34,11 @@ vi.mock("../rpc/atomRegistry", () => ({
 }));
 vi.mock("../state/presentation", () => ({
   environmentSummaries: {
+    get environmentIdsAtom() {
+      return Atom.map(state.identities!, (identities) =>
+        identities.map((entry) => entry.environmentId),
+      );
+    },
     get identitiesAtom() {
       return state.identities;
     },
@@ -110,7 +115,7 @@ it("persists a dismissal immediately and opens the matching connection settings"
   expect(state.storage.get(`elysia:permission-update:v1:${id}`)).toBe(true);
   expect(state.close).toHaveBeenCalledWith("notice");
   notice.actionProps.onClick();
-  expect(state.navigate).toHaveBeenCalledWith({ to: "/settings/connections" });
+  expect(state.navigate).toHaveBeenCalledWith({ to: "/settings/access" });
   stop();
 });
 it("does not warn for a granular grant", () => {

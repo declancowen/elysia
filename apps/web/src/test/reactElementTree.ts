@@ -9,10 +9,7 @@ import { GTProvider } from "gt-react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 
 /**
- * Depth-first search over a React element tree produced by calling a component
- * as a plain function (see `reactHookHarness`). Descends through props so
- * render-prop and slot-style children are reachable. Returns the first element
- * the visitor accepts, or null.
+ * Descends through props as well as children so render-prop and slot contents remain reachable.
  */
 export function visitElements(
   node: unknown,

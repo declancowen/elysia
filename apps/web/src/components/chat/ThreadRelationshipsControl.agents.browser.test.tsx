@@ -13,6 +13,7 @@ import * as DateTime from "effect/DateTime";
 import { expect, it, vi } from "vite-plus/test";
 import "~/index.css";
 import { ThreadRelationshipsPanel } from "./ThreadRelationshipsControl";
+import { __setClientSettingsForTests, getClientSettings } from "../../hooks/useSettings";
 
 const state = vi.hoisted(() => ({
   stopWorkflowLabel: "environment-data:orchestration:stop-workflow",
@@ -85,9 +86,10 @@ vi.mock(import("../../state/orchestration"), async (original) => {
 });
 // Tooltip and hover card content renders inline so the suite can read every row's agent
 // details across many states without hovering each row.
-vi.mock(import("../ui/tooltip"), async () => {
+vi.mock(import("../ui/tooltip"), async (original) => {
   const { cloneElement } = await import("react");
   return {
+    ...(await original()),
     TooltipProvider: (({ children }: { children: ReactNode }) => children) as never,
     Tooltip: (({ children }: { children: ReactNode }) => children) as never,
     TooltipTrigger: (({ render, children }: { render: ReactElement; children: ReactNode }) =>
@@ -144,6 +146,9 @@ function textNodes(separator: string, visibleOnly = false) {
 
 async function setup() {
   const resources = new AsyncDisposableStack();
+  const settings = getClientSettings();
+  resources.defer(() => __setClientSettingsForTests(settings));
+  __setClientSettingsForTests({ ...settings, sideThreadOpenTarget: "main" });
   resources.defer(async () => {
     vi.unstubAllGlobals();
     state.shells = [];
@@ -386,10 +391,16 @@ it("opens the correct chat for every workflow phase and unphased member", async 
   for (const phase of phaseButtons().slice(0, 2)) await click(phase);
   expect(memberButtons()).toHaveLength(7);
   for (const button of memberButtons()) {
-    expect(button.disabled).toBe(true);
+    expect(button.disabled).toBe(false);
     await click(button);
   }
-  expect(state.navigate).not.toHaveBeenCalled();
+  for (const agent of agents) {
+    expect(state.navigate).toHaveBeenCalledWith({
+      to: "/$environmentId/$threadId",
+      params: { environmentId: "remote", threadId: agent.childThreadId },
+    });
+  }
+  state.navigate.mockClear();
   state.shells = memberShells.map((source) => ({ environmentId: "remote", source }));
   await update();
   for (const button of memberButtons()) expect(button.disabled).toBe(false);
@@ -692,18 +703,18 @@ it("shows the matching child agent details and refreshes them when the agent set
   };
   await update();
   expect(heading()).toBe("Lineage");
-  expect(text()).toContain("Previous agents (1)");
+  expect(sectionToggle(false).textContent).toMatch(/Previous agents\s*1/);
   expect(text()).not.toContain("Checker");
   await click(sectionToggle(false));
   expect(text()).toContain("Checker");
   expect(text()).toContain("Checker 2m");
-  expect(text()).not.toContain("(1)");
+  expect(sectionToggle(true).textContent).not.toMatch(/Previous agents\s*1/);
   expect(text()).not.toContain("Done");
   expect(text()).not.toContain("running");
   expect(text()).not.toContain("Worker");
   await click(sectionToggle(true));
   expect(text()).not.toContain("Checker");
-  expect(text()).toContain("Previous agents (1)");
+  expect(sectionToggle(false).textContent).toMatch(/Previous agents\s*1/);
   await click(sectionToggle(false));
   expect(text()).toContain("Checker");
 
@@ -932,6 +943,14 @@ it("shows readable models and only differing workspace details in agent tooltips
     ["gpt-5.5", "GPT-5.5"],
     ["custom/model-v1", "custom/model-v1"],
   ] as const) {
+    state.shells = model?.trim()
+      ? [
+          {
+            environmentId: "test",
+            source: { ...child, modelSelection: { ...child.modelSelection, model } },
+          },
+        ]
+      : [];
     state.projection = {
       ...projection,
       subagents: [{ ...projection.subagents[0], model }],
@@ -1142,6 +1161,14 @@ it("shows readable models and only differing workspace details in agent tooltips
   expect(text()).toContain("GPT-5.4 · high");
   state.configs.set("test", config);
   for (const model of ["custom/model-v1", "custom/model-v2"]) {
+    state.shells = model?.trim()
+      ? [
+          {
+            environmentId: "test",
+            source: { ...child, modelSelection: { ...child.modelSelection, model } },
+          },
+        ]
+      : [];
     state.projection = {
       ...projection,
       subagents: [{ ...projection.subagents[0], model }],

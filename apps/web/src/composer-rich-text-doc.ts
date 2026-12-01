@@ -687,6 +687,8 @@ function listNormalizationPlugin(isComposing: () => boolean) {
       },
     },
     appendTransaction(transactions, oldState, state) {
+      // Native rules insert text before conversion; that stage must keep its undo owner.
+      if (transactions.some((tr) => tr.getMeta("inputRuleInput"))) return null;
       // Tiptap's undoInputRule (Backspace right after a rule) restores the typed text on purpose.
       const undoesInputRule = oldState.plugins.some(
         (plugin) => plugin.spec.isInputRules && plugin.getState(oldState),

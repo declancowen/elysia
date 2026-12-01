@@ -1,3 +1,4 @@
+import * as Effect from "effect/Effect";
 import { describe, expect, it, vi } from "vite-plus/test";
 import {
   type AgentProfile,
@@ -43,7 +44,7 @@ const testState = vi.hoisted(() => {
     agentProfile: undefined as AgentProfile | undefined,
   };
   let projects = [ordinaryProject];
-  const ensureScratch = vi.fn(async () => {
+  const ensureScratch = vi.fn(async (_input: unknown) => {
     projects = [
       ...projects,
       { ...ordinaryProject, id: "project-scratch", title: "Recent", workspaceRoot: "/scratch" },
@@ -260,7 +261,8 @@ vi.mock("../lib/utils", () => ({
   newDraftId: () => "draft-delayed",
   newThreadId: () => "thread-delayed",
 }));
-vi.mock("../logicalProject", () => ({
+vi.mock("@elysiatools/client-runtime/state/project-grouping", async (original) => ({
+  ...(await original<typeof import("@elysiatools/client-runtime/state/project-grouping")>()),
   deriveLogicalProjectKeyFromSettings: (project: { id: string }) =>
     project.id === "project-scratch" ? "recent-project" : "remote-project",
   getProjectOrderKey: () => "remote-project",
@@ -282,7 +284,15 @@ vi.mock("../state/entities", () => ({
   useQuietThreadShell: () => null,
 }));
 vi.mock("../state/projects", () => ({
-  projectEnvironment: { ensureScratch: "ensure-scratch" },
+  projectEnvironment: {
+    ensureScratch: {
+      run: (_registry: unknown, input: unknown) =>
+        Effect.promise(async () => {
+          const result = await testState.ensureScratch(input);
+          return result.value;
+        }),
+    },
+  },
   defaultProjectFallbackReadyAtom: () => true,
 }));
 vi.mock("../state/environments", () => ({ useEnvironments: () => ({ environments: [] }) }));

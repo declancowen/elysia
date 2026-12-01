@@ -1,10 +1,11 @@
 import { act, fakeTimers, render as renderUi, type Screen } from "../../test/render";
 import { useImperativeHandle, useRef } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { DEFAULT_RESOLVED_KEYBINDINGS, isMacPlatform } from "@elysiatools/shared/keybindings";
+import { DEFAULT_RESOLVED_KEYBINDINGS } from "@elysiatools/shared/keybindings";
 import { CommandPalette } from "./CommandPalette";
 import { useComposerHandleContext } from "../composerHandleContext";
 import { openCommandPalette } from "../commandPaletteBus";
+import { dispatchCommandPalette } from "../commandPaletteStore";
 import { primaryServerKeybindingsAtom } from "../state/server";
 
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
@@ -56,7 +57,7 @@ vi.mock("../state/entities", async (importOriginal) => ({
 }));
 vi.mock("../state/queries", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../state/queries")>()),
-  useThreadSearch: () => ({ matches: [] }),
+  useThreadSearch: () => ({ query: "", matches: [] }),
 }));
 vi.mock("../state/session", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../state/session")>()),
@@ -149,17 +150,7 @@ describe("command palette focus restoration", () => {
     );
     const field = container.querySelector("input")!;
     await act(() => field.focus());
-    await act(() =>
-      field.dispatchEvent(
-        new KeyboardEvent("keydown", {
-          key: "p",
-          ctrlKey: !isMacPlatform(navigator.platform),
-          metaKey: isMacPlatform(navigator.platform),
-          bubbles: true,
-          cancelable: true,
-        }),
-      ),
-    );
+    await act(() => dispatchCommandPalette({ _tag: "ToggleMode", mode: "files" }));
     await flushFocus();
     expect(document.querySelector('[data-palette-mode="files"]')).not.toBeNull();
     await act(() =>

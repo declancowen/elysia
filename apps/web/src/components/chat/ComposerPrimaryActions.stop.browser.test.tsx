@@ -5,7 +5,7 @@ import { act, fakeTimers, render } from "../../../test/render";
 import { CollapsedComposerStopAction, ComposerPrimaryActions } from "./ComposerPrimaryActions";
 
 vi.mock("~/hooks/useSettings", () => ({
-  useEnvironmentIdentificationMode: () => "none",
+  getEnvironmentIdentificationMode: () => "none",
   useClientSettings: () => false,
 }));
 vi.mock("../SidebarStageBackdrop", () => ({

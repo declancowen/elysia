@@ -185,3 +185,9 @@ it("provider updates and checks exclude connections without a confirmed manageme
   });
   expect(state.requests).toEqual([]);
 });
+
+// Retained provider update fixtures, without changing native admission.
+vi.mock("../../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts")>()),
+  isEnabledProviderDriver: () => true,
+}));

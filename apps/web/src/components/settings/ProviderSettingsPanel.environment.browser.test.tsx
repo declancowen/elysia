@@ -276,7 +276,7 @@ describe("EnvironmentProviderSettings routing", () => {
     await using _screen = await render(panel());
     await expect.element(providerSelection("Codex")).toBeVisible();
     await expect.element(providerSelection("Elysia")).toBeVisible();
-    for (const label of ["Cursor", "Grok", "Pi", "OpenCode", "Antigravity"]) {
+    for (const label of ["Grok Build", "Pi", "OpenCode", "Antigravity"]) {
       await expect.element(providerSelection(label)).not.toBeInTheDocument();
     }
   });
@@ -286,14 +286,14 @@ describe("EnvironmentProviderSettings routing", () => {
     state.settings = {
       ...DEFAULT_UNIFIED_SETTINGS,
       providerInstances: {
-        [ProviderInstanceId.make("grok")]: {
-          driver: ProviderDriverKind.make("grok"),
+        [ProviderInstanceId.make("cursor")]: {
+          driver: ProviderDriverKind.make("cursor"),
           enabled: false,
         },
       },
     };
     await using _screen = await render(panel());
-    await expect.element(providerSelection("Grok")).toBeVisible();
+    await expect.element(providerSelection("Grok Build")).toBeVisible();
   });
 
   it("keeps legacy provider configuration visible when disabled", async () => {
@@ -301,15 +301,15 @@ describe("EnvironmentProviderSettings routing", () => {
     state.settings = {
       ...DEFAULT_UNIFIED_SETTINGS,
       providerInstances: {
-        [ProviderInstanceId.make("grok")]: {
-          driver: ProviderDriverKind.make("grok"),
+        [ProviderInstanceId.make("cursor")]: {
+          driver: ProviderDriverKind.make("cursor"),
           enabled: false,
-          config: { binaryPath: "/custom/grok" },
+          config: { binaryPath: "/custom/cursor" },
         },
       },
     };
     await using _screen = await render(panel());
-    await expect.element(providerSelection("Grok")).toBeVisible();
+    await expect.element(providerSelection("Grok Build")).toBeVisible();
   });
 
   it("reads and writes settings on the selected environment", async () => {

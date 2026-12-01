@@ -40,6 +40,7 @@ describe("ACP Registry icon cache", () => {
     expect(first.type).toBe("image/svg+xml");
     expect(concurrent.size).toBe(first.size);
     expect(cached.size).toBe(first.size);
+    expect(caches.open).toHaveBeenCalledWith("elysia-acp-registry-icons-v1");
     expect(fetchIcon).toHaveBeenCalledOnce();
     expect(put).toHaveBeenCalledOnce();
   });

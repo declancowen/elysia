@@ -1146,6 +1146,7 @@ export default function Sidebar({
   const [optimisticDrop, setOptimisticDrop] = useState<SidebarOptimisticDrop | null>(null);
   const threadSearchInputRef = useRef<HTMLInputElement>(null);
   const [threadSearchQuery, setThreadSearchQuery] = useState("");
+  const [threadSearchOpen, setThreadSearchOpen] = useState(false);
   const [searchHighlightKey, setSearchHighlightKey] = useState<string | null>(null);
   const connectedEnvironmentIds = useConnectedEnvironmentIds();
   const queuePendingFileDrop = useSidebarPendingFileDropStore((s) => s.queuePendingFileDrop);
@@ -1668,6 +1669,7 @@ export default function Sidebar({
     setSearchHighlightKey(null);
   };
   const selectThreadSearchResult = (thread: EnvironmentThreadShell) => {
+    setThreadSearchOpen(false);
     const ref = scopeThreadRef(thread.environmentId, thread.id);
     // A row listed for a message match opens find on it, as the palette does.
     const match = threadSearchMatchByKey.get(
@@ -3621,6 +3623,8 @@ export default function Sidebar({
               }
             />
             <SidebarThreadSearch
+              open={threadSearchOpen}
+              onOpenChange={setThreadSearchOpen}
               searchResultsId={searchResultsId}
               searchInputRef={threadSearchInputRef}
               searchQuery={threadSearchQuery}

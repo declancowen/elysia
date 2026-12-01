@@ -39,7 +39,7 @@ function externalLinkContextMenuItems(options: {
     options.canOpenInPreview
       ? EXTERNAL_LINK_CONTEXT_MENU_ITEMS
       : EXTERNAL_LINK_CONTEXT_MENU_ITEMS.filter((item) => item.id !== "open-in-preview")
-  ).map((item) => ({ id: item.id, label: m(item.label) }));
+  ).map((item) => ({ ...item, label: m(item.label) }));
   if (options.threadLinkAction === undefined) return items;
   return [
     {

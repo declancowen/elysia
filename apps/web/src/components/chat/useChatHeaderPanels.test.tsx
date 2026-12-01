@@ -112,7 +112,7 @@ async function setup() {
   host = document.createElement("div");
   host.setAttribute("data-chat-header", "");
   document.body.append(host);
-  root = resources.use(await renderUi(null, { container: host, router: false }));
+  root = resources.use(await renderUi(null, { container: host, router: false, i18n: true }));
 
   return resources;
 }

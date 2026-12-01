@@ -30,7 +30,7 @@ import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import { expect, it, vi } from "vite-plus/test";
-import { cdp, page, userEvent } from "vite-plus/test/browser";
+import { cdp, commands, page, userEvent } from "vite-plus/test/browser";
 import { AppRoot } from "~/AppRoot";
 import "~/components/ChatView";
 import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
@@ -262,9 +262,10 @@ it("opens a linked Linear issue from an inactive thread's sidebar badge", async 
   });
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
+    workspaceMode: "code",
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
   });
-  await page.viewport(1400, 900);
+  await page.viewport(1800, 1000);
   const router = getRouter(
     createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${first.id}`] }),
   );
@@ -648,7 +649,9 @@ it("a file picked after the phone composer collapses still attaches", async () =
   const editor = page.getByTestId("composer-editor");
   await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
   await userEvent.click(editor);
-  await expect.element(page.getByRole("button", { name: "Attach files" })).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Attach files or a folder" }))
+    .toBeVisible();
   const input = document.querySelector<HTMLInputElement>(
     'form[data-chat-composer-form] input[type="file"]',
   );
@@ -656,7 +659,9 @@ it("a file picked after the phone composer collapses still attaches", async () =
 
   // Opening the native picker blurs the editor, which collapses the phone composer.
   (editor.element() as HTMLElement).blur();
-  await expect.element(page.getByRole("button", { name: "Attach files" })).not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("button", { name: "Attach files or a folder" }))
+    .not.toBeInTheDocument();
   const files = new DataTransfer();
   files.items.add(new File([PNG], "picked.png", { type: "image/png" }));
   input!.files = files.files;
@@ -947,6 +952,29 @@ it("a mounted thread view lets go of the thread structures it has replaced", asy
 
   // The thread keeps its latest structure, and the timeline may remember the one before it.
   const kept = shown.slice(0, -2).flatMap((structure, round) => (structure.deref() ? [round] : []));
+  if (kept.length > 0) {
+    const current = appAtomRegistry.get(structureAtom)?.projection;
+    console.error("Thread projection retention", {
+      structures: shown.map((reference, round) => {
+        const projection = reference.deref();
+        const rows: unknown =
+          projection === undefined ? undefined : Reflect.get(projection, "turnItems");
+        return {
+          round,
+          retained: projection !== undefined,
+          turnItems: Array.isArray(rows) ? rows.length : null,
+          current: projection === current,
+          identicalTo: shown.flatMap((other, index) =>
+            index < round && projection !== undefined && other.deref() === projection
+              ? [index]
+              : [],
+          ),
+        };
+      }),
+      mountedViews: document.querySelectorAll("[data-chat-workspace-panels]").length,
+    });
+    await commands.captureProjectionHeap();
+  }
   expect(kept).toEqual([]);
 });
 
@@ -1160,7 +1188,12 @@ it("sends /feedback as a normal message without uploading diagnostics", async ()
       expect.objectContaining({
         type: "message.dispatch",
         threadId: thread.id,
-        text: "/feedback slow",
+        text: expect.stringMatching(/\s\/feedback slow$/),
+        context: expect.objectContaining({
+          records: [
+            expect.objectContaining({ kind: "response", itemId: `${thread.id}-assistant-0` }),
+          ],
+        }),
       }),
     ),
   );
@@ -1292,16 +1325,19 @@ it("opening Settings without a page event closes the composer model picker and p
 
   // The desktop menu's open-settings accelerator navigates with no key or pointer event in the page.
   await act(() => router.navigate({ to: "/settings" }));
-  await expect.element(page.getByRole("dialog", { name: "Settings" })).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Search settings", exact: true }))
+    .toBeVisible();
   await expect.element(search).not.toBeInTheDocument();
 
   await act(() => router.navigate({ to: "/draft/$draftId", params: { draftId } }));
   await page.getByRole("button", { name: /^Permissions: / }).click();
-  // The modal Settings dialog aria-hides everything outside it, so match text, not role.
   const permissions = page.getByText("Allow commands and edits without prompts.").last();
   await expect.element(permissions).toBeVisible();
   await act(() => router.navigate({ to: "/settings" }));
-  await expect.element(page.getByRole("dialog", { name: "Settings" })).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Search settings", exact: true }))
+    .toBeVisible();
   await expect.element(permissions).not.toBeInTheDocument();
 });
 
@@ -1331,6 +1367,7 @@ it("a new thread on a branch with changes opens them from thread details", async
   );
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
+    workspaceMode: "code",
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
   });
   const draftId = DraftId.make("draft-43905");
@@ -1342,7 +1379,7 @@ it("a new thread on a branch with changes opens them from thread details", async
       worktreePath: "/workspace/render-43905",
     });
 
-  await page.viewport(1400, 900);
+  await page.viewport(1800, 1000);
   const router = getRouter(createMemoryHistory({ initialEntries: [`/draft/${draftId}`] }));
   await router.load();
   await using _app = await render(<AppRoot router={router} />, {
@@ -1493,7 +1530,7 @@ it("picking /clear while editing a queued message does not arm a fresh session",
     router: false,
   });
   await page.getByRole("button", { name: "Edit queued message" }).first().click();
-  await expect.element(page.getByText("Editing in the composer")).toBeVisible();
+  await expect.element(page.getByText("Editing in the composer").first()).toBeVisible();
   const editor = page.getByTestId("composer-editor");
   await userEvent.click(editor);
   await userEvent.keyboard("{ControlOrMeta>}a{/ControlOrMeta}");
@@ -1502,7 +1539,7 @@ it("picking /clear while editing a queued message does not arm a fresh session",
 
   // The queued edit owns the composer, as on mobile, so /clear must not arm the next send.
   expect(page.getByRole("option", { name: /^\/clear/ }).query()).toBeNull();
-  await expect.element(page.getByText("Editing in the composer")).toBeVisible();
+  await expect.element(page.getByText("Editing in the composer").first()).toBeVisible();
   await expect
     .element(page.getByText("Your next message starts a fresh session"))
     .not.toBeInTheDocument();

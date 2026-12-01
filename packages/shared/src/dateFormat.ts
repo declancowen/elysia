@@ -4,11 +4,19 @@ const calendarDateOptions = {
   month: "2-digit",
   year: "numeric",
 } as const;
-const calendarDateFormatter = new Intl.DateTimeFormat("en-GB", calendarDateOptions);
+const calendarDateFormatter = new Intl.DateTimeFormat("en-GB", {
+  ...calendarDateOptions,
+  timeZone: "UTC",
+});
 const calendarTimeFormatter = new Intl.DateTimeFormat(undefined, {
   hour: "numeric",
   minute: "2-digit",
+  timeZone: "UTC",
 });
+
+function localWallClock(date: Date): Date {
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+}
 
 /** Elysia calendar dates use dd/mm/yyyy; an explicit zone keeps scheduled dates in that zone. */
 export function formatCalendarDate(value: string | Date, timeZone?: string): string {
@@ -18,11 +26,11 @@ export function formatCalendarDate(value: string | Date, timeZone?: string): str
     timeZone === undefined
       ? calendarDateFormatter
       : new Intl.DateTimeFormat("en-GB", { ...calendarDateOptions, timeZone });
-  return formatter.format(date);
+  return formatter.format(timeZone === undefined ? localWallClock(date) : date);
 }
 
 export function formatCalendarDateTime(value: string | Date): string {
   const date = value instanceof Date ? value : new Date(value);
   const label = formatCalendarDate(date);
-  return label ? `${label}, ${calendarTimeFormatter.format(date)}` : "";
+  return label ? `${label}, ${calendarTimeFormatter.format(localWallClock(date))}` : "";
 }

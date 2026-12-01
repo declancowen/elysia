@@ -77,3 +77,15 @@ it("Enter in a queued-message edit saves /usage-limits as its text", async () =>
     ),
   );
 });
+
+// Retained upstream Codex slash-command fixture; production Elysia remains native CLI only.
+vi.mock("@elysiatools/contracts", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts")>()),
+  SINGLE_PROVIDER_UI: false,
+  isEnabledProviderDriver: () => true,
+}));
+vi.mock("../../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts")>()),
+  SINGLE_PROVIDER_UI: false,
+  isEnabledProviderDriver: () => true,
+}));

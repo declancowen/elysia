@@ -1,3 +1,4 @@
+import { createElementTreeRenderer } from "../../test/reactElementTree";
 import { type DesktopUpdateState } from "@elysiatools/contracts";
 import { isValidElement, type MouseEvent, type ReactElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -46,7 +47,10 @@ function collectAnchors(node: ReactNode, anchors: AnchorElement[] = []): AnchorE
   const element = node as ReactElement<{ readonly children?: ReactNode }>;
   if (typeof element.type === "function") {
     const render = element.type as (props: unknown) => ReactNode;
-    return collectAnchors(render(element.props), anchors);
+    const renderer = createElementTreeRenderer((props: typeof element.props) => render(props));
+    const rendered = renderer.render(element.props);
+    renderer.dispose();
+    return collectAnchors(rendered, anchors);
   }
   if (element.type === "a") anchors.push(element as AnchorElement);
   return collectAnchors(element.props.children, anchors);
@@ -60,8 +64,11 @@ function textContent(node: ReactNode): string {
   return textContent(element.props.children);
 }
 
+const notesRenderer = createElementTreeRenderer(SidebarUpdateReleaseNotes);
+
 function renderNotes(state: DesktopUpdateState, openExternal = vi.fn().mockResolvedValue(true)) {
-  return SidebarUpdateReleaseNotes({
+  notesRenderer.dispose();
+  return notesRenderer.render({
     shell: { openExternal },
     state,
     tooltip: "Update available",
@@ -74,6 +81,7 @@ describe("SidebarUpdateReleaseNotes", () => {
   });
 
   afterEach(() => {
+    notesRenderer.dispose();
     vi.unstubAllEnvs();
   });
 

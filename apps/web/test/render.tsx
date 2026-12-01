@@ -9,6 +9,7 @@ import { createContext, use, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { vi } from "vite-plus/test";
 import { GTProvider, initializeGT } from "gt-react";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import { page, utils, type Locator, type LocatorSelectors } from "vite-plus/test/browser";
 import { act } from "./act";
 
@@ -65,6 +66,8 @@ export async function render(
   }: RenderOptions = {},
 ): Promise<Screen> {
   if (i18n) initializeGT({ defaultLocale: "en", locales: ["en"] });
+  // Browser locators serialize this selector; portals can change anonymous sibling positions.
+  if (!container.id) container.id = `test-root-${SecureRandom.uuidV4Unsafe()}`;
   if (!container.isConnected) document.body.append(container);
   const root = createRoot(container);
   const router = path === false ? undefined : createTestRouter(path);

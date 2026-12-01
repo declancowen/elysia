@@ -200,7 +200,6 @@ it.effect.each([
         const html = decodeURIComponent(loaded[0]!);
         expect(html).toContain("Failure details");
         expect(html).toContain("Elysia could not start");
-        expect(html).not.toContain("Elysia");
         expect(navigateRecovery).toBeDefined();
         navigateRecovery!(
           { preventDefault: () => {} },

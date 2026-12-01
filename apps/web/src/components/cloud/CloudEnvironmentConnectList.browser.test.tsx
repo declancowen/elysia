@@ -195,7 +195,7 @@ describe("cloud environment offline reasons", () => {
         error: Option.none(),
       });
     });
-    expect(text()).toContain("Offline for a while, so its Elysia Connect tunnel was removed.");
+    expect(text()).toContain("Offline for a while, so its Connections tunnel was removed.");
   });
 });
 

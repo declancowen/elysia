@@ -105,7 +105,10 @@ const success = (method: "boot-service" | "desktop-app" = "boot-service", versio
 
 let sessionAtom: Atom.Writable<SessionResult>;
 let managedConfigsAtom: Atom.Writable<
-  ReadonlyMap<EnvironmentId, { managedPolicy?: ManagedPolicySummary }>
+  ReadonlyMap<
+    EnvironmentId,
+    { environment: { serverVersion: string }; managedPolicy?: ManagedPolicySummary }
+  >
 >;
 const updatesOff: ManagedPolicySummary = {
   organization: "Example company",
@@ -116,7 +119,15 @@ function setManagedPolicy(policy: ManagedPolicySummary | undefined) {
   testState.managedPolicy = policy;
   appAtomRegistry.set(
     managedConfigsAtom,
-    new Map([["env-test" as EnvironmentId, policy === undefined ? {} : { managedPolicy: policy }]]),
+    new Map([
+      [
+        "env-test" as EnvironmentId,
+        {
+          environment: { serverVersion: "0.0.13" },
+          ...(policy === undefined ? {} : { managedPolicy: policy }),
+        },
+      ],
+    ]),
   );
 }
 
@@ -130,7 +141,10 @@ function setup(): Disposable {
   testState.openLink.mockReset().mockResolvedValue(undefined);
   testState.continueThreadsAfterServerUpdate = false;
   managedConfigsAtom = Atom.make<
-    ReadonlyMap<EnvironmentId, { managedPolicy?: ManagedPolicySummary }>
+    ReadonlyMap<
+      EnvironmentId,
+      { environment: { serverVersion: string }; managedPolicy?: ManagedPolicySummary }
+    >
   >(new Map());
   testState.managedConfigsAtom = managedConfigsAtom;
   setManagedPolicy(undefined);

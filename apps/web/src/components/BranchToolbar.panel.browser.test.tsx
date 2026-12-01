@@ -148,7 +148,11 @@ it.each([
       expect(state.writeTextToClipboard).not.toHaveBeenCalled();
     } else {
       await vi.waitFor(() =>
-        expect(state.writeTextToClipboard).toHaveBeenCalledWith(copiedPath, "workspace path"),
+        expect(state.writeTextToClipboard).toHaveBeenCalledWith(copiedPath, {
+          target: "workspace path",
+          failureMessage: "Failed to copy workspace path to the clipboard.",
+          unavailableMessage: "Clipboard API is unavailable while copying workspace path.",
+        }),
       );
     }
   },

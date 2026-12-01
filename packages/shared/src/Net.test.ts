@@ -169,7 +169,50 @@ it.layer(NetService.layer)("NetService", (it) => {
             (server) =>
               Effect.gen(function* () {
                 const net = yield* NetService.NetService;
-                const selected = yield* net.findAvailablePort(getPort(server), host);
+                const attempts: unknown[] = [];
+                const listen = NodeNet.Server.prototype.listen;
+                using _listen = vi
+                  .spyOn(NodeNet.Server.prototype, "listen")
+                  .mockImplementation(function (this: NodeNet.Server, ...args) {
+                    this.prependOnceListener("listening", () => {
+                      if (attempts.length < 64) {
+                        attempts.push({ requested: args.slice(0, 2), bound: this.address() });
+                      }
+                    });
+                    this.prependOnceListener("error", (cause) => {
+                      if (attempts.length < 64) {
+                        attempts.push({
+                          requested: args.slice(0, 2),
+                          code: Predicate.hasProperty(cause, "code") ? cause.code : "UNKNOWN",
+                        });
+                      }
+                    });
+                    return listen.apply(this, args);
+                  });
+                const selected = yield* net.findAvailablePort(getPort(server), host).pipe(
+                  Effect.tapError((error) =>
+                    Effect.logError(
+                      "Wildcard port selection failed",
+                      JSON.stringify({
+                        host,
+                        preferred: getPort(server),
+                        error,
+                        interfaces: Object.entries(NodeOS.networkInterfaces()).map(
+                          ([name, entries]) => ({
+                            name,
+                            addresses: entries?.map(({ address, family, internal, ...entry }) => ({
+                              address,
+                              family,
+                              internal,
+                              scopeid: "scopeid" in entry ? entry.scopeid : undefined,
+                            })),
+                          }),
+                        ),
+                        attempts,
+                      }),
+                    ),
+                  ),
+                );
                 assert.notEqual(selected, getPort(server));
                 assert.equal(yield* net.canListenOnHost(selected, "0.0.0.0"), true);
               }),

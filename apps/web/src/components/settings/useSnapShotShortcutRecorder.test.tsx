@@ -1,40 +1,35 @@
 import { DEFAULT_CLIENT_SETTINGS } from "@elysiatools/contracts";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
-import { reactHookHarness as hooks } from "../../test/reactHookHarness";
+import { createElementTreeRenderer, elementText } from "../../test/reactElementTree";
 import { useSnapShotShortcutRecorder } from "./useSnapShotShortcutRecorder";
 
-const effects = vi.hoisted(() => [] as (() => () => void)[]);
-vi.mock("react", async (original) => {
-  const actual = await original<typeof import("react")>();
-  const { reactHookHarness } = await import("../../test/reactHookHarness");
-  return {
-    ...actual,
-    useCallback: reactHookHarness.useCallback,
-    useRef: reactHookHarness.useRef,
-    useState: reactHookHarness.useState,
-    useEffect: (effect: () => () => void) => effects.push(effect),
-  };
-});
-vi.mock("react/compiler-runtime", async () => {
-  const { reactHookHarness } = await import("../../test/reactHookHarness");
-  return { c: reactHookHarness.useMemoCache };
-});
-const suppress = vi.hoisted(() => vi.fn<(_: boolean) => Promise<void>>());
-vi.mock("../../lib/desktopSnapShot", () => ({
-  getDesktopSnapShotBridge: () => ({ setSnapShotShortcutSuppressed: suppress }),
+const bridge = vi.hoisted(() => ({
+  setSnapShotShortcutSuppressed: vi.fn<(_: boolean) => Promise<void>>(),
 }));
+const suppress = bridge.setSnapShotShortcutSuppressed;
+vi.mock("../../lib/desktopSnapShot", () => ({
+  getDesktopSnapShotBridge: () => bridge,
+}));
+
+let recorder: ReturnType<typeof useSnapShotShortcutRecorder>;
+const recorderRenderer = createElementTreeRenderer(
+  (props: Parameters<typeof useSnapShotShortcutRecorder>[0]) => {
+    recorder = useSnapShotShortcutRecorder(props);
+    return null;
+  },
+);
 
 const recorded = vi.fn();
 const error = vi.fn();
 function render(allowModifierPairs = false, shortcutLabel?: string) {
-  hooks.beginRender();
-  return useSnapShotShortcutRecorder({
+  recorderRenderer.render({
     shortcut: DEFAULT_CLIENT_SETTINGS.snapShotShortcut,
     shortcutLabel,
     allowModifierPairs,
     onRecord: recorded,
     onError: error,
   });
+  return recorder;
 }
 function event(key: string, code = key, extra: object = {}) {
   return {
@@ -56,14 +51,15 @@ async function start(allowModifierPairs = false) {
   return render(allowModifierPairs);
 }
 beforeEach(() => {
-  hooks.reset();
-  effects.length = 0;
   suppress.mockReset().mockResolvedValue(undefined);
   recorded.mockReset();
   error.mockReset();
   vi.stubGlobal("navigator", { platform: "Linux" });
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  recorderRenderer.dispose();
+  vi.unstubAllGlobals();
+});
 
 it("suppresses capture while recording and uses the physical key for shifted digits", async () => {
   const recorder = await start();
@@ -84,12 +80,12 @@ it("suppresses capture while recording and uses the physical key for shifted dig
 it("lets users replace an unrecognized desktop label without displaying guessed keys", async () => {
   const label = "Use the shortcut assigned in desktop settings";
   let recorder = render(false, label);
-  expect(recorder.input.props.children).toBe("Change shortcut");
+  expect(elementText(recorder.input.props.children)).toBe("Change shortcut");
   expect(recorder.input.props["aria-label"]).toBe("Change snapshot shortcut");
   recorder.input.props.onClick();
   await suppress.mock.results.at(-1)!.value;
   recorder = render(false, label);
-  expect(recorder.input.props.children).toBe("Press shortcut…");
+  expect(elementText(recorder.input.props.children)).toBe("Press shortcut…");
   recorder.input.props.onKeyDown(event("@", "Digit2", { ctrlKey: true, shiftKey: true }));
   expect(recorded).toHaveBeenCalledWith(
     expect.objectContaining({ key: "2", modKey: true, shiftKey: true }),
@@ -109,7 +105,7 @@ it.each(["Escape", "blur", "unmount"])("cancels on %s without selecting keys", a
     expect(escape.preventDefault).toHaveBeenCalled();
     expect(escape.stopPropagation).toHaveBeenCalled();
   } else if (cancel === "blur") recorder.input.props.onBlur();
-  else effects[0]!()();
+  else recorderRenderer.dispose();
   expect(suppress).toHaveBeenLastCalledWith(false);
   expect(recorded).not.toHaveBeenCalled();
   if (cancel !== "unmount") expect(render().recording).toBe(false);

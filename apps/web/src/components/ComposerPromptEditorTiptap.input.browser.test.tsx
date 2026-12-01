@@ -813,7 +813,7 @@ it("drops plain text on a new line below the last line", async () => {
   expect(serializeEditorDoc(editor.state.doc).value).toBe("before");
 });
 
-it("drops text on a list marker inside the list", async () => {
+it("drops text at a list marker into that item's text", async () => {
   await using screen = await mountEditor("- one\n- two");
   const { editor } = screen;
   const item = editor.view.dom.querySelectorAll("li")[1]!.getBoundingClientRect();
@@ -830,7 +830,11 @@ it("drops text on a list marker inside the list", async () => {
       }),
     );
   });
-  expect(serializeEditorDoc(editor.state.doc).value).toMatch(/^- one\n.*added[\s\S]*- two$/);
+  expect(serializeEditorDoc(editor.state.doc).value).toBe("- one\n- addedtwo");
+  await act(async () => {
+    editor.commands.undo();
+  });
+  expect(serializeEditorDoc(editor.state.doc).value).toBe("- one\n- two");
 });
 
 it("drops text on a rule's edge without replacing the rule", async () => {
@@ -1052,7 +1056,7 @@ it("reconciles provider skills and metadata without losing formatting, caret, or
   await screen.update(value, true, [{ ...babysit, description: "Previous provider description" }]);
   await act(async () => {
     container
-      .querySelector<HTMLButtonElement>('[aria-label="Skill Babysit. Show details"]')!
+      .querySelector<HTMLButtonElement>('[aria-label="Skill babysit. Show details"]')!
       .click();
   });
   expect(document.body.textContent).toContain("Previous provider description");
@@ -1364,8 +1368,9 @@ describe("Markdown markers around styled text", () => {
     await act(async () => {
       editor.commands.undo();
     });
-    // Undo puts the caret back inside the styled text.
-    expect(editor.state.doc.textContent).toBe("**bold** after");
+    expect(value()).toBe("**bold** after");
+    expect(textWithMark(editor, "bold")).toEqual(["bold"]);
+    expect(editor.state.selection.from).toBe(end());
     await act(async () => {
       editor.commands.setTextSelection(end());
     });

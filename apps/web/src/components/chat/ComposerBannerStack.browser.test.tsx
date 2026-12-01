@@ -20,7 +20,11 @@ it("puts machine notices first, whatever order the notices arrive in", async () 
     <ComposerBannerStack items={[notice("Branch changed"), notice("Offline", "environment")]} />,
   );
 
-  expect(screen.container.textContent).toBe("OfflineBranch changed");
+  expect(screen.container.querySelector("[data-composer-banner-drawer]")?.textContent).toBe(
+    "Offline",
+  );
+  await expect.element(screen.getByText("Offline", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText("Branch changed", { exact: true })).not.toBeVisible();
 });
 
 it("leaves the next attachment its own top edge when there are no notices", async () => {

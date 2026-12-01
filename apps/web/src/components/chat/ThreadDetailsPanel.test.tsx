@@ -4,19 +4,19 @@ import {
   type ProjectId,
   type ThreadId,
 } from "@elysiatools/contracts";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderEnglishMarkup as renderToStaticMarkup } from "../../test/englishUi";
 import { PopoverCreateHandle } from "../ui/popover";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { ThreadDetailsPanel } from "./ThreadDetailsPanel";
 
 const testState = vi.hoisted(() => ({
-  useElysiaProjectFileScripts: vi.fn(),
+  useElysiaProjectFileState: vi.fn(),
   projectScriptsControl: vi.fn(),
 }));
 
 vi.mock("../../hooks/useElysiaProjectFileScripts", () => ({
-  useElysiaProjectFileScripts: (...args: ReadonlyArray<unknown>) =>
-    testState.useElysiaProjectFileScripts(...args),
+  useElysiaProjectFileState: (...args: ReadonlyArray<unknown>) =>
+    testState.useElysiaProjectFileState(...args),
 }));
 vi.mock("../BranchToolbar", () => ({
   BranchToolbar: () => null,
@@ -33,6 +33,9 @@ vi.mock("./ThreadAutomationsPanel", () => ({
 vi.mock("./ThreadRelationshipsControl", () => ({
   ThreadRelationshipsPanel: () => null,
 }));
+vi.mock("./ThreadDetailsBlocks", () => ({
+  ThreadDetailsBlocks: ({ blocks }: { blocks: Record<string, React.ReactNode> }) => blocks.scripts,
+}));
 vi.mock("./ThreadDetailsCard", () => ({
   ThreadDetailsCard: ({ children }: { children: (density: "full") => React.ReactNode }) =>
     children("full"),
@@ -40,7 +43,7 @@ vi.mock("./ThreadDetailsCard", () => ({
 
 describe("ThreadDetailsPanel", () => {
   beforeEach(() => {
-    testState.useElysiaProjectFileScripts.mockReset();
+    testState.useElysiaProjectFileState.mockReset();
     testState.projectScriptsControl.mockReset();
   });
 
@@ -54,7 +57,12 @@ describe("ThreadDetailsPanel", () => {
         icon: "test",
       },
     ] satisfies ReadonlyArray<ElysiaProjectFileScript>;
-    testState.useElysiaProjectFileScripts.mockReturnValue(fileScripts);
+    testState.useElysiaProjectFileState.mockReturnValue({
+      status: "valid",
+      file: null,
+      scripts: fileScripts,
+      refresh: vi.fn(),
+    });
 
     const props: React.ComponentProps<typeof ThreadDetailsPanel> = {
       taskList: null,
@@ -106,7 +114,7 @@ describe("ThreadDetailsPanel", () => {
 
     renderToStaticMarkup(<ThreadDetailsPanel {...props} />);
 
-    expect(testState.useElysiaProjectFileScripts).toHaveBeenCalledWith(environmentId, gitCwd);
+    expect(testState.useElysiaProjectFileState).toHaveBeenCalledWith(environmentId, gitCwd);
     expect(testState.projectScriptsControl).toHaveBeenCalledWith(
       expect.objectContaining({
         displayMode: "panel",

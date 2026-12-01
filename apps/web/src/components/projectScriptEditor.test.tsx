@@ -1,3 +1,5 @@
+import { elementText } from "../test/reactElementTree";
+import { englishUi } from "../test/englishUi";
 import { act } from "../../test/act";
 import { EnvironmentId } from "@elysiatools/contracts";
 import * as Cause from "effect/Cause";
@@ -76,8 +78,8 @@ function editor(nextRequest: ProjectScriptEditorRequest) {
 
 async function open(nextRequest: ProjectScriptEditorRequest) {
   await act(() => {
-    if (renderer) renderer.update(editor(nextRequest));
-    else renderer = create(editor(nextRequest));
+    if (renderer) renderer.update(englishUi(editor(nextRequest)));
+    else renderer = create(englishUi(editor(nextRequest)));
   });
 }
 
@@ -129,7 +131,7 @@ describe("project action editor save lifecycle", () => {
     expect(renderer!.root.findByType("fieldset").props.disabled).toBe(true);
     const cancel = renderer!.root
       .findAllByType("button")
-      .find((button) => button.children.includes("Cancel"))!;
+      .find((button) => elementText(button.props.children) === "Cancel")!;
     expect(cancel.props.disabled).not.toBe(true);
 
     await act(async () => {
@@ -234,7 +236,7 @@ describe("project action editor save lifecycle", () => {
       if (exit === "cancel") {
         renderer!.root
           .findAllByType("button")
-          .find((button) => button.children.includes("Cancel"))!
+          .find((button) => elementText(button.props.children) === "Cancel")!
           .props.onClick();
       } else {
         renderer!.unmount();

@@ -61,6 +61,8 @@ import { useThreadRunningTerminalIds } from "../state/terminalSessions";
 import { useTerminalUiStateStore } from "../terminalUiStateStore";
 import { useThreadSelectionStore } from "../threadSelectionStore";
 import { readLocalApi } from "../localApi";
+import * as contextMenuFallback from "../contextMenuFallback";
+import * as projectGrouping from "@elysiatools/client-runtime/state/project-grouping";
 import { type Project } from "../types";
 import Sidebar from "./Sidebar";
 import { THREAD_JUMP_HINT_SHOW_DELAY_MS } from "./Sidebar.logic";
@@ -80,6 +82,8 @@ vi.mock("./sidebar/SidebarThreadRow", { spy: true });
 vi.mock("../state/session", { spy: true });
 vi.mock("../state/use-orchestration-command", { spy: true });
 vi.mock("../localApi", { spy: true });
+vi.mock("../contextMenuFallback", { spy: true });
+vi.mock("@elysiatools/client-runtime/state/project-grouping", { spy: true });
 vi.mock("../state/terminalSessions", { spy: true });
 vi.mock(import("../state/server"), async (original) => {
   const { Atom } = await import("effect/reactivity");
@@ -175,6 +179,12 @@ describe("sidebar project folder new thread", () => {
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
     __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, boringSidebarEnabled: true });
+    using _grouping = vi
+      .spyOn(projectGrouping, "selectProjectGroupingSettings")
+      .mockImplementation((settings) => ({
+        sidebarProjectGroupingMode: settings.sidebarProjectGroupingMode,
+        sidebarProjectGroupingOverrides: settings.sidebarProjectGroupingOverrides,
+      }));
     const primary = EnvironmentId.make("local");
     const dev1 = EnvironmentId.make("dev1");
     const repositoryIdentity = {
@@ -612,6 +622,9 @@ describe("sidebar thread menu", () => {
     const thread = threadShell(activeProject.id, 0);
     const threadRef = { environmentId: activeProject.environmentId, threadId: thread.id };
     const show = vi.fn().mockResolvedValue(null);
+    using _fallback = vi
+      .spyOn(contextMenuFallback, "showContextMenuFallback")
+      .mockImplementation(show);
     vi.mocked(readLocalApi).mockReturnValue({ contextMenu: { show } } as unknown as LocalApi);
     vi.mocked(useProjects).mockReturnValue([activeProject]);
     vi.mocked(useQuietThreadShells).mockReturnValue([thread]);
@@ -746,6 +759,9 @@ describe("sidebar selection menu", () => {
     });
     const settledRef = { environmentId: activeProject.environmentId, threadId: settledThread.id };
     const show = vi.fn().mockResolvedValue(null);
+    using _fallback = vi
+      .spyOn(contextMenuFallback, "showContextMenuFallback")
+      .mockImplementation(show);
     vi.mocked(readLocalApi).mockReturnValue({ contextMenu: { show } } as unknown as LocalApi);
     vi.mocked(useProjects).mockReturnValue([activeProject]);
     vi.mocked(useQuietThreadShells).mockReturnValue([activeThread, settledThread]);

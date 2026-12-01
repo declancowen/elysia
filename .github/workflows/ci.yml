@@ -429,7 +429,9 @@ jobs:
           fi
 
       - name: Test
-        run: vp run --filter @elysiatools/web test --shard ${{ matrix.shard }}/${{ strategy.job-total }}
+        run: >-
+          vp run --filter @elysiatools/web test --shard ${{ matrix.shard }}/${{ strategy.job-total }}
+          --reporter=verbose --reporter=github-actions
 
       - name: Upload web failure diagnostics
         if: failure()
@@ -631,7 +633,7 @@ jobs:
     name: Mobile Native Static Analysis
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.mobile_native != 'false' }}
-    runs-on: macos-26
+    runs-on: ${{ github.repository == 'pingdotgg/t3code' && 'macos-26' || 'macos-15-intel' }}
     timeout-minutes: 10
     steps:
       - name: Checkout

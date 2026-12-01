@@ -1,3 +1,4 @@
+import { vi } from "vite-plus/test";
 import { assert, it } from "@effect/vitest";
 import {
   CommandId,
@@ -2462,3 +2463,9 @@ it.effect(
       );
     }).pipe(Effect.provide(layerTest)),
 );
+
+// Retained fake Codex behavior; native UI, connection and privacy policy stays real.
+vi.mock("../../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts")>()),
+  isEnabledProviderDriver: () => true,
+}));

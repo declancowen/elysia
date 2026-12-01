@@ -2,7 +2,9 @@ import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
 
 import { assert, describe, it } from "@effect/vitest";
+import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Predicate from "effect/Predicate";
 import { vi } from "vite-plus/test";
 
@@ -189,14 +191,13 @@ it.layer(NetService.layer)("NetService", (it) => {
                     });
                     return listen.apply(this, args);
                   });
-                const selected = yield* net.findAvailablePort(getPort(server), host).pipe(
-                  Effect.tapError((error) =>
-                    Effect.logError(
-                      "Wildcard port selection failed",
-                      JSON.stringify({
+                const result = yield* Effect.exit(net.findAvailablePort(getPort(server), host));
+                if (Exit.isFailure(result)) {
+                  assert.fail(
+                    `Wildcard port selection failed: ${Cause.pretty(result.cause)}\n${JSON.stringify(
+                      {
                         host,
                         preferred: getPort(server),
-                        error,
                         interfaces: Object.entries(NodeOS.networkInterfaces()).map(
                           ([name, entries]) => ({
                             name,
@@ -209,10 +210,11 @@ it.layer(NetService.layer)("NetService", (it) => {
                           }),
                         ),
                         attempts,
-                      }),
-                    ),
-                  ),
-                );
+                      },
+                    )}`,
+                  );
+                }
+                const selected = result.value;
                 assert.notEqual(selected, getPort(server));
                 assert.equal(yield* net.canListenOnHost(selected, "0.0.0.0"), true);
               }),

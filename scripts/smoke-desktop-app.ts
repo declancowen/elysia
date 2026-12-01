@@ -141,15 +141,15 @@ try {
         throw new Error(`History request ${path} returned HTTP ${response.status()}.`);
       return response.json();
     };
-    const shell = Schema.decodeUnknownSync(OrchestrationV2ShellHttpSnapshot)(
+    const shell = Schema.decodeUnknownSync(Schema.toCodecJson(OrchestrationV2ShellHttpSnapshot))(
       await readHistory("/api/orchestration/shell"),
     );
     if (!shell.threads.some((entry) => entry.id === THREAD_ID && entry.title === THREAD_TITLE)) {
       throw new Error("The authenticated shell did not contain the seeded chat.");
     }
-    const detail = Schema.decodeUnknownSync(OrchestrationV2ThreadDetailSnapshot)(
-      await readHistory(`/api/orchestration/threads/${THREAD_ID}`),
-    );
+    const detail = Schema.decodeUnknownSync(
+      Schema.toCodecJson(OrchestrationV2ThreadDetailSnapshot),
+    )(await readHistory(`/api/orchestration/threads/${THREAD_ID}`));
     if (
       detail.projection.thread.id !== THREAD_ID ||
       detail.projection.thread.title !== THREAD_TITLE ||

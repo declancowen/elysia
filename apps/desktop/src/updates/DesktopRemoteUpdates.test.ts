@@ -1,4 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
+import { vi } from "vite-plus/test";
 import type {
   DesktopTelemetryRequestDesktopUpdate,
   DesktopTelemetryCommitDesktopUpdate,
@@ -1014,3 +1015,9 @@ describe("DesktopRemoteUpdates", () => {
     );
   });
 });
+
+// Retained upstream tracks; ElysiaUpdates exercises the unchanged stable-only policy.
+vi.mock("@elysiatools/contracts", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts")>()),
+  APP_NAME: "UpstreamFixture",
+}));

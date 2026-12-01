@@ -10,8 +10,6 @@ declare module "vite-plus/test/browser" {
     pointerDown: () => Promise<void>;
     /** Defined in vite.config.ts. Releases the primary button. */
     pointerUp: () => Promise<void>;
-    /** Temporary failure-only heap evidence for the projection-retention regression. */
-    captureProjectionHeap: () => Promise<void>;
   }
 }
 

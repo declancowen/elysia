@@ -524,7 +524,8 @@ describe("ScheduledTasksSettings", () => {
       const interval = page.getByRole("spinbutton", {
         name: locale === "de" ? "Ausführen alle" : "Run every",
       });
-      const unit = () => interval.element().nextElementSibling;
+      const unit = () =>
+        interval.element().closest('[data-slot="input-control"]')?.nextElementSibling;
 
       await expect.element(interval).toHaveValue(1);
       expect(unit()?.textContent).toBe(one);
@@ -558,7 +559,10 @@ describe("ScheduledTasksSettings", () => {
     const name = dialog.getByRole("textbox", { name: "Name" });
     await userEvent.fill(name, "My draft");
 
-    await userEvent.click(document.body, { position: { x: 1, y: 1 } });
+    const viewport = page.elementLocator(
+      dialog.element().closest('[data-slot="dialog-viewport"]')!,
+    );
+    await userEvent.click(viewport, { position: { x: 1, y: 1 } });
 
     await expect.element(dialog).toHaveAttribute("data-open");
     await expect.element(name).toHaveValue("My draft");

@@ -1,10 +1,10 @@
-# CLI reference (`t3`)
+# CLI reference (`elysia`)
 
 This build distributes the desktop app; standalone server downloads and remote pairing are disabled. The remaining material is retained implementation reference.
 
-The `t3` command runs and manages Elysia servers, background services, remote access, threads, workflows, and diagnostics. Run `elysia --help` or `elysia <command> --help` for full flags.
+The `elysia` command runs and manages Elysia servers, background services, threads, workflows, and diagnostics. Run `elysia --help` or `elysia <command> --help` for full flags.
 
-See [Install Elysia](./install.md#command-line) for installation (`curl -fsSL https://t3.codes/install.sh | sh`, `irm https://t3.codes/install.ps1 | iex`, or `npx t3@latest`).
+Install the matching [Elysia desktop release](./install.md) and use its installed `elysia` launcher.
 
 ## Running and connecting
 
@@ -14,7 +14,7 @@ See [Install Elysia](./install.md#command-line) for installation (`curl -fsSL ht
 | `elysia serve`                   | Start the server without opening a browser (`--lan`, `--tailscale-serve`, `--host`, `--port`, `--base-dir`).                     |
 | `elysia app [path]`              | Open a directory as a project/thread in the running desktop app.                                                                 |
 | `elysia up`                      | Interactive setup for remote access (T3 Connect and/or LAN) plus background service (`--connect`, `--lan`, `--no-lan`, `--yes`). |
-| `elysia connect`                 | Manage T3 Connect (`elysia connect`, `status`, `login`, `logout`, `link`, `unlink`).                                             |
+| `elysia connect`                 | Retained remote connection commands (`elysia connect`, `status`, `login`, `logout`, `link`, `unlink`).                           |
 | `elysia status`                  | Show how other devices can reach this host (`--json`).                                                                           |
 | `elysia pair`                    | Generate a one-time pairing URL / QR code (`--tailscale`, `--scope <scope>`).                                                    |
 
@@ -23,8 +23,8 @@ See [Install Elysia](./install.md#command-line) for installation (`curl -fsSL ht
 | Command                               | Description                                                                                                                                         |
 | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `elysia service`                      | Manage the background service (`install`, `status`, `restart`, `uninstall`, `protect [--undo]`). See [Background service](./background-service.md). |
-| `elysia update [version]`             | Update `t3` and the service (`--channel nightly`, `--allow-downgrade`, `--yes`).                                                                    |
-| `elysia install` / `elysia uninstall` | Install or remove the `t3` launcher and background service (keeps `~/.elysia/userdata`).                                                            |
+| `elysia update [version]`             | Update Elysia and the service (`--channel nightly`, `--allow-downgrade`, `--yes`).                                                                  |
+| `elysia install` / `elysia uninstall` | Install or remove the `elysia` launcher and background service (keeps `~/.elysia/userdata`).                                                        |
 
 ## Threads, projects, and workflows
 

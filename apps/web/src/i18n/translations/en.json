@@ -13997,5 +13997,21 @@
   "27d76249d09eb69f": "Review guide ready",
   "faa3bb26abb39c93": "Review guide failed",
   "b7df38b7d8792d78": "Open guide",
-  "9e91e9a77b664e4e": "Could not start a review guide"
+  "9e91e9a77b664e4e": "Could not start a review guide",
+  "c0b576266d462f4b": "Thread {id}",
+  "e1d918265a01d82f": "New thread each run",
+  "03cab990d7237818": "Started by the first run",
+  "60392cc09f60047a": "Each run starts a new thread with the workspace and model below.",
+  "1b8b317443820bfe": "The first run starts a thread with the workspace and model below. Later runs continue that conversation.",
+  "1fd83a2fee8871cd": "The first run starts a thread with the workspace and model below. Later runs post there, each in a fresh session without earlier runs' context.",
+  "6ba33b852ea7602b": "Each run continues this conversation, in its workspace and with its current model.",
+  "9170b24b6e8d9975": "Each run starts a fresh session in this thread, without earlier runs' context.",
+  "1917e5cb40cfe44d": "Destination",
+  "730403cb7148f085": "Destination thread",
+  "178b06c26acf84d5": "Search all threads...",
+  "344af96df91898b4": "One thread, continuing the conversation",
+  "3e5432fbcab95a46": "One thread, fresh session each run",
+  "e5ba045957d50f0e": "No threads found.",
+  "3099b310230e538b": "Deleting the thread also deletes this task.",
+  "fdf273ca647a967f": "Delete"
 }

@@ -1393,7 +1393,7 @@ it.effect(
             agentProfile: { ...initialProfile, group },
           })
           .pipe(Effect.flip);
-        assert.equal(failure._tag, "ProjectOperationError");
+        assert.equal(failure._tag, "ProjectInvalidError", name);
         const createdId = ProjectId.make(`invalid-group:${name}`);
         yield* service
           .create({

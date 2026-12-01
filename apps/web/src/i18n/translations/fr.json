@@ -13989,5 +13989,21 @@
   "27d76249d09eb69f": "Guide de revue prêt",
   "faa3bb26abb39c93": "Échec du guide de revue",
   "b7df38b7d8792d78": "Ouvrir le guide",
-  "9e91e9a77b664e4e": "Impossible de démarrer un guide de revue"
+  "9e91e9a77b664e4e": "Impossible de démarrer un guide de revue",
+  "c0b576266d462f4b": "Fil {id}",
+  "e1d918265a01d82f": "Nouveau fil à chaque exécution",
+  "03cab990d7237818": "Démarré par la première exécution",
+  "60392cc09f60047a": "Chaque exécution démarre un nouveau fil avec l’espace de travail et le modèle ci-dessous.",
+  "1b8b317443820bfe": "La première exécution démarre un fil avec l’espace de travail et le modèle ci-dessous. Les suivantes poursuivent cette conversation.",
+  "1fd83a2fee8871cd": "La première exécution démarre un fil avec l’espace de travail et le modèle ci-dessous. Les suivantes y publient, chacune dans une nouvelle session sans le contexte des exécutions précédentes.",
+  "6ba33b852ea7602b": "Chaque exécution poursuit cette conversation, dans son espace de travail et avec son modèle actuel.",
+  "9170b24b6e8d9975": "Chaque exécution démarre une nouvelle session dans ce fil, sans le contexte des exécutions précédentes.",
+  "1917e5cb40cfe44d": "Destination",
+  "730403cb7148f085": "Fil de destination",
+  "178b06c26acf84d5": "Rechercher dans tous les fils...",
+  "344af96df91898b4": "Un seul fil, qui poursuit la conversation",
+  "3e5432fbcab95a46": "Un seul fil, nouvelle session à chaque exécution",
+  "e5ba045957d50f0e": "Aucun fil trouvé.",
+  "3099b310230e538b": "Supprimer le fil supprime aussi cette tâche.",
+  "fdf273ca647a967f": "Supprimer"
 }

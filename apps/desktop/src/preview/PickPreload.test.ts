@@ -23,7 +23,7 @@ vi.mock("electron", () => ({
 
 vi.mock("./PageWorldBridge.ts", () => ({ pageWorld: { elementContext: pageElementContext } }));
 
-const startAnnotation = (): ShadowRoot => {
+const startAnnotation = (element?: Element): ShadowRoot => {
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -44,17 +44,19 @@ const startAnnotation = (): ShadowRoot => {
   for (const listener of ipcListeners.get(START_PICK_CHANNEL) ?? []) listener({}, undefined, false);
   const shadowRoot = attachShadow.mock.results[0]?.value;
   if (!(shadowRoot instanceof ShadowRoot)) throw new Error("annotation overlay did not start");
+  if (element) {
+    document.elementsFromPoint = () => [element];
+    element.dispatchEvent(
+      new PointerEvent("pointerdown", { button: 0, clientX: 100, clientY: 100, bubbles: true }),
+    );
+  }
   return shadowRoot;
 };
 
 const pickAndAttach = async (element: Element) => {
   ipcSend.calls.length = 0;
-  document.elementsFromPoint = () => [element];
   using listeners = vi.spyOn(HTMLButtonElement.prototype, "addEventListener");
-  const shadowRoot = startAnnotation();
-  element.dispatchEvent(
-    new PointerEvent("pointerdown", { button: 0, clientX: 100, clientY: 100, bubbles: true }),
-  );
+  const shadowRoot = startAnnotation(element);
   const attach = Array.from(shadowRoot.querySelectorAll("button")).find(
     (button) => button.textContent === "Attach",
   );
@@ -94,11 +96,12 @@ it("switches tools from the keyboard after a toolbar button is clicked", () => {
 });
 
 it("keeps the tool while typing a tool key in the comment", () => {
-  const shadowRoot = startAnnotation();
+  const shadowRoot = startAnnotation(document.body.appendChild(document.createElement("div")));
   const comment = shadowRoot.querySelector("textarea");
   if (!comment) throw new Error("comment textarea not found");
 
   comment.focus();
+  expect(shadowRoot.activeElement, "the comment must own keyboard input").toBe(comment);
   comment.dispatchEvent(new KeyboardEvent("keydown", { key: "r", bubbles: true, composed: true }));
 
   expect(document.documentElement.getAttribute("data-t3code-annotation-tool")).toBe("select");
@@ -107,11 +110,12 @@ it("keeps the tool while typing a tool key in the comment", () => {
 it("keeps comment keystrokes away from the page's capture-phase shortcuts", () => {
   const pageShortcut = vi.fn((event: KeyboardEvent) => event.preventDefault());
   window.addEventListener("keydown", pageShortcut, { capture: true });
-  const shadowRoot = startAnnotation();
+  const shadowRoot = startAnnotation(document.body.appendChild(document.createElement("div")));
   const comment = shadowRoot.querySelector("textarea");
   if (!comment) throw new Error("comment textarea not found");
 
   comment.focus();
+  expect(shadowRoot.activeElement, "the comment must own keyboard input").toBe(comment);
   const space = new KeyboardEvent("keydown", {
     key: " ",
     code: "Space",
@@ -127,12 +131,13 @@ it("keeps comment keystrokes away from the page's capture-phase shortcuts", () =
 });
 
 it("keeps the annotation when Escape dismisses an IME candidate in the comment", () => {
-  const shadowRoot = startAnnotation();
+  const shadowRoot = startAnnotation(document.body.appendChild(document.createElement("div")));
   const comment = shadowRoot.querySelector("textarea");
   if (!comment) throw new Error("comment textarea not found");
 
   comment.value = "draft";
   comment.focus();
+  expect(shadowRoot.activeElement, "the comment must own keyboard input").toBe(comment);
   comment.dispatchEvent(
     new KeyboardEvent("keydown", {
       key: "Escape",

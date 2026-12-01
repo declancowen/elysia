@@ -171,6 +171,7 @@ it.each([
   ["disconnect", "Could not disconnect agent session"],
 ])("clears the previous %s error after a successful retry", async (action, title) => {
   setup();
+  await page.viewport(1280, 800);
   await using screen = await render(
     <ToastProvider timeout={0}>
       <div style={{ width: 360 }}>

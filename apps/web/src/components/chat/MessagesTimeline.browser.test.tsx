@@ -294,19 +294,14 @@ function setup({ scheduledTasks = [] as ReadonlyArray<{ id: string; title: strin
   environmentQuery.data = { tasks: scheduledTasks };
 }
 
-const retainedUpstreamPolicy = vi.hoisted(() => ({ connectionsEnabled: false }));
 vi.mock("@elysiatools/contracts", async (original) => ({
   ...(await original<typeof import("@elysiatools/contracts")>()),
-  get CONNECTIONS_ENABLED() {
-    return retainedUpstreamPolicy.connectionsEnabled;
-  },
+  CONNECTIONS_ENABLED: true,
 }));
 vi.mock("../../../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
   ...(await original<typeof import("@elysiatools/contracts")>()),
   isEnabledProviderDriver: () => true,
-  get CONNECTIONS_ENABLED() {
-    return retainedUpstreamPolicy.connectionsEnabled;
-  },
+  CONNECTIONS_ENABLED: true,
 }));
 
 const TASK_ID = ScheduledTaskId.make("task-1");
@@ -329,10 +324,6 @@ describe("MessagesTimeline work rows", () => {
     "links a thread read using its recorded title and environment",
     async ({ targetEnvironment, href, refresh }) => {
       setup();
-      retainedUpstreamPolicy.connectionsEnabled = true;
-      onTestFinished(() => {
-        retainedUpstreamPolicy.connectionsEnabled = false;
-      });
       const titles = Atom.make<AsyncResult.AsyncResult<Record<ThreadId, string>, never>>(
         AsyncResult.initial(),
       );
@@ -905,7 +896,7 @@ describe("MessagesTimeline work rows", () => {
       expect(text).toContain("Offline prompt title");
       expect(text).not.toContain("Wrong Model");
       const iconSlot = popup?.querySelector(".grid > div")?.firstElementChild;
-      expect(iconSlot?.matches("svg.lucide-bot")).toBe(true);
+      expect(iconSlot?.matches('svg[data-icon="bubbles"]')).toBe(true);
       expect(iconSlot?.textContent).toBe("");
     });
   });

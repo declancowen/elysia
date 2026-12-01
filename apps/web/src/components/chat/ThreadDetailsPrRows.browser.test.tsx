@@ -12,6 +12,7 @@ import "~/index.css";
 import { PopoverCreateHandle } from "../ui/popover";
 import { ThreadDetailsPanel } from "./ThreadDetailsPanel";
 import { ThreadDetailsPrRows } from "./ThreadDetailsPrRows";
+import { useRightPanelStore } from "../../rightPanelStore";
 
 const watchCommand = vi.hoisted(() => vi.fn());
 const fixture = vi.hoisted(() => ({ realRows: false }));
@@ -244,6 +245,7 @@ it("lets only watched pull requests stop their watch", async () => {
 
 it("keeps workspace controls after expanding and collapsing 70 linked pull requests", async () => {
   await using _fixture = await setup();
+  useRightPanelStore.getState().setThreadPanelOpen(threadRef, "inline", true);
   fixture.realRows = true;
   container.style.cssText = "position:relative;width:1800px;height:500px";
   await act(async () => {

@@ -13989,5 +13989,21 @@
   "27d76249d09eb69f": "Guia de revisão pronto",
   "faa3bb26abb39c93": "O guia de revisão falhou",
   "b7df38b7d8792d78": "Abrir guia",
-  "9e91e9a77b664e4e": "Não foi possível iniciar um guia de revisão"
+  "9e91e9a77b664e4e": "Não foi possível iniciar um guia de revisão",
+  "c0b576266d462f4b": "Thread {id}",
+  "e1d918265a01d82f": "Nova thread a cada execução",
+  "03cab990d7237818": "Iniciada pela primeira execução",
+  "60392cc09f60047a": "Cada execução inicia uma nova thread com o workspace e o modelo abaixo.",
+  "1b8b317443820bfe": "A primeira execução inicia uma thread com o workspace e o modelo abaixo. As execuções seguintes continuam essa conversa.",
+  "1fd83a2fee8871cd": "A primeira execução inicia uma thread com o workspace e o modelo abaixo. As execuções seguintes publicam nela, cada uma em uma sessão nova, sem o contexto das execuções anteriores.",
+  "6ba33b852ea7602b": "Cada execução continua esta conversa, no workspace dela e com o modelo atual.",
+  "9170b24b6e8d9975": "Cada execução inicia uma sessão nova nesta thread, sem o contexto das execuções anteriores.",
+  "1917e5cb40cfe44d": "Destino",
+  "730403cb7148f085": "Thread de destino",
+  "178b06c26acf84d5": "Pesquisar em todas as threads...",
+  "344af96df91898b4": "Uma thread, continuando a conversa",
+  "3e5432fbcab95a46": "Uma thread, nova sessão a cada execução",
+  "e5ba045957d50f0e": "Nenhuma thread encontrada.",
+  "3099b310230e538b": "Excluir a thread também exclui esta tarefa.",
+  "fdf273ca647a967f": "Excluir"
 }

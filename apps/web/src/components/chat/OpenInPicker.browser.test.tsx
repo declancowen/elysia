@@ -9,6 +9,7 @@ import { AsyncResult } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { act, fakeTimers, render as renderUi } from "../../../test/render";
 import { type RemoteOpenState } from "../../remoteOpen";
+import { cancelAnnouncement } from "../../lib/announce";
 import { OpenInPicker } from "./OpenInPicker";
 import { type FileManagerAction } from "./OpenInPicker.logic";
 import {
@@ -26,6 +27,16 @@ const state = vi.hoisted(() => ({
   markHintSeen: vi.fn(),
   listeners: new Set<() => void>(),
 }));
+
+const ANNOUNCEMENT_SOURCE = "open-in-picker-browser-fixture";
+vi.mock(import("../../lib/announce"), async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    announce: (message: string, source?: string) =>
+      actual.announce(message, source ?? ANNOUNCEMENT_SOURCE),
+  };
+});
 
 vi.mock(import("../../state/session"), async (importOriginal) => {
   const { useSyncExternalStore } = await import("react");
@@ -79,6 +90,7 @@ const selected = EnvironmentId.make("selected");
 const editors: readonly EditorId[] = ["vscode"];
 
 async function setup() {
+  cancelAnnouncement(ANNOUNCEMENT_SOURCE);
   state.allowed.clear();
   state.remote = { mode: "local-exec" };
   state.clientEditors = editors;
@@ -90,6 +102,7 @@ async function setup() {
   window.localStorage.clear();
 
   await using stack = new AsyncDisposableStack();
+  stack.defer(() => cancelAnnouncement(ANNOUNCEMENT_SOURCE));
   const _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux");
   stack.use(_platform);
   const _storage = { [Symbol.dispose]: () => window.localStorage.clear() };
@@ -382,7 +395,7 @@ describe("open in editor announcement", () => {
     const { screen, renderPicker, pressOpenFavorite, FavoriteEditorFallback } = fixture;
     state.allowed.add(selected);
     await renderPicker();
-    using _timers = fakeTimers();
+    using _timers = fakeTimers({ shouldClearNativeTimers: true });
     const regions = () => [...document.querySelectorAll('body > [aria-live="polite"]')];
     const spoken = async () => {
       await act(async () => vi.advanceTimersByTime(250));

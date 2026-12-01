@@ -13989,5 +13989,21 @@
   "27d76249d09eb69f": "Review-Leitfaden bereit",
   "faa3bb26abb39c93": "Review-Leitfaden fehlgeschlagen",
   "b7df38b7d8792d78": "Leitfaden öffnen",
-  "9e91e9a77b664e4e": "Review-Leitfaden konnte nicht gestartet werden"
+  "9e91e9a77b664e4e": "Review-Leitfaden konnte nicht gestartet werden",
+  "c0b576266d462f4b": "Thread {id}",
+  "e1d918265a01d82f": "Neuer Thread bei jeder Ausführung",
+  "03cab990d7237818": "Wird bei der ersten Ausführung gestartet",
+  "60392cc09f60047a": "Jede Ausführung startet einen neuen Thread mit dem Arbeitsbereich und Modell unten.",
+  "1b8b317443820bfe": "Die erste Ausführung startet einen Thread mit dem Arbeitsbereich und Modell unten. Spätere Ausführungen setzen diese Unterhaltung fort.",
+  "1fd83a2fee8871cd": "Die erste Ausführung startet einen Thread mit dem Arbeitsbereich und Modell unten. Spätere Ausführungen posten dort, jeweils in einer neuen Sitzung ohne den Kontext früherer Ausführungen.",
+  "6ba33b852ea7602b": "Jede Ausführung setzt diese Unterhaltung fort, in ihrem Arbeitsbereich und mit ihrem aktuellen Modell.",
+  "9170b24b6e8d9975": "Jede Ausführung startet eine neue Sitzung in diesem Thread, ohne den Kontext früherer Ausführungen.",
+  "1917e5cb40cfe44d": "Ziel",
+  "730403cb7148f085": "Ziel-Thread",
+  "178b06c26acf84d5": "Alle Threads durchsuchen...",
+  "344af96df91898b4": "Ein Thread, Unterhaltung wird fortgesetzt",
+  "3e5432fbcab95a46": "Ein Thread, neue Sitzung bei jeder Ausführung",
+  "e5ba045957d50f0e": "Keine Threads gefunden.",
+  "3099b310230e538b": "Beim Löschen des Threads wird auch diese Aufgabe gelöscht.",
+  "fdf273ca647a967f": "Löschen"
 }

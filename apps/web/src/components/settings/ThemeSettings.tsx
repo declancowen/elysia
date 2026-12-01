@@ -92,13 +92,20 @@ function ThemeVariantTooltip({
   label,
   children,
   holdPositionOnExit = false,
+  disabled = false,
 }: {
   label: string;
   children: ReactElement;
   holdPositionOnExit?: boolean;
+  disabled?: boolean;
 }) {
   return (
-    <SharedTooltipTrigger render={children} label={label} holdPositionOnExit={holdPositionOnExit} />
+    <SharedTooltipTrigger
+      render={children}
+      label={label}
+      holdPositionOnExit={holdPositionOnExit}
+      disabled={disabled}
+    />
   );
 }
 
@@ -154,7 +161,7 @@ function ThemeLibraryRow({
   );
 
   return (
-    <Tooltip>
+    <Tooltip disabled={radialModeOpen !== null}>
       <TooltipTrigger
         render={
           <div
@@ -202,7 +209,10 @@ function ThemeLibraryRow({
                     const modeLabel = mode === "light" ? "Light" : "Dark";
                     return (
                       <div className="contents" key={mode}>
-                        <ThemeVariantTooltip label={`${modeLabel}: ${selected.option.label}`}>
+                        <ThemeVariantTooltip
+                          label={`${modeLabel}: ${selected.option.label}`}
+                          disabled={radialModeOpen !== null}
+                        >
                           <button
                             aria-label={
                               options.length > 1
@@ -271,6 +281,7 @@ function ThemeLibraryRow({
                               return (
                                 <ThemeVariantTooltip
                                   key={option.label}
+                                  disabled={radialModeOpen !== null}
                                   label={gt("Use {label} for {mode} mode", {
                                     label: option.label,
                                     mode: mode,

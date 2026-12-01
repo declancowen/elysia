@@ -450,7 +450,8 @@ export const make = Effect.gen(function* () {
           (!previousGroup ||
             group.leadProjectId !== previousGroup.leadProjectId ||
             group.memberProjectIds.length !== previousGroup.memberProjectIds.length ||
-            group.memberProjectIds.some((id) => !previousGroup.memberProjectIds.includes(id)))
+            group.memberProjectIds.some((id) => !previousGroup.memberProjectIds.includes(id)) ||
+            previousGroup.memberProjectIds.some((id) => !group.memberProjectIds.includes(id)))
         ) {
           let valid =
             group.memberProjectIds.length >= 2 &&

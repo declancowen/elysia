@@ -13,13 +13,13 @@ interface MarkdownRendererOptions {
   readonly urlTransform: MarkdownUrlTransform;
 }
 
-// Elements are immutable, so a remount (a thread switch, a row scrolled back into view)
-// reuses one instead of parsing again. Parsing is most of the cost of rendering markdown.
-// An element and the hast it keeps hold about 20 bytes per source character, so ~10 MB.
+// Parsed trees survive thread switches and virtual rows; parsing dominates rendering cost.
+// React results stay weak so this cache cannot retain an unmounted owner tree.
+// The source-character budget bounds retained HAST near 10 MB.
 const MAX_CACHED_CHARS = 500_000;
 interface Rendered {
   readonly tree: Root;
-  element?: ReactElement;
+  element?: WeakRef<ReactElement>;
 }
 const rendered = new Map<string, Rendered>();
 let cachedChars = 0;
@@ -83,8 +83,10 @@ export function createMarkdownRenderer({
   return {
     /** A cached entry, or a fresh one that `remember` can keep. Cached trees are shared, so callers must not change them. */
     parse,
-    element: (entry: Rendered): ReactElement =>
-      (entry.element ??= toJsxRuntime(entry.tree, {
+    element: (entry: Rendered): ReactElement => {
+      const cached = entry.element?.deref();
+      if (cached !== undefined) return cached;
+      const element = toJsxRuntime(entry.tree, {
         Fragment,
         components,
         ignoreInvalidStyle: true,
@@ -92,7 +94,10 @@ export function createMarkdownRenderer({
         jsxs,
         passKeys: true,
         passNode: true,
-      })),
+      });
+      entry.element = new WeakRef(element);
+      return element;
+    },
     remember(text: string, entry: Rendered) {
       const key = keyPrefix + text;
       if (!rendered.has(key)) remember(key, entry);

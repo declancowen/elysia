@@ -178,6 +178,30 @@ function LegacyScheduledTasksSettings(target: ScheduledTasksTarget) {
     setEditor({ environmentId, task });
   };
   const defaultEnvironment = environment ?? connectedEnvironments[0];
+  const linkedEnvironmentId = target.environmentId ?? defaultEnvironment?.environmentId;
+  const linkedEnvironmentConnected = environments.some(
+    (entry) =>
+      entry.environmentId === linkedEnvironmentId &&
+      entry.connection.phase === "connected" &&
+      entry.serverConfig !== null,
+  );
+  const linkedTasksQuery = useEnvironmentQuery(
+    target.taskId !== undefined && linkedEnvironmentId !== undefined && linkedEnvironmentConnected
+      ? serverEnvironment.scheduledTasksLive({ environmentId: linkedEnvironmentId, input: {} })
+      : null,
+  );
+  const linkedTask = linkedTasksQuery.data?.tasks.find(
+    (task) =>
+      task.id === target.taskId &&
+      linkedEnvironmentId !== undefined &&
+      matchesScheduledTaskScope(scope, linkedEnvironmentId, task.projectId),
+  );
+  const [openedLinkTaskId, setOpenedLinkTaskId] = useState<ScheduledTaskId | undefined>();
+  if (target.taskId === undefined && openedLinkTaskId !== undefined) setOpenedLinkTaskId(undefined);
+  if (linkedTask && linkedEnvironmentId !== undefined && openedLinkTaskId !== target.taskId) {
+    setOpenedLinkTaskId(target.taskId);
+    if (editor === null) setEditor({ environmentId: linkedEnvironmentId, task: linkedTask });
+  }
   const creationEnvironment = useScheduledTaskCreationEnvironment(
     connectedEnvironments,
     defaultEnvironment,
@@ -333,9 +357,9 @@ function ScheduledTasksWorkspace(target: ScheduledTasksTarget) {
       openedLink.current !== `${linkedEnvironment.environmentId}:${linkedTask.id}`
     ) {
       openedLink.current = `${linkedEnvironment.environmentId}:${linkedTask.id}`;
-      openForEdit(linkedEnvironment.environmentId, linkedTask);
+      if (editor === null) openForEdit(linkedEnvironment.environmentId, linkedTask);
     }
-  }, [linkedTask, linkedEnvironment, openForEdit]);
+  }, [linkedTask, linkedEnvironment, openForEdit, editor]);
   return (
     <>
       <WorkspaceSidebarContent>
@@ -488,15 +512,6 @@ function ScheduledTaskEnvironmentList({
   });
   const linkedState = states.find((state) => state.environment.environmentId === environmentId);
   const linkedTask = linkedState?.tasks?.find((task) => task.id === taskId);
-  const openedLink = useRef(false);
-  // oxlint-disable-next-line elysia/no-unreasoned-state-sync -- Open a deep-linked task once its asynchronous environment query resolves.
-  useEffect(() => {
-    if (!openedLink.current && environmentId && linkedTask) {
-      openedLink.current = true;
-      onEdit(environmentId, linkedTask);
-    }
-  }, [environmentId, linkedTask, onEdit]);
-
   const loaded = states.filter((state) => state.connected && state.error === null && state.tasks);
   const populated = loaded.filter((state) => state.tasks && state.tasks.length > 0);
   const loading = states.some((state) => state.connected && state.error === null && !state.tasks);
@@ -642,14 +657,6 @@ export function ScheduledTaskEnvironmentSection({
       task.title.toLowerCase().includes(search.trim().toLowerCase()),
   );
   const linkedTask = tasksQuery.data?.tasks.find((task) => task.id === taskId);
-  const openedLink = useRef(false);
-  // oxlint-disable-next-line elysia/no-unreasoned-state-sync -- Resolve the incoming task link after the live task snapshot arrives.
-  useEffect(() => {
-    if (!compact && !openedLink.current && linkedTask) {
-      openedLink.current = true;
-      onEdit(environment.environmentId, linkedTask);
-    }
-  }, [compact, environment.environmentId, linkedTask, onEdit]);
   const rows = (
     <>
       {!connected ? (
@@ -917,7 +924,7 @@ function ScheduledTaskRow({
             <MenuSeparator />
             <MenuItem variant="destructive" onClick={() => void act("delete")}>
               <Trash2Icon />
-              <T>Delete</T>
+              <T context="verb, delete the scheduled task">Delete</T>
             </MenuItem>
           </MenuPopup>
         </Menu>

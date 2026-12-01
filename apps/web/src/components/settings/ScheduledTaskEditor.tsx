@@ -1174,6 +1174,7 @@ export function ScheduledTaskEditor({
   return (
     <Dialog
       open
+      disablePointerDismissal
       onOpenChange={(open) => {
         if (!open && !saving) onClose();
       }}

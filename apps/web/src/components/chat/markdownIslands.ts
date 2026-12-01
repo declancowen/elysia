@@ -203,16 +203,17 @@ export function renderHastWithIslands(tree: Root, options: MarkdownIslandOptions
   visit(tree);
   const cached = renderedTrees.get(tree);
   if (cached?.signature === signature && cached.components === options.components) {
-    return cached.node;
+    const node = cached.node.deref();
+    if (node !== undefined) return node;
   }
   const node = tree.children.map((child, index) => renderContent(child, index, options, plan));
-  renderedTrees.set(tree, { signature, components: options.components, node });
+  renderedTrees.set(tree, { signature, components: options.components, node: new WeakRef(node) });
   return node;
 }
 
 const renderedTrees = new WeakMap<
   Root,
-  { signature: string; components: Partial<Components>; node: ReactNode }
+  { signature: string; components: Partial<Components>; node: WeakRef<ReadonlyArray<ReactNode>> }
 >();
 
 export function withProperties(node: Element, properties: Properties): Element {

@@ -13997,5 +13997,21 @@
   "27d76249d09eb69f": "Przewodnik przeglądu gotowy",
   "faa3bb26abb39c93": "Przewodnik przeglądu nie powiódł się",
   "b7df38b7d8792d78": "Otwórz przewodnik",
-  "9e91e9a77b664e4e": "Nie udało się rozpocząć przewodnika przeglądu"
+  "9e91e9a77b664e4e": "Nie udało się rozpocząć przewodnika przeglądu",
+  "c0b576266d462f4b": "Wątek {id}",
+  "e1d918265a01d82f": "Nowy wątek przy każdym uruchomieniu",
+  "03cab990d7237818": "Rozpoczęty przez pierwsze uruchomienie",
+  "60392cc09f60047a": "Każde uruchomienie tworzy nowy wątek z poniższym workspace i modelem.",
+  "1b8b317443820bfe": "Pierwsze uruchomienie tworzy wątek z poniższym workspace i modelem. Kolejne uruchomienia kontynuują tę rozmowę.",
+  "1fd83a2fee8871cd": "Pierwsze uruchomienie tworzy wątek z poniższym workspace i modelem. Kolejne uruchomienia piszą tam, każde w nowej sesji bez kontekstu wcześniejszych uruchomień.",
+  "6ba33b852ea7602b": "Każde uruchomienie kontynuuje tę rozmowę, w swoim workspace i z bieżącym modelem.",
+  "9170b24b6e8d9975": "Każde uruchomienie rozpoczyna nową sesję w tym wątku, bez kontekstu wcześniejszych uruchomień.",
+  "1917e5cb40cfe44d": "Miejsce docelowe",
+  "730403cb7148f085": "Wątek docelowy",
+  "178b06c26acf84d5": "Szukaj we wszystkich wątkach...",
+  "344af96df91898b4": "Jeden wątek, kontynuacja rozmowy",
+  "3e5432fbcab95a46": "Jeden wątek, nowa sesja przy każdym uruchomieniu",
+  "e5ba045957d50f0e": "Nie znaleziono wątków.",
+  "3099b310230e538b": "Usunięcie wątku usuwa również to zadanie.",
+  "fdf273ca647a967f": "Usuń"
 }

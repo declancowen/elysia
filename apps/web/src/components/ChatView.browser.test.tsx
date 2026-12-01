@@ -30,7 +30,7 @@ import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import { expect, it, vi } from "vite-plus/test";
-import { cdp, commands, page, userEvent } from "vite-plus/test/browser";
+import { cdp, page, userEvent } from "vite-plus/test/browser";
 import { AppRoot } from "~/AppRoot";
 import "~/components/ChatView";
 import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
@@ -947,29 +947,6 @@ it("a mounted thread view lets go of the thread structures it has replaced", asy
 
   // The thread keeps its latest structure, and the timeline may remember the one before it.
   const kept = shown.slice(0, -2).flatMap((structure, round) => (structure.deref() ? [round] : []));
-  if (kept.length > 0) {
-    const current = appAtomRegistry.get(structureAtom)?.projection;
-    console.error("Thread projection retention", {
-      structures: shown.map((reference, round) => {
-        const projection = reference.deref();
-        const rows: unknown =
-          projection === undefined ? undefined : Reflect.get(projection, "turnItems");
-        return {
-          round,
-          retained: projection !== undefined,
-          turnItems: Array.isArray(rows) ? rows.length : null,
-          current: projection === current,
-          identicalTo: shown.flatMap((other, index) =>
-            index < round && projection !== undefined && other.deref() === projection
-              ? [index]
-              : [],
-          ),
-        };
-      }),
-      mountedViews: document.querySelectorAll("[data-chat-workspace-panels]").length,
-    });
-    await commands.captureProjectionHeap();
-  }
   expect(kept).toEqual([]);
 });
 

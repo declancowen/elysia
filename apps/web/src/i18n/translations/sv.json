@@ -13997,5 +13997,21 @@
   "27d76249d09eb69f": "Granskningsguiden är klar",
   "faa3bb26abb39c93": "Granskningsguiden misslyckades",
   "b7df38b7d8792d78": "Öppna guiden",
-  "9e91e9a77b664e4e": "Kunde inte starta en granskningsguide"
+  "9e91e9a77b664e4e": "Kunde inte starta en granskningsguide",
+  "c0b576266d462f4b": "Tråd {id}",
+  "e1d918265a01d82f": "Ny tråd vid varje körning",
+  "03cab990d7237818": "Startas av den första körningen",
+  "60392cc09f60047a": "Varje körning startar en ny tråd med arbetsytan och modellen nedan.",
+  "1b8b317443820bfe": "Den första körningen startar en tråd med arbetsytan och modellen nedan. Senare körningar fortsätter den konversationen.",
+  "1fd83a2fee8871cd": "Den första körningen startar en tråd med arbetsytan och modellen nedan. Senare körningar skriver där, var och en i en ny session utan kontext från tidigare körningar.",
+  "6ba33b852ea7602b": "Varje körning fortsätter den här konversationen, i dess arbetsyta och med dess aktuella modell.",
+  "9170b24b6e8d9975": "Varje körning startar en ny session i den här tråden, utan kontext från tidigare körningar.",
+  "1917e5cb40cfe44d": "Mål",
+  "730403cb7148f085": "Måltråd",
+  "178b06c26acf84d5": "Sök bland alla trådar...",
+  "344af96df91898b4": "En tråd, konversationen fortsätter",
+  "3e5432fbcab95a46": "En tråd, ny session vid varje körning",
+  "e5ba045957d50f0e": "Inga trådar hittades.",
+  "3099b310230e538b": "Om tråden tas bort tas även den här uppgiften bort.",
+  "fdf273ca647a967f": "Ta bort"
 }

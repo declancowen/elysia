@@ -1,8 +1,5 @@
 import { APP_NAME, UPSTREAM_ANALYTICS_ENABLED } from "@elysiatools/contracts";
 import * as NodeZlib from "node:zlib";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- The Node browser command streams CDP heap chunks synchronously outside application services.
-import * as NodeFS from "node:fs";
-
 import react from "@vitejs/plugin-react";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import compression from "compression";
@@ -179,28 +176,6 @@ const browserTestProject = {
         },
         pointerUp: async ({ page }) => {
           await page.mouse.up();
-        },
-        // Temporary CI diagnosis for the projection-retention regression.
-        captureProjectionHeap: async ({ page, context }) => {
-          const output = new URL(
-            "./.vitest-diagnostics/chat-projection-retention.heapsnapshot",
-            import.meta.url,
-          );
-          NodeFS.mkdirSync(new URL(".", output), { recursive: true });
-          const session = await context.newCDPSession(page);
-          try {
-            const file = NodeFS.openSync(output, "w", 0o600);
-            const append = ({ chunk }: { chunk: string }) => NodeFS.writeSync(file, chunk);
-            session.on("HeapProfiler.addHeapSnapshotChunk", append);
-            try {
-              await session.send("HeapProfiler.takeHeapSnapshot", { reportProgress: false });
-            } finally {
-              session.off("HeapProfiler.addHeapSnapshotChunk", append);
-              NodeFS.closeSync(file);
-            }
-          } finally {
-            await session.detach();
-          }
         },
       },
     },

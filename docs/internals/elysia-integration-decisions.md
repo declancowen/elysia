@@ -94,6 +94,8 @@ Review the combined behavior, including rightclick and ellipsis entry points, ra
 
 Base UI 1.9 registers disabled menu items as keyboard targets without a public option to skip them. Elysia's fallback context menu preserves enabled-only navigation by rendering unavailable rows through the UI menu owner's static disabled row, outside the action registry. Arrow navigation remains native; reconsider this adaptation when the primitive supports the required behavior directly.
 
+Markdown caches may retain bounded immutable parse trees and serialized HTML, but rendered React results remain weakly held. Development owner/debug metadata can link those results back to expired conversation state. Reuse a live rendered result when available and rebuild from the cached tree after collection; the parse cache must not become an owner of old chat state.
+
 ## UPSTREAM-002: Preserve event and process ownership
 
 **Accepted, 2026-10-26.** Related native decisions: CLI-001, CLI-002 and CLI-004.

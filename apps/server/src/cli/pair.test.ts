@@ -495,10 +495,9 @@ describe("t3 pair", () => {
           ]);
           assert.isTrue(Exit.isFailure(exit));
           if (Exit.isFailure(exit)) {
-            assert.include(
-              String(Cause.squash(exit.cause)),
-              `elysia@0.0.45 pair --base-dir ${baseDir}`,
-            );
+            const message = String(Cause.squash(exit.cause));
+            assert.include(message, "Install Elysia 0.0.45");
+            assert.include(message, `\`elysia pair --base-dir ${baseDir}\``);
           }
         }),
       "127.0.0.1",

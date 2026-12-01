@@ -13985,5 +13985,21 @@
   "27d76249d09eb69f": "Guía de revisión lista",
   "faa3bb26abb39c93": "Falló la guía de revisión",
   "b7df38b7d8792d78": "Abrir guía",
-  "9e91e9a77b664e4e": "No se pudo iniciar una guía de revisión"
+  "9e91e9a77b664e4e": "No se pudo iniciar una guía de revisión",
+  "c0b576266d462f4b": "Hilo {id}",
+  "e1d918265a01d82f": "Un hilo nuevo en cada ejecución",
+  "03cab990d7237818": "Lo inicia la primera ejecución",
+  "60392cc09f60047a": "Cada ejecución inicia un hilo nuevo con el espacio de trabajo y el modelo de abajo.",
+  "1b8b317443820bfe": "La primera ejecución inicia un hilo con el espacio de trabajo y el modelo de abajo. Las siguientes continúan esa conversación.",
+  "1fd83a2fee8871cd": "La primera ejecución inicia un hilo con el espacio de trabajo y el modelo de abajo. Las siguientes publican allí, cada una en una sesión nueva sin el contexto de las anteriores.",
+  "6ba33b852ea7602b": "Cada ejecución continúa esta conversación, en su espacio de trabajo y con su modelo actual.",
+  "9170b24b6e8d9975": "Cada ejecución inicia una sesión nueva en este hilo, sin el contexto de las anteriores.",
+  "1917e5cb40cfe44d": "Destino",
+  "730403cb7148f085": "Hilo de destino",
+  "178b06c26acf84d5": "Buscar en todos los hilos...",
+  "344af96df91898b4": "Un solo hilo, continuando la conversación",
+  "3e5432fbcab95a46": "Un solo hilo, sesión nueva en cada ejecución",
+  "e5ba045957d50f0e": "No se encontraron hilos.",
+  "3099b310230e538b": "Al eliminar el hilo también se elimina esta tarea.",
+  "fdf273ca647a967f": "Eliminar"
 }

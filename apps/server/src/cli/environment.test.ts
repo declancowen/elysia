@@ -1,3 +1,4 @@
+import "../testUtils/upstreamForkPolicy.ts";
 // @effect-diagnostics nodeBuiltinImport:off - CLI integration exercises the filesystem boundary.
 import * as NodePath from "node:path";
 

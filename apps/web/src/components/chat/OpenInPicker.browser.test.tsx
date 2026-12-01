@@ -227,7 +227,7 @@ it.each(["local-exec", "remote-links"] as const)(
         expect
           .soft(state.openUrl, surface)
           .toHaveBeenCalledExactlyOnceWith(
-            `vscode://vscode-remote/ssh-remote+test-host${cwd}${previewVisible ? ":1:1" : "?windowId=_blank"}`,
+            `vscode://vscode-remote/ssh-remote+test-host${cwd}?windowId=_blank`,
           );
         expect.soft(state.run, surface).not.toHaveBeenCalled();
       }

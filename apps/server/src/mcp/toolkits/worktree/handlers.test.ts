@@ -5,6 +5,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
+  ELYSIA_PROJECT_FILE_NAME,
   EnvironmentId,
   type ManagedPolicySummary,
   type Project,
@@ -209,7 +210,7 @@ const handoffFrom = <A, E>(
         ),
       writeLayout: fileSystem
         .writeFileString(
-          path.join(project, "t3.json"),
+          path.join(project, ELYSIA_PROJECT_FILE_NAME),
           JSON.stringify({
             worktreeLayout: {
               create: `touch "${marker}" && git worktree add -q -b "$ELYSIA_WORKTREE_BRANCH" "$ELYSIA_WORKTREE_PROJECT_PATH"`,

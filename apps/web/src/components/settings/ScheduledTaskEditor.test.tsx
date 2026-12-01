@@ -9,6 +9,8 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
   ThreadId,
+  ScheduledTaskId,
+  type ScheduledTask,
   type ModelSelection,
   type ServerProvider,
 } from "@elysiatools/contracts";
@@ -19,10 +21,12 @@ import { ScheduledTaskEditor } from "./ScheduledTaskEditor";
 const state = vi.hoisted(() => ({
   projects: [] as Project[],
   providers: [] as ServerProvider[],
+  tasks: [] as ScheduledTask[],
   threads: new Map<
     string,
     {
       id: ThreadId;
+      title?: string;
       modelSelection: ModelSelection;
       runtimeMode: "full-access";
       interactionMode: "default";
@@ -61,12 +65,20 @@ vi.mock("../../state/server", async () => {
   };
 });
 vi.mock("../../state/query", () => ({
-  useEnvironmentQuery: () => ({ data: { tasks: [] }, error: null }),
+  useEnvironmentQuery: (query: unknown) => ({
+    data: query === null ? null : { tasks: state.tasks },
+    error: null,
+  }),
+}));
+vi.mock("../../state/threads", () => ({ threadFamilies: { familyAtom: () => "thread-family" } }));
+vi.mock("../../state/queries", () => ({
+  useThreadSearch: () => ({ matches: [], query: "", isPending: false }),
 }));
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => state.save }));
 vi.mock("../../state/session", () => ({ readEnvironmentScope: () => true }));
 vi.mock("../../state/entities", () => ({
   useProjects: () => state.projects,
+  useVisibleThreadShells: () => [],
   useThreadShell: (ref: { threadId: ThreadId } | null) =>
     ref ? (state.threads.get(ref.threadId) ?? null) : null,
 }));
@@ -230,6 +242,7 @@ beforeEach(async () => {
       disconnect() {}
     },
   );
+  state.tasks = [];
   state.projects = [
     project,
     agent,
@@ -398,20 +411,62 @@ it("asks for a replacement when an agent's saved model is no longer installed", 
   });
 });
 
-it("saves project tasks without a dedicated thread so each run starts its own thread", async () => {
-  await using _screen = await renderDom(view(), { i18n: true, router: false });
-  await fillDetails();
-  await click(button("Create task"));
-  expect(state.save).toHaveBeenCalledWith({
-    environmentId,
-    input: expect.objectContaining({
-      projectId: project.id,
-      threadId: null,
-      workspaceStrategy: { type: "root" },
-    }),
-  });
-  expect(state.close).toHaveBeenCalledOnce();
-});
+it.each([false, true])(
+  "preserves a project task's destination when saving (bound: %s)",
+  async (bound) => {
+    const threadId = ThreadId.make("existing-project-chat");
+    const task: ScheduledTask | null = bound
+      ? {
+          id: ScheduledTaskId.make("bound-project-task"),
+          title: "Daily review",
+          prompt: "Review the latest changes.",
+          enabled: true,
+          schedule: { type: "interval", everyMs: 60_000 },
+          projectId: project.id,
+          threadId,
+          workspaceStrategy: { type: "root" },
+          modelSelection: { instanceId, model: "model-fast" },
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          createdBy: "user",
+          creationSource: "web",
+          createdAt: "2026-10-08T00:00:00.000Z",
+          updatedAt: "2026-10-08T00:00:00.000Z",
+          nextRunAt: null,
+          lastRunAt: null,
+          lastRunStatus: "never",
+          lastRunError: null,
+          runCount: 0,
+        }
+      : null;
+    if (task) {
+      state.tasks = [task];
+      state.threads.set(threadId, {
+        id: threadId,
+        title: "Existing project chat",
+        modelSelection: { instanceId, model: "model-careful" },
+        runtimeMode: "full-access",
+        interactionMode: "default",
+      });
+    }
+    await using _screen = await renderDom(view(task), { i18n: true, router: false });
+    await fillDetails();
+    await click(button(bound ? "Save task" : "Create task"));
+    expect(state.save).toHaveBeenCalledWith({
+      environmentId,
+      input: expect.objectContaining({
+        projectId: project.id,
+        threadId: bound ? threadId : null,
+        workspaceStrategy: { type: "root" },
+      }),
+    });
+    if (bound) {
+      expect(button("Scheduled task model").hasAttribute("disabled")).toBe(true);
+      expect(button("Scheduled task model").textContent).toContain("Careful model");
+    }
+    expect(state.close).toHaveBeenCalledOnce();
+  },
+);
 
 it("saves a one-time task from its date and local time", async () => {
   await using _screen = await renderDom(view(), { i18n: true, router: false });
@@ -451,11 +506,11 @@ vi.mock("vite-plus/test/browser", () => ({
   utils: { getElementLocatorSelectors: () => ({}) },
 }));
 
-function view() {
+function view(task: ScheduledTask | null = null) {
   return (
     <ScheduledTaskEditor
       initialEnvironmentId={environmentId}
-      task={null}
+      task={task}
       onClose={state.close}
       inline
     />

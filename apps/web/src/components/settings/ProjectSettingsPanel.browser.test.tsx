@@ -545,7 +545,11 @@ describe("project identity reset", () => {
     await vi.waitFor(() =>
       expect(state.update).toHaveBeenLastCalledWith({
         environmentId: primaryId,
-        input: { projectId: state.projects[0]!.id, faviconPath: null, projectIcon: null },
+        input: {
+          projectId: state.projects[0]!.id,
+          faviconPath: null,
+          projectIcon: { kind: "lucide", name: "message-square-dashed", color: "gray" },
+        },
       }),
     );
     expect(document.activeElement).toBe(iconRow);
@@ -563,7 +567,11 @@ describe("project identity reset", () => {
     expect(state.update.mock.calls.map(([request]) => request)).toEqual([
       {
         environmentId: primaryId,
-        input: { projectId: primary!.id, faviconPath: null, projectIcon: null },
+        input: {
+          projectId: primary!.id,
+          faviconPath: null,
+          projectIcon: { kind: "lucide", name: "message-square-dashed", color: "gray" },
+        },
       },
       {
         environmentId: remoteId,

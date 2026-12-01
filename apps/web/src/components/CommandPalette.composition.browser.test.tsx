@@ -5,6 +5,7 @@ import { DEFAULT_CLIENT_SETTINGS } from "@elysiatools/contracts/settings";
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
+  type ClientSettings,
   EnvironmentId,
   ProjectId,
 } from "@elysiatools/contracts";
@@ -80,7 +81,11 @@ vi.mock("../hooks/useCustomThemes", () => ({ useCustomThemes: () => [] }));
 vi.mock("../hooks/useEnvironmentTheme", () => ({ useEnvironmentThemeDefinitions: () => [] }));
 vi.mock("../hooks/useSettings", async (original) => ({
   ...(await original<typeof import("../hooks/useSettings")>()),
-  useClientSettings: () => DEFAULT_CLIENT_SETTINGS,
+  getClientSettings: () => ({ ...DEFAULT_CLIENT_SETTINGS, workspaceMode: "code" }),
+  useClientSettings: (select?: (settings: ClientSettings) => unknown) => {
+    const settings = { ...DEFAULT_CLIENT_SETTINGS, workspaceMode: "code" } as const;
+    return select ? select(settings) : settings;
+  },
   useUpdateEnvironmentSettings: () => () => undefined,
 }));
 vi.mock("../hooks/useScratchProject", () => ({

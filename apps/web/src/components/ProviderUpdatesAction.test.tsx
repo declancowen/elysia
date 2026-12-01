@@ -1,5 +1,6 @@
 import { act } from "../../test/act";
 import {
+  AuthProvidersManageScope,
   EnvironmentId,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -18,6 +19,11 @@ import { describeUpdateEverything } from "./sidebar/updateEverything.logic";
 const state = vi.hoisted(() => ({
   providers: [] as ServerProvider[],
   update: vi.fn(),
+  manageableIds: new Set<EnvironmentId>(),
+}));
+vi.mock("~/state/session", () => ({
+  useEnvironmentsWithScope: (_environments: unknown, scope: string) =>
+    scope === AuthProvidersManageScope ? state.manageableIds : new Set<EnvironmentId>(),
 }));
 vi.mock("~/state/environments", () => ({
   useEnvironments: () => ({
@@ -117,6 +123,12 @@ it("confirms distinct CLI updates and dispatches each native update target", asy
   await act(async () => {
     renderer = create(<UpdateHarness />);
   });
+  expect(renderer!.root.findByType("p").children.join("")).not.toContain("Elysia CLI");
+  await act(async () => renderer!.root.findByType("button").props.onClick());
+  expect(state.update).not.toHaveBeenCalled();
+
+  state.manageableIds.add(EnvironmentId.make("local"));
+  await act(() => renderer!.update(<UpdateHarness />));
   expect(renderer!.root.findByType("p").children.join("")).toBe(
     "Update 2 providersWork machine: Elysia CLI, Claude CLI",
   );
@@ -128,6 +140,13 @@ it("confirms distinct CLI updates and dispatches each native update target", asy
       input: { provider: "claudeAgent", instanceId: "elysia", updateTarget: "runtime" },
     },
   ]);
+
+  state.manageableIds.clear();
+  await act(() => renderer!.update(<UpdateHarness />));
+  expect(renderer!.root.findByType("p").children.join("")).not.toContain("Elysia CLI");
+  state.update.mockClear();
+  await act(async () => renderer!.root.findByType("button").props.onClick());
+  expect(state.update).not.toHaveBeenCalled();
 });
 
 it("reads the runtime result separately from a successful native CLI update", () => {

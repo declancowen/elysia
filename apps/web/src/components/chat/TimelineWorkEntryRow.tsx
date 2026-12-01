@@ -135,7 +135,7 @@ export function useThreadReadTarget(
 const THREAD_READ_STATUSES = ["inProgress", "completed", "failed", "declined", "stopped"] as const;
 type ThreadReadStatus = (typeof THREAD_READ_STATUSES)[number];
 
-// The label arrives resolved (or still English), so its status is found by resolving each one.
+// Older entries may only carry a resolved label instead of a lifecycle status.
 function threadReadStatus(
   label: string,
   entry: TimelineWorkEntry,
@@ -144,6 +144,8 @@ function threadReadStatus(
   const payload = entry.structuredPayload;
   if (payload?.type !== "dynamic_tool") return null;
   if (elysiaToolResultIndicatesFailure(payload.output)) return "failed";
+  const lifecycle = THREAD_READ_STATUSES.find((status) => status === entry.toolLifecycleStatus);
+  if (lifecycle) return lifecycle;
   for (const resolver of [resolve, undefined]) {
     for (const status of THREAD_READ_STATUSES) {
       const presentation = resolveWorkEntryToolPresentation(

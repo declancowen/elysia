@@ -10,6 +10,7 @@ import {
   ProjectId,
   RunId,
   RuntimeRequestId,
+  ThreadId,
   TurnItemId,
 } from "@elysiatools/contracts";
 import {
@@ -26,6 +27,7 @@ import { shouldUseRestingComposerLayout } from "../composerFooterLayout";
 import { useComposerFocusState } from "./useComposerFocusState";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { MessagesTimeline } from "./MessagesTimeline";
+import { m } from "../../i18n/messages";
 import { type LegendListRef } from "@legendapp/list/react";
 import { makeStreamingTimelineFixture } from "../../test-fixtures";
 import {
@@ -2696,6 +2698,37 @@ describe("MessagesTimeline", () => {
 
     expect(markup).toContain("Read an Elysia chat");
     expect(markup).not.toContain("mcp__elysia__elysia_thread_read");
+    const { threadReadLabel } = await import("./TimelineWorkEntryRow");
+    const recordedItem = makeStreamingTimelineFixture().visibleTurnItems[1]!.item;
+    if (recordedItem.type !== "command_execution") throw new Error("Expected a recorded tool");
+    expect(
+      threadReadLabel(
+        "Previously localized thread read",
+        {
+          id: item.id,
+          createdAt: MESSAGE_CREATED_AT,
+          label: "Previously localized thread read",
+          tone: "tool",
+          toolLifecycleStatus: "completed",
+          structuredPayload: {
+            ...recordedItem,
+            type: "dynamic_tool",
+            toolName: item.toolName,
+            input: item.input,
+            output: item.output,
+          },
+        },
+        {
+          environmentId: EnvironmentId.make("environment-local"),
+          threadId: ThreadId.make("thread-child"),
+          sourceEnvironmentId: EnvironmentId.make("environment-local"),
+          title: "Recorded title",
+          useLinkedRoute: false,
+          checkLinkedRoute: false,
+        },
+        m,
+      )?.status,
+    ).toBe("completed");
   });
 
   it("formats changed file paths from the workspace root", async () => {

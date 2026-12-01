@@ -92,6 +92,8 @@ The draft store finalizes the first send and records the destination thread when
 
 Review the combined behavior, including rightclick and ellipsis entry points, rather than treating a resolved merge marker as proof. Revisit a particular adaptation when upstream changes its boundary again. A useful upstream UI improvement needs an explicit fit assessment against Elysia's design before changing the visible surface.
 
+Base UI 1.9 registers disabled menu items as keyboard targets without a public option to skip them. Elysia's fallback context menu preserves enabled-only navigation by rendering unavailable rows through the UI menu owner's static disabled row, outside the action registry. Arrow navigation remains native; reconsider this adaptation when the primitive supports the required behavior directly.
+
 ## UPSTREAM-002: Preserve event and process ownership
 
 **Accepted, 2026-10-26.** Related native decisions: CLI-001, CLI-002 and CLI-004.

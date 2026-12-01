@@ -308,3 +308,9 @@ it.effect.each([
       }
     }),
 );
+
+// Retained standalone API behavior; the policy suite keeps native CLI authority real.
+vi.mock("../../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts")>()),
+  SINGLE_PROVIDER_UI: false,
+}));

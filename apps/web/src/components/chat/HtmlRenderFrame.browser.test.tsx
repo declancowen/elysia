@@ -64,16 +64,9 @@ describe("HtmlRenderFrame", () => {
   });
   it("grows past the agent's height to fit the page the client lays out", async () => {
     const url = URL.createObjectURL(
-      new Blob(
-        [
-          injectHtmlRenderBootstrap(
-            '<body style="margin:0"><div style="height:2345px"></div></body>',
-          ),
-        ],
-        {
-          type: "text/html",
-        },
-      ),
+      new Blob([injectHtmlRenderBootstrap('<div style="height:2345px"></div>')], {
+        type: "text/html",
+      }),
     );
     using _url = {
       [Symbol.dispose]() {
@@ -89,8 +82,9 @@ describe("HtmlRenderFrame", () => {
       />,
     );
     const box = screen.container.firstElementChild as HTMLElement;
-    await expect.poll(() => box.style.height).toBe("2345px");
-    expect(box.querySelector("iframe")?.clientHeight).toBe(2345);
+    // The bootstrap adds 8px of padding above and below the page.
+    await expect.poll(() => box.style.height).toBe("2361px");
+    expect(box.querySelector("iframe")?.clientHeight).toBe(2361);
   });
 
   it("reopens at the page height it last measured", async () => {

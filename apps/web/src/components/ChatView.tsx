@@ -1418,8 +1418,8 @@ export default function ChatView(props: ChatViewProps) {
     activeThread?.environmentId ?? null,
   );
   const toggleChangesSurface = () => {
-    if (!codeWorkspace || !activeThreadRef || !isServerThread || !isGitRepo) return;
-    useDiffPanelStore.getState().selectGitScope(activeThreadRef, "unstaged");
+    if (!codeWorkspace || !activeThreadRef || !isGitRepo) return;
+    useDiffPanelStore.getState().selectGitScope(activeThreadRef, "branch");
     useRightPanelStore.getState().toggle(activeThreadRef, "diff");
     onDiffPanelOpen?.();
   };

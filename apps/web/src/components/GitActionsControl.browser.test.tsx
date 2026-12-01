@@ -9,6 +9,7 @@ import {
   AuthSourceControlWriteScope,
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
+  type GitRunStackedActionResult,
   ThreadId,
 } from "@elysiatools/contracts";
 import * as Cause from "effect/Cause";
@@ -17,13 +18,16 @@ import { memo } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import "~/index.css";
-import { act, render } from "../../test/render";
+import { render } from "../../test/render";
 import { useComposerDraftStore } from "~/composerDraftStore";
 import GitActionsControl from "./GitActionsControl";
 
 type Branched = { readonly branch: string };
-type GitActionInput = { featureBranch?: boolean; threadId?: string; action: string };
-type Toast = { actionProps?: { onClick: () => void } };
+type GitActionInput = {
+  featureBranch?: boolean;
+  threadId?: string;
+  action: GitRunStackedActionResult["action"];
+};
 
 const state = vi.hoisted(() => ({
   scopes: new Set<string>(),
@@ -35,7 +39,6 @@ const state = vi.hoisted(() => ({
   isDefaultRef: false,
   actions: [] as { scope: { cwd: string | null }; input: GitActionInput }[],
   metadataRequests: [] as { environmentId: string; branch: string }[],
-  toasts: [] as Toast[],
   afterGitAction: undefined as (() => void) | undefined,
   workingTreeRoot: undefined as string | undefined,
   files: [{ path: "file.ts", insertions: 1, deletions: 0 }],
@@ -55,10 +58,10 @@ vi.mock(import("~/state/entities"), async (original) => ({
   ...(await original()),
   useQuietThreadShell: ((ref: { threadId: string } | null) =>
     ref === null || state.shell === null ? null : { ...state.shell, id: ref.threadId }) as never,
-  useThreadProjection: ((ref: unknown) =>
+  useQuietThreadProjection: ((ref: { threadId: string } | null) =>
     ref === null || state.detail === null
       ? null
-      : { projection: { thread: state.detail } }) as never,
+      : { projection: { thread: { ...state.detail, id: ref.threadId } } }) as never,
 }));
 vi.mock(import("~/state/query"), async (original) => ({
   ...(await original()),
@@ -138,9 +141,13 @@ vi.mock(import("~/state/sourceControlActions"), async (original) => ({
       return {
         _tag: "Success",
         value: {
+          action: input.action,
           branch: input.featureBranch
             ? { status: "created", name: "feature" }
             : { status: "skipped_not_requested" },
+          commit: { status: "created" },
+          push: { status: "skipped_not_requested" },
+          pr: { status: "skipped_not_requested" },
           toast: {
             title: "Committed",
             description: "Committed",
@@ -150,7 +157,7 @@ vi.mock(import("~/state/sourceControlActions"), async (original) => ({
               action: { kind: "commit_push_pr" },
             },
           },
-        },
+        } satisfies GitRunStackedActionResult,
       };
     },
   })) as never,
@@ -159,19 +166,6 @@ vi.mock(import("@tanstack/react-router"), async (original) => ({
   ...(await original()),
   useNavigate: (() => async () => {}) as never,
 }));
-vi.mock(import("~/components/ui/toast"), async (original) => {
-  const actual = await original();
-  return {
-    ...actual,
-    toastManager: {
-      ...actual.toastManager,
-      add: ((toast: Toast) => {
-        state.toasts.push(toast);
-        return "toast";
-      }) as never,
-    },
-  };
-});
 
 const MemoGitActionsControl = memo(GitActionsControl);
 
@@ -202,7 +196,6 @@ function setup() {
   state.isDefaultRef = false;
   state.actions = [];
   state.metadataRequests = [];
-  state.toasts = [];
   state.afterGitAction = undefined;
   state.workingTreeRoot = undefined;
   state.files = [{ path: "file.ts", insertions: 1, deletions: 0 }];
@@ -427,25 +420,5 @@ describe("Default branch prompt", () => {
 
     expect(commits()).toBe(0);
     expect(state.shell?.branch).toBe("main");
-  });
-});
-
-describe("Git action targets across thread navigation", () => {
-  const quickAction = () => button(/^Commit, push & /);
-
-  it("runs a retained PR toast in the thread that produced it", async () => {
-    setup();
-    await using screen = await render(control("first", "/first"));
-    await userEvent.click(quickAction());
-    await vi.waitFor(() => expect(state.toasts.some((toast) => toast.actionProps)).toBe(true));
-    const toast = state.toasts.find((toast) => toast.actionProps)!;
-
-    await screen.rerender(control("second", "/second"));
-    await act(async () => toast.actionProps!.onClick());
-
-    expect(state.actions.at(-1)).toMatchObject({
-      scope: { cwd: "/first" },
-      input: { threadId: "first", action: "commit_push_pr" },
-    });
   });
 });

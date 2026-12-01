@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - "codex/ci-stabilization-*"
 
 permissions:
   contents: read
@@ -427,6 +428,24 @@ jobs:
           if ldd "$browser" | grep '=> not found'; then
             node apps/web/node_modules/playwright/cli.js install-deps chromium
           fi
+
+      - name: Diagnose projection retention in a fresh worker
+        if: ${{ startsWith(github.ref, 'refs/heads/codex/ci-stabilization-') && matrix.shard == 2 }}
+        continue-on-error: true
+        run: >-
+          vp run --filter @elysiatools/web test src/components/ChatView.browser.test.tsx
+          -t "a mounted thread view lets go of the thread structures it has replaced"
+          --reporter=verbose
+
+      - name: Upload isolated projection diagnostics
+        if: ${{ !cancelled() && startsWith(github.ref, 'refs/heads/codex/ci-stabilization-') && matrix.shard == 2 }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: isolated-projection-retention
+          path: apps/web/.vitest-diagnostics
+          include-hidden-files: true
+          retention-days: 3
+          if-no-files-found: ignore
 
       - name: Test
         run: >-

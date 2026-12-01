@@ -12,6 +12,7 @@ import {
   ScheduledTaskId,
   ThreadId,
   type ScheduledTask,
+  type VcsListRefsResult,
 } from "@elysiatools/contracts";
 import { getTranslationsSnapshot, GTProvider } from "gt-react";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -83,6 +84,7 @@ const state = vi.hoisted(() => ({
   providers: null as unknown as Atom.Writable<ReadonlyArray<ServerProvider>>,
   settings: null as unknown as UnifiedSettings,
   upsert: vi.fn(),
+  refsQuery: null as unknown as Atom.Atom<AsyncResult.AsyncResult<VcsListRefsResult>>,
 }));
 const secondaryId = EnvironmentId.make("secondary");
 const permissions = new Map<string, Atom.Writable<boolean>>();
@@ -100,6 +102,15 @@ function taskList(id: string) {
 function setup() {
   // GTProvider leaves its locale in a cookie; this sets it back to English.
   initializeI18n(() => {});
+  state.refsQuery = Atom.make<AsyncResult.AsyncResult<VcsListRefsResult>>(
+    AsyncResult.success({
+      refs: [],
+      isRepo: true,
+      hasPrimaryRemote: false,
+      nextCursor: null,
+      totalCount: 0,
+    }),
+  );
   state.connected = true;
   state.tasksLoaded = true;
   state.remove.mockReset().mockReturnValue(Effect.succeed({ id: task.id }));
@@ -131,7 +142,12 @@ function environment() {
     entry: { target: { _tag: "PrimaryConnectionTarget" } },
     connection: { phase: state.connected ? "connected" : "disconnected" },
     serverConfig: state.connected
-      ? { environment: { platform: "linux", capabilities: { oneTimeSchedules: true } } }
+      ? {
+          environment: {
+            platform: { os: "linux", machine: "server" },
+            capabilities: { oneTimeSchedules: true },
+          },
+        }
       : null,
   };
 }
@@ -179,6 +195,16 @@ vi.mock(import("../../state/server"), async (original) => {
     },
   };
 });
+vi.mock(import("../../state/vcs"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    vcsEnvironment: {
+      ...actual.vcsEnvironment,
+      listRefs: (() => state.refsQuery) as never,
+    },
+  };
+});
 vi.mock(import("../../state/threads"), async (original) => {
   const actual = await original();
   return {
@@ -193,7 +219,11 @@ vi.mock(import("../../state/query"), async (original) => ({
     data:
       request === null || request === threadFamilyRead
         ? request
-        : { tasks: state.tasksLoaded ? state.tasks : [] },
+        : request === state.refsQuery
+          ? { refs: [], isRepo: true, hasPrimaryRemote: false, nextCursor: null, totalCount: 0 }
+          : [...taskLists.values()].includes(request as never)
+            ? { tasks: state.tasksLoaded ? state.tasks : [], timeZone: "UTC" }
+            : null,
     error: null,
     isPending: false,
     refresh: vi.fn(),
@@ -266,7 +296,10 @@ function setupEffortTask() {
 
 async function fillTitleAndPrompt() {
   await userEvent.fill(page.getByRole("textbox", { name: "Name" }), "Effort task");
-  await userEvent.fill(page.getByRole("textbox", { name: "Prompt", exact: true }), "Review issues");
+  await userEvent.fill(
+    page.getByRole("textbox", { name: "Scheduled task prompt", exact: true }),
+    "Review issues",
+  );
 }
 
 describe("ScheduledTasksSettings", () => {
@@ -311,7 +344,7 @@ describe("ScheduledTasksSettings", () => {
         await page.getByRole("option", { name: "Use the project checkout" }).click();
       }
       await fillTitleAndPrompt();
-      await page.getByRole("button", { name: "GPT-5.4", exact: true }).click();
+      await page.getByRole("button", { name: "Scheduled task model", exact: true }).click();
       await page.getByRole("option", { name: /GPT-5.4/ }).click();
       await expect.element(page.getByRole("button", { name: "High", exact: true })).toBeVisible();
       await page.getByRole("button", { name: editing ? "Save task" : "Create task" }).click();
@@ -346,7 +379,7 @@ describe("ScheduledTasksSettings", () => {
 
     await screen.rerender(<ScheduledTasksSettings />);
     await screen.rerender(<ScheduledTasksSettings taskId={task.id} />);
-    await page.getByRole("button", { name: "GPT-5.4", exact: true }).click();
+    await page.getByRole("button", { name: "Scheduled task model", exact: true }).click();
     await page.getByRole("option", { name: /Plain model/ }).click();
     expect(page.getByRole("button", { name: "High", exact: true }).query()).toBeNull();
     await page.getByRole("button", { name: "Save task" }).click();
@@ -453,7 +486,9 @@ describe("ScheduledTasksSettings", () => {
     expect(enabledPicker).toBeNull();
     expect(page.getByRole("button", { name: "High", exact: true }).query()).toBeNull();
     await expect
-      .element(page.getByRole("dialog").getByRole("button", { name: "Bound model", exact: true }))
+      .element(
+        page.getByRole("dialog").getByRole("button", { name: "Scheduled task model", exact: true }),
+      )
       .toBeDisabled();
   });
 
@@ -486,9 +521,10 @@ describe("ScheduledTasksSettings", () => {
           <ScheduledTasksSettings taskId={task.id} />
         </GTProvider>,
       );
-      const interval = page.elementLocator(document.getElementById("scheduled-task-interval")!);
-      const unit = () =>
-        document.getElementById("scheduled-task-interval")?.parentElement?.nextElementSibling;
+      const interval = page.getByRole("spinbutton", {
+        name: locale === "de" ? "Ausführen alle" : "Run every",
+      });
+      const unit = () => interval.element().nextElementSibling;
 
       await expect.element(interval).toHaveValue(1);
       expect(unit()?.textContent).toBe(one);

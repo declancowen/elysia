@@ -173,12 +173,14 @@ it.each([
   setup();
   await using screen = await render(
     <ToastProvider timeout={0}>
-      <ThreadRelationshipsPanel
-        environmentId={environmentId}
-        threadId={threadId}
-        showLineage
-        showSideChats
-      />
+      <div style={{ width: 360 }}>
+        <ThreadRelationshipsPanel
+          environmentId={environmentId}
+          threadId={threadId}
+          showLineage
+          showSideChats
+        />
+      </div>
     </ToastProvider>,
     { router: "/environment/fork" },
   );

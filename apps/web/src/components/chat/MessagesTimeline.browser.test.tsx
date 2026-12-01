@@ -64,7 +64,7 @@ import { toastManager } from "../ui/toast";
 import { __setClientSettingsForTests } from "../../hooks/useSettings";
 import { type CitedHistory } from "./citationProcedure";
 import { type TimelineNavigation } from "./timelineViewport";
-import { rememberTimelinePosition } from "./timelineScrollAnchoring";
+import { CHAT_TIMELINE_ANCHOR_OFFSET, rememberTimelinePosition } from "./timelineScrollAnchoring";
 import {
   COMPOSER_CONTEXT_CLIPBOARD_MIME,
   decodeComposerContextFragment,
@@ -297,6 +297,13 @@ function setup({ scheduledTasks = [] as ReadonlyArray<{ id: string; title: strin
 const retainedUpstreamPolicy = vi.hoisted(() => ({ connectionsEnabled: false }));
 vi.mock("@elysiatools/contracts", async (original) => ({
   ...(await original<typeof import("@elysiatools/contracts")>()),
+  get CONNECTIONS_ENABLED() {
+    return retainedUpstreamPolicy.connectionsEnabled;
+  },
+}));
+vi.mock("../../../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts")>()),
+  isEnabledProviderDriver: () => true,
   get CONNECTIONS_ENABLED() {
     return retainedUpstreamPolicy.connectionsEnabled;
   },
@@ -1343,7 +1350,7 @@ describe("MessagesTimeline messages", () => {
   it("moves the minimap off the chat lane when the lane shifts left without resizing", async () => {
     setup();
     const pageSize = { width: window.innerWidth, height: window.innerHeight };
-    await page.viewport(1600, 800);
+    await page.viewport(1800, 800);
     await using _pageSize = {
       [Symbol.asyncDispose]: () => page.viewport(pageSize.width, pageSize.height),
     };
@@ -1355,7 +1362,7 @@ describe("MessagesTimeline messages", () => {
     await using screen = await renderElement(
       <div
         data-chat-canvas
-        style={{ display: "flex", flexDirection: "column", height: 800, width: 1600 }}
+        style={{ display: "flex", flexDirection: "column", height: 800, width: 1800 }}
       >
         <MessagesTimeline {...props} timelineEntries={entries} />
       </div>,
@@ -1730,7 +1737,7 @@ describe("MessagesTimeline messages", () => {
   });
 
   const disclosureModes = ["inline", "at-end", "delayed", "grouped-delayed", "grouped-end"];
-  it.each(disclosureModes)("keeps the scroll position when toggling %s output", async (mode) => {
+  it.each(disclosureModes)("anchors and reveals %s output", async (mode) => {
     const inline = mode === "inline" || mode === "at-end";
     setup();
     environmentQuery.data =
@@ -1918,6 +1925,14 @@ describe("MessagesTimeline messages", () => {
     const scrollTop = viewport.scrollTop;
     const collapsedHeight = disclosureHeight();
     const headerTop = header().getBoundingClientRect().top;
+    const revealAnchor = () =>
+      header().closest<HTMLElement>(
+        mode === "grouped-delayed" ? "[data-timeline-row-id]" : "[data-work-entry-id]",
+      )!;
+    const minimumAnchorTop = Math.min(
+      revealAnchor().getBoundingClientRect().top,
+      viewport.getBoundingClientRect().top + CHAT_TIMELINE_ANCHOR_OFFSET,
+    );
     await click(header());
     if (!inline && mode !== "grouped-end") {
       await vi.waitFor(() => expect(screen.text()).toContain("Loading output"));
@@ -1930,17 +1945,47 @@ describe("MessagesTimeline messages", () => {
     await vi.waitFor(() => {
       expect(screen.text()).toContain("TOOL_INPUT_END");
       expect(disclosureHeight()).toBeGreaterThan(collapsedHeight);
+      const scrollDelta = viewport.scrollTop - scrollTop;
+      expect(
+        Math.abs(header().getBoundingClientRect().top - headerTop + scrollDelta),
+      ).toBeLessThanOrEqual(1);
+      if (inline) {
+        expect(Math.abs(scrollDelta)).toBeLessThanOrEqual(1);
+      } else {
+        expect(scrollDelta).toBeGreaterThanOrEqual(-1);
+        const anchor = revealAnchor().getBoundingClientRect();
+        const content =
+          mode === "grouped-delayed"
+            ? viewport.querySelector("[data-tool-group-scroll]")!.closest("[data-timeline-row-id]")!
+            : revealAnchor();
+        expect(anchor.top).toBeGreaterThanOrEqual(minimumAnchorTop - 1);
+        expect(
+          content.getBoundingClientRect().bottom <= visibleBottom() + 1 ||
+            anchor.top <= minimumAnchorTop + 1,
+        ).toBe(true);
+      }
     });
-    expect(Math.abs(viewport.scrollTop - scrollTop)).toBeLessThanOrEqual(1);
-    expect(Math.abs(header().getBoundingClientRect().top - headerTop)).toBeLessThanOrEqual(1);
 
+    const expandedScrollTop = viewport.scrollTop;
+    const expandedHeaderTop = header().getBoundingClientRect().top;
     await click(header());
     await vi.waitFor(() => {
       expect(screen.text()).not.toContain("TOOL_INPUT_END");
       expect(disclosureHeight()).toBeLessThanOrEqual(collapsedHeight + 1);
+      const expectedScrollTop = Math.min(
+        expandedScrollTop,
+        Math.max(0, viewport.scrollHeight - viewport.clientHeight),
+      );
+      expect(Math.abs(viewport.scrollTop - expectedScrollTop)).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(
+          header().getBoundingClientRect().top -
+            expandedHeaderTop +
+            viewport.scrollTop -
+            expandedScrollTop,
+        ),
+      ).toBeLessThanOrEqual(1);
     });
-    expect(Math.abs(viewport.scrollTop - scrollTop)).toBeLessThanOrEqual(1);
-    expect(Math.abs(header().getBoundingClientRect().top - headerTop)).toBeLessThanOrEqual(1);
   });
 });
 

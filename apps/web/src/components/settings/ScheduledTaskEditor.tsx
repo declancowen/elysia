@@ -1,4 +1,4 @@
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages, msg } from "gt-react";
 import { WebhookEndpointField } from "./ScheduledTaskWebhook";
 import { DEFAULT_WEBHOOK_PROMPT } from "@elysiatools/client-runtime/scheduled-task-webhook";
 import {
@@ -6,6 +6,8 @@ import {
   MAX_WEBHOOK_DELIVERY_AGE_MINUTES,
   type EnvironmentId,
   type ProjectId,
+  type ThreadId,
+  type ScheduledTaskThreadMode,
   type ScheduledTask,
   type ScheduledTaskId,
   type ScheduledTaskUpsertInput,
@@ -23,11 +25,25 @@ import {
   squashAtomCommandFailure,
 } from "@elysiatools/client-runtime/state/runtime";
 import { useCodeWorkspace, useEnvironmentSettings } from "../../hooks/useSettings";
-import { getCustomModelOptionsByInstance } from "../../modelSelection";
+import { getCustomModelOptionsByInstance, selectsPlanAgent } from "../../modelSelection";
 import { providerInstanceEntriesFor } from "../../providerInstances";
 import { useEnvironment } from "../../state/environments";
-import { useProjects, useThreadShell } from "../../state/entities";
+import { useProjects, useThreadShell, useVisibleThreadShells } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
+import { useThreadSearch } from "../../state/queries";
+import { threadFamilies } from "../../state/threads";
+import { MessageSquareIcon, ChevronDownIcon } from "~/icons";
+import { createModelSelection } from "@elysiatools/shared/model";
+import { TraitsPicker } from "../chat/TraitsPicker";
+import {
+  Combobox,
+  ComboboxTrigger,
+  ComboboxPopup,
+  ComboboxSearchInput,
+  ComboboxEmpty,
+  ComboboxList,
+  ComboboxItem,
+} from "../ui/combobox";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { WorktreeBaseBranchPicker } from "../WorktreeBaseBranchPicker";
@@ -37,6 +53,9 @@ import { ScheduledTaskPrompt } from "./ScheduledTaskPrompt";
 import { useSettingsScope } from "./SettingsScopeContext";
 import {
   WEBHOOK_SIGNATURE_DEFAULTS,
+  moveDraftToThread,
+  scheduledTaskDestinationThreads,
+  unbindDraftFromThread,
   scheduleFromDraft,
   scheduleDraftErrors,
   isScheduledTaskModelAvailable,
@@ -141,6 +160,183 @@ function Field({
   );
 }
 
+const NEW_THREAD_DESTINATION = " new-thread";
+
+const THREAD_MODE_LABELS: Record<ScheduledTaskThreadMode, string> = {
+  new_thread: msg("New thread each run"),
+  continue: msg("One thread, continuing the conversation"),
+  fresh_session: msg("One thread, fresh session each run"),
+};
+
+function useScheduledTaskThread(environmentId: EnvironmentId, threadId: ThreadId | null) {
+  const ref = threadId === null ? null : scopeThreadRef(environmentId, threadId);
+  const shell = useThreadShell(ref);
+  // The shell can omit older settled threads; their family read still carries the row.
+  const family = useEnvironmentQuery(
+    ref !== null && shell === null ? threadFamilies.familyAtom(environmentId, ref.threadId) : null,
+  );
+  return shell ?? family.data?.threads.find((row) => row.id === threadId) ?? null;
+}
+
+function ScheduledTaskDestination({
+  environmentId,
+  projectId,
+  threadId,
+  threadMode,
+  disabled,
+  onSelect,
+  onThreadModeChange,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly projectId: string;
+  readonly threadId: ThreadId | null;
+  readonly threadMode: ScheduledTaskThreadMode;
+  readonly disabled: boolean;
+  readonly onSelect: (thread: { id: ThreadId; projectId: ProjectId } | null) => void;
+  /** Absent on servers that predate thread modes. */
+  readonly onThreadModeChange: ((mode: ScheduledTaskThreadMode) => void) | undefined;
+}) {
+  const messages = useMessages();
+  const gt = useGT();
+  const formId = useId();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const ref = threadId === null ? null : scopeThreadRef(environmentId, threadId);
+  const thread = useScheduledTaskThread(environmentId, threadId);
+  const currentLabel =
+    ref !== null
+      ? thread?.title.trim() || gt("Thread {id}", { id: ref.threadId })
+      : threadMode === "new_thread"
+        ? gt("New thread each run")
+        : gt("Started by the first run");
+  const shells = useVisibleThreadShells(open);
+  // Mounts older settled threads matching the query, which shells may leave out.
+  useThreadSearch(open && projectId ? [environmentId] : [], query, {
+    titlesOnly: true,
+    projectIds: [projectId as ProjectId],
+  });
+  const threads = scheduledTaskDestinationThreads(shells, {
+    environmentId,
+    projectId,
+    currentThreadId: threadId,
+    query,
+  });
+  const search = query.trim().toLocaleLowerCase();
+  const items: ReadonlyArray<string> = [
+    ...(search ? [] : [NEW_THREAD_DESTINATION]),
+    ...(threadId !== null && currentLabel.toLocaleLowerCase().includes(search) ? [threadId] : []),
+    ...threads.map((row) => row.id),
+  ];
+  const handleOpenChange = (next: boolean) => {
+    setOpen(next);
+    if (!next) setQuery("");
+  };
+  const detail =
+    threadMode === "new_thread"
+      ? gt("Each run starts a new thread with the workspace and model below.")
+      : ref === null
+        ? threadMode === "continue"
+          ? gt(
+              "The first run starts a thread with the workspace and model below. Later runs continue that conversation.",
+            )
+          : gt(
+              "The first run starts a thread with the workspace and model below. Later runs post there, each in a fresh session without earlier runs' context.",
+            )
+        : threadMode === "continue"
+          ? gt("Each run continues this conversation, in its workspace and with its current model.")
+          : gt("Each run starts a fresh session in this thread, without earlier runs' context.");
+  return (
+    <Field label={gt("Destination")} htmlFor={`${formId}-scheduled-task-destination`}>
+      {onThreadModeChange ? (
+        <Select
+          value={threadMode}
+          onValueChange={(value) => onThreadModeChange(value as ScheduledTaskThreadMode)}
+        >
+          <SelectTrigger size="sm" id={`${formId}-scheduled-task-destination`}>
+            <SelectValue>{messages(THREAD_MODE_LABELS[threadMode])}</SelectValue>
+          </SelectTrigger>
+          <SelectPopup>
+            {(Object.keys(THREAD_MODE_LABELS) as ScheduledTaskThreadMode[]).map((mode) => (
+              <SelectItem key={mode} value={mode}>
+                {messages(THREAD_MODE_LABELS[mode])}
+              </SelectItem>
+            ))}
+          </SelectPopup>
+        </Select>
+      ) : null}
+      {!onThreadModeChange || threadMode !== "new_thread" ? (
+        <Combobox
+          items={items}
+          filteredItems={items}
+          filter={null}
+          autoHighlight
+          open={open && !disabled}
+          onOpenChange={handleOpenChange}
+          value={threadId ?? (threadMode === "new_thread" ? NEW_THREAD_DESTINATION : null)}
+          onValueChange={(value) => {
+            if (value === NEW_THREAD_DESTINATION) {
+              onSelect(null);
+              handleOpenChange(false);
+              return;
+            }
+            const picked = threads.find((row) => row.id === value);
+            if (picked) onSelect(picked);
+            handleOpenChange(false);
+          }}
+        >
+          <ComboboxTrigger
+            id={
+              onThreadModeChange
+                ? `${formId}-scheduled-task-destination-thread`
+                : `${formId}-scheduled-task-destination`
+            }
+            aria-label={onThreadModeChange ? gt("Destination thread") : undefined}
+            disabled={disabled}
+            render={<Button variant="outline" size="sm" />}
+            className="w-full justify-between"
+          >
+            <MessageSquareIcon className="size-3.5 shrink-0 text-muted-foreground" />
+            <span className="min-w-0 flex-1 truncate text-left">{currentLabel}</span>
+            <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground" />
+          </ComboboxTrigger>
+          <ComboboxPopup align="start" side="bottom" className="w-80">
+            <ComboboxSearchInput
+              aria-label={gt("Search threads")}
+              placeholder={gt("Search all threads...")}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+            <ComboboxEmpty>
+              <T>No threads found.</T>
+            </ComboboxEmpty>
+            <ComboboxList scrollAreaClassName="max-h-72">
+              {items.map((value, index) => (
+                <ComboboxItem key={value} index={index} value={value}>
+                  <span className="block truncate">
+                    {value === NEW_THREAD_DESTINATION
+                      ? gt("New thread each run")
+                      : value === threadId
+                        ? currentLabel
+                        : threads.find((row) => row.id === value)?.title || gt("Untitled thread")}
+                  </span>
+                </ComboboxItem>
+              ))}
+            </ComboboxList>
+          </ComboboxPopup>
+        </Combobox>
+      ) : null}
+      <div className="space-y-1 text-sm">
+        <p className="text-muted-foreground">{detail}</p>
+        {threadMode !== "new_thread" ? (
+          <p className="text-muted-foreground">
+            <T>Deleting the thread also deletes this task.</T>
+          </p>
+        ) : null}
+      </div>
+    </Field>
+  );
+}
+
 export function ScheduledTaskEditor({
   initialEnvironmentId,
   task,
@@ -223,6 +419,13 @@ export function ScheduledTaskEditor({
     { label: gt("Projects"), projects: projects.filter((project) => !project.agentProfile) },
   ];
   const agentProfile = selectedProject?.agentProfile;
+  const boundToOrdinaryThread = !agentProfile && draft.threadId !== "";
+  const boundThread = useScheduledTaskThread(
+    environmentId,
+    boundToOrdinaryThread ? (draft.threadId as ThreadId) : null,
+  );
+  const offersThreadModes =
+    environment?.serverConfig?.environment?.capabilities.scheduledTaskThreadModes === true;
   const agentThread = useThreadShell(
     agentProfile?.conversationThreadId
       ? scopeThreadRef(environmentId, agentProfile.conversationThreadId)
@@ -241,15 +444,20 @@ export function ScheduledTaskEditor({
     preferredSelection && (!agentProfile?.group || !unavailableSelection)
       ? preferredSelection
       : scheduledTaskDefaultModel(settings, selectedProject ?? null, instanceEntries);
-  const needsReplacementModel = unavailableSelection && !agentProfile?.group;
+  const needsReplacementModel =
+    unavailableSelection && !agentProfile?.group && !boundToOrdinaryThread;
   const activeInstanceId =
     activeSelection?.instanceId ?? firstInstance?.instanceId ?? ("" as ProviderInstanceId);
   const activeModel = activeSelection?.model ?? "";
+  const shownSelection = boundToOrdinaryThread ? boundThread?.modelSelection : activeSelection;
+  const shownInstanceId = shownSelection?.instanceId ?? activeInstanceId;
+  const shownModel = boundToOrdinaryThread ? (shownSelection?.model ?? "") : activeModel;
+  const activeEntry = instanceEntries.find((entry) => entry.instanceId === activeInstanceId);
   const modelOptionsByInstance = getCustomModelOptionsByInstance(
     settings,
     providers,
-    activeInstanceId,
-    activeModel,
+    shownInstanceId,
+    shownModel,
   );
 
   const reportFailure = (title: string, error: unknown) => {
@@ -359,7 +567,11 @@ export function ScheduledTaskEditor({
       enabled: draft.enabled,
       schedule,
       projectId: selectedProjectId as ProjectId,
-      threadId: agentThread?.id ?? null,
+      threadId: agentThread?.id ?? (draft.threadId ? (draft.threadId as ThreadId) : null),
+      ...(!agentProfile && draft.threadId === "" && draft.savedThreadId !== ""
+        ? { unbindThread: true }
+        : {}),
+      ...(!agentProfile && offersThreadModes ? { threadMode: draft.threadMode } : {}),
       workspaceStrategy,
       modelSelection,
       runtimeMode: agentThread?.runtimeMode ?? draft.runtimeMode,
@@ -457,6 +669,31 @@ export function ScheduledTaskEditor({
         />
       </Field>
 
+      {!agentProfile ? (
+        <ScheduledTaskDestination
+          environmentId={environmentId}
+          projectId={selectedProjectId}
+          threadId={draft.threadId ? (draft.threadId as ThreadId) : null}
+          threadMode={draft.threadMode}
+          disabled={saving || !connected}
+          onSelect={(thread) =>
+            setDraft((current) =>
+              thread === null
+                ? { ...unbindDraftFromThread(current), threadMode: "new_thread" }
+                : moveDraftToThread(current, thread),
+            )
+          }
+          onThreadModeChange={
+            offersThreadModes
+              ? (threadMode) =>
+                  setDraft((current) => ({
+                    ...(threadMode === "new_thread" ? unbindDraftFromThread(current) : current),
+                    threadMode,
+                  }))
+              : undefined
+          }
+        />
+      ) : null}
       <div className={showWorkspaceControls ? "grid gap-3 sm:grid-cols-2" : "grid gap-3"}>
         <Field label={gt("Project, agent or channel")} htmlFor={`${formId}-scheduled-task-project`}>
           <Select
@@ -582,9 +819,9 @@ export function ScheduledTaskEditor({
           </Label>
           <ProviderModelPicker
             environmentId={environmentId}
-            disabled={saving || !connected}
-            activeInstanceId={activeInstanceId}
-            model={activeModel}
+            disabled={saving || !connected || boundToOrdinaryThread}
+            activeInstanceId={shownInstanceId}
+            model={shownModel}
             lockedProvider={null}
             instanceEntries={instanceEntries}
             modelOptionsByInstance={modelOptionsByInstance}
@@ -592,10 +829,32 @@ export function ScheduledTaskEditor({
             triggerVariant="outline"
             triggerAriaLabel={gt("Scheduled task model")}
             {...(needsReplacementModel ? { triggerLabel: gt("Choose model") } : {})}
-            onInstanceModelChange={(instanceId, model) =>
-              setDraft((current) => ({ ...current, modelSelection: { instanceId, model } }))
-            }
+            onInstanceModelChange={(instanceId, model) => {
+              if (instanceId === activeSelection?.instanceId && model === activeSelection.model)
+                return;
+              setDraft((current) => ({
+                ...current,
+                modelSelection: createModelSelection(instanceId, model),
+              }));
+            }}
           />
+          {!boundToOrdinaryThread && activeSelection && activeEntry ? (
+            <TraitsPicker
+              provider={activeEntry.driverKind}
+              models={activeEntry.models}
+              model={activeModel}
+              modelOptions={activeSelection.options ?? []}
+              allowPromptInjectedEffort={false}
+              includePlanAgent={selectsPlanAgent(activeSelection.options)}
+              disabled={saving || !connected}
+              onModelOptionsChange={(options) =>
+                setDraft((current) => ({
+                  ...current,
+                  modelSelection: createModelSelection(activeInstanceId, activeModel, options),
+                }))
+              }
+            />
+          ) : null}
         </div>
       )}
       {needsReplacementModel ? (
@@ -845,7 +1104,11 @@ export function ScheduledTaskEditor({
                   setDraft((current) => ({ ...current, intervalMinutes: event.target.value }))
                 }
               />
-              <span className="text-xs text-muted-foreground">minutes</span>
+              <span className="text-xs text-muted-foreground">
+                {gt("{count, plural, one {minute} other {minutes}}", {
+                  count: Number(draft.intervalMinutes),
+                })}
+              </span>
             </div>
           </div>
         )}

@@ -127,6 +127,9 @@ function MenuGroup(props: MenuPrimitive.Group.Props) {
   return <MenuPrimitive.Group data-slot="menu-group" {...props} />;
 }
 
+const menuItemClasses =
+  "[&>svg]:-mx-0.5 flex min-h-8 cursor-pointer select-none items-center gap-2 rounded-sm px-2 py-1 text-base text-foreground outline-none data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-highlighted:bg-accent data-inset:ps-8 data-[variant=destructive]:text-destructive-foreground data-highlighted:text-accent-foreground data-disabled:opacity-64 sm:min-h-7 sm:text-sm [&>svg:not([class*='opacity-'])]:opacity-80 [&>svg:not([class*='size-'])]:size-4.5 sm:[&>svg:not([class*='size-'])]:size-4 [&>svg:not([class*='text-'])]:text-muted-foreground data-[variant=destructive]:[&>svg:not([class*='text-'])]:text-current [&>svg]:pointer-events-none [&>svg]:shrink-0";
+
 function MenuItem({
   className,
   inset,
@@ -141,7 +144,7 @@ function MenuItem({
   return (
     <MenuPrimitive.Item
       className={cn(
-        "[&>svg]:-mx-0.5 flex min-h-8 cursor-pointer select-none items-center gap-2 rounded-sm px-2 py-1 text-base text-foreground outline-none data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-highlighted:bg-accent data-inset:ps-8 data-[variant=destructive]:text-destructive-foreground data-highlighted:text-accent-foreground data-disabled:opacity-64 sm:min-h-7 sm:text-sm [&>svg:not([class*='opacity-'])]:opacity-80 [&>svg:not([class*='size-'])]:size-4.5 sm:[&>svg:not([class*='size-'])]:size-4 [&>svg:not([class*='text-'])]:text-muted-foreground data-[variant=destructive]:[&>svg:not([class*='text-'])]:text-current [&>svg]:pointer-events-none [&>svg]:shrink-0",
+        menuItemClasses,
         variant === "ghost" &&
           buttonVariants({
             variant: "ghost",
@@ -157,6 +160,38 @@ function MenuItem({
       data-variant={variant}
       {...props}
     />
+  );
+}
+
+function MenuDisabledItem({
+  className,
+  children,
+  checked,
+  submenu = false,
+  variant = "default",
+  ...props
+}: Omit<React.ComponentProps<"div">, "role" | "aria-disabled" | "tabIndex"> & {
+  checked?: boolean | undefined;
+  submenu?: boolean;
+  variant?: "default" | "destructive";
+}) {
+  return (
+    <div
+      {...props}
+      role={checked === undefined ? "menuitem" : "menuitemcheckbox"}
+      aria-disabled="true"
+      aria-checked={checked}
+      aria-haspopup={submenu ? "menu" : undefined}
+      aria-expanded={submenu ? false : undefined}
+      data-disabled=""
+      data-slot="menu-item"
+      data-variant={variant}
+      className={cn(menuItemClasses, className)}
+    >
+      {children}
+      {checked ? <CheckIcon aria-hidden="true" /> : null}
+      {submenu ? <ChevronRightIcon className="ms-auto" aria-hidden="true" /> : null}
+    </div>
   );
 }
 
@@ -390,6 +425,7 @@ export {
   MenuGroup,
   MenuGroup as DropdownMenuGroup,
   MenuItem,
+  MenuDisabledItem,
   MenuItemLabel,
   MenuItem as DropdownMenuItem,
   MenuCheckboxItem,

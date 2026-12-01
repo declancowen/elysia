@@ -686,6 +686,9 @@ describe("sidebar thread menu on a phone", () => {
     });
     const threadRef = { environmentId: activeProject.environmentId, threadId: thread.id };
     const show = vi.fn().mockResolvedValue("new-thread-on-branch");
+    using _fallback = vi
+      .spyOn(contextMenuFallback, "showContextMenuFallback")
+      .mockImplementation(show);
     const startThread = vi.fn().mockResolvedValue(null);
     vi.mocked(readLocalApi).mockReturnValue({ contextMenu: { show } } as unknown as LocalApi);
     vi.mocked(useProjects).mockReturnValue([activeProject]);

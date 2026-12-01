@@ -60,7 +60,7 @@ it("Enter in a queued-message edit saves /usage-limits as its text", async () =>
     // AppRoot brings its own router.
     router: false,
   });
-  await page.getByRole("button", { name: "Edit queued message" }).click();
+  await page.getByRole("button", { name: "Edit queued message" }).first().click();
   await expect.element(page.getByRole("button", { name: "Update queued message" })).toBeVisible();
 
   await userEvent.click(page.getByTestId("composer-editor"));

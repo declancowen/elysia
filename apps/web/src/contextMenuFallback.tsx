@@ -1,10 +1,13 @@
 import {
   Fragment,
+  useRef,
   useState,
   useSyncExternalStore,
   type ComponentProps,
   type MouseEvent,
+  type ReactNode,
 } from "react";
+import type { MenuRootActions } from "@base-ui/react/menu";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { msg } from "gt-react";
@@ -15,6 +18,7 @@ import {
   MenuTrigger,
   MenuPopup,
   MenuItem,
+  MenuDisabledItem,
   MenuSeparator,
   MenuGroupLabel,
   MenuGroup,
@@ -144,6 +148,44 @@ function ContextMenuIcon({ name }: { name: string }) {
   return Icon ? <Icon /> : null;
 }
 
+function ContextMenuSubmenu<T extends string>({
+  children,
+  items,
+  select,
+  registerPopup,
+}: {
+  children: ReactNode;
+  items: readonly ContextMenuItem<T>[];
+  select: (id: T) => void;
+  registerPopup: (element: HTMLDivElement | null) => void;
+}) {
+  const actionsRef = useRef<MenuRootActions | null>(null);
+  const triggerRef = useRef<HTMLDivElement | null>(null);
+  return (
+    <MenuSub actionsRef={actionsRef}>
+      <MenuSubTrigger ref={triggerRef}>{children}</MenuSubTrigger>
+      <MenuSubPopup
+        ref={registerPopup}
+        onPointerLeave={(event) => {
+          const target = event.relatedTarget;
+          const parentMenu = triggerRef.current?.closest<HTMLElement>('[role="menu"]');
+          if (
+            target instanceof Element &&
+            parentMenu?.contains(target) &&
+            !target.closest('[role^="menuitem"]:not([aria-disabled="true"])')
+          ) {
+            if (event.currentTarget.contains(deepestFocusedElement()))
+              parentMenu.focus({ preventScroll: true });
+            actionsRef.current?.close();
+          }
+        }}
+      >
+        <ContextMenuItems items={items} select={select} registerPopup={registerPopup} />
+      </MenuSubPopup>
+    </MenuSub>
+  );
+}
+
 function ContextMenuItems<T extends string>({
   items,
   select,
@@ -168,21 +210,25 @@ function ContextMenuItems<T extends string>({
             {index > 0 && item.separatorBefore ? <MenuSeparator /> : null}
             {item.header ? (
               <MenuGroupLabel>{item.label}</MenuGroupLabel>
+            ) : item.disabled ? (
+              <MenuDisabledItem
+                checked={item.checked}
+                submenu={Boolean(item.children?.length)}
+                variant={item.destructive || item.id === "delete" ? "destructive" : "default"}
+              >
+                {content}
+              </MenuDisabledItem>
             ) : item.children?.length ? (
-              <MenuSub>
-                <MenuSubTrigger disabled={item.disabled}>{content}</MenuSubTrigger>
-                <MenuSubPopup ref={registerPopup}>
-                  <ContextMenuItems
-                    items={item.children}
-                    select={select}
-                    registerPopup={registerPopup}
-                  />
-                </MenuSubPopup>
-              </MenuSub>
+              <ContextMenuSubmenu
+                items={item.children}
+                select={select}
+                registerPopup={registerPopup}
+              >
+                {content}
+              </ContextMenuSubmenu>
             ) : typeof item.checked === "boolean" ? (
               <MenuCheckboxItem
                 checked={item.checked}
-                disabled={item.disabled}
                 closeOnClick={false}
                 onClick={() => select(item.id)}
               >
@@ -190,7 +236,6 @@ function ContextMenuItems<T extends string>({
               </MenuCheckboxItem>
             ) : (
               <MenuItem
-                disabled={item.disabled}
                 closeOnClick={false}
                 variant={item.destructive || item.id === "delete" ? "destructive" : "default"}
                 onClick={() => select(item.id)}
@@ -296,8 +341,12 @@ export function showContextMenuFallback<T extends string>(
       root.render(
         <Menu
           open
-          onOpenChange={(open) => {
-            if (!open && canSelect) cleanup(null);
+          onOpenChange={(open, details) => {
+            if (
+              !open &&
+              (canSelect || details.reason === "escape-key" || details.reason === "focus-out")
+            )
+              cleanup(null);
           }}
         >
           {/* The trigger registers the root for submenu navigation; the anchor below positions it. */}
@@ -308,9 +357,23 @@ export function showContextMenuFallback<T extends string>(
             sideOffset={0}
             finalFocus={false}
             ref={registerPopup}
+            onBlurCapture={(event) => {
+              const target = event.relatedTarget;
+              if (
+                target instanceof Element &&
+                !target.hasAttribute("data-base-ui-focus-guard") &&
+                ![...popups].some((popup) => popup.contains(target))
+              )
+                cleanup(null, false);
+            }}
             onMouseDownCapture={preventHistoryNavigation}
             onMouseUpCapture={preventHistoryNavigation}
             onKeyDownCapture={(event) => {
+              if (!event.nativeEvent.isComposing && event.key === "Tab") {
+                event.preventDefault();
+                cleanup(null);
+                return;
+              }
               if (!event.nativeEvent.isComposing && (event.key === "Enter" || event.key === " "))
                 canSelect = true;
             }}

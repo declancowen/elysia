@@ -28,6 +28,9 @@ describe("toastManager", () => {
     await expect.element(notifications).toHaveAttribute("data-slot", "toast-viewport");
 
     const anchoredViewport = document.querySelector("[data-slot=toast-viewport-anchored]");
-    expect(anchoredViewport).toHaveAttribute("aria-live", "polite");
+    expect(anchoredViewport).not.toBeNull();
+    await expect
+      .element(page.elementLocator(anchoredViewport!))
+      .toHaveAttribute("aria-live", "polite");
   });
 });

@@ -43,6 +43,13 @@ vi.mock(import("~/state/entities"), async (importOriginal) => ({
   })) as never,
   useProject: (() => ({ workspaceRoot: "/tmp/project" })) as never,
   useThreadShellsForProjectRefs: () => [],
+  useServerConfigs: (() =>
+    new Map([
+      [
+        EnvironmentId.make("environment"),
+        { scratchWorkspaceRoot: "/scratch", environment: { capabilities: {} } },
+      ],
+    ])) as never,
 }));
 vi.mock(import("~/state/use-atom-command"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -55,6 +62,8 @@ vi.mock(import("./ChatCanvasContext"), async (original) => ({
     container: { width: 1800, height: 500 },
     lane: { padding: 48, minChatWidth: 640 },
     layout: { frame: null },
+    preferredDetailsCard: { x: 1508, y: 12, right: 12, width: 280, height: 476 },
+    detailsCardPlacement: { x: 1508, y: 12, right: 12, width: 280, height: 476 },
   })) as never,
 }));
 vi.mock(import("../../hooks/useElysiaProjectFileScripts"), async (original) => ({

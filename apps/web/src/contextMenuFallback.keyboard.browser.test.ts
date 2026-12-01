@@ -119,7 +119,7 @@ it("closes without taking focus back when focus moves elsewhere", async () => {
 
 it("takes thumb Back and Forward presses so the app router stays put", async () => {
   using _fixture = setup();
-  await openMenu();
+  await openMenu("keyboard");
   for (const button of [3, 4]) {
     const event = new MouseEvent("mouseup", { button, bubbles: true, cancelable: true });
     document.activeElement!.dispatchEvent(event);

@@ -63,6 +63,8 @@ import {
 import { ProjectActionsSettings } from "./ProjectActionsSettings";
 import { ProjectDefaultsSettings } from "./ProjectDefaultsSettings";
 import {
+  defaultProjectIcon,
+  hasDefaultProjectIcon,
   projectGroupTitleNeedsUpdate,
   SCRATCH_PROJECT_TITLE,
   scopeProjectSettingsGroup,
@@ -362,7 +364,6 @@ function ProjectDetail({
   const canResetScratchTitle =
     group.memberProjects.every((member) => member.isScratch) &&
     group.memberProjects.some((member) => member.title !== SCRATCH_PROJECT_TITLE);
-  const representative = filePickerProject;
 
   const removeMembers = async (members: ReadonlyArray<SidebarProjectGroupMember>) => {
     if (checkProjectAccess(members, gt("Failed to remove project"))) return;
@@ -542,32 +543,27 @@ function ProjectDetail({
     </SettingsSection>
   );
 
-  if (
+  const scratchOnly = group.memberProjects.every((member) =>
     isScratchProject(
-      representative,
-      environmentById.get(representative.environmentId)?.serverConfig?.scratchWorkspaceRoot,
-    )
-  ) {
-    return (
-      <SettingsPageContainer>
-        <ProjectDefaultsSettings category="general" />
-        <ProjectDefaultsSettings category="integrations" />
-      </SettingsPageContainer>
-    );
-  }
+      member,
+      environmentById.get(member.environmentId)?.serverConfig?.scratchWorkspaceRoot,
+    ),
+  );
 
   return (
     <>
       <SettingsPageContainer className="gap-6">
-        <Alert variant="info">
-          <InfoIcon aria-hidden />
-          <AlertDescription>
-            <T>
-              Can't find a setting? Keep this project picked above and hop to any other settings
-              page.
-            </T>
-          </AlertDescription>
-        </Alert>
+        {scratchOnly ? null : (
+          <Alert variant="info">
+            <InfoIcon aria-hidden />
+            <AlertDescription>
+              <T>
+                Can't find a setting? Keep this project picked above and hop to any other settings
+                page.
+              </T>
+            </AlertDescription>
+          </Alert>
+        )}
         <SettingsSection id="project-overview" title={gt("Project")} hideTitle>
           {!canEditGroup ? (
             <p className="px-3 py-2 text-sm text-muted-foreground sm:px-4">
@@ -634,13 +630,11 @@ function ProjectDetail({
                     : (faviconPath ?? gt("Automatic"))
             }
             resetAction={
-              group.memberProjects.some(
-                (member) => member.faviconPath != null || member.projectIcon != null,
-              ) ? (
+              group.memberProjects.some((member) => !hasDefaultProjectIcon(member)) ? (
                 <SettingResetButton
                   ariaLabel={gt("Reset project icon to default")}
                   disabled={isSavingFavicon || !canEditGroup}
-                  onClick={() => void setProjectIcon({ faviconPath: null, projectIcon: null })}
+                  onClick={() => void setProjectIcon(defaultProjectIcon)}
                 />
               ) : null
             }
@@ -670,7 +664,7 @@ function ProjectDetail({
               </div>
             }
           />
-          {canOrganize ? (
+          {!scratchOnly && canOrganize ? (
             <>
               <SettingsRow
                 title={gt("Pin")}
@@ -719,49 +713,60 @@ function ProjectDetail({
             </>
           ) : null}
         </SettingsSection>
-        <ProjectDefaultsSettings category="project" />
-        <ProjectActionsSettings />
-        <ProjectRepositoriesSettings members={group.memberProjects} />
-        <ProjectWorktreeLayoutSettings members={group.memberProjects} />
-        {checkoutChoices}
-        <SettingsSection title={gt("Danger")}>
-          <SettingsRow
-            title={
-              hasOtherMembers
-                ? gt("Remove checkout")
-                : group.memberProjects.length > 1
-                  ? gt("Remove this project everywhere")
-                  : gt("Remove project")
-            }
-            description={
-              hasOtherMembers
-                ? gt(
-                    "Deletes the selected machine's checkout entries and their threads. Other machines and files on disk are not touched.",
-                  )
-                : group.memberProjects.length > 1
-                  ? gt(
-                      "{count, plural, other {Deletes all {count} checkout entries and their threads on every machine. Files on disk are not touched.}}",
-                      { count: group.memberProjects.length },
-                    )
-                  : gt("Deletes the project entry and its threads. Files on disk are not touched.")
-            }
-            control={
-              <Button
-                size="sm"
-                variant="destructive-outline"
-                disabled={!canEditGroup}
-                onClick={() => void removeMembers(group.memberProjects)}
-              >
-                <Trash2Icon />
-                {hasOtherMembers
-                  ? gt("Remove checkout")
-                  : group.memberProjects.length > 1
-                    ? gt("Remove all entries")
-                    : gt("Remove project")}
-              </Button>
-            }
-          />
-        </SettingsSection>
+        {scratchOnly ? (
+          <>
+            <ProjectDefaultsSettings category="general" />
+            <ProjectDefaultsSettings category="integrations" />
+          </>
+        ) : (
+          <>
+            <ProjectDefaultsSettings category="project" />
+            <ProjectActionsSettings />
+            <ProjectRepositoriesSettings members={group.memberProjects} />
+            <ProjectWorktreeLayoutSettings members={group.memberProjects} />
+            {checkoutChoices}
+            <SettingsSection title={gt("Danger")}>
+              <SettingsRow
+                title={
+                  hasOtherMembers
+                    ? gt("Remove checkout")
+                    : group.memberProjects.length > 1
+                      ? gt("Remove this project everywhere")
+                      : gt("Remove project")
+                }
+                description={
+                  hasOtherMembers
+                    ? gt(
+                        "Deletes the selected machine's checkout entries and their threads. Other machines and files on disk are not touched.",
+                      )
+                    : group.memberProjects.length > 1
+                      ? gt(
+                          "{count, plural, other {Deletes all {count} checkout entries and their threads on every machine. Files on disk are not touched.}}",
+                          { count: group.memberProjects.length },
+                        )
+                      : gt(
+                          "Deletes the project entry and its threads. Files on disk are not touched.",
+                        )
+                }
+                control={
+                  <Button
+                    size="sm"
+                    variant="destructive-outline"
+                    disabled={!canEditGroup}
+                    onClick={() => void removeMembers(group.memberProjects)}
+                  >
+                    <Trash2Icon />
+                    {hasOtherMembers
+                      ? gt("Remove checkout")
+                      : group.memberProjects.length > 1
+                        ? gt("Remove all entries")
+                        : gt("Remove project")}
+                  </Button>
+                }
+              />
+            </SettingsSection>
+          </>
+        )}
       </SettingsPageContainer>
 
       <ProjectFaviconPickerDialog

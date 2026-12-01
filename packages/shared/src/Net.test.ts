@@ -2,13 +2,17 @@ import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
 
 import { assert, describe, it } from "@effect/vitest";
-import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as Predicate from "effect/Predicate";
 import { vi } from "vite-plus/test";
 
 import * as NetService from "./Net.ts";
+import * as HostProcess from "./HostProcess.ts";
+
+vi.mock(import("node:os"), async (original) => {
+  const actual = await original();
+  return { ...actual, networkInterfaces: vi.fn(actual.networkInterfaces) };
+});
 
 const closeServer = (server: NodeNet.Server) =>
   Effect.sync(() => {
@@ -171,52 +175,48 @@ it.layer(NetService.layer)("NetService", (it) => {
             (server) =>
               Effect.gen(function* () {
                 const net = yield* NetService.NetService;
-                const attempts: unknown[] = [];
+                const platform = yield* HostProcess.Platform;
+                const interfaceName = "elysia-test-ipv6";
+                const scopedAddress = `fe80::1%${platform === "win32" ? 2 : interfaceName}`;
+                const scopedProbes: string[] = [];
+                using _interfaces = vi.spyOn(NodeOS, "networkInterfaces").mockReturnValue({
+                  ...NodeOS.networkInterfaces(),
+                  [interfaceName]: [
+                    {
+                      address: "fe80::1",
+                      netmask: "ffff:ffff:ffff:ffff::",
+                      family: "IPv6",
+                      mac: "00:00:00:00:00:00",
+                      internal: false,
+                      cidr: "fe80::1/64",
+                      scopeid: 2,
+                    },
+                  ],
+                });
                 const listen = NodeNet.Server.prototype.listen;
                 using _listen = vi
                   .spyOn(NodeNet.Server.prototype, "listen")
                   .mockImplementation(function (this: NodeNet.Server, ...args) {
-                    this.prependOnceListener("listening", () => {
-                      if (attempts.length < 64) {
-                        attempts.push({ requested: args.slice(0, 2), bound: this.address() });
+                    const [options] = args;
+                    if (options?.host?.startsWith("fe80::1%")) {
+                      scopedProbes.push(options.host);
+                      if (options.host !== scopedAddress) {
+                        process.nextTick(() =>
+                          this.emit(
+                            "error",
+                            Object.assign(new Error("Invalid IPv6 zone"), { code: "EINVAL" }),
+                          ),
+                        );
+                        return this;
                       }
-                    });
-                    this.prependOnceListener("error", (cause) => {
-                      if (attempts.length < 64) {
-                        attempts.push({
-                          requested: args.slice(0, 2),
-                          code: Predicate.hasProperty(cause, "code") ? cause.code : "UNKNOWN",
-                        });
-                      }
-                    });
+                      return listen.call(this, { host: "127.0.0.1", port: options.port });
+                    }
                     return listen.apply(this, args);
                   });
-                const result = yield* Effect.exit(net.findAvailablePort(getPort(server), host));
-                if (Exit.isFailure(result)) {
-                  assert.fail(
-                    `Wildcard port selection failed: ${Cause.pretty(result.cause)}\n${JSON.stringify(
-                      {
-                        host,
-                        preferred: getPort(server),
-                        interfaces: Object.entries(NodeOS.networkInterfaces()).map(
-                          ([name, entries]) => ({
-                            name,
-                            addresses: entries?.map(({ address, family, internal, ...entry }) => ({
-                              address,
-                              family,
-                              internal,
-                              scopeid: "scopeid" in entry ? entry.scopeid : undefined,
-                            })),
-                          }),
-                        ),
-                        attempts,
-                      },
-                    )}`,
-                  );
-                }
-                const selected = result.value;
+                const selected = yield* net.findAvailablePort(getPort(server), host);
                 assert.notEqual(selected, getPort(server));
                 assert.equal(yield* net.canListenOnHost(selected, "0.0.0.0"), true);
+                assert.deepStrictEqual(scopedProbes, host === "" ? [scopedAddress] : []);
               }),
             closeServer,
           ),

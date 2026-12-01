@@ -83,11 +83,13 @@ it.each(["blur", "Enter"] as const)(
   },
 );
 
-it("opens the thread menu on a desktop title click without waiting", async () => {
+it("opens the thread menu on a desktop chevron click without waiting", async () => {
   openMenu.mockClear();
   using _bridge = stubGlobal("desktopBridge", {});
   await using screen = await render(header("New thread"));
-  await screen.getByRole("button", { name: "Thread actions for New thread" }).click();
+  await userEvent.click(
+    screen.container.querySelector<HTMLElement>("[data-thread-title-chevron]")!,
+  );
   expect(openMenu).toHaveBeenCalledOnce();
 });
 

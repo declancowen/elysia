@@ -9,6 +9,12 @@ import { PullRequestSearchInput } from "./PullRequestListFilters";
 import { PullRequestsColumn } from "./PullRequestsColumn";
 import "~/index.css";
 
+// Retained upstream condensed layout; shipped Elysia uses the native collection surface.
+vi.mock("@elysiatools/contracts", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts")>()),
+  SINGLE_PROVIDER_UI: false,
+}));
+
 function createColumn(maximizedAway: boolean, scrollRef: RefObject<HTMLDivElement | null>) {
   return (
     <PullRequestsColumn

@@ -50,7 +50,7 @@ it.each([
     await screen.rerender(content("restarted"));
     await expect.element(screen.getByRole("button")).toHaveAttribute("data-open", String(expected));
     await screen.getByRole("button").click();
-    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem(STORAGE_KEY)).toBe("true");
     await screen.rerender(content("reset"));
     await expect.element(screen.getByRole("button")).toHaveAttribute("data-open", "true");
   },

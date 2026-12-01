@@ -331,7 +331,7 @@ function openIntentView(
     case "add-project":
       return {
         addonIcon: <FolderPlusIcon className={ADDON_ICON_CLASS} />,
-        groups: [{ value: "add-project-entry", label: "", items: [] }],
+        groups: [{ value: ADD_PROJECT_ENTRY_GROUP, label: "", items: [] }],
       };
     case "new-thread-in":
       return {

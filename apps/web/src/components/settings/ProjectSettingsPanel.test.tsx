@@ -360,19 +360,30 @@ describe("project settings permissions", () => {
     expect(button("Remove all entries").props.disabled).toBe(true);
   });
 
-  it("updates every member when all have project access without settings access", async () => {
-    const root = await mountPanel();
-    await act(async () => {
-      const name = root.findByProps({ "aria-label": "Project name" });
-      name.props.onChange();
-      name.props.onBlur({ currentTarget: { value: "Renamed" } });
-    });
-    expect(state.update.mock.calls.map(([request]) => request.environmentId)).toEqual([
-      primaryId,
-      remoteId,
-    ]);
-    expect(state.projects.map((project) => project.title)).toEqual(["Renamed", "Renamed"]);
-  });
+  it.each([
+    { scratchMembers: [] },
+    { scratchMembers: [primaryId] },
+    { scratchMembers: [primaryId, remoteId] },
+  ])(
+    "updates every member when all have project access without settings access, scratch: $scratchMembers",
+    async ({ scratchMembers }) => {
+      state.projects = state.projects.map((project) =>
+        scratchMembers.includes(project.environmentId) ? { ...project, isScratch: true } : project,
+      );
+      const root = await mountPanel();
+      await act(async () => {
+        const name = root.findByProps({ "aria-label": "Project name" });
+        name.props.onChange();
+        name.props.onBlur({ currentTarget: { value: "Renamed" } });
+      });
+      expect(state.update.mock.calls.map(([request]) => request.environmentId)).toEqual([
+        primaryId,
+        remoteId,
+      ]);
+      expect(state.projects.map((project) => project.title)).toEqual(["Renamed", "Renamed"]);
+      if (scratchMembers.length === 2) expect(button("Remove all entries")).toBeUndefined();
+    },
+  );
 
   it("stops before the next member if its grant is revoked during an earlier update", async () => {
     const firstUpdate = deferred<AsyncResult.Success<void>>();

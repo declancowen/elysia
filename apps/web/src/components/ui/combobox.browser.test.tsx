@@ -48,7 +48,7 @@ const pickers = {
 };
 
 it.each(["combobox", "autocomplete"] as const)(
-  "resizes the capped %s scrollbar thumb when filtering shortens the list",
+  "remeasures the capped %s scroll range when filtering shortens the list",
   async (kind) => {
     await using _screen = await render(pickers[kind], {
       router: false /* filtering a popup list does not involve routing */,
@@ -60,12 +60,12 @@ it.each(["combobox", "autocomplete"] as const)(
       .closest("[data-slot=scroll-area-viewport]");
     if (!viewport) throw new Error("List is not inside a scroll area");
     await vi.waitFor(() => expect(viewport.clientHeight).toBeLessThanOrEqual(288));
+    const thumb = () =>
+      document.querySelector<HTMLElement>(
+        "[data-slot=scroll-area-scrollbar][data-orientation=vertical] [data-slot=scroll-area-thumb]",
+      )!;
     const thumbHeight = () =>
-      document
-        .querySelector(
-          "[data-slot=scroll-area-scrollbar][data-orientation=vertical] [data-slot=scroll-area-thumb]",
-        )
-        ?.getBoundingClientRect().height ?? 0;
+      Number.parseFloat(getComputedStyle(thumb()).getPropertyValue("--scroll-area-thumb-height"));
     await vi.waitFor(() => expect(thumbHeight()).toBeGreaterThan(0));
     const unfilteredThumbHeight = thumbHeight();
 
@@ -75,5 +75,6 @@ it.each(["combobox", "autocomplete"] as const)(
     await vi.waitFor(() => expect(viewport.scrollHeight).toBeGreaterThan(viewport.clientHeight));
 
     await vi.waitFor(() => expect(thumbHeight()).toBeGreaterThan(unfilteredThumbHeight * 2));
+    expect(thumb().getBoundingClientRect().height).toBe(24);
   },
 );

@@ -263,6 +263,8 @@ it("opens a linked Linear issue from an inactive thread's sidebar badge", async 
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
     workspaceMode: "code",
+    boringSidebarEnabled: false,
+    sidebarRowLayout: { bottom: ["pullRequest", "issues"] },
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
   });
   await page.viewport(1800, 1000);
@@ -339,14 +341,7 @@ it("opens a linked Linear issue from an inactive thread's sidebar badge", async 
   await userEvent.click(page.getByRole("button", { name: issue.key, exact: true }));
   await vi.waitFor(() => expect(issueScroller().scrollTop).toBe(issueScrollTop));
   await act(() => useRightPanelStore.getState().close(scopeThreadRef(ENVIRONMENT_ID, linked.id)));
-  await expect
-    .element(
-      page.getByRole("region", { name: "Thread details" }).getByRole("link", {
-        name: issueName,
-        exact: true,
-      }),
-    )
-    .toBeVisible();
+  await expect.element(badge).toBeVisible();
 });
 
 it("a machine chip stashed in one thread restores with its machine in another", async () => {
@@ -650,7 +645,7 @@ it("a file picked after the phone composer collapses still attaches", async () =
   await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
   await userEvent.click(editor);
   await expect
-    .element(page.getByRole("button", { name: "Attach files or a folder" }))
+    .element(page.getByRole("button", { name: "Attach files", exact: true }))
     .toBeVisible();
   const input = document.querySelector<HTMLInputElement>(
     'form[data-chat-composer-form] input[type="file"]',
@@ -660,7 +655,7 @@ it("a file picked after the phone composer collapses still attaches", async () =
   // Opening the native picker blurs the editor, which collapses the phone composer.
   (editor.element() as HTMLElement).blur();
   await expect
-    .element(page.getByRole("button", { name: "Attach files or a folder" }))
+    .element(page.getByRole("button", { name: "Attach files", exact: true }))
     .not.toBeInTheDocument();
   const files = new DataTransfer();
   files.items.add(new File([PNG], "picked.png", { type: "image/png" }));
@@ -1299,6 +1294,7 @@ it("/side sends the draft's attachments and context, and keeps them when it does
 
 it("opening Settings without a page event closes the composer model picker and permissions menu", async () => {
   using _environment = installFakeEnvironment([]);
+  await page.viewport(1800, 1000);
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
@@ -1331,8 +1327,8 @@ it("opening Settings without a page event closes the composer model picker and p
   await expect.element(search).not.toBeInTheDocument();
 
   await act(() => router.navigate({ to: "/draft/$draftId", params: { draftId } }));
-  await page.getByRole("button", { name: /^Permissions: / }).click();
-  const permissions = page.getByText("Allow commands and edits without prompts.").last();
+  await page.getByRole("combobox", { name: "Runtime mode", exact: true }).click();
+  const permissions = page.getByRole("option", { name: /Full access/ });
   await expect.element(permissions).toBeVisible();
   await act(() => router.navigate({ to: "/settings" }));
   await expect
@@ -1386,11 +1382,18 @@ it("a new thread on a branch with changes opens them from thread details", async
     // AppRoot brings its own router.
     router: false,
   });
+  await page.getByRole("button", { name: "Thread overview", exact: true }).click();
   const changesRow = page.getByRole("button", { name: /^Changes\s*vs main\s*\+150/ });
   // The row already shows the branch's totals, so it has to open them.
   await expect.element(changesRow).toBeEnabled();
 
   await changesRow.click();
+  expect(
+    selectThreadDiffPanelSelection(
+      useDiffPanelStore.getState().byThreadKey,
+      scopeThreadRef(ENVIRONMENT_ID, ThreadId.make("thread-43905")),
+    ),
+  ).toMatchObject({ kind: "branch" });
   // The panel reads the draft's checkout; without one it asks for a thread instead.
   await expect.element(page.getByText("Loading changes...")).toBeVisible();
 });

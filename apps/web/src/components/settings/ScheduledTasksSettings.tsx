@@ -917,7 +917,7 @@ function ScheduledTaskRow({
             <MenuSeparator />
             <MenuItem variant="destructive" onClick={() => void act("delete")}>
               <Trash2Icon />
-              Delete
+              <T>Delete</T>
             </MenuItem>
           </MenuPopup>
         </Menu>

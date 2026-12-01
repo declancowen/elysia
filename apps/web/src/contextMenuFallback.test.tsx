@@ -171,7 +171,7 @@ describe("shared row menus", () => {
     await expect(selection).resolves.toBe("second");
   });
 
-  it("ignores the opening pointer gesture but accepts keyboard activation without a frame", async () => {
+  it("ignores the opening pointer gesture but accepts keyboard actions and dismissal without a frame", async () => {
     const frames: FrameRequestCallback[] = [];
     vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
       frames.push(callback);
@@ -183,7 +183,7 @@ describe("shared row menus", () => {
     );
     for (const button of [3, 4]) {
       const event = new MouseEvent("mouseup", { button, bubbles: true, cancelable: true });
-      document.querySelector('[role="menu"]')!.dispatchEvent(event);
+      item("Open").dispatchEvent(event);
       expect(event.defaultPrevented).toBe(true);
     }
     await act(async () => item("Open").click());
@@ -205,6 +205,28 @@ describe("shared row menus", () => {
       item("Save").dispatchEvent(new KeyboardEvent("keyup", { key: "Enter", bubbles: true }));
     });
     await expect(keyboard.selection).resolves.toBe("save");
+    const destination = document.createElement("button");
+    document.body.append(destination);
+    try {
+      for (const reason of ["escape", "focus-out"]) {
+        const cancellation = await open([{ id: "open", label: "Open" }], "mouse");
+        await act(async () => item("Open").focus());
+        await act(async () => {
+          if (reason === "escape") {
+            item("Open").dispatchEvent(
+              new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+            );
+          } else {
+            destination.focus();
+          }
+        });
+        if (reason === "focus-out") expect(document.activeElement).toBe(destination);
+        expect(isContextMenuOpen(), reason).toBe(false);
+        await expect(cancellation.selection).resolves.toBeNull();
+      }
+    } finally {
+      destination.remove();
+    }
   });
 
   it("supports nested actions and restores focus when they close", async () => {
@@ -222,6 +244,7 @@ describe("shared row menus", () => {
             { id: "project:research", label: "Research", icon: "workspace-project" },
           ],
         },
+        { id: "other", label: "Other", separatorBefore: true },
       ];
       const { selection } = await open(items);
       await act(async () => item("Change project").click());
@@ -248,6 +271,32 @@ describe("shared row menus", () => {
       });
       await expect(next.selection).resolves.toBeNull();
       expect(document.activeElement).toBe(invoker);
+      const hover = await open(items, "keyboard");
+      const parentMenu = document.querySelector<HTMLElement>('[role="menu"]')!;
+      await act(async () => item("Change project").click());
+      await act(async () => item("Research").focus());
+      await act(async () =>
+        document.querySelector('[data-slot="menu-sub-content"]')!.dispatchEvent(
+          new MouseEvent("pointerout", {
+            bubbles: true,
+            relatedTarget: parentMenu.querySelector('[role="separator"]'),
+          }),
+        ),
+      );
+      expect(document.querySelector('[data-slot="menu-sub-content"]')).toBeNull();
+      expect(parentMenu.contains(document.activeElement)).toBe(true);
+      expect(isContextMenuOpen()).toBe(true);
+      await act(async () => dismissContextMenu());
+      await expect(hover.selection).resolves.toBeNull();
+      const tab = await open(items, "keyboard");
+      await act(async () =>
+        item("Change project").dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }),
+        ),
+      );
+      expect(isContextMenuOpen()).toBe(false);
+      await expect(tab.selection).resolves.toBeNull();
+      expect(document.activeElement).toBe(invoker);
     } finally {
       invoker.remove();
     }
@@ -257,7 +306,20 @@ describe("shared row menus", () => {
     const underlying = vi.fn();
     document.addEventListener("keydown", underlying);
     try {
-      const { selection } = await open([{ id: "delete", label: "Delete", disabled: true }]);
+      const { selection } = await open(
+        [
+          { id: "keep", label: "Keep" },
+          { id: "delete", label: "Delete", disabled: true },
+          { id: "copy", label: "Copy" },
+        ],
+        "keyboard",
+      );
+      await act(async () =>
+        item("Keep").dispatchEvent(
+          new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
+        ),
+      );
+      expect(document.activeElement).toBe(item("Copy"));
       await act(async () => item("Delete").click());
       expect(isContextMenuOpen()).toBe(true);
       await act(async () => {

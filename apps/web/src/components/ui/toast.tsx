@@ -603,6 +603,12 @@ function Toasts({
     <Toast.Portal data-slot="toast-portal">
       <Toast.Viewport
         aria-label={gt("Notifications", { $context: "screen reader name of the toast area" })}
+        render={(props) => (
+          <div
+            {...props}
+            {...(positionOverride ? { role: "presentation", "aria-label": "" } : {})}
+          />
+        )}
         className={cn(
           "fixed z-100 mx-auto flex w-[calc(100%-var(--toast-inset)*2)] max-w-90 [--toast-header-offset:var(--workspace-topbar-height)] [--toast-inset:--spacing(4)] sm:[--toast-inset:--spacing(8)]",
           "data-[position*=top]:top-[calc(var(--toast-inset)+var(--toast-header-offset))]",

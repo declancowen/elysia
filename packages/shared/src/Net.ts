@@ -8,6 +8,7 @@ import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
 import { isWildcardHost, listensOnLoopback, normalizeHostname } from "./hostClassification.ts";
+import * as HostProcess from "./HostProcess.ts";
 
 const WILDCARD_PORT_ATTEMPTS = 8;
 
@@ -174,20 +175,24 @@ export const make = () => {
     if (host === undefined) return yield* isPortAvailableOnLoopback(port);
     if (isWildcardHost(host) || host === "") {
       if (!(yield* isPortAvailableOnLoopback(port))) return false;
+      const platform = yield* HostProcess.Platform;
       // macOS can bind a wildcard while a specific LAN address still owns the port.
-      for (const entry of Object.values(NodeOS.networkInterfaces()).flatMap((rows) => rows ?? [])) {
-        if (entry.internal || (host === "0.0.0.0" && entry.family !== "IPv4")) continue;
-        const address =
-          entry.family === "IPv6" && entry.scopeid > 0
-            ? `${entry.address}%${entry.scopeid}`
-            : entry.address;
-        const available = yield* probeListenOnHost(port, address).pipe(
-          Effect.catchTags({
-            NetListenError: ({ code }) =>
-              Effect.succeed(code === "EADDRNOTAVAIL" || code === "EAFNOSUPPORT"),
-          }),
-        );
-        if (!available) return false;
+      for (const [name, entries] of Object.entries(NodeOS.networkInterfaces())) {
+        for (const entry of entries ?? []) {
+          if (entry.internal || (host === "0.0.0.0" && entry.family !== "IPv4")) continue;
+          // libuv resolves Unix zones with if_nametoindex; Windows expects a numeric scope.
+          const address =
+            entry.family === "IPv6" && entry.scopeid > 0
+              ? `${entry.address}%${platform === "win32" ? entry.scopeid : name}`
+              : entry.address;
+          const available = yield* probeListenOnHost(port, address).pipe(
+            Effect.catchTags({
+              NetListenError: ({ code }) =>
+                Effect.succeed(code === "EADDRNOTAVAIL" || code === "EAFNOSUPPORT"),
+            }),
+          );
+          if (!available) return false;
+        }
       }
       return true;
     }

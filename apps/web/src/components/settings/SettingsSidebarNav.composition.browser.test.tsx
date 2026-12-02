@@ -7,6 +7,7 @@ import { AppRouteModal } from "../AppRouteModal";
 import { SidebarProvider } from "../ui/sidebar";
 import { SettingsSidebarNav } from "./SettingsSidebarNav";
 import { type ReactNode } from "react";
+import "~/index.css";
 
 vi.mock("./useAvailableSettingsSearchItems", () => ({
   useAvailableSettingsSearchItems: () => [
@@ -25,6 +26,7 @@ vi.mock(import("../sidebar/SidebarChrome"), async (original) => {
 });
 
 it("ignores composing keys in the search", async () => {
+  await page.viewport(1280, 800);
   await using screen = await render(
     <SidebarProvider defaultOpen>
       <SettingsSidebarNav pathname="/settings/general" />
@@ -58,6 +60,7 @@ it("ignores composing keys in the search", async () => {
 });
 
 it("Esc clears a search of spaces and a held Esc keeps Settings open", async () => {
+  await page.viewport(1280, 800);
   await using _screen = await render(
     <AppRouteModal label="Settings">
       <SidebarProvider defaultOpen>
@@ -93,7 +96,8 @@ it("Esc clears a search of spaces and a held Esc keeps Settings open", async () 
   await expect.element(settings).not.toBeInTheDocument();
 });
 
-function renderNav() {
+async function renderNav() {
+  await page.viewport(1280, 800);
   return render(
     <SidebarProvider defaultOpen>
       <SettingsSidebarNav pathname="/settings/general" />
@@ -140,7 +144,7 @@ it("ignores / and Mod+F while a fallback context menu is open", async () => {
 
   expect(modF.defaultPrevented).toBe(false);
   await expect.element(contextMenu).toHaveFocus();
-  await expect.element(search).not.toHaveFocus();
+  await expect.element(search).not.toBeInTheDocument();
 });
 
 it("moves Tab through every settings section", async () => {
@@ -168,7 +172,12 @@ it.each([1280, 390])(
   "names the flat settings entries and hides disabled connections at %ipx wide",
   async (width) => {
     await page.viewport(width, 800);
-    await using _screen = await renderNav();
+    await using _screen = await render(
+      <SidebarProvider defaultOpen>
+        <SettingsSidebarNav pathname="/settings/general" />
+      </SidebarProvider>,
+      { router: "/settings/general" },
+    );
 
     for (const name of ["General", "Appearance", "Providers", "MCP"]) {
       await expect.element(page.getByRole("button", { name, exact: true })).toBeVisible();

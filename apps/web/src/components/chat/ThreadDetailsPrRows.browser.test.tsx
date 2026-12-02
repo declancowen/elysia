@@ -298,12 +298,16 @@ it("keeps workspace controls after expanding and collapsing 70 linked pull reque
   await userEvent.click(page.getByRole("button", { name: "Show 69 more" }));
   await expect.element(page.getByRole("button", { name: "Show less" })).toBeInTheDocument();
   const extraRows = () =>
-    container.querySelectorAll('[aria-label^="https://github.com/pingdotgg/t3code/pull/"]');
+    container.querySelectorAll(
+      '[data-thread-details-pr-list] button[aria-label^="Pull request #"]',
+    );
   expect(extraRows()).toHaveLength(69);
   await userEvent.click(page.getByRole("button", { name: "Show less" }));
   await expect.element(page.getByRole("button", { name: "Show 69 more" })).toBeVisible();
   expect(extraRows()).toHaveLength(0);
-  await expect.element(page.getByRole("button", { name: "Open pull request #1" })).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Pull request #1", exact: true }))
+    .toBeVisible();
   await expect.element(runContext).toBeVisible();
   await expect.element(editor).toBeVisible();
 });

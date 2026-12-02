@@ -35,8 +35,7 @@ vi.mock(import("@tanstack/react-router"), async (original) => ({
   ...(await original()),
   useNavigate: (() => state.navigate) as never,
 }));
-vi.mock(import("../../state/entities"), async (original) => ({
-  ...(await original()),
+vi.mock(import("../../state/entities"), () => ({
   useQuietThreadProjection: ((ref: ScopedThreadRef | null) =>
     ref === null
       ? undefined
@@ -50,6 +49,10 @@ vi.mock(import("../../state/entities"), async (original) => ({
       .filter((shell) => shell.environmentId === ref.environmentId)
       .map((shell) => shell.source)) as never,
   useProjects: (() => state.projects) as never,
+  useQuietThreadShell: () => null,
+  useReopenedRemoteTasks: () => new Set(),
+  useHiddenThreadKeys: () => new Set(),
+  useAnyEnvironmentHiding: () => false,
 }));
 vi.mock(import("../../state/environments"), async (original) => ({
   ...(await original()),
@@ -58,12 +61,10 @@ vi.mock(import("../../state/environments"), async (original) => ({
       [...state.configs].map(([id, config]) => [id, (config as { providers: unknown }).providers]),
     )) as never,
 }));
-vi.mock(import("../../lib/archivedThreadsState"), async (original) => ({
-  ...(await original()),
+vi.mock(import("../../lib/archivedThreadsState"), () => ({
   useArchivedThreadSnapshots: (() => ({ snapshots: [] })) as never,
 }));
-vi.mock(import("../../state/use-atom-command"), async (original) => ({
-  ...(await original()),
+vi.mock(import("../../state/use-atom-command"), () => ({
   useAtomCommand: ((command: { label?: string }) =>
     command.label === state.stopWorkflowLabel ? state.workflowCommand : state.command) as never,
 }));
@@ -157,7 +158,7 @@ async function setup() {
 
   container = document.createElement("div");
   document.body.append(container);
-  root = resources.use(await renderUi(null, { container: container, router: false }));
+  root = resources.use(await renderUi(null, { container }));
 
   return resources;
 }

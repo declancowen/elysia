@@ -17,6 +17,8 @@ import { ThreadRelationshipsPanel } from "./ThreadRelationshipsControl";
 import { __setClientSettingsForTests, getClientSettings } from "../../hooks/useSettings";
 import { orchestrationEnvironment } from "../../state/orchestration";
 
+const trace = vi.hoisted(() => (phase: string) => console.info("relationships-fixture:", phase));
+
 const state = vi.hoisted(() => ({
   stopWorkflowLabel: "environment-data:orchestration:stop-workflow",
   projection: null as unknown,
@@ -31,10 +33,12 @@ const state = vi.hoisted(() => ({
   toast: vi.fn(),
 }));
 
-vi.mock(import("@tanstack/react-router"), async (original) => ({
-  ...(await original()),
-  useNavigate: (() => state.navigate) as never,
-}));
+vi.mock(import("@tanstack/react-router"), async (original) => {
+  trace("router import start");
+  const actual = await original();
+  trace("router import complete");
+  return { ...actual, useNavigate: (() => state.navigate) as never };
+});
 vi.mock(import("../../state/entities"), () => ({
   useQuietThreadProjection: ((ref: ScopedThreadRef | null) =>
     ref === null
@@ -54,13 +58,21 @@ vi.mock(import("../../state/entities"), () => ({
   useHiddenThreadKeys: () => new Set(),
   useAnyEnvironmentHiding: () => false,
 }));
-vi.mock(import("../../state/environments"), async (original) => ({
-  ...(await original()),
-  useEnvironmentProviders: (() =>
-    new Map(
-      [...state.configs].map(([id, config]) => [id, (config as { providers: unknown }).providers]),
-    )) as never,
-}));
+vi.mock(import("../../state/environments"), async (original) => {
+  trace("environments import start");
+  const actual = await original();
+  trace("environments import complete");
+  return {
+    ...actual,
+    useEnvironmentProviders: (() =>
+      new Map(
+        [...state.configs].map(([id, config]) => [
+          id,
+          (config as { providers: unknown }).providers,
+        ]),
+      )) as never,
+  };
+});
 vi.mock(import("../../lib/archivedThreadsState"), () => ({
   useArchivedThreadSnapshots: (() => ({ snapshots: [] })) as never,
 }));
@@ -69,15 +81,20 @@ vi.mock(import("../../state/use-atom-command"), () => ({
     command.label === state.stopWorkflowLabel ? state.workflowCommand : state.command) as never,
 }));
 vi.mock(import("../ui/toast"), async (original) => {
+  trace("toast import start");
   const actual = await original();
+  trace("toast import complete");
   return { ...actual, toastManager: { ...actual.toastManager, add: state.toast } as never };
 });
 // Tooltip and hover card content renders inline so the suite can read every row's agent
 // details across many states without hovering each row.
 vi.mock(import("../ui/tooltip"), async (original) => {
+  trace("tooltip import start");
   const { cloneElement } = await import("react");
+  const actual = await original();
+  trace("tooltip import complete");
   return {
-    ...(await original()),
+    ...actual,
     TooltipProvider: (({ children }: { children: ReactNode }) => children) as never,
     Tooltip: (({ children }: { children: ReactNode }) => children) as never,
     TooltipTrigger: (({ render, children }: { render: ReactElement; children: ReactNode }) =>
@@ -87,13 +104,17 @@ vi.mock(import("../ui/tooltip"), async (original) => {
   };
 });
 
+trace("module ready");
+
 let root: Screen;
 let container: HTMLElement;
 let current: ReactElement;
 
 async function render(element: ReactElement) {
+  trace("panel render start");
   current = element;
   await root.rerender(element);
+  trace("panel render complete");
 }
 // The mocked hooks read `state` while rendering, so a new element picks up changes.
 const update = () => root.rerender(cloneElement(current));
@@ -133,6 +154,7 @@ function textNodes(separator: string, visibleOnly = false) {
 }
 
 async function setup() {
+  trace("setup start");
   const resources = new AsyncDisposableStack();
   resources.use(
     vi
@@ -160,6 +182,7 @@ async function setup() {
   document.body.append(container);
   root = resources.use(await renderUi(null, { container }));
 
+  trace("setup complete");
   return resources;
 }
 

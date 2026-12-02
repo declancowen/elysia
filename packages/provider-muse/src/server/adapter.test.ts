@@ -420,7 +420,7 @@ describe("MuseAdapterV2", () => {
           agentFeedback: "auto",
         });
         const turn = yield* fake.takeCall("turn/start");
-        assert.match(JSON.stringify(turn.params.input), /elysia_feedback/);
+        assert.notInclude(JSON.stringify(turn.params.input), "elysia_feedback");
       }
     }).pipe(Effect.scoped, Effect.provide(testLayer)),
   );

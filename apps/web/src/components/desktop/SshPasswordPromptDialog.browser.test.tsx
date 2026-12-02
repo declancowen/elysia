@@ -1,5 +1,6 @@
 import { type DesktopSshPasswordPromptRequest } from "@elysiatools/contracts";
 import { expect, it } from "vite-plus/test";
+import { page } from "vite-plus/test/browser";
 import { render, stubGlobal } from "../../../test/render";
 import { SshPasswordPromptDialog, startSshPasswordPromptQueue } from "./SshPasswordPromptDialog";
 
@@ -40,21 +41,21 @@ it("drops a prompt the desktop ended, whether it is on screen or still waiting",
   using bridge = stubPromptBridge();
   const stopQueue = startSshPasswordPromptQueue();
   using _queue = { [Symbol.dispose]: stopQueue };
-  await using screen = await render(<SshPasswordPromptDialog />);
+  await using _screen = await render(<SshPasswordPromptDialog />);
 
   bridge.prompt("ssh-1", "first-host");
   bridge.prompt("ssh-1", "first-host");
   bridge.prompt("ssh-2", "second-host");
   bridge.prompt("ssh-3", "third-host");
-  await expect.element(screen.getByText("julius@first-host")).toBeVisible();
+  await expect.element(page.getByText("julius@first-host")).toBeVisible();
 
   // ssh-2 ended while it waited behind ssh-1, and ssh-1 ended on screen.
   bridge.settle("ssh-2");
   bridge.settle("ssh-1");
-  await expect.element(screen.getByText("julius@third-host")).toBeVisible();
+  await expect.element(page.getByText("julius@third-host")).toBeVisible();
 
   bridge.settle("ssh-3");
-  await expect.element(screen.getByText("SSH verification required")).not.toBeInTheDocument();
+  await expect.element(page.getByText("SSH verification required")).not.toBeInTheDocument();
 });
 
 it("shows a prompt that arrived before the dialog mounted", async () => {
@@ -65,6 +66,6 @@ it("shows a prompt that arrived before the dialog mounted", async () => {
   // The desktop asks while the app is still on a page without the dialog (pairing, sign-in).
   bridge.prompt("ssh-1", "devbox");
 
-  await using screen = await render(<SshPasswordPromptDialog />);
-  await expect.element(screen.getByText("SSH verification required")).toBeVisible();
+  await using _screen = await render(<SshPasswordPromptDialog />);
+  await expect.element(page.getByText("SSH verification required")).toBeVisible();
 });

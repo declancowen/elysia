@@ -230,7 +230,7 @@ it("lets only watched pull requests stop their watch", async () => {
   );
   expect(stopButtons.map((button) => button.textContent)).toEqual(["Stop watching #1"]);
 
-  act(() => stopButtons[0]!.click());
+  await act(() => stopButtons[0]!.click());
   expect(watchCommand).toHaveBeenCalledWith({
     environmentId: EnvironmentId.make("environment"),
     input: {
@@ -248,50 +248,48 @@ it("keeps workspace controls after expanding and collapsing 70 linked pull reque
   useRightPanelStore.getState().setThreadPanelOpen(threadRef, "inline", true);
   fixture.realRows = true;
   container.style.cssText = "position:relative;width:1800px;height:500px";
-  await act(async () => {
-    root.rerender(
-      <ThreadDetailsPanel
-        taskList={null}
-        composerDraftTarget={threadRef}
-        workspaceMutationId={null}
-        offersWorkspaceModes
-        usage={{
-          providerInstanceId: null,
-          model: null,
-          providers: [],
-          sources: [],
-          contextWindow: null,
-        }}
-        {...threadRef}
-        projectId={ProjectId.make("project")}
-        worktreePath={null}
-        isServerThread
-        anchor={{ current: null }}
-        handle={PopoverCreateHandle()}
-        activeProjectName={undefined}
-        activeProjectScripts={undefined}
-        preferredScriptId={null}
-        keybindings={[]}
-        availableEditors={[]}
-        showOpenInPicker
-        openInShortcutEnabled={false}
-        gitCwd="/tmp/project"
-        isGitRepo
-        envLocked={false}
-        availableEnvironments={[]}
-        onEnvironmentChange={vi.fn()}
-        onEnvModeChange={vi.fn()}
-        envMode="local"
-        startFromOrigin={false}
-        onStartFromOriginChange={vi.fn()}
-        onComposerFocusRequest={vi.fn()}
-        onRunProjectScript={vi.fn()}
-        onAddProjectScript={vi.fn()}
-        onUpdateProjectScript={vi.fn()}
-        onDeleteProjectScript={vi.fn()}
-      />,
-    );
-  });
+  await root.rerender(
+    <ThreadDetailsPanel
+      taskList={null}
+      composerDraftTarget={threadRef}
+      workspaceMutationId={null}
+      offersWorkspaceModes
+      usage={{
+        providerInstanceId: null,
+        model: null,
+        providers: [],
+        sources: [],
+        contextWindow: null,
+      }}
+      {...threadRef}
+      projectId={ProjectId.make("project")}
+      worktreePath={null}
+      isServerThread
+      anchor={{ current: null }}
+      handle={PopoverCreateHandle()}
+      activeProjectName={undefined}
+      activeProjectScripts={undefined}
+      preferredScriptId={null}
+      keybindings={[]}
+      availableEditors={[]}
+      showOpenInPicker
+      openInShortcutEnabled={false}
+      gitCwd="/tmp/project"
+      isGitRepo
+      envLocked={false}
+      availableEnvironments={[]}
+      onEnvironmentChange={vi.fn()}
+      onEnvModeChange={vi.fn()}
+      envMode="local"
+      startFromOrigin={false}
+      onStartFromOriginChange={vi.fn()}
+      onComposerFocusRequest={vi.fn()}
+      onRunProjectScript={vi.fn()}
+      onAddProjectScript={vi.fn()}
+      onUpdateProjectScript={vi.fn()}
+      onDeleteProjectScript={vi.fn()}
+    />,
+  );
   const runContext = page.getByRole("button", { name: /^Run context:/ });
   const editor = page.getByRole("group", { name: "Open in editor" });
   await expect.element(runContext).toBeVisible();

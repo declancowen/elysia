@@ -10,10 +10,12 @@ import {
   type OrchestrationV2ContextTransfer,
 } from "@elysiatools/contracts";
 import * as DateTime from "effect/DateTime";
+import { Atom } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 import "~/index.css";
 import { ThreadRelationshipsPanel } from "./ThreadRelationshipsControl";
 import { __setClientSettingsForTests, getClientSettings } from "../../hooks/useSettings";
+import { orchestrationEnvironment } from "../../state/orchestration";
 
 const state = vi.hoisted(() => ({
   stopWorkflowLabel: "environment-data:orchestration:stop-workflow",
@@ -69,21 +71,6 @@ vi.mock(import("../ui/toast"), async (original) => {
   const actual = await original();
   return { ...actual, toastManager: { ...actual.toastManager, add: state.toast } as never };
 });
-vi.mock(import("../../state/orchestration"), async (original) => {
-  const actual = await original();
-  const { Atom } = await import("effect/reactivity");
-  const granted = Atom.make(true);
-  const stopWorkflow = actual.orchestrationEnvironment.stopWorkflow;
-  return {
-    ...actual,
-    orchestrationEnvironment: Object.assign(Object.create(actual.orchestrationEnvironment), {
-      stopWorkflow: Object.assign(Object.create(stopWorkflow), {
-        label: state.stopWorkflowLabel,
-        permissionAtom: () => granted,
-      }),
-    }),
-  };
-});
 // Tooltip and hover card content renders inline so the suite can read every row's agent
 // details across many states without hovering each row.
 vi.mock(import("../ui/tooltip"), async (original) => {
@@ -105,10 +92,10 @@ let current: ReactElement;
 
 async function render(element: ReactElement) {
   current = element;
-  await act(async () => root.rerender(element));
+  await root.rerender(element);
 }
 // The mocked hooks read `state` while rendering, so a new element picks up changes.
-const update = () => act(async () => root.rerender(cloneElement(current)));
+const update = () => root.rerender(cloneElement(current));
 const click = (element: HTMLElement) => act(async () => element.click());
 const buttons = () => [...container.querySelectorAll("button")];
 const allByLabel = (label: string) =>
@@ -146,6 +133,11 @@ function textNodes(separator: string, visibleOnly = false) {
 
 async function setup() {
   const resources = new AsyncDisposableStack();
+  resources.use(
+    vi
+      .spyOn(orchestrationEnvironment.stopWorkflow, "permissionAtom")
+      .mockReturnValue(Atom.make(true)),
+  );
   const settings = getClientSettings();
   resources.defer(() => __setClientSettingsForTests(settings));
   __setClientSettingsForTests({ ...settings, sideThreadOpenTarget: "main" });

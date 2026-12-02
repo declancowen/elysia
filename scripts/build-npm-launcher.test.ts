@@ -398,10 +398,14 @@ syncBuiltinESMExports();
             T3CODE_TEST_READY: path.join(root, "probe-ready"),
             T3CODE_TEST_TERM: path.join(root, "probe-term"),
           };
-          const launcher = path.join(output.packageDir, "bin/t3.mjs");
+          const launcher = path.join(output.packageDir, "bin/elysia.mjs");
           const failed = yield* run(
             process.execPath,
-            ["--import", probeTimeoutHook, launcher, "serve"],
+            [
+              ...(executable.includes("trap") ? ["--import", probeTimeoutHook] : []),
+              launcher,
+              "serve",
+            ],
             { cwd: root, env },
           );
           assert.equal(failed.exitCode, 1, failed.stderr);
@@ -465,7 +469,7 @@ console.log(process.pid, provider.pid);
 
         const launcher = NodeChildProcess.spawn(
           process.execPath,
-          [path.join(installed, "package/bin/t3.mjs"), "serve"],
+          [path.join(installed, "package/bin/elysia.mjs"), "serve"],
           { cwd: root, env: { PATH: hostPath, ELYSIA_HOME: home }, stdio: "pipe" },
         );
         let pids: Array<number> = [];

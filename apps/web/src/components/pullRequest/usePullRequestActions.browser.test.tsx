@@ -2,7 +2,7 @@ import { scopedProjectKey, scopeProjectRef } from "@elysiatools/client-runtime/e
 import { EnvironmentId, ProjectId, ThreadId, type PullRequestRef } from "@elysiatools/contracts";
 import { sourceControlClients } from "@elysiatools/client-runtime/source-control-clients";
 import { expect, it, vi } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 import { act, render } from "../../../test/render";
 import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { readPendingWorkspaceDefault } from "~/lib/draftWorkspaceDefaults";
@@ -144,7 +144,7 @@ it("stops a pull request handoff when its loading toast is dismissed", async () 
   );
 
   await userEvent.click(screen.getByRole("button", { name: "Fix" }));
-  const toast = screen.getByRole("dialog", { name: "Preparing the pull request checkout..." });
+  const toast = page.getByRole("dialog", { name: "Preparing the pull request checkout..." });
   await expect.element(toast).toBeVisible();
   await userEvent.click(toast.getByRole("button", { name: "Dismiss notification" }));
   await expect.element(toast).not.toBeInTheDocument();
@@ -238,9 +238,9 @@ it("clears a superseded checkout without adding its task to the draft", async ()
 
   await act(async () => second.resolve(success(2)));
 
-  await expect.element(screen.getByRole("dialog", { name: "Checked out" })).toBeVisible();
+  await expect.element(page.getByRole("dialog", { name: "Checked out" })).toBeVisible();
   await expect
-    .element(screen.getByRole("dialog", { name: "Preparing the pull request checkout..." }))
+    .element(page.getByRole("dialog", { name: "Preparing the pull request checkout..." }))
     .not.toBeInTheDocument();
   expect(useComposerDraftStore.getState().getDraftSession(draftId)?.branch).toBe("pr-2");
 });
@@ -294,7 +294,7 @@ it("moves the draft the user typed into during a checkout onto the checkout", as
     });
     await prepared.promise;
   });
-  await expect.element(screen.getByRole("dialog", { name: "Checked out" })).toBeVisible();
+  await expect.element(page.getByRole("dialog", { name: "Checked out" })).toBeVisible();
 
   expect(useComposerDraftStore.getState().getComposerDraft(opened)?.prompt).toBe(
     "Review this pull request",
@@ -358,7 +358,7 @@ it("keeps the destination branch and skips the task when checkout succeeds after
     await prepared.promise;
   });
   await expect
-    .element(screen.getByRole("dialog", { name: "Preparing the pull request checkout..." }))
+    .element(page.getByRole("dialog", { name: "Preparing the pull request checkout..." }))
     .not.toBeInTheDocument();
   expect(store.getComposerDraft(draftId)?.prompt).toBe("My draft");
   expect(store.getDraftSession(draftId)).toMatchObject({

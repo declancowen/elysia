@@ -1,3 +1,4 @@
+import "../testUtils/upstreamForkPolicy.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
@@ -611,7 +612,7 @@ it.effect("gives a fork's guest the commands the fork shows from its source thre
     const render = yield* writeItem("item:render", {
       type: "dynamic_tool",
       status: "completed",
-      toolName: "mcp__t3-code__html_render",
+      toolName: "mcp__elysia__html_render",
       input: {},
       output: [
         {

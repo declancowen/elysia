@@ -6,7 +6,7 @@ import { act, render } from "../../../test/render";
 import { AppRouteModal } from "../AppRouteModal";
 import { SidebarProvider } from "../ui/sidebar";
 import { SettingsSidebarNav } from "./SettingsSidebarNav";
-import { memo, type ReactNode } from "react";
+import { type ReactNode } from "react";
 
 vi.mock("./useAvailableSettingsSearchItems", () => ({
   useAvailableSettingsSearchItems: () => [
@@ -15,11 +15,14 @@ vi.mock("./useAvailableSettingsSearchItems", () => ({
   useHasSecretProvidersEnvironment: () => false,
 }));
 vi.mock("../chat/GlobalVoiceInputIndicator", () => ({ GlobalVoiceInputIndicator: () => null }));
-vi.mock(import("../sidebar/SidebarChrome"), async (original) => ({
-  ...(await original()),
-  SidebarChromeHeader: memo(({ search }: { search?: ReactNode }) => <div>{search}</div>),
-  SidebarUtilityMenu: memo(() => <></>),
-}));
+vi.mock(import("../sidebar/SidebarChrome"), async (original) => {
+  const { memo } = await import("react");
+  return {
+    ...(await original()),
+    SidebarChromeHeader: memo(({ search }: { search?: ReactNode }) => <div>{search}</div>),
+    SidebarUtilityMenu: memo(() => <></>),
+  };
+});
 
 it("ignores composing keys in the search", async () => {
   await using screen = await render(

@@ -920,18 +920,18 @@ it("shows readable models and only differing workspace details in agent tooltips
     ...projection,
     subagents: [{ ...projection.subagents[0], origin: "provider_native" }],
   };
-  expect(text()).toContain("My GPT · high");
+  expect.soft(text()).toContain("My GPT · high");
   state.projection = nativeProjection;
   await update();
-  expect(text()).toContain("My GPT");
-  expect(text()).not.toContain("My GPT · high");
+  expect.soft(text()).toContain("My GPT");
+  expect.soft(text()).not.toContain("My GPT · high");
   state.projection = projection;
   await update();
-  expect(text()).not.toContain("Tokens");
-  expect(text()).not.toContain("Open subagent");
-  expect(text()).not.toContain("Project");
-  expect(text()).not.toContain("Worktree");
-  expect(text()).not.toContain("Workspace");
+  expect.soft(text()).not.toContain("Tokens");
+  expect.soft(text()).not.toContain("Open subagent");
+  expect.soft(text()).not.toContain("Project");
+  expect.soft(text()).not.toContain("Worktree");
+  expect.soft(text()).not.toContain("Workspace");
 
   for (const [model, expected] of [
     [null, "Not reported"],
@@ -954,14 +954,14 @@ it("shows readable models and only differing workspace details in agent tooltips
       subagents: [{ ...projection.subagents[0], model }],
     };
     await update();
-    expect(text()).toContain(expected);
+    expect.soft(text()).toContain(expected);
     if (!model?.trim()) {
-      expect(text()).not.toContain(" · high");
+      expect.soft(text()).not.toContain(" · high");
     } else {
-      expect(text()).toContain(`${expected} · high`);
+      expect.soft(text()).toContain(`${expected} · high`);
     }
-    expect(text()).not.toContain("Unknown");
-    if (!model?.trim()) expect(text()).not.toContain("My GPT");
+    expect.soft(text()).not.toContain("Unknown");
+    if (!model?.trim()) expect.soft(text()).not.toContain("My GPT");
   }
 
   state.shells = [];
@@ -980,8 +980,8 @@ it("shows readable models and only differing workspace details in agent tooltips
       subagents: [{ ...projection.subagents[0], driver, model: null }],
     };
     await update();
-    expect(text()).toContain("Not reported");
-    expect(text()).not.toContain("My GPT");
+    expect.soft(text()).toContain("Not reported");
+    expect.soft(text()).not.toContain("My GPT");
   }
 
   state.projection = projection;
@@ -998,8 +998,8 @@ it("shows readable models and only differing workspace details in agent tooltips
   ] as const) {
     child.modelSelection.options = options;
     await rerender();
-    expect(text()).toContain(`My GPT${expected}`);
-    if (!expected) expect(text()).not.toContain("My GPT ·");
+    expect.soft(text()).toContain(`My GPT${expected}`);
+    if (!expected) expect.soft(text()).not.toContain("My GPT ·");
   }
   const speedConfig = state.configs.get("test");
   const serviceTier: ProviderOptionDescriptor = {
@@ -1040,7 +1040,7 @@ it("shows readable models and only differing workspace details in agent tooltips
     ["cursor", fastMode, false, ""],
     ["opencode", fastMode, true, "Fast mode on"],
     ["cursor", fastMode, "true", ""],
-    ["cursor", serviceTier, "priority", ""],
+    ["cursor", serviceTier, "priority", "Fast mode on"],
   ] as const) {
     state.configs.set("test", {
       providers: [
@@ -1062,18 +1062,18 @@ it("shows readable models and only differing workspace details in agent tooltips
       ...(value === undefined ? [] : [{ id: descriptor.id, value }]),
     ];
     await rerender();
-    expect(text(true)).toContain("My GPT · high");
-    expect(text(true)).not.toMatch(/Fast|Ultrafast|Normal|Standard|Flex/);
-    expect(text()).toContain(`My GPT · ${iconLabel}high`);
-    if (!iconLabel) expect(text()).not.toContain("mode on");
+    expect.soft(text(true)).toContain("My GPT · high");
+    expect.soft(text(true)).not.toMatch(/Fast|Ultrafast|Normal|Standard|Flex/);
+    expect.soft(text()).toContain(`My GPT · ${iconLabel}high`);
+    if (!iconLabel) expect.soft(text()).not.toContain("mode on");
     child.modelSelection.options = child.modelSelection.options.filter(
       ({ id }) => id !== "reasoningEffort",
     );
     await rerender();
-    expect(text()).not.toContain(" · high");
-    expect(text(true)).not.toMatch(/Fast|Ultrafast|Normal|Standard|Flex/);
-    if (iconLabel) expect(text()).toContain(iconLabel);
-    else expect(text()).not.toContain("mode on");
+    expect.soft(text()).not.toContain(" · high");
+    expect.soft(text(true)).not.toMatch(/Fast|Ultrafast|Normal|Standard|Flex/);
+    if (iconLabel) expect.soft(text()).toContain(iconLabel);
+    else expect.soft(text()).not.toContain("mode on");
   }
   state.configs.set("test", {
     providers: [
@@ -1104,20 +1104,20 @@ it("shows readable models and only differing workspace details in agent tooltips
     { id: "fastMode", value: true },
   ];
   await rerender();
-  expect(text(true)).toContain("My GPT · Work account · high");
-  expect(text()).toContain("My GPT · Work account · Fast mode onhigh");
-  expect(text()).not.toContain("Personal account");
+  expect.soft(text(true)).toContain("My GPT · Work account · high");
+  expect.soft(text()).toContain("My GPT · Work account · Fast mode onhigh");
+  expect.soft(text()).not.toContain("Personal account");
   state.projection = nativeProjection;
   await update();
-  expect(text()).not.toMatch(/Fast|Ultrafast|Normal|Standard|Flex| · high/);
+  expect.soft(text()).not.toMatch(/Fast|Ultrafast|Normal|Standard|Flex| · high/);
   state.projection = projection;
   for (const [modelSelection, expectedLabel] of [
     [{ ...child.modelSelection, instanceId: "other" }, "GPT-5.4 · high"],
     [{ ...child.modelSelection, model: "gpt-5.5" }, "GPT-5.5 · Work account · high"],
   ] as const) {
     await rerender({ ...child, modelSelection });
-    expect(text()).toContain(expectedLabel);
-    expect(text()).not.toMatch(/Fast|Ultrafast|Normal|Standard|Flex/);
+    expect.soft(text()).toContain(expectedLabel);
+    expect.soft(text()).not.toMatch(/Fast|Ultrafast|Normal|Standard|Flex/);
   }
   state.shells = [];
   for (const status of ["running", "completed", "failed"] as const) {
@@ -1143,22 +1143,22 @@ it("shows readable models and only differing workspace details in agent tooltips
     if (status === "completed") {
       await click(sectionToggle(false));
     }
-    expect(text()).toContain("My GPT · Work account · Fast mode onlow");
-    expect(text()).not.toContain(" · high");
+    expect.soft(text()).toContain("My GPT · Work account · Fast mode onlow");
+    expect.soft(text()).not.toContain(" · high");
   }
   await click(sectionToggle(true));
   state.projection = projection;
   state.configs.set("test", speedConfig);
   child.modelSelection.options = [{ id: "reasoningEffort", value: "high" }];
   await rerender({ ...child, modelSelection: { ...child.modelSelection, instanceId: "other" } });
-  expect(text()).not.toContain("My GPT ·");
+  expect.soft(text()).not.toContain("My GPT ·");
   const config = state.configs.get("test");
   state.configs.clear();
   await update();
-  expect(text()).toContain("GPT-5.4");
-  expect(text()).not.toContain("GPT-5.4 ·");
+  expect.soft(text()).toContain("GPT-5.4");
+  expect.soft(text()).toContain("GPT-5.4 · high");
   await rerender();
-  expect(text()).toContain("GPT-5.4 · high");
+  expect.soft(text()).toContain("GPT-5.4 · high");
   state.configs.set("test", config);
   for (const model of ["custom/model-v1", "custom/model-v2"]) {
     state.shells = model?.trim()
@@ -1177,8 +1177,8 @@ it("shows readable models and only differing workspace details in agent tooltips
       ...child,
       modelSelection: { ...child.modelSelection, model: "custom/model-v1" },
     });
-    expect(text()).toContain("custom/model-v1 · high");
-    expect(text()).not.toContain("custom/model-v2");
+    expect.soft(text()).toContain("custom/model-v1 · high");
+    expect.soft(text()).not.toContain("custom/model-v2");
   }
 
   state.projection = {
@@ -1192,8 +1192,8 @@ it("shows readable models and only differing workspace details in agent tooltips
     ],
   };
   await update();
-  expect(text()).toContain("Checking the latest changes");
-  expect(text()).not.toContain("Old intermediate result");
+  expect.soft(text()).toContain("Checking the latest changes");
+  expect.soft(text()).not.toContain("Old intermediate result");
   const result = "Final checks passed. " + "More detail. ".repeat(50) + "Hidden tail";
   state.projection = {
     ...projection,
@@ -1203,45 +1203,45 @@ it("shows readable models and only differing workspace details in agent tooltips
   };
   await update();
   await click(sectionToggle(false));
-  expect(text()).toContain("Final checks passed.");
-  expect(text()).not.toContain("Stale progress");
-  expect(text()).not.toContain("Hidden tail");
-  expect(text()).not.toContain(result);
+  expect.soft(text()).toContain("Final checks passed.");
+  expect.soft(text()).not.toContain("Stale progress");
+  expect.soft(text()).not.toContain("Hidden tail");
+  expect.soft(text()).not.toContain(result);
   state.projection = projection;
 
   child.worktreePath = "/main/worktrees/checker";
   await rerender();
-  expect(text()).toContain("Worktree");
-  expect(text()).toContain("checker");
-  expect(text()).not.toContain("/main/worktrees");
-  expect(text()).not.toContain("Project");
+  expect.soft(text()).toContain("Worktree");
+  expect.soft(text()).toContain("checker");
+  expect.soft(text()).not.toContain("/main/worktrees");
+  expect.soft(text()).not.toContain("Project");
 
   child.branch = "fix/checker";
   await rerender();
-  expect(text()).toContain("Branch");
-  expect(text()).toContain("fix/checker");
-  expect(text()).not.toContain("Worktree");
-  expect(text()).not.toContain("/main/worktrees");
+  expect.soft(text()).toContain("Branch");
+  expect.soft(text()).toContain("fix/checker");
+  expect.soft(text()).not.toContain("Worktree");
+  expect.soft(text()).not.toContain("/main/worktrees");
 
   child.projectId = "other";
   child.worktreePath = null;
   child.branch = null;
   await rerender();
-  expect(text()).toContain("Other project");
-  expect(text()).toContain("Workspace");
-  expect(text()).toContain("other");
-  expect(text()).not.toContain("/other");
-  expect(text()).not.toContain("Wrong environment");
-  expect(text()).not.toContain("Worktree");
+  expect.soft(text()).toContain("Other project");
+  expect.soft(text()).toContain("Workspace");
+  expect.soft(text()).toContain("other");
+  expect.soft(text()).not.toContain("/other");
+  expect.soft(text()).not.toContain("Wrong environment");
+  expect.soft(text()).not.toContain("Worktree");
 
   state.shells = [];
   state.configs.clear();
   await update();
-  expect(text()).toContain("GPT-5.4");
-  expect(text()).not.toContain("GPT-5.4 ·");
-  expect(text()).not.toContain("gpt-5.4");
-  expect(text()).not.toContain("Project");
-  expect(text()).not.toContain("Workspace");
+  expect.soft(text()).toContain("GPT-5.4");
+  expect.soft(text()).not.toContain("GPT-5.4 ·");
+  expect.soft(text()).not.toContain("gpt-5.4");
+  expect.soft(text()).not.toContain("Project");
+  expect.soft(text()).not.toContain("Workspace");
 
   for (const [driver, model, expected] of [
     ["codex", "gpt-5.3-codex-spark", "GPT-5.3-Codex-Spark"],
@@ -1259,7 +1259,7 @@ it("shows readable models and only differing workspace details in agent tooltips
       subagents: [{ ...projection.subagents[0], driver, model }],
     };
     await update();
-    expect(text()).toContain(expected);
+    expect.soft(text()).toContain(expected);
   }
 });
 

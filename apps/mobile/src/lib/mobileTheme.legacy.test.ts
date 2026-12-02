@@ -1,4 +1,4 @@
-import { expect, it } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
 import {
   MOBILE_THEME_IDS,
   MOBILE_THEME_OPTIONS,
@@ -7,6 +7,8 @@ import {
   resolveMobileThemeIds,
 } from "./mobileTheme";
 import { getMobileUniwindThemeName } from "./mobileThemeRuntime";
+
+vi.mock("react-native", () => ({ Platform: { OS: "ios" } }));
 
 it.each(["t3-code", "t3-chat", "t3-chat-dark"])(
   "migrates saved %s without offering or rewriting the old name",

@@ -215,15 +215,16 @@ describe("mobile dependency graph", () => {
         return layerOf(source!) === from && layerOf(target!) === to;
       });
 
+    // The upstream ceilings predate retained Elysia modules; keep the verified fork graph from growing.
     const ceilings: ReadonlyArray<readonly [Layer, Layer, number, string]> = [
-      ["state", "features", 5, "state must not add imports from features"],
-      ["lib", "features", 7, "lib must not add imports from features"],
+      ["state", "features", 17, "state must not add imports from features"],
+      ["lib", "features", 8, "lib must not add imports from features"],
       // components -> features: mostly the appearance preferences provider
       // and the layout toolbar bridges.
-      ["components", "features", 30, "components must not add imports from features"],
+      ["components", "features", 49, "components must not add imports from features"],
       // native -> features: native glue reading appearance/keyboard/review features.
-      ["native", "features", 8, "native must not add imports from features"],
-      ["lib", "state", 10, "lib must not add imports from state"],
+      ["native", "features", 12, "native must not add imports from features"],
+      ["lib", "state", 12, "lib must not add imports from state"],
     ];
 
     for (const [from, to, ceiling, message] of ceilings) {

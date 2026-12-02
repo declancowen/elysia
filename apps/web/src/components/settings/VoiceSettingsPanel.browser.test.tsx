@@ -11,7 +11,7 @@ import {
   type EnvironmentSpeechStatus,
 } from "@elysiatools/contracts";
 import { expect, it, vi } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 import { act, render } from "../../../test/render";
 import { __setClientSettingsForTests, getClientSettings } from "../../hooks/useSettings";
 import { readBrowserClientSettings } from "../../clientPersistenceStorage";
@@ -779,7 +779,7 @@ it("cancels an alias draft on Esc without closing Settings", async () => {
     ...previous,
     speechCustomWords: [{ term: "Kubernetes", aliases: [] }],
   });
-  await using screen = await render(
+  await using _screen = await render(
     <AppRouteModal label="Settings">
       <SettingsScopeProvider search={{}} onChange={() => {}}>
         <VoiceSettingsPanel />
@@ -787,12 +787,12 @@ it("cancels an alias draft on Esc without closing Settings", async () => {
     </AppRouteModal>,
     { router: "/settings/voice" },
   );
-  const settings = screen.getByRole("dialog", { name: "Settings" });
-  const addAlias = screen.getByRole("button", { name: "Add an alias for Kubernetes" });
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  const addAlias = settings.getByRole("button", { name: "Add an alias for Kubernetes" });
   await expect.element(addAlias).toBeVisible();
   (addAlias.element() as HTMLElement).focus();
   await userEvent.keyboard("{Enter}");
-  const alias = screen.getByRole("textbox", { name: "Alias for Kubernetes" });
+  const alias = settings.getByRole("textbox", { name: "Alias for Kubernetes" });
   await expect.element(alias).toHaveFocus();
   await userEvent.keyboard("cooper");
 
@@ -855,7 +855,7 @@ it("clears the transcription model search on Esc without closing Settings", asyn
   await vi.mocked(useVoiceTranscriptionDestination).withImplementation(
     () => ({ environmentId: target.environmentId, label: target.label, grantId: "test", prepared }),
     async () => {
-      await using screen = await render(
+      await using _screen = await render(
         <AppRouteModal label="Settings">
           <SettingsScopeProvider search={{}} onChange={() => {}}>
             <VoiceSettingsPanel />
@@ -863,8 +863,8 @@ it("clears the transcription model search on Esc without closing Settings", asyn
         </AppRouteModal>,
         { router: "/settings/voice" },
       );
-      const settings = screen.getByRole("dialog", { name: "Settings" });
-      const search = screen.getByRole("searchbox", { name: "Search transcription models" });
+      const settings = page.getByRole("dialog", { name: "Settings" });
+      const search = settings.getByRole("searchbox", { name: "Search transcription models" });
       await expect.element(search).toBeVisible();
 
       await userEvent.fill(search, "tiny");

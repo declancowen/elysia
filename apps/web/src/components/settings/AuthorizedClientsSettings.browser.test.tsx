@@ -5,7 +5,7 @@ import {
   type ManagedPolicySummary,
 } from "@elysiatools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { render } from "../../../test/render";
@@ -100,7 +100,7 @@ describe("AuthorizedClientsHeaderAction", () => {
       />,
     );
     await screen.getByRole("button", { name: "Create link" }).click();
-    const label = screen.getByPlaceholder("e.g. Living room iPad");
+    const label = page.getByPlaceholder("e.g. Living room iPad");
     await expect.element(label).toHaveFocus();
     await userEvent.keyboard("iPad{Enter}");
 

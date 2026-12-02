@@ -1,6 +1,7 @@
 import {
   flattenThemeColor,
   themeColorWithAlpha,
+  themeColorWithContrast,
   type MobileThemeMode,
   type MobileThemeVariables,
 } from "../lib/mobileTheme";
@@ -28,9 +29,13 @@ export function createWidgetTheme(
     foreground: variables["--color-foreground"],
     secondary: variables["--color-foreground-secondary"],
     // Surface tokens can coincide; a foreground blend keeps the unfilled track visible.
-    track: flattenThemeColor(
-      themeColorWithAlpha(variables["--color-foreground"], 0.07),
+    track: themeColorWithContrast(
+      flattenThemeColor(
+        themeColorWithAlpha(variables["--color-foreground"], 0.07),
+        variables["--color-card"],
+      ),
       variables["--color-card"],
+      1.3,
     ),
     danger: variables["--color-danger-foreground"],
   });

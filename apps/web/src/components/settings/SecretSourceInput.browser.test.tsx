@@ -1,6 +1,6 @@
 import { SecretProviderId, SecretProviderKind } from "@elysiatools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 import { render, type Screen } from "../../../test/render";
 import { SecretSourceInput } from "./SecretSourceInput";
 
@@ -35,7 +35,7 @@ describe("SecretSourceInput", () => {
     );
 
     await userEvent.click(screen.getByRole("combobox", { name: "API key source" }));
-    await userEvent.click(screen.getByRole("option", { name: "Work" }));
+    await userEvent.click(page.getByRole("option", { name: "Work" }));
     expect(onSecretChange).not.toHaveBeenCalled();
     expect(onValidityChange).toHaveBeenLastCalledWith(false);
     await expect.element(reference(screen)).toHaveValue("");

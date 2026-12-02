@@ -248,7 +248,7 @@ it("re-enables Save when a When editor closes on an expression it could not pars
     </RegistryProvider>,
   );
   const whenTrigger = screen.getByRole("button", { name: "Edit when clause for Terminal: Toggle" });
-  const expression = screen.getByRole("textbox", { name: "When expression" });
+  const expression = page.getByRole("textbox", { name: "When expression" });
 
   await whenTrigger.click();
   await userEvent.type(expression, "terminalFocus");
@@ -263,16 +263,20 @@ it("re-enables Save when a When editor closes on an expression it could not pars
 });
 
 it("blocks visual When builder edits while the expression cannot be parsed", async () => {
-  await using screen = await render(<KeybindingsSettingsPanel />);
+  await using screen = await render(
+    <RegistryProvider>
+      <KeybindingsSettingsPanel />
+    </RegistryProvider>,
+  );
   await screen.getByRole("button", { name: "Edit when clause for Terminal: Close" }).click();
-  const expression = screen.getByRole("textbox", { name: "When expression" });
-  const addCondition = screen.getByRole("button", { name: "Condition", exact: true });
-  const addGroup = screen.getByRole("button", { name: "Group", exact: true });
-  const negate = screen.getByRole("button", { name: "Negate terminalFocus" });
+  const expression = page.getByRole("textbox", { name: "When expression" });
+  const addCondition = page.getByRole("button", { name: "Condition", exact: true });
+  const addGroup = page.getByRole("button", { name: "Group", exact: true });
+  const negate = page.getByRole("button", { name: "Negate terminalFocus" });
   await expect.element(expression).toHaveValue("terminalFocus");
 
   await expression.fill("terminalFocus &&");
-  const overlay = screen.getByText("Fix the expression above to continue editing visually.");
+  const overlay = page.getByText("Fix the expression above to continue editing visually.");
   await expect.element(overlay).toBeVisible();
   await expect.element(addCondition).toBeDisabled();
   await expect.element(addGroup).toBeDisabled();

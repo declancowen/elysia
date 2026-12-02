@@ -189,7 +189,7 @@ it("stops the entire native workflow through its parent without changing state b
     },
   };
   state.projection = {
-    thread: { id: "parent", lineage: { relationshipToParent: null } },
+    thread: { id: "parent", lineage: { parentThreadId: null, relationshipToParent: null } },
     runs: [],
     providerThreads: [],
     providerSessions: [],
@@ -270,7 +270,7 @@ it.each([
 ])("does not offer workflow stop for %s %s %s", async (driver, origin, status) => {
   await using _fixture = await setup();
   state.projection = {
-    thread: { id: "parent", lineage: { relationshipToParent: null } },
+    thread: { id: "parent", lineage: { parentThreadId: null, relationshipToParent: null } },
     runs: [],
     providerThreads: [],
     providerSessions: [],
@@ -340,7 +340,7 @@ it("opens the correct chat for every workflow phase and unphased member", async 
     durationMs: 5000,
   }));
   const project = (members: typeof agents) => ({
-    thread: { id: "parent", lineage: { relationshipToParent: null } },
+    thread: { id: "parent", lineage: { parentThreadId: null, relationshipToParent: null } },
     runs: [],
     providerThreads: [],
     providerSessions: [],
@@ -415,7 +415,7 @@ it("opens the correct chat for every workflow phase and unphased member", async 
   expect(rendered).not.toContain("Personal account");
   for (const phase of phases) expect(rendered).toContain(phase.title);
   expect(rendered).not.toContain(" phases");
-  expect(rendered).toContain("1|/|2| |agents");
+  expect(rendered).toContain("1/2 agents");
   expect(rendered).toContain("Running");
   expect(rendered).toContain("running");
   expect(buttonsWithLabel((label) => label.endsWith("phase, done"))).toHaveLength(1);
@@ -466,7 +466,7 @@ it("groups and counts a workflow by its run status instead of its coordinator ch
     },
   };
   const projection = {
-    thread: { id: "parent", lineage: { relationshipToParent: null } },
+    thread: { id: "parent", lineage: { parentThreadId: null, relationshipToParent: null } },
     runs: [],
     providerThreads: [],
     providerSessions: [],
@@ -528,7 +528,7 @@ it.each([
     await using _fixture = await setup();
     const parent = {
       id: "parent",
-      lineage: { relationshipToParent: null },
+      lineage: { parentThreadId: null, relationshipToParent: null },
       activeProviderThreadId: null,
     };
     const child = {
@@ -580,10 +580,7 @@ it.each([
     await click(stopButton());
     expect(state.command).toHaveBeenCalledWith({
       environmentId: "test",
-      input:
-        origin === "provider_native"
-          ? { threadId: "parent", subagentId: "agent" }
-          : { threadId: "child" },
+      input: { threadId: "parent", subagentId: "agent" },
     });
     expect(state.navigate).not.toHaveBeenCalled();
 
@@ -615,7 +612,7 @@ it.each([
       expect(state.command).toHaveBeenCalledTimes(1);
       expect(state.command).toHaveBeenLastCalledWith({
         environmentId: "test",
-        input: { threadId: "child" },
+        input: { threadId: "parent", subagentId: "agent" },
       });
     }
     state.shells = [{ environmentId: "test", source: child }];
@@ -656,7 +653,7 @@ it("shows the matching child agent details and refreshes them when the agent set
   const projection = {
     thread: {
       id: "parent",
-      lineage: { relationshipToParent: null },
+      lineage: { parentThreadId: null, relationshipToParent: null },
       activeProviderThreadId: null,
     },
     runs: [],
@@ -779,7 +776,7 @@ it("keeps active supervisor status, progress, and task timing after its child tu
   const projection = {
     thread: {
       id: "parent",
-      lineage: { relationshipToParent: null },
+      lineage: { parentThreadId: null, relationshipToParent: null },
       activeProviderThreadId: null,
     },
     runs: [],
@@ -820,7 +817,9 @@ it("keeps active supervisor status, progress, and task timing after its child tu
     expect(heading()).toBe(status === "running" ? "Lineage · 1 running" : "Lineage");
     expect(textNodes(" ")).not.toContain("Previous agents");
     expect(buttons().some((button) => button.textContent?.includes("Supervisor"))).toBe(true);
-    const tooltip = container.querySelector('[role="tooltip"]')?.textContent;
+    const tooltip = Array.from(container.querySelectorAll('[role="tooltip"]')).find((element) =>
+      element.textContent?.startsWith("Supervisor"),
+    )?.textContent;
     expect.soft(tooltip).toContain(status);
     expect.soft(tooltip).toContain("Waiting for the worker to finish");
     expect.soft(tooltip).toContain("5m 15s");
@@ -834,7 +833,7 @@ it("shows readable models and only differing workspace details in agent tooltips
     id: "parent",
     projectId: "main",
     worktreePath: null,
-    lineage: {},
+    lineage: { parentThreadId: null, relationshipToParent: null },
     activeProviderThreadId: null,
   };
   const child = {
@@ -956,7 +955,7 @@ it("shows readable models and only differing workspace details in agent tooltips
     };
     await update();
     expect(text()).toContain(expected);
-    if (!model?.trim() || model === "gpt-5.5" || model === "custom/model-v1") {
+    if (!model?.trim()) {
       expect(text()).not.toContain(" · high");
     } else {
       expect(text()).toContain(`${expected} · high`);
@@ -965,6 +964,7 @@ it("shows readable models and only differing workspace details in agent tooltips
     if (!model?.trim()) expect(text()).not.toContain("My GPT");
   }
 
+  state.shells = [];
   for (const driver of [
     "codex",
     "claudeAgent",
@@ -1111,12 +1111,13 @@ it("shows readable models and only differing workspace details in agent tooltips
   await update();
   expect(text()).not.toMatch(/Fast|Ultrafast|Normal|Standard|Flex| · high/);
   state.projection = projection;
-  for (const modelSelection of [
-    { ...child.modelSelection, instanceId: "other" },
-    { ...child.modelSelection, model: "gpt-5.5" },
-  ]) {
+  for (const [modelSelection, expectedLabel] of [
+    [{ ...child.modelSelection, instanceId: "other" }, "GPT-5.4 · high"],
+    [{ ...child.modelSelection, model: "gpt-5.5" }, "GPT-5.5 · Work account · high"],
+  ] as const) {
     await rerender({ ...child, modelSelection });
-    expect(text()).not.toMatch(/Fast|Ultrafast|Normal|Standard|Flex| · high/);
+    expect(text()).toContain(expectedLabel);
+    expect(text()).not.toMatch(/Fast|Ultrafast|Normal|Standard|Flex/);
   }
   state.shells = [];
   for (const status of ["running", "completed", "failed"] as const) {
@@ -1176,7 +1177,8 @@ it("shows readable models and only differing workspace details in agent tooltips
       ...child,
       modelSelection: { ...child.modelSelection, model: "custom/model-v1" },
     });
-    expect(text().includes(`${model} · high`)).toBe(model === "custom/model-v1");
+    expect(text()).toContain("custom/model-v1 · high");
+    expect(text()).not.toContain("custom/model-v2");
   }
 
   state.projection = {

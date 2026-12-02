@@ -278,7 +278,16 @@ export function materializeReplayTranscriptRuntimeInstructions(
         Array.isArray(frame.params.prompt)
       ) {
         const promptSessionId = "sessionId" in frame.params ? frame.params.sessionId : undefined;
-        const prompt: ReadonlyArray<unknown> = frame.params.prompt;
+        const recordedPrompt: ReadonlyArray<unknown> = frame.params.prompt;
+        const prompt = recordedPrompt.map((part, index) => {
+          const text = promptPartText(part);
+          if (index !== 0 || text === undefined || !isRecord(part)) return part;
+          const normalized = text.replace(
+            /^<(elysia_code_instructions|t3_code_instructions)>([\s\S]*?)<\/\1>/,
+            "<elysia_instructions>$2</elysia_instructions>",
+          );
+          return normalized === text ? part : { ...part, text: normalized };
+        });
         const firstText = promptPartText(prompt[0])?.trim();
         // Like the adapter, native slash commands go out without instructions.
         if (firstText?.startsWith("/") === true) {
@@ -297,6 +306,10 @@ export function materializeReplayTranscriptRuntimeInstructions(
           lastText === expected || lastText?.startsWith("<runtime_info>") === true
             ? lastText
             : undefined;
+        const currentPrompt =
+          recordedNotes !== undefined && recordedNotes !== expected
+            ? [...prompt.slice(0, -1), { type: "text", text: expected }]
+            : prompt;
         const resend =
           recordedNotes === undefined && deliveredNotes.get(promptSessionId) !== expected;
         pendingPrompt = {
@@ -305,12 +318,16 @@ export function materializeReplayTranscriptRuntimeInstructions(
           notes: recordedNotes !== undefined || resend ? expected : undefined,
           compactionsAtSend: compactionCounts.get(promptSessionId) ?? 0,
         };
-        if (!resend) return entry;
+        if (!resend && currentPrompt.every((part, index) => part === recordedPrompt[index]))
+          return entry;
         return {
           ...entry,
           frame: {
             ...frame,
-            params: { ...frame.params, prompt: [...prompt, { type: "text", text: expected }] },
+            params: {
+              ...frame.params,
+              prompt: resend ? [...currentPrompt, { type: "text", text: expected }] : currentPrompt,
+            },
           },
         };
       }

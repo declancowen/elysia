@@ -17,8 +17,6 @@ import { ThreadRelationshipsPanel } from "./ThreadRelationshipsControl";
 import { __setClientSettingsForTests, getClientSettings } from "../../hooks/useSettings";
 import { orchestrationEnvironment } from "../../state/orchestration";
 
-const trace = vi.hoisted(() => (phase: string) => console.info("relationships-fixture:", phase));
-
 const state = vi.hoisted(() => ({
   stopWorkflowLabel: "environment-data:orchestration:stop-workflow",
   projection: null as unknown,
@@ -34,9 +32,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock(import("@tanstack/react-router"), async (original) => {
-  trace("router import start");
   const actual = await original();
-  trace("router import complete");
   return { ...actual, useNavigate: (() => state.navigate) as never };
 });
 vi.mock(import("../../state/entities"), () => ({
@@ -58,21 +54,20 @@ vi.mock(import("../../state/entities"), () => ({
   useHiddenThreadKeys: () => new Set(),
   useAnyEnvironmentHiding: () => false,
 }));
-vi.mock(import("../../state/environments"), async (original) => {
-  trace("environments import start");
-  const actual = await original();
-  trace("environments import complete");
-  return {
-    ...actual,
-    useEnvironmentProviders: (() =>
-      new Map(
-        [...state.configs].map(([id, config]) => [
-          id,
-          (config as { providers: unknown }).providers,
-        ]),
-      )) as never,
-  };
-});
+vi.mock(import("../../state/environments"), () => ({
+  useEnvironments: () => ({
+    environments: [],
+    presentationById: new Map(),
+    isReady: true,
+    networkStatus: "online" as const,
+  }),
+  usePrimaryEnvironment: () => null,
+  useEnvironment: () => null,
+  useEnvironmentProviders: (() =>
+    new Map(
+      [...state.configs].map(([id, config]) => [id, (config as { providers: unknown }).providers]),
+    )) as never,
+}));
 vi.mock(import("../../lib/archivedThreadsState"), () => ({
   useArchivedThreadSnapshots: (() => ({ snapshots: [] })) as never,
 }));
@@ -85,13 +80,11 @@ vi.mock(import("../ui/toast"), () => ({
 }));
 // Tooltip and hover card content renders inline so the suite can read every row's agent
 // details across many states without hovering each row.
-vi.mock(import("../ui/tooltip"), async (original) => {
-  trace("tooltip import start");
+vi.mock(import("../ui/tooltip"), async () => {
   const { cloneElement } = await import("react");
-  const actual = await original();
-  trace("tooltip import complete");
   return {
-    ...actual,
+    useTooltipScrollTracker: () => null,
+    TooltipScrollDismissArea: (({ children }: { children: ReactNode }) => children) as never,
     TooltipProvider: (({ children }: { children: ReactNode }) => children) as never,
     Tooltip: (({ children }: { children: ReactNode }) => children) as never,
     TooltipTrigger: (({ render, children }: { render: ReactElement; children: ReactNode }) =>
@@ -101,17 +94,13 @@ vi.mock(import("../ui/tooltip"), async (original) => {
   };
 });
 
-trace("module ready");
-
 let root: Screen;
 let container: HTMLElement;
 let current: ReactElement;
 
 async function render(element: ReactElement) {
-  trace("panel render start");
   current = element;
   await root.rerender(element);
-  trace("panel render complete");
 }
 // The mocked hooks read `state` while rendering, so a new element picks up changes.
 const update = () => root.rerender(cloneElement(current));
@@ -151,7 +140,6 @@ function textNodes(separator: string, visibleOnly = false) {
 }
 
 async function setup() {
-  trace("setup start");
   const resources = new AsyncDisposableStack();
   resources.use(
     vi
@@ -178,8 +166,6 @@ async function setup() {
   container = document.createElement("div");
   document.body.append(container);
   root = resources.use(await renderUi(null, { container }));
-
-  trace("setup complete");
   return resources;
 }
 

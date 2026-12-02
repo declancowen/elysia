@@ -27,11 +27,10 @@ jobs:
           task-cache-read-token: ${{ secrets.T3_TASK_CACHE_READ_TOKEN }}
       - name: Install Chromium
         run: node apps/web/node_modules/playwright/cli.js install --with-deps --only-shell chromium
-      - name: Trace the first agent-panel case
+      - name: Trace all agent-panel cases
         timeout-minutes: 2
         working-directory: apps/web
         run: >-
           vp test run --project browser
           src/components/chat/ThreadRelationshipsControl.agents.browser.test.tsx
-          --testNamePattern 'stops the entire native workflow'
           --reporter=verbose

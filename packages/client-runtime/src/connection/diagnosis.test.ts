@@ -78,7 +78,7 @@ describe("presentConnectionDiagnosis", () => {
     expect(diagnosis?.steps.join(" ")).not.toContain("On Mac mini");
   });
 
-  it("stops at Elysia Connect when this device cannot reach the relay", () => {
+  it("stops at Connections when this device cannot reach the relay", () => {
     const failure = mapManagedRelayError(
       new ManagedRelayRequestFailedError({
         action: "connect relay environment",
@@ -86,7 +86,7 @@ describe("presentConnectionDiagnosis", () => {
         cause: new TypeError("Failed to fetch"),
       }),
     );
-    expect(diagnose(backoff(failure))?.headline).toBe("This device can't reach Elysia Connect");
+    expect(diagnose(backoff(failure))?.headline).toBe("This device can't reach Connections");
     expect(results(backoff(failure))).toEqual([
       "device:ok",
       "relay:failed",
@@ -95,7 +95,7 @@ describe("presentConnectionDiagnosis", () => {
     ]);
   });
 
-  it("does not blame this device's network when Elysia Connect answered with an error", () => {
+  it("does not blame this device's network when Connections answered with an error", () => {
     const failure = mapManagedRelayError(
       new ManagedRelayRequestFailedError({
         action: "connect relay environment",
@@ -104,7 +104,7 @@ describe("presentConnectionDiagnosis", () => {
       }),
     );
     const diagnosis = diagnose(backoff(failure));
-    expect(diagnosis?.headline).toBe("Elysia Connect returned an error");
+    expect(diagnosis?.headline).toBe("Connections returned an error");
     expect(diagnosis?.steps.join(" ")).not.toContain("this device");
   });
 

@@ -36,6 +36,7 @@ it.effect(
       assert.deepEqual(native.accessRequests, []);
       assert.equal(native.pricing.source, "elysia-code");
     }).pipe(
+      Effect.scoped,
       Effect.provide(
         Layer.mergeAll(
           SqlitePersistence.layerMemory,

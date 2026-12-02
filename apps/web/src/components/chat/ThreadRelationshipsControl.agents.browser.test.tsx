@@ -80,12 +80,9 @@ vi.mock(import("../../state/use-atom-command"), () => ({
   useAtomCommand: ((command: { label?: string }) =>
     command.label === state.stopWorkflowLabel ? state.workflowCommand : state.command) as never,
 }));
-vi.mock(import("../ui/toast"), async (original) => {
-  trace("toast import start");
-  const actual = await original();
-  trace("toast import complete");
-  return { ...actual, toastManager: { ...actual.toastManager, add: state.toast } as never };
-});
+vi.mock(import("../ui/toast"), () => ({
+  toastManager: { add: state.toast, close: vi.fn() } as never,
+}));
 // Tooltip and hover card content renders inline so the suite can read every row's agent
 // details across many states without hovering each row.
 vi.mock(import("../ui/tooltip"), async (original) => {

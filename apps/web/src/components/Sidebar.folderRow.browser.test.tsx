@@ -2,7 +2,7 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { DEFAULT_CLIENT_SETTINGS } from "@elysiatools/contracts/settings";
 import type * as Context from "effect/Context";
 import { expect, it, vi } from "vite-plus/test";
-import { page } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import { AppRoot } from "~/AppRoot";
 // The thread route loads ChatView lazily; its first transform would eat the test's timeout.
@@ -10,6 +10,7 @@ import "~/components/ChatView";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { getRouter } from "~/router";
 import {
+  ENVIRONMENT_ID,
   installFakeEnvironment,
   threadWithHistory,
   type FakeDriver,
@@ -40,10 +41,14 @@ it("offers snooze on an active thread row inside a boring sidebar folder", async
     boringSidebarEnabled: true,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
   });
-  const router = getRouter(createMemoryHistory({ initialEntries: ["/"] }));
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
   await router.load();
   await using _app = await render(<AppRoot router={router} />, { router: false });
   const row = page.getByTestId("sidebar-row-folder").filter({ hasText: thread.title });
+  await expect.element(row).toBeVisible();
+  await userEvent.hover(row);
   await expect.element(row.getByRole("button", { name: "Settle thread" })).toBeInTheDocument();
   await expect.element(row.getByRole("button", { name: "Snooze thread" })).toBeInTheDocument();
 });

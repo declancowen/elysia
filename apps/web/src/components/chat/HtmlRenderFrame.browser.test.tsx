@@ -6,7 +6,7 @@ import {
 } from "@elysiatools/shared/htmlRender";
 import { ELYSIA_DARK_THEME_COLORS } from "@elysiatools/shared/themePalettes";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 import "~/index.css";
 import { render, type Screen } from "../../../test/render";
 import { HtmlRenderFrame } from "./HtmlRenderFrame";
@@ -56,7 +56,7 @@ describe("HtmlRenderFrame", () => {
     );
 
     await userEvent.click(screen.getByRole("button", { name: "Open full screen" }));
-    await expect.element(screen.getByRole("dialog")).toBeVisible();
+    await expect.element(page.getByRole("dialog")).toBeVisible();
     expect(onFullscreenChange).toHaveBeenLastCalledWith(true);
 
     await screen.unmount();

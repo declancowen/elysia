@@ -1282,7 +1282,7 @@ function RightPanelTab(
         "cursor-pointer group/tab flex h-6 max-w-36 shrink-0 items-center gap-0.5 rounded-md pr-2 pl-1.5 text-xs",
         props.ownsDesktopTitleBar && "[-webkit-app-region:no-drag]",
         props.workspaceTab &&
-          "workspace-topbar-tab h-[calc(var(--workspace-topbar-height)-0.5rem)] max-w-52 gap-2 rounded-lg px-2 text-sm",
+          "workspace-topbar-tab h-(--workspace-topbar-tab-height) max-w-52 gap-2 rounded-md px-2 text-sm",
         props.active
           ? props.workspaceTab
             ? "bg-workspace-tab-active text-workspace-tab-foreground"

@@ -117,9 +117,10 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(elysia-m
   --glass-opacity: 80%;
   --glass-saturation: 1.14;
   --desktop-window-right-resize-inset: 0px;
-  --workspace-panel-border: oklch(from var(--app-theme-text, var(--foreground)) l 0 0 / 0.16);
+  --workspace-panel-border: oklch(from var(--app-theme-text, var(--foreground)) l 0 0 / 0.09);
   --workspace-panel-outline-width: 1px;
   --workspace-topbar-height: 40px;
+  --workspace-topbar-tab-height: 28px;
   --workspace-controls-top: 0px;
   --workspace-controls-left: calc(env(safe-area-inset-left) + 0.75rem);
   --workspace-controls-right: calc(env(safe-area-inset-right) + 0.75rem);

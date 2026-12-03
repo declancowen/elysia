@@ -134,7 +134,7 @@ export function WorkspaceTab({
         onSelect();
       }}
       className={cn(
-        "workspace-topbar-tab group/tab flex h-[calc(var(--workspace-topbar-height)-0.5rem)] max-w-52 shrink-0 items-center gap-1 rounded-lg px-2 text-sm",
+        "workspace-topbar-tab group/tab flex h-(--workspace-topbar-tab-height) max-w-52 shrink-0 items-center gap-1 rounded-md px-2 text-sm",
         active
           ? "bg-workspace-tab-active text-workspace-tab-foreground"
           : "bg-transparent text-muted-foreground hover:text-workspace-tab-foreground",

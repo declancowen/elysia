@@ -212,6 +212,10 @@ it("lets the native CLI validate a new model when persisted model settings are s
       const path = require("node:path");
       const [, , , root, operation, model] = process.argv;
       fs.appendFileSync(path.join(root, "calls"), operation + " " + model + "\n");
+      if (operation === "--models-json") {
+        process.stdout.write(JSON.stringify({ models: ["deepseek-v4.1-flash", "amazon.ergo-1.0"] }));
+        process.exit(0);
+      }
       if (operation !== "--model" || model !== "gpt-6.1-sol") process.exit(2);
       process.stdout.write("Native model selected.");
     `,
@@ -249,8 +253,13 @@ it("lets the native CLI validate a new model when persisted model settings are s
     expect(NodeFS.readFileSync(NodePath.join(profile, "calls"), "utf8")).toBe(
       "--model gpt-6.1-sol\n--model retired-model\n",
     );
+    expect(await call("elysia-code --models-json")).toMatchObject({
+      hookSpecificOutput: { permissionDecision: "allow" },
+    });
+    expect(selected).toEqual(["gpt-6.1-sol"]);
     const calls = NodeFS.readFileSync(NodePath.join(profile, "calls"), "utf8");
     await call("elysia-code --model gpt-6.1-sol; echo compound-command");
+    await call("elysia-code --models-json; echo compound-command");
     expect(NodeFS.readFileSync(NodePath.join(profile, "calls"), "utf8")).toBe(calls);
   } finally {
     NodeFS.rmSync(profile, { recursive: true, force: true });

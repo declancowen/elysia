@@ -17,8 +17,23 @@ const metadata = {
 describe("native Elysia model routing", () => {
   it("offers the supplied CLI roster while preserving older CLI choices", () => {
     expect(ELYSIA_MODELS).toEqual(
-      expect.arrayContaining(["claude-sonnet-5-5", "claude-haiku-5-5", "gpt-6.1-sol"]),
+      expect.arrayContaining([
+        "claude-sonnet-5-5",
+        "claude-haiku-5-5",
+        "gpt-6.1-sol",
+        "amazon.ergo-1.0",
+      ]),
     );
+    expect(ELYSIA_MODELS.slice(0, 3)).toEqual([
+      "deepseek-v4.1-flash",
+      "deepseek-v4",
+      "amazon.ergo-1.0",
+    ]);
+    expect(elysiaModelCatalog(["amazon.ergo-1.0"]).models[0]?.model).toMatchObject({
+      slug: "amazon.ergo-1.0",
+      name: "Amazon Ergo 1.0",
+      isDefault: false,
+    });
     for (const retired of [
       "claude-sonnet-5",
       "claude-haiku-4-5",

@@ -2,6 +2,14 @@
 
 Elysia installs and updates the company CLI separately from the app. An app release does not pin every user to one CLI version. The provider snapshot reports the managed CLI version; record that version when testing a release.
 
+## Announced model-list update — 2026-12-09
+
+The maintainer reports `amazon.ergo-1.0` with a 1M-token context and USD $1 input / $3 output per million tokens, plus native `--models-json` and richer `--models` output. The new CLI version and JSON schema are **Not verified**: the attached ZIP is the previously inspected 0.3.12 archive (`206328e47827e119120d309e975ea77c3529508421c3837183a55b40342e725a`), and the official package endpoint could not be reached from this test Mac.
+
+The bootstrap catalogue includes Ergo and groups DeepSeek, Amazon, Claude, GPT and the remaining models, keeping DeepSeek Flash as its default. Installed CLI choices, context/compaction limits, prices and routing remain authoritative; the announcement is not a replacement runtime rate card. The protected native-command path permits the exact read-only `--models-json` command without exposing profile files or accepting compound shell commands. Its JSON is passed through rather than interpreting an unverified schema. Controlled tests cover command admission and the bootstrap roster. Initialization, update delivery, the new native JSON output and live model requests are **Not verified**.
+
+A work-laptop terminal reported `claude native binary not installed`, independently of company credentials. The provider diagnostic now recognizes that specific installation failure without returning raw stderr. Controlled failure tests cover the diagnostic and secret exclusion; repair of the laptop's native installation remains **Not verified**.
+
 ## App v0.0.56 upstream integration — 2026-12-01
 
 Integration is pinned to upstream [`89ba000739`](https://github.com/pingdotgg/t3code/commit/89ba000739860234ab35d78ea70b9084c81d23c7), with locked Claude Agent SDK 0.3.332 and Effect 4.1.6. Native authentication, installed-model configuration, required compression and account totals retain their CLI owners. Pending selection, continuation and background wake use the native fresh-session restriction for model changes; cross-machine handoff remains disabled. New schema migrations follow the released ledger at 128/129.

@@ -2,22 +2,22 @@ import * as Schema from "effect/Schema";
 import type { ModelCapabilities } from "@elysiatools/contracts";
 import { BUNDLED_CLAUDE_MODEL_CATALOG, type ClaudeModelCatalog } from "./ClaudeModelCatalog.ts";
 
-// Gateway IDs from the supplied Elysia 0.3.11 package; native settings take
-// precedence after setup/update. Keep IDs opaque when dispatching to Claude.
+// Bootstrap choices only; the installed CLI owns availability, routing and metadata.
 export const ELYSIA_MODELS = [
-  "kimi-k2.7-code",
-  "kimi-k3",
-  "zai.glm-5.3",
+  "deepseek-v4.1-flash",
+  "deepseek-v4",
+  "amazon.ergo-1.0",
+  "claude-sonnet-5-5",
+  "claude-haiku-5-5",
+  "gpt-6.1-sol",
   "gpt-5.6-luna",
   "gpt-5.3-codex",
   "gpt-5-4",
   "gpt-5-4-mini",
-  "claude-sonnet-5-5",
-  "claude-haiku-5-5",
-  "deepseek-v4",
-  "deepseek-v4.1-flash",
+  "kimi-k2.7-code",
+  "kimi-k3",
+  "zai.glm-5.3",
   "minimax-m2.5",
-  "gpt-6.1-sol",
 ];
 
 const GPT_EFFORT_MODELS = new Set([
@@ -66,6 +66,7 @@ export const ElysiaModelMetadata = Schema.Record(
 export type ElysiaModelMetadata = typeof ElysiaModelMetadata.Type;
 
 const MODEL_NAMES: Record<string, string> = {
+  "amazon.ergo-1.0": "Amazon Ergo 1.0",
   "kimi-k2.7-code": "Kimi K2.7 Code",
   "kimi-k3": "Kimi K3",
   "zai.glm-5.3": "GLM 5.3",

@@ -78,6 +78,8 @@ const PERMISSION_DENIED_OUTPUT = /\bEPERM\b|Operation not permitted/u;
  * output; the output itself stays out of the message.
  */
 export function providerProcessExitGuidance(output: unknown): string {
+  if (typeof output === "string" && /claude native binary not installed/i.test(output))
+    return "Claude Code's native binary is missing. Repair the Claude Code installation with optional dependencies and its install script enabled, then retry the turn.";
   return typeof output === "string" && PERMISSION_DENIED_OUTPUT.test(output)
     ? "It was denied access to a file or folder (EPERM). On macOS, allow Elysia under System Settings > Privacy & Security > Files and Folders, or move the project out of Desktop, Documents, or Downloads, then retry the turn."
     : "Check the server logs for the provider's output, then retry the turn.";

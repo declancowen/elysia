@@ -183,6 +183,16 @@ it("names how the provider process exited and the stage it failed in, without it
   assert.include(denied, "The provider process exited with code 1. It was denied access");
   assert.include(denied, "Files and Folders");
   assert.notInclude(denied, "/Users/private");
+  const incomplete = makeProviderFailure({
+    cause: {
+      _tag: "AcpProcessExitedError",
+      code: 1,
+      stderr: "Error: claude native binary not installed. token=installation-secret",
+    },
+  }).message;
+  assert.include(incomplete, "Claude Code's native binary is missing");
+  assert.include(incomplete, "optional dependencies");
+  assert.notInclude(incomplete, "installation-secret");
 });
 
 it("tells the user to sign in only when an ACP agent answers auth_required", () => {

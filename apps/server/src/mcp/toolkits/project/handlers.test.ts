@@ -1,3 +1,4 @@
+import "../../../testUtils/upstreamForkPolicy.ts";
 import { GitCommandError } from "@elysiatools/contracts";
 import * as Deferred from "effect/Deferred";
 import * as Fiber from "effect/Fiber";
@@ -6,7 +7,6 @@ import * as TestClock from "effect/testing/TestClock";
 import * as SourceControlProviderRegistry from "../../../sourceControl/SourceControlProviderRegistry.ts";
 import * as Repositories from "../../../sourceControl/SourceControlRepositoryService.ts";
 // @effect-diagnostics nodeBuiltinImport:off - a directory junction needs no privilege on Windows.
-import "../../../testUtils/upstreamForkPolicy.ts";
 import * as NodeFSP from "node:fs/promises";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
 import { expect, it } from "@effect/vitest";

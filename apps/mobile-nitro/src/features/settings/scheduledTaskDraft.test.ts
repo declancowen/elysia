@@ -1,3 +1,4 @@
+import { vi } from "vite-plus/test";
 import { describe, expect, it } from "@effect/vitest";
 import {
   ANTIGRAVITY_DEFAULT_MODEL,
@@ -18,6 +19,12 @@ import {
   scheduledTaskDefaultModel,
   unbindDraftFromThread,
 } from "./scheduledTaskDraft.ts";
+
+// Retained upstream model-default cases cover providers disabled in Elysia.
+vi.mock("../../../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts")>()),
+  isEnabledProviderDriver: () => true,
+}));
 
 const projectA = ProjectId.make("project-a");
 const projectB = ProjectId.make("project-b");

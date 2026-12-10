@@ -1,4 +1,3 @@
-import "../../../test/upstreamForkPolicy";
 import { RegistryContext } from "@effect/atom-react";
 import {
   AuthOrchestrationOperateScope,
@@ -821,3 +820,12 @@ it("follows the Codex CLI install after Set up moves a signed-out ChatGPT accoun
   );
   expect(pageText()).not.toContain("Installing");
 });
+
+// Retained upstream UI cases opt into providers and connections disabled in Elysia.
+vi.mock("../../../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts")>()),
+  SINGLE_PROVIDER_UI: false,
+  isEnabledProviderDriver: () => true,
+  CONNECTIONS_ENABLED: true,
+  EXTERNAL_USAGE_SOURCES_ENABLED: true,
+}));

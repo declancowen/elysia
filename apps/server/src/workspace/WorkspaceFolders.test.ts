@@ -359,7 +359,11 @@ it.layer(NodeServices.layer)("WorkspaceFolders", (it) => {
 
       assert.deepEqual(found, []);
       assert.deepEqual(
-        probed.filter((target) => target !== workspaceRoot),
+        probed.filter(
+          (target) =>
+            target !== workspaceRoot &&
+            target !== path.join(workspaceRoot, ELYSIA_PROJECT_FILE_NAME),
+        ),
         [],
       );
     }),

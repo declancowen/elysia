@@ -2367,7 +2367,7 @@ const followUpsBehindEachOther = Effect.fnUntraced(function* (
   }
   const send = (message: string, mode?: "queue") =>
     a
-      .call("t3_thread_send", {
+      .call("elysia_thread_send", {
         environmentId: box.environmentId,
         threadId: remoteThreadId,
         message,

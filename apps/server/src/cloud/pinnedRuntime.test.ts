@@ -1,8 +1,8 @@
+import "../testUtils/upstreamForkPolicy.ts";
 // @effect-diagnostics nodeBuiltinImport:off - Host-platform fixtures exercise native paths and synchronous OS probes.
 import * as NodePath from "node:path";
 import { isVersionExecutable } from "./pinnedRuntime.ts";
 import { isUnpublishedRelease } from "./pinnedRuntime.ts";
-import "../testUtils/upstreamForkPolicy.ts";
 // @effect-diagnostics nodeBuiltinImport:off - node:path.win32 stands in for a Windows host in one test.
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";

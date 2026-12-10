@@ -97,6 +97,7 @@ it("keeps the search query and results after opening a result", async () => {
     storageKey,
     JSON.stringify({ state: { queries: ["other tab"] }, version: 0 }),
   );
+  await search.click();
   await userEvent.fill(search, "current tab");
   await userEvent.keyboard("{Escape}");
   await recent.click();

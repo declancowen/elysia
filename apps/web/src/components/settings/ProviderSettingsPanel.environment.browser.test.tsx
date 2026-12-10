@@ -1,4 +1,3 @@
-import "../../../test/upstreamForkPolicy";
 import { RegistryContext } from "@effect/atom-react";
 import {
   DEFAULT_UNIFIED_SETTINGS,
@@ -812,3 +811,12 @@ it("lets a signed-out managed Codex account switch to the existing CLI", async (
     {},
   );
 });
+
+// Retained upstream UI cases opt into providers and connections disabled in Elysia.
+vi.mock("../../../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts")>()),
+  SINGLE_PROVIDER_UI: false,
+  isEnabledProviderDriver: () => true,
+  CONNECTIONS_ENABLED: true,
+  EXTERNAL_USAGE_SOURCES_ENABLED: true,
+}));

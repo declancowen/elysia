@@ -269,7 +269,7 @@ it("keeps workspace controls after expanding and collapsing 70 linked pull reque
       isServerThread
       anchor={{ current: null }}
       handle={PopoverCreateHandle()}
-      activeProjectName={undefined}
+      activeProjectName="Project"
       activeProjectScripts={undefined}
       preferredScriptId={null}
       keybindings={[]}
@@ -297,6 +297,7 @@ it("keeps workspace controls after expanding and collapsing 70 linked pull reque
   await expect.element(runContext).toBeVisible();
   await expect.element(editor).toBeVisible();
 
+  await expect.element(page.getByRole("button", { name: "Show 69 more" })).toBeVisible();
   await userEvent.click(page.getByRole("button", { name: "Show 69 more" }));
   await expect.element(page.getByRole("button", { name: "Show less" })).toBeInTheDocument();
   const extraRows = () =>

@@ -297,8 +297,8 @@ export type Preferences = typeof Preferences.Type;
 export const DEFAULT_PREFERENCES: Preferences = {
   language: "en",
   theme: "auto",
-  lightThemeId: "t3-code",
-  darkThemeId: "t3-code",
+  lightThemeId: "elysia",
+  darkThemeId: "elysia",
   toolCallVisibility: "showAll",
   fontId: null,
   monoFontId: "system",

@@ -198,7 +198,7 @@ const SUMMARY_TOOL_SYMBOL = {
   browser: "safari",
   device: "iphone",
   "pull-request": "arrow.triangle.pull",
-  "t3-code": "sparkles",
+  elysia: "sparkles",
 } as const;
 
 // apps/mobile's toolGroupSummarySymbolName.
@@ -478,7 +478,7 @@ const UserMessage = memo(function UserMessage(props: {
         />
       ) : null}
       <View layout={USER_OUTER_LAYOUT}>
-        {presentation.attribution === "t3code" ? (
+        {presentation.attribution === "elysia" ? (
           <Text
             fontSize={11}
             fontWeight="medium"

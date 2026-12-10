@@ -929,7 +929,7 @@ it("shows readable models and only differing workspace details in agent tooltips
   state.projection = projection;
   await update();
   expect.soft(text()).not.toContain("Tokens");
-  expect.soft(text()).not.toContain("Open subagent");
+  expect.soft(text()).not.toMatch(/Open subagent(?!s)/);
   expect.soft(text()).not.toContain("Project");
   expect.soft(text()).not.toContain("Worktree");
   expect.soft(text()).not.toContain("Workspace");

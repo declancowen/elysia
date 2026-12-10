@@ -1,4 +1,3 @@
-import "../../test/upstreamForkPolicy";
 import { page, userEvent } from "vite-plus/test/browser";
 import { describe, expect, it, vi } from "vite-plus/test";
 
@@ -100,3 +99,12 @@ describe("sidebar toggle shortcut", () => {
     }
   });
 });
+
+// Retained upstream UI cases opt into providers and connections disabled in Elysia.
+vi.mock("../../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts")>()),
+  SINGLE_PROVIDER_UI: false,
+  isEnabledProviderDriver: () => true,
+  CONNECTIONS_ENABLED: true,
+  EXTERNAL_USAGE_SOURCES_ENABLED: true,
+}));

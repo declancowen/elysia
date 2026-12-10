@@ -1,4 +1,3 @@
-import "../../../test/upstreamForkPolicy";
 import { RegistryContext } from "@effect/atom-react";
 import { EnvironmentId, ProviderInstanceId, USAGE_CONTRACT_VERSION } from "@elysiatools/contracts";
 import { mergeUsage } from "@elysiatools/shared/usageMerge";
@@ -249,3 +248,12 @@ it("keeps manual refresh busy until the already-running automatic check settles"
   await act(async () => finishRefresh());
   await expect.element(refreshButton()).toHaveAttribute("aria-busy", "false");
 });
+
+// Retained upstream UI cases opt into providers and connections disabled in Elysia.
+vi.mock("../../../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts")>()),
+  SINGLE_PROVIDER_UI: false,
+  isEnabledProviderDriver: () => true,
+  CONNECTIONS_ENABLED: true,
+  EXTERNAL_USAGE_SOURCES_ENABLED: true,
+}));

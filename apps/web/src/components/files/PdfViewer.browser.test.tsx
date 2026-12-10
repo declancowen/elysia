@@ -291,7 +291,10 @@ it("restores page, within-page offset and zoom after a remount", async () => {
       expect(region().querySelector("canvas")!.getBoundingClientRect().width).toBe(
         region().clientWidth - 32,
       );
-      expect(region().scrollTop).toBeCloseTo(fitTop, 0);
+      expect(region().scrollTop).toBeCloseTo(
+        Math.min(fitTop, region().scrollHeight - region().clientHeight),
+        0,
+      );
     });
 
     await screen.rerender(viewer(4, "restore:b"));

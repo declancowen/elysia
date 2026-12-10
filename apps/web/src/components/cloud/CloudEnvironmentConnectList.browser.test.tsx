@@ -1,4 +1,3 @@
-import "../../../test/upstreamForkPolicy";
 import { RelayConnectionTarget } from "@elysiatools/client-runtime/connection";
 import { act, fakeTimers, render as renderUi } from "../../../test/render";
 import { type Discovery } from "@elysiatools/client-runtime/relay";
@@ -450,3 +449,12 @@ describe("cloud onboarding discovery", () => {
     expect(discovery.listEnvironments).toHaveBeenCalledTimes(1);
   });
 });
+
+// Retained upstream UI cases opt into providers and connections disabled in Elysia.
+vi.mock("../../../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts")>()),
+  SINGLE_PROVIDER_UI: false,
+  isEnabledProviderDriver: () => true,
+  CONNECTIONS_ENABLED: true,
+  EXTERNAL_USAGE_SOURCES_ENABLED: true,
+}));

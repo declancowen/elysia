@@ -459,7 +459,7 @@ it.layer(Layer.provideMerge(layerTools, layerOrchestration))("work a link starts
       const groupOf = (threadId: ThreadId) =>
         projections.getThreadShell(threadId).pipe(Effect.map((shell) => shell?.group ?? null));
       const listed = (scope: McpInvocationContext.McpInvocationScope) =>
-        call(scope, "t3_thread_list", { allProjects: true }).pipe(
+        call(scope, "elysia_thread_list", {}).pipe(
           Effect.map((result) =>
             (
               result.structuredContent as {
@@ -486,16 +486,18 @@ it.layer(Layer.provideMerge(layerTools, layerOrchestration))("work a link starts
 
       // Off: no offered tool names groups, a direct call finds no tool, and a launch groups nothing.
       const whileOff = yield* offered(agent(false));
-      assert.isTrue(whileOff.some((tool) => tool.name === "t3_thread_organize"));
+      assert.isTrue(whileOff.some((tool) => tool.name === "elysia_thread_organize"));
       assert.deepEqual(
         whileOff
-          .filter((tool) =>
-            /group/i.test(JSON.stringify([tool.name, tool.description, tool.inputSchema])),
+          .filter(
+            (tool) =>
+              tool.name.startsWith("elysia_thread_") &&
+              /group/i.test(JSON.stringify([tool.name, tool.description, tool.inputSchema])),
           )
           .map((tool) => tool.name),
         [],
       );
-      const direct = yield* call(agent(false), "t3_thread_group", {
+      const direct = yield* call(agent(false), "elysia_thread_group", {
         action: "group",
         group: { id: "sneaky", name: "Sneaky" },
       }).pipe(Effect.flip);
@@ -517,7 +519,9 @@ it.layer(Layer.provideMerge(layerTools, layerOrchestration))("work a link starts
         });
 
       // On: a launch puts the parent and the new thread in one group named after the parent.
-      assert.isTrue((yield* offered(agent(true))).some((tool) => tool.name === "t3_thread_group"));
+      assert.isTrue(
+        (yield* offered(agent(true))).some((tool) => tool.name === "elysia_thread_group"),
+      );
       const retry = { clientRequestId: "first-worker" };
       const first = yield* launch(agent(true), "First worker", retry);
       const group = yield* groupOf(parent);

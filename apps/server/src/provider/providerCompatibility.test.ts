@@ -1,6 +1,6 @@
+import "../testUtils/upstreamForkPolicy.ts";
 import * as Schema from "effect/Schema";
 import bundledManifest from "./model-manifest.json" with { type: "json" };
-import "../testUtils/upstreamForkPolicy.ts";
 import "../testUtils/upstreamReleaseFixture.ts";
 
 import { assert, describe, it } from "@effect/vitest";

@@ -593,7 +593,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
           threads,
           caller.id,
           (group) =>
-            forwarding.value.call(scope, ThreadToolkit.tools.t3_thread_group, environmentId, {
+            forwarding.value.call(scope, ThreadToolkit.tools.elysia_thread_group, environmentId, {
               threadId: launched.threadId,
               action: "group",
               group,

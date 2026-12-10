@@ -53,39 +53,38 @@ async function openMenu(source?: Parameters<typeof showContextMenuFallback>[2]) 
   return { result };
 }
 
-const label = () => document.activeElement?.textContent;
-
 it("starts a keyboard-opened menu on its first action and wraps through enabled actions", async () => {
   using _fixture = setup();
   await openMenu();
-  expect(label()).toBe("Rename");
+  await expect.element(page.getByRole("menuitem", { name: "Rename", exact: true })).toHaveFocus();
   await press("ArrowUp");
-  expect(label()).toBe("Copy");
+  await expect.element(page.getByRole("menuitem", { name: "Copy", exact: true })).toHaveFocus();
   await press("ArrowDown");
-  expect(label()).toBe("Rename");
+  await expect.element(page.getByRole("menuitem", { name: "Rename", exact: true })).toHaveFocus();
   await press("End");
-  expect(label()).toBe("Copy");
+  await expect.element(page.getByRole("menuitem", { name: "Copy", exact: true })).toHaveFocus();
   await press("Home");
-  expect(label()).toBe("Rename");
+  await expect.element(page.getByRole("menuitem", { name: "Rename", exact: true })).toHaveFocus();
 });
 
 it("opens and cancels one submenu level at a time, then returns to the thread", async () => {
   using fixture = setup();
   const { result } = await openMenu();
   await press("End");
-  const parent = document.activeElement;
+  const parent = page.getByRole("menuitem", { name: "Copy", exact: true }).element();
+  await expect.element(parent).toHaveFocus();
   await press("ArrowRight");
-  expect(label()).toBe("Path");
+  await expect.element(page.getByRole("menuitem", { name: "Path", exact: true })).toHaveFocus();
   await press("ArrowLeft");
-  expect(document.activeElement).toBe(parent);
+  await expect.element(parent).toHaveFocus();
   await press("Enter");
-  expect(label()).toBe("Path");
+  await expect.element(page.getByRole("menuitem", { name: "Path", exact: true })).toHaveFocus();
   await press("Escape");
-  expect(document.activeElement).toBe(parent);
+  await expect.element(parent).toHaveFocus();
   expect(isContextMenuOpen()).toBe(true);
   await press("Escape");
   await expect(result).resolves.toBeNull();
-  expect(document.activeElement).toBe(fixture.origin);
+  await expect.element(fixture.origin).toHaveFocus();
 });
 
 it("activates the focused action with Space or Enter", async () => {
@@ -103,7 +102,7 @@ it("closes on Tab and returns focus to the opener so Tab continues from there", 
   const { result } = await openMenu();
   await press("Tab");
   await expect(result).resolves.toBeNull();
-  expect(document.activeElement).toBe(fixture.origin);
+  await expect.element(fixture.origin).toHaveFocus();
 });
 
 it("closes without taking focus back when focus moves elsewhere", async () => {
@@ -114,7 +113,7 @@ it("closes without taking focus back when focus moves elsewhere", async () => {
   using _destination = { [Symbol.dispose]: () => destination.remove() };
   destination.focus();
   await expect(result).resolves.toBeNull();
-  expect(document.activeElement).toBe(destination);
+  await expect.element(destination).toHaveFocus();
 });
 
 it("takes thumb Back and Forward presses so the app router stays put", async () => {
@@ -139,7 +138,7 @@ it("starts a keyboard-sourced menu on its first action when the opener was focus
   await act(() => {
     void createLocalApi().contextMenu.show(items, { x: 0, y: 0 }, "keyboard");
   });
-  expect(label()).toBe("Rename");
+  await expect.element(page.getByRole("menuitem", { name: "Rename", exact: true })).toHaveFocus();
 });
 
 it("keeps focus on the parent menu when leaving a submenu onto a non-action area", async () => {
@@ -152,7 +151,7 @@ it("keeps focus on the parent menu when leaving a submenu onto a non-action area
   await expect.element(submenu).toBeVisible();
   const path = page.getByRole("menuitem", { name: "Path", exact: true });
   await userEvent.hover(path);
-  expect(label()).toBe("Path");
+  await expect.element(page.getByRole("menuitem", { name: "Path", exact: true })).toHaveFocus();
   const separator = parentMenu.querySelector<HTMLElement>('[role="separator"]')!;
   await userEvent.hover(separator);
   await expect.element(submenu).not.toBeInTheDocument();
@@ -160,10 +159,10 @@ it("keeps focus on the parent menu when leaving a submenu onto a non-action area
   expect(parentMenu.contains(document.activeElement)).toBe(true);
 
   await press("ArrowDown");
-  expect(label()).toBe("Rename");
+  await expect.element(page.getByRole("menuitem", { name: "Rename", exact: true })).toHaveFocus();
   await press("Escape");
   await expect(result).resolves.toBeNull();
-  expect(document.activeElement).toBe(fixture.origin);
+  await expect.element(fixture.origin).toHaveFocus();
 });
 
 it("closes an open menu and submenu on Escape before a Base UI dialog beneath it", async () => {
@@ -194,19 +193,20 @@ it("closes an open menu and submenu on Escape before a Base UI dialog beneath it
 
   const { result } = await openMenu("keyboard");
   await press("End");
-  const parent = document.activeElement;
+  const parent = page.getByRole("menuitem", { name: "Copy", exact: true }).element();
+  await expect.element(parent).toHaveFocus();
   await press("ArrowRight");
-  expect(label()).toBe("Path");
+  await expect.element(page.getByRole("menuitem", { name: "Path", exact: true })).toHaveFocus();
 
   await userEvent.keyboard("{Escape}");
-  expect(document.activeElement).toBe(parent);
+  await expect.element(parent).toHaveFocus();
   expect(isContextMenuOpen()).toBe(true);
   await expect.element(dialog).toBeVisible();
 
   await userEvent.keyboard("{Escape}");
   await expect(result).resolves.toBeNull();
   expect(isContextMenuOpen()).toBe(false);
-  expect(document.activeElement).toBe(opener);
+  await expect.element(opener).toHaveFocus();
   await expect.element(dialog).toBeVisible();
 
   await userEvent.keyboard("{Escape}");

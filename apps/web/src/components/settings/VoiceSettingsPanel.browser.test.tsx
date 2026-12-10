@@ -365,7 +365,7 @@ it("tests the selected model after download and preserves its transcript across 
           await expect.element(screen.getByText("No models match.")).toBeVisible();
           await userEvent.clear(search);
           const languages = screen.getByRole("button", { name: /^Filter by language/ });
-          const languageSearch = screen.getByPlaceholder("Search languages");
+          const languageSearch = page.getByPlaceholder("Search languages");
           await userEvent.click(languages);
           await userEvent.fill(languageSearch, "fr");
           const french = page.getByRole("menuitemcheckbox", { name: "French", exact: true });

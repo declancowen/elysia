@@ -18,7 +18,7 @@ it.each([false, true])(
     const catalog = JSON.stringify({ kept: "Hello" });
     const generator = `
 import * as fs from "node:fs";
-const config = JSON.parse(fs.readFileSync(process.argv.at(-1), "utf8"));
+const config = JSON.parse(fs.readFileSync("gt.config.json", "utf8"));
 fs.writeFileSync(config.files.gt.output.replace("[locale]", "en"), ${JSON.stringify(catalog)});
 ${parseError ? 'console.error("ERROR: Error parsing file src/App.tsx: Identifier already declared");' : ""}
 `;
@@ -39,10 +39,7 @@ ${parseError ? 'console.error("ERROR: Error parsing file src/App.tsx: Identifier
         );
         write(`apps/${app}/translations/en.json`, catalog);
         write(`apps/${app}/translations/fr.json`, catalog);
-        write(
-          `apps/${app}/${app === "desktop" ? "scripts/i18n-generate.mjs" : "node_modules/gt/bin/main.js"}`,
-          generator,
-        );
+        write(`apps/${app}/node_modules/gt/bin/main.js`, generator);
       }
       const result = NodeChildProcess.spawnSync(
         NodeProcess.execPath,

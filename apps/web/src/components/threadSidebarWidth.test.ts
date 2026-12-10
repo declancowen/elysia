@@ -29,8 +29,8 @@ it("reserves the navigation rail and main panel when clamping a wide saved sideb
 
 it("accounts for a wider brand minimum and clamps restored widths", () => {
   const minimum = THREAD_SIDEBAR_MIN_WIDTH + 24;
-  expect(resolveThreadSidebarMinimumWidth(minimum + 0.2)).toBe(minimum + 1);
-  expect(resolveThreadSidebarMinimumWidth(0)).toBe(THREAD_SIDEBAR_MIN_WIDTH);
+  expect(resolveThreadSidebarMinimumWidth(minimum + 0.2, 16)).toBe(minimum + 1);
+  expect(resolveThreadSidebarMinimumWidth(0, 16)).toBe(THREAD_SIDEBAR_MIN_WIDTH);
   expect(resolveThreadSidebarMaximumWidth(600, minimum)).toBe(minimum);
   expect(clampThreadSidebarWidth(208, minimum, 560)).toBe(minimum);
   expect(clampThreadSidebarWidth(900, minimum, 560)).toBe(560);

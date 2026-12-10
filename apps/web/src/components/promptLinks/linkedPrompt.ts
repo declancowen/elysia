@@ -1,7 +1,9 @@
-import { type LinkedPrompt } from "@elysiatools/shared/promptLinks";
-import { msg } from "gt-react";
+import type { LinkedPrompt } from "@elysiatools/shared/promptLinks";
+import { msg, plural, part } from "gt-react";
+
 import { type ComposerThreadTarget, useComposerDraftStore } from "~/composerDraftStore";
 import { m } from "~/i18n/messages";
+
 import { toastManager } from "../ui/toast";
 
 export function warnAboutHiddenCharacters(prompt: LinkedPrompt): void {
@@ -10,10 +12,13 @@ export function warnAboutHiddenCharacters(prompt: LinkedPrompt): void {
     type: "warning",
     title: m(msg("This prompt had hidden characters, it may be malicious")),
     description: m(
-      msg(
-        "{count, plural, one {Elysia removed {count} hidden character. Read the prompt before you send it.} other {Elysia removed {count} hidden characters. Read the prompt before you send it.}}",
+      msg`${plural(
         { count: prompt.hiddenCharacters },
-      ),
+        {
+          one: part`Elysia removed ${{ count: prompt.hiddenCharacters }} hidden character. Read the prompt before you send it.`,
+          other: part`Elysia removed ${{ count: prompt.hiddenCharacters }} hidden characters. Read the prompt before you send it.`,
+        },
+      )}`,
     ),
     timeout: 0,
   });

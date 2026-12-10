@@ -78,7 +78,7 @@ export function ChannelReplyAction({ message }: { message: ChatMessage }) {
     <Button
       variant="ghost-muted"
       size="icon-xs"
-      aria-label={gt("Reply to message")}
+      aria-label={gt`Reply to message`}
       onClick={() => {
         expandTopic?.();
         ctx.onReply?.(message);

@@ -22,6 +22,8 @@ Use **Settings → Providers** to check for and apply native CLI updates. The CL
 
 ## Can I fork the source?
 
+Yes, for the source code. The [MIT License](https://github.com/pingdotgg/t3code/blob/main/LICENSE) covers source code only—not T3 Code's trademarks, name, wordmark, logos, or icons. Any public fork or build must use its own branding and clearly state that it is unofficial and not affiliated with T3 Tools, Inc. See [TRADEMARK.md](https://github.com/pingdotgg/t3code/blob/main/TRADEMARK.md).
+
 Yes. Preserve the [MIT licence](../../LICENSE) and required attribution. Elysia is an independent fork; upstream trademarks and branding are separate from the source licence. See [TRADEMARK.md](../../TRADEMARK.md).
 
 ## How do I recover disk space?

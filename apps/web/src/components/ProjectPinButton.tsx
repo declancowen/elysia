@@ -1,3 +1,19 @@
+import type { KeyboardEvent } from "react";
+import type { ResolvedKeybindingsConfig } from "@elysiatools/contracts";
+import { resolveShortcutCommand } from "../keybindings";
+/** The thread pin shortcut, which pins the highlighted row in a project list. */
+export function isProjectPinShortcut(
+  event: KeyboardEvent,
+  keybindings: ResolvedKeybindingsConfig,
+): boolean {
+  return (
+    resolveShortcutCommand(event.nativeEvent, keybindings, {
+      platform: navigator.platform,
+      context: { modelPickerOpen: false, editableFocus: true },
+    }) === "thread.pin"
+  );
+}
+
 import { PinIcon, PinOffIcon } from "~/icons";
 import { useGT } from "gt-react";
 
@@ -16,9 +32,7 @@ export function ProjectPinButton(props: {
   readonly shortcutLabel?: string | null;
 }) {
   const gt = useGT();
-  const action = props.pinned
-    ? gt("Unpin {name}", { name: props.name })
-    : gt("Pin {name}", { name: props.name });
+  const action = props.pinned ? gt`Unpin ${{ name: props.name }}` : gt`Pin ${{ name: props.name }}`;
   return (
     <span
       className={cn(
@@ -32,12 +46,13 @@ export function ProjectPinButton(props: {
         tabIndex={-1}
         aria-hidden="true"
         title={
-          props.shortcutLabel
-            ? gt("{action} ({shortcut})", { action, shortcut: props.shortcutLabel })
-            : action
+          props.shortcutLabel ? gt`${{ action }} (${{ shortcut: props.shortcutLabel }})` : action
         }
         onPointerDown={(event) => event.stopPropagation()}
+        onPointerUp={(event) => event.stopPropagation()}
         onMouseDown={(event) => event.preventDefault()}
+        // Base UI select items commit on mouseup once the popup has been open briefly.
+        onMouseUp={(event) => event.stopPropagation()}
         onClick={(event) => {
           event.preventDefault();
           event.stopPropagation();

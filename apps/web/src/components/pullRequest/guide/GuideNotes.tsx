@@ -1,6 +1,8 @@
-import { T, useGT } from "gt-react";
-import { type PullRequestReviewGuideNote } from "@elysiatools/contracts";
+import { T, useGT, plural, part } from "gt-react";
+import type { PullRequestReviewGuideNote } from "@elysiatools/contracts";
+
 import { cn } from "~/lib/utils";
+
 import { GuideProse } from "./GuideProse";
 
 export function GuideNoteMarker({ marker }: { marker: string }) {
@@ -28,9 +30,13 @@ export function GuideNotes({
       <h4 className="flex items-baseline justify-between gap-2 text-xs font-medium text-foreground">
         <T>Notes on this stop</T>
         <span className="font-normal text-muted-foreground tabular-nums">
-          {gt("{count, plural, one {{count} note} other {{count} notes}}", {
-            count: notes.length,
-          })}
+          {gt`${plural(
+            { count: notes.length },
+            {
+              one: part`${{ count: notes.length }} note`,
+              other: part`${{ count: notes.length }} notes`,
+            },
+          )}`}
         </span>
       </h4>
       <ol className="flex flex-col gap-3">

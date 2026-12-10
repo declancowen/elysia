@@ -72,7 +72,7 @@ export function AgentSectionDialog({
           }}
         >
           <DialogHeader>
-            <DialogTitle>{section ? gt("Rename section") : gt("New section")}</DialogTitle>
+            <DialogTitle>{section ? gt`Rename section` : gt`New section`}</DialogTitle>
           </DialogHeader>
           <DialogPanel>
             <label className="flex flex-col gap-2 text-sm">
@@ -81,7 +81,7 @@ export function AgentSectionDialog({
               </span>
               <Input
                 autoFocus
-                aria-label={gt("Section name")}
+                aria-label={gt`Section name`}
                 maxLength={80}
                 value={name}
                 onValueChange={setName}
@@ -93,7 +93,7 @@ export function AgentSectionDialog({
               <T>Cancel</T>
             </Button>
             <Button type="submit" disabled={!name.trim()}>
-              {section ? gt("Save") : gt("Create section")}
+              {section ? gt`Save` : gt`Create section`}
             </Button>
           </DialogFooter>
         </form>
@@ -109,7 +109,7 @@ export function AgentOrganizationMenuItems({ agent }: { agent: AgentRosterEntry 
     <>
       <MenuItem onClick={() => toggleAgentPinned(key)}>
         <PinIcon />
-        {prefs.pinned.includes(key) ? gt("Unpin") : gt("Pin")}{" "}
+        {prefs.pinned.includes(key) ? gt`Unpin` : gt`Pin`}{" "}
         {agent.project.agentProfile?.group ? "channel" : "agent"}
       </MenuItem>
       {prefs.sections.length ? (
@@ -173,7 +173,7 @@ export function AgentSidebarSections({
     );
     if (!rows.length && !section.name) return null;
     return (
-      <section className="space-y-1" aria-label={section.name || gt("Agents")}>
+      <section className="space-y-1" aria-label={section.name || gt`Agents`}>
         {section.name ? (
           <Menu
             open={menuSection === section.id}
@@ -200,7 +200,7 @@ export function AgentSidebarSections({
                   <Button
                     variant="ghost"
                     size="icon-xs"
-                    aria-label={gt("Manage {name}", { name: section.name })}
+                    aria-label={gt`Manage ${{ name: section.name }}`}
                   />
                 }
               >
@@ -251,7 +251,7 @@ export function AgentSidebarSections({
           layout="grid"
         >
           <section
-            aria-label={gt("Pinned agents and channels")}
+            aria-label={gt`Pinned agents and channels`}
             role="list"
             className="@container/agent-pins flex flex-wrap justify-center gap-y-2 pt-2"
           >

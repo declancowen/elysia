@@ -9,6 +9,7 @@ import {
   parseElysiaProjectFile,
 } from "@elysiatools/shared/elysiaProjectFile";
 import * as Cause from "effect/Cause";
+import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
 import { executeAtomQuery } from "@elysiatools/client-runtime/state/runtime";
 import {
@@ -23,16 +24,22 @@ export async function readElysiaProjectFile(
   signal?: AbortSignal,
 ): Promise<ElysiaProjectFile | null> {
   for (const fileName of [ELYSIA_PROJECT_FILE_NAME, LEGACY_PROJECT_FILE_NAME]) {
-    const result = await executeAtomQuery(
-      appAtomRegistry,
-      getProjectFileQueryAtom(environmentId, workspaceRoot, fileName),
-      { reportDefect: false, reportFailure: false, signal },
-    );
+    const query = getProjectFileQueryAtom(environmentId, workspaceRoot, fileName);
+    const lastRead = Option.getOrNull(AsyncResult.value(appAtomRegistry.get(query)));
+    const refreshWait = AbortSignal.timeout(5_000);
+    const result = await executeAtomQuery(appAtomRegistry, query, {
+      reportDefect: false,
+      reportFailure: false,
+      signal:
+        lastRead === null
+          ? signal
+          : AbortSignal.any(signal ? [signal, refreshWait] : [refreshWait]),
+    });
     const data = resolveProjectFileQueryData(
       environmentId,
       workspaceRoot,
       fileName,
-      result._tag === "Success" ? result.value : null,
+      result._tag === "Success" ? result.value : lastRead,
     );
     if (data !== null && data.exists !== false)
       return data.truncated ? null : parseElysiaProjectFile(data.contents);
@@ -51,7 +58,7 @@ export function peekElysiaProjectFile(
     const result = appAtomRegistry.get(
       getProjectFileQueryAtom(environmentId, workspaceRoot, fileName),
     );
-    if (!AsyncResult.isSuccess(result)) return undefined;
+    if (!AsyncResult.isSuccess(result) || result.waiting) return undefined;
     const data = resolveProjectFileQueryData(environmentId, workspaceRoot, fileName, result.value);
     if (data?.exists === false) continue;
     return data === null || data.truncated ? null : parseElysiaProjectFile(data.contents);

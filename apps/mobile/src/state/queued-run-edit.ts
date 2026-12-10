@@ -14,6 +14,12 @@ import {
   stripAttachmentOnlyBootstrapPrompt,
 } from "@elysiatools/shared/composerContextReferences";
 import {
+  collectComposerInlineTokens,
+  restoreTrailingTokenSpace,
+} from "@elysiatools/shared/composerInlineTokens";
+import { markdownMathRanges } from "@elysiatools/shared/markdownMath";
+import { collectComposerModelMentions } from "@elysiatools/client-runtime/composer-model-mentions";
+import {
   makeQueuedRunEditStore,
   resolveQueuedEditExit,
   type QueuedRunsAtom,
@@ -156,7 +162,15 @@ export function beginQueuedRunEdit(
   // The composer moves off the thread draft, so a paste or pick still running for it is dropped.
   abortComposerDraftOperations(threadKey);
   const draftKey = queuedEditDraftKey(threadKey, edit.runId);
-  const originalText = stripAttachmentOnlyBootstrapPrompt(edit.originalText);
+  const originalText = restoreTrailingTokenSpace(
+    stripAttachmentOnlyBootstrapPrompt(edit.originalText),
+    (text) => [
+      ...collectComposerInlineTokens(text, { findMath: markdownMathRanges }),
+      ...collectComposerModelMentions(text).filter((mention) =>
+        /\s/u.test(text[mention.end] ?? ""),
+      ),
+    ],
+  );
   clearComposerDraft(draftKey);
   setComposerDraftText(draftKey, originalText);
   if (edit.modelSelection && !edit.followsThreadSelection)

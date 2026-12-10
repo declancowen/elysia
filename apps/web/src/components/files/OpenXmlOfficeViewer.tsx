@@ -6,26 +6,31 @@ import { msg, T, useGT } from "gt-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { m } from "~/i18n/messages";
 import {
+  FileSurfaceFailure,
   FileSurfaceLoading,
   FileSurfaceNotice,
   FILE_SURFACE_SUBHEADER_CLASS,
 } from "./fileSurfaceChrome";
-import { OFFICE_PREVIEW_MAX_BYTES, type OfficeWorkerResult } from "./officePreviewProtocol";
+import {
+  officePreviewDownloadLimit,
+  type OfficeFileSource,
+  type OfficeWorkerResult,
+} from "./officePreviewProtocol";
+import { previewDownloadFailure, type PreviewFailure } from "./previewFailure";
 import { previewErrorText, previewFailureText } from "./previewFailureMessages";
 
 const WordDocument = lazy(() => import("./office/WordDocument"));
 const Spreadsheet = lazy(() => import("./office/Spreadsheet"));
 const Presentation = lazy(() => import("./office/Presentation"));
-
-export default function OfficeViewer(props: {
-  readonly src: string;
-  readonly name: string;
-  readonly kind: Extract<OfficePreviewKind, "docx" | "xlsx" | "pptx">;
-  readonly sizeBytes?: number;
-}) {
+export default function OfficeViewer(
+  props: OfficeFileSource & {
+    readonly kind: Extract<OfficePreviewKind, "docx" | "xlsx" | "pptx">;
+  },
+) {
   const gt = useGT();
   const [incorrectPassword, setIncorrectPassword] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [downloadTooLarge, setDownloadTooLarge] = useState<PreviewFailure | null>(null);
   const [prepared, setPrepared] = useState<Extract<OfficeWorkerResult, { bytes: ArrayBuffer }>>();
   const submitPassword = useRef<((password: string) => void) | null>(null);
   const [details, setDetails] = useState("");
@@ -34,12 +39,6 @@ export default function OfficeViewer(props: {
   );
   // oxlint-disable-next-line elysia/no-unreasoned-state-sync -- Own the Open XML fetch, preparation worker, and timeout for this source and release them on cleanup.
   useEffect(() => {
-    if ((props.sizeBytes ?? 0) > OFFICE_PREVIEW_MAX_BYTES) {
-      // Metadata bounds are checked before fetching or starting an engine.
-      // oxlint-disable-next-line react/set-state-in-effect
-      setError(m(msg("Preview limited to files under 50 MB.")));
-      return;
-    }
     const controller = new AbortController();
     const worker = new Worker(new URL("./officePreview.worker.ts", import.meta.url), {
       type: "module",
@@ -57,7 +56,7 @@ export default function OfficeViewer(props: {
           ),
         30_000,
       );
-    let timer = startTimeout();
+    let timer = props.allowLargeFile ? undefined : startTimeout();
     submitPassword.current = (password) => {
       timer = startTimeout();
       worker.postMessage({ type: "unlock", password }, []);
@@ -78,19 +77,38 @@ export default function OfficeViewer(props: {
         worker.terminate();
       }
     });
-    void readBoundedDocument(props.src, controller.signal, OFFICE_PREVIEW_MAX_BYTES)
+    void readBoundedDocument(
+      props.src,
+      controller.signal,
+      props.allowLargeFile ? Infinity : officePreviewDownloadLimit(props.kind),
+      { sizeBytes: props.sizeBytes },
+    )
       .then((bytes) => {
-        if (!controller.signal.aborted)
+        if (!controller.signal.aborted) {
+          if (timer === undefined) timer = startTimeout();
           worker.postMessage({ type: "open", kind: props.kind, bytes }, [bytes]);
+        }
       })
-      .catch(failure);
+      .catch((cause: unknown) => {
+        if (controller.signal.aborted) return;
+        setDownloadTooLarge(previewDownloadFailure(cause));
+        failure(cause);
+      });
     return () => {
       submitPassword.current = null;
       controller.abort();
       worker.terminate();
       clearTimeout(timer);
     };
-  }, [props.src, props.kind, props.sizeBytes, fail]);
+  }, [props.src, props.kind, props.sizeBytes, props.allowLargeFile, fail]);
+  if (error && downloadTooLarge)
+    return (
+      <FileSurfaceFailure
+        message={error}
+        downloadSize={{ src: props.src, sizeBytes: downloadTooLarge?.sizeBytes }}
+        onLoadAnyway={props.allowLargeFile ? undefined : props.onLoadAnyway}
+      />
+    );
   if (error)
     return (
       <div
@@ -101,7 +119,7 @@ export default function OfficeViewer(props: {
           <T>No preview for this file</T>
         </p>
         <p className="max-w-sm text-xs leading-relaxed text-muted-foreground">
-          {gt("{error} Save it or open it in another app.", { error })}
+          {gt`${{ error }} Save it or open it in another app.`}
         </p>
       </div>
     );
@@ -123,7 +141,7 @@ export default function OfficeViewer(props: {
         <div className={FILE_SURFACE_SUBHEADER_CLASS}>
           <span className="text-xs text-muted-foreground" aria-live="polite">
             {details}
-            {props.kind !== "xlsx" ? ` · ${gt("Fit to width")}` : ""}
+            {props.kind !== "xlsx" ? ` · ${gt`Fit to width`}` : ""}
           </span>
         </div>
       ) : null}

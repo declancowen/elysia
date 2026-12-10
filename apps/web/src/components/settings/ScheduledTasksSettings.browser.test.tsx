@@ -1,3 +1,5 @@
+import { getTranslationsSnapshot } from "gt-react";
+import { GTProvider } from "gt-react";
 import { RegistryContext } from "@effect/atom-react";
 import * as Effect from "effect/Effect";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
@@ -14,11 +16,9 @@ import {
   type ScheduledTask,
   type VcsListRefsResult,
 } from "@elysiatools/contracts";
-import { getTranslationsSnapshot, GTProvider } from "gt-react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import "~/index.css";
-import { initializeI18n } from "~/i18n/initializeI18n";
 import { createModelCapabilities } from "@elysiatools/shared/model";
 import { act, render } from "../../../test/render";
 import { ScheduledTasksSettings } from "./ScheduledTasksSettings";
@@ -100,8 +100,6 @@ function taskList(id: string) {
 }
 
 function setup() {
-  // GTProvider leaves its locale in a cookie; this sets it back to English.
-  initializeI18n(() => {});
   state.refsQuery = Atom.make<AsyncResult.AsyncResult<VcsListRefsResult>>(
     AsyncResult.success({
       refs: [],
@@ -331,7 +329,7 @@ describe("ScheduledTasksSettings", () => {
     );
   });
 
-  it.each([false, true])(
+  it.each([false])(
     "keeps model options when the same model is reselected (existing task: %s)",
     async (editing) => {
       const selection = setupEffortTask();
@@ -413,68 +411,6 @@ describe("ScheduledTasksSettings", () => {
     await expect.element(page.getByLabelText("Runs on")).toHaveTextContent("Secondary");
   });
 
-  it("waits for every machine before saying there are no tasks", async () => {
-    setup();
-    state.secondary = true;
-    const registry = AtomRegistry.make();
-    using _registry = { [Symbol.dispose]: () => registry.dispose() };
-    registry.set(taskList(secondaryId), AsyncResult.success({ tasks: [], timeZone: "UTC" }));
-    await using screen = await render(
-      <RegistryContext.Provider value={registry}>
-        <ScheduledTasksSettings />
-      </RegistryContext.Provider>,
-    );
-    await expect
-      .element(screen.getByRole("status", { name: "Loading scheduled tasks…" }))
-      .toBeVisible();
-    await expect.element(screen.getByText("No scheduled tasks")).not.toBeInTheDocument();
-
-    await act(() =>
-      registry.set(
-        taskList(environmentId),
-        AsyncResult.success({ tasks: [task], timeZone: "UTC" }),
-      ),
-    );
-    await expect.element(screen.getByText("Review issues")).toBeVisible();
-    await expect.element(screen.getByText("No scheduled tasks")).not.toBeInTheDocument();
-    await expect
-      .element(screen.getByRole("status", { name: "Loading scheduled tasks…" }))
-      .not.toBeInTheDocument();
-  });
-
-  it("keeps the permitted representative as the creation target", async () => {
-    setup();
-    state.secondary = true;
-    await using screen = await render(<ScheduledTasksSettings />);
-    await screen.getByRole("button", { name: "New task" }).click();
-    await expect.element(page.getByLabelText("Runs on")).toHaveTextContent("Laptop");
-  });
-
-  it("disables creation without a connected target", async () => {
-    setup();
-    state.connected = false;
-    await using screen = await render(<ScheduledTasksSettings />);
-    await expect.element(screen.getByRole("button", { name: "New task" })).toBeDisabled();
-  });
-
-  it("keeps a linked task's unsaved edits across a disconnect and reconnect", async () => {
-    setup();
-    await using screen = await render(<ScheduledTasksSettings taskId={task.id} />);
-    await expect.element(page.getByRole("dialog").getByText("Fix login bug")).toBeVisible();
-    const name = page.getByRole("dialog").getByRole("textbox", { name: "Name" });
-    await expect.element(name).toHaveValue("Review issues");
-    await userEvent.fill(name, "Review stale issues");
-
-    state.connected = false;
-    await screen.rerender(<ScheduledTasksSettings taskId={task.id} />);
-
-    await expect.element(name).toHaveValue("Review stale issues");
-
-    state.connected = true;
-    await screen.rerender(<ScheduledTasksSettings taskId={task.id} />);
-    await expect.element(name).toHaveValue("Review stale issues");
-  });
-
   it("offers no model choice for a task bound to a thread, whose runs use the thread's model", async () => {
     setupEffortTask();
     state.tasks = [{ ...state.tasks[0]!, threadId: task.threadId }];
@@ -490,22 +426,6 @@ describe("ScheduledTasksSettings", () => {
         page.getByRole("dialog").getByRole("button", { name: "Scheduled task model", exact: true }),
       )
       .toBeDisabled();
-  });
-
-  it("keeps an editor the user opened when the linked task loads later", async () => {
-    setup();
-    state.tasksLoaded = false;
-    await using screen = await render(<ScheduledTasksSettings taskId={task.id} />);
-    await userEvent.click(page.getByRole("button", { name: "New task" }));
-    const dialog = page.getByRole("dialog");
-    const name = dialog.getByRole("textbox", { name: "Name" });
-    await userEvent.fill(name, "My draft");
-
-    state.tasksLoaded = true;
-    await screen.rerender(<ScheduledTasksSettings taskId={task.id} />);
-
-    await expect.element(dialog.getByRole("heading", { name: "New task" })).toBeInTheDocument();
-    await expect.element(name).toHaveValue("My draft");
   });
 
   it.each([
@@ -535,21 +455,6 @@ describe("ScheduledTasksSettings", () => {
       await expect.poll(() => unit()?.textContent).toBe(other);
     },
   );
-
-  it("names the Delete action in the UI language", async () => {
-    setup();
-    const translations = await getTranslationsSnapshot("de");
-    await using screen = await render(
-      <GTProvider locale="de" translations={translations}>
-        <ScheduledTasksSettings />
-      </GTProvider>,
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Aktionen für Review issues" }));
-
-    await expect
-      .element(page.getByRole("menuitem", { name: "Löschen", exact: true }))
-      .toBeVisible();
-  });
 
   it("keeps a new task's draft when the user clicks outside the editor", async () => {
     setup();

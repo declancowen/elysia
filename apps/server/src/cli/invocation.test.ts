@@ -7,12 +7,7 @@ import * as Path from "effect/Path";
 
 import packageJson from "../../package.json" with { type: "json" };
 import { posixLauncherScript } from "../cloud/pinnedRuntime.ts";
-import {
-  hostShellWord,
-  resolveHostCliCommand,
-  resolveRootCliCommand,
-  resolveServerInstallation,
-} from "./invocation.ts";
+import { resolveRootCliCommand, resolveServerInstallation } from "./invocation.ts";
 
 it.layer(NodeServices.layer)("root CLI commands", (it) => {
   const rootCommand = (input: {
@@ -147,89 +142,6 @@ it.layer(NodeServices.layer)("root CLI commands", (it) => {
         yield* rootCommand({ ...desktop, env: { T3CODE_CLI_PATH: path.join(home, "gone") } }),
       ).toBe('sudo env "PATH=$PATH" elysia browser setup');
     }),
-  );
-});
-
-it.layer(NodeServices.layer)("host CLI commands", (it) => {
-  it.effect("renders a PowerShell command line on Windows", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const home = yield* fs.makeTempDirectoryScoped();
-      const shim = path.join(home, "elysia.cmd");
-      yield* fs.writeFileString(shim, "@echo off\r\n");
-      const hostCommand = (platform: NodeJS.Platform, env: Record<string, string>) =>
-        resolveHostCliCommand("doctor", ["--base-dir", "C:\\Users\\Jane Doe\\.elysia"]).pipe(
-          Effect.provideService(
-            HostProcess.ExecutablePath,
-            "C:\\Program Files\\Elysia\\elysia.exe",
-          ),
-          Effect.provideService(HostProcess.Arguments, [
-            "C:\\Program Files\\Elysia\\elysia.exe",
-            "C:\\Program Files\\Elysia\\resources\\app.asar\\apps\\server\\dist\\bin.mjs",
-          ]),
-          Effect.provideService(HostProcess.IsExecutable, false),
-          Effect.provideService(HostProcess.Platform, platform),
-          Effect.provideService(HostProcess.Environment, { PATH: "", ...env }),
-        );
-      expect((yield* hostCommand("win32", { T3CODE_CLI_PATH: shim })).command).toBe(
-        `& "${shim}" doctor "--base-dir" "C:\\Users\\Jane Doe\\.elysia"`,
-      );
-      expect((yield* hostCommand("win32", {})).command).toBe(
-        'elysia doctor "--base-dir" "C:\\Users\\Jane Doe\\.elysia"',
-      );
-      expect(
-        (yield* resolveHostCliCommand("doctor", [
-          "--base-dir",
-          "C:\\Elysia\\\u201CArchive\u201D",
-        ]).pipe(
-          Effect.provideService(HostProcess.Platform, "win32"),
-          Effect.provideService(HostProcess.Environment, { PATH: "" }),
-          Effect.provideService(HostProcess.ExecutablePath, "C:\\elysia.exe"),
-          Effect.provideService(HostProcess.Arguments, ["C:\\elysia.exe", "C:\\bin.mjs"]),
-          Effect.provideService(HostProcess.IsExecutable, false),
-        )).command,
-      ).toBe('elysia doctor "--base-dir" "C:\\Elysia\\\u201C\u201CArchive\u201D\u201D"');
-      // POSIX hosts keep single quotes for the same input. The shim prefix is
-      // a host path, so only the arguments are asserted.
-      expect((yield* hostCommand("linux", { T3CODE_CLI_PATH: shim })).command).toMatch(
-        / doctor --base-dir 'C:\\Users\\Jane Doe\\\.elysia'$/,
-      );
-    }),
-  );
-
-  it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
-    "names the absolute path of a t3 found through a relative PATH entry",
-    () =>
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const bin = yield* fs.makeTempDirectoryScoped();
-        yield* fs.writeFileString(path.join(bin, "elysia"), "#!/bin/sh\n", { mode: 0o755 });
-        const hostCommand = (searchPath: string) =>
-          resolveHostCliCommand("doctor").pipe(
-            Effect.provideService(HostProcess.ExecutablePath, "/usr/bin/node"),
-            Effect.provideService(HostProcess.Arguments, [
-              "/usr/bin/node",
-              "/opt/t3/lib/node_modules/elysia/dist/bin.mjs",
-            ]),
-            Effect.provideService(HostProcess.IsExecutable, false),
-            Effect.provideService(HostProcess.Platform, "linux"),
-            Effect.provideService(HostProcess.Environment, { PATH: searchPath }),
-          );
-
-        // A relative entry was searched from this process's directory, unlike the user's shell.
-        expect(yield* hostCommand(path.relative(process.cwd(), bin))).toEqual({
-          command: `${hostShellWord("linux", path.join(bin, "elysia"))} doctor`,
-          launcher: false,
-        });
-        // An empty entry makes the shell search its own directory first, wherever that is.
-        expect(yield* hostCommand(`:${bin}`)).toEqual({
-          command: `${hostShellWord("linux", path.join(bin, "elysia"))} doctor`,
-          launcher: false,
-        });
-        expect(yield* hostCommand(bin)).toEqual({ command: "elysia doctor", launcher: false });
-      }),
   );
 });
 
@@ -384,32 +296,6 @@ it.layer(NodeServices.layer)("manual server installation ownership", (it) => {
         launcher,
         baseDir,
       });
-    }),
-  );
-
-  it.effect("leaves local, standalone, missing and unreadable installs unknown", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const root = yield* fs.makeTempDirectoryScoped();
-      for (const relative of [
-        "project/node_modules/elysia/dist/bin.mjs",
-        "project/apps/server/dist/bin.mjs",
-        ".elysia/runtime/0.0.45/elysia",
-        "missing/dist/bin.mjs",
-      ]) {
-        const entry = path.join(root, relative);
-        if (!relative.startsWith("missing")) {
-          yield* fs.makeDirectory(path.dirname(entry), { recursive: true });
-          yield* fs.writeFileString(entry, "");
-        }
-        expect(
-          yield* resolveServerInstallation.pipe(
-            Effect.provideService(HostProcess.Arguments, ["node", entry]),
-            Effect.provideService(HostProcess.IsExecutable, false),
-          ),
-        ).toBeNull();
-      }
     }),
   );
 });

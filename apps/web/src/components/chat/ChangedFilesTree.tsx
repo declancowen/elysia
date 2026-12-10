@@ -92,7 +92,7 @@ export const ChangedFilesCard = memo(function ChangedFilesCard(props: {
                     size="icon-xs"
                     variant="ghost-muted"
                     aria-label={
-                      allDirectoriesExpanded ? gt("Collapse all folders") : gt("Expand all folders")
+                      allDirectoriesExpanded ? gt`Collapse all folders` : gt`Expand all folders`
                     }
                     data-scroll-anchor-ignore
                     onClick={() => {
@@ -108,7 +108,7 @@ export const ChangedFilesCard = memo(function ChangedFilesCard(props: {
                 />
               </TooltipTrigger>
               <TooltipPopup side="top">
-                {allDirectoriesExpanded ? gt("Collapse all folders") : gt("Expand all folders")}
+                {allDirectoriesExpanded ? gt`Collapse all folders` : gt`Expand all folders`}
               </TooltipPopup>
             </Tooltip>
           )}
@@ -119,7 +119,7 @@ export const ChangedFilesCard = memo(function ChangedFilesCard(props: {
                   type="button"
                   size="xs"
                   variant="ghost-muted"
-                  aria-label={gt("Open diff")}
+                  aria-label={gt`Open diff`}
                   onClick={() => onOpenTurnDiff(runId, files[0]?.path)}
                 />
               }

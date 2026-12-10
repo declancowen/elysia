@@ -27,12 +27,19 @@ import {
 } from "@elysiatools/client-runtime/work-log/presentation";
 import {
   threadReadTarget,
+  turnItemDetailRevision,
   turnItemNeedsDetailFetch,
 } from "@elysiatools/client-runtime/work-log/item-detail";
 import { claudeSkillInvocation } from "@elysiatools/shared/toolActivity";
-import { memo, use, useState, type KeyboardEvent, useLayoutEffect, useRef } from "react";
+import { select } from "gt-react";
+import { part } from "gt-react";
+import { memo } from "react";
+import { use } from "react";
+import { useLayoutEffect } from "react";
+import { useRef } from "react";
+import { useState } from "react";
+import type { KeyboardEvent } from "react";
 import { elysiaToolResultIndicatesFailure } from "@elysiatools/client-runtime/elysiaToolSummary";
-
 import {
   workEntryDisplayIndicatesToolFailure,
   workEntrySignalsSevereFailure,
@@ -44,8 +51,12 @@ import { ChevronRightIcon, CircleAlertIcon, XIcon, RotateCcwIcon, ExternalLinkIc
 import { type ExpandedImagePreview } from "./ExpandedImagePreview";
 import { workGroupImageGallery } from "./markdownImageGallery";
 import { McpSignInAction } from "./McpSignInAction";
+import { useMcpServerIcon } from "./McpServerIconsContext";
+import { McpSignInCard } from "./McpSignInCard";
 import * as DateTime from "effect/DateTime";
+import type { SideThreadOpenIntent } from "@elysiatools/client-runtime/side-thread";
 import { Button, InlineButton } from "../ui/button";
+import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
 import { useAssetUrls } from "../../assets/assetUrls";
 import { observeResize } from "../../lib/observeResize";
 import { useThreadShell } from "../../state/entities";
@@ -55,11 +66,12 @@ import { environmentPresentations } from "../../state/presentation";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { useEnvironmentQuerySelector } from "../../state/query";
+import { useTurnItemDetail } from "../../state/queries";
 import { workEntryDisplayLabel, workEntryReadOutput } from "./MessagesTimeline.logic";
 import { cn } from "~/lib/utils";
 import { type MessageResolver } from "~/i18n/messages";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
-import { FetchedToolOutput, V2ItemInspector } from "./V2ItemInspector";
+import { FetchedToolOutput, TurnItemDetailStatus, V2ItemInspector } from "./V2ItemInspector";
 import { SubagentNotificationLink } from "./V2LifecycleRow";
 import {
   TimelineRowCtx,
@@ -171,10 +183,17 @@ export function threadReadLabel(
     ...target,
     status,
     text: resolve(
-      msg(
-        "{status, select, inProgress {Reading thread “{title}”} completed {Read thread “{title}”} failed {Failed to read thread “{title}”} declined {Declined to read thread “{title}”} stopped {Stopped reading thread “{title}”} other {Reading thread “{title}”}}",
-        { status, title: target.title },
-      ),
+      msg`${select(
+        { status },
+        {
+          inProgress: part`Reading thread “${{ title: target.title }}”`,
+          completed: part`Read thread “${{ title: target.title }}”`,
+          failed: part`Failed to read thread “${{ title: target.title }}”`,
+          declined: part`Declined to read thread “${{ title: target.title }}”`,
+          stopped: part`Stopped reading thread “${{ title: target.title }}”`,
+          other: part`Reading thread “${{ title: target.title }}”`,
+        },
+      )}`,
     ),
   };
 }
@@ -258,28 +277,68 @@ const toolCallExpandedBodyClassName =
 
 const stopRowToggle = (e: { stopPropagation: () => void }) => e.stopPropagation();
 
-export function ReasoningTraceContent({ entries }: { entries: ReadonlyArray<TimelineWorkEntry> }) {
+function ReasoningTraceEntry({
+  entry,
+  isStreaming,
+}: {
+  readonly entry: TimelineWorkEntry;
+  readonly isStreaming: boolean;
+}) {
   const ctx = use(TimelineRowCtx);
-  const { isWorking, latestRunId } = use(TimelineRowActivityCtx);
-  const isStreaming = (entry: TimelineWorkEntry) =>
-    isWorking && entry.runId === latestRunId && entry.toolLifecycleStatus === "inProgress";
+  const projected = entry.projectedItem;
+  const fetches =
+    projected !== undefined &&
+    projected.item.type === "reasoning" &&
+    turnItemNeedsDetailFetch(projected.item);
+  const detail = useTurnItemDetail(
+    fetches && projected !== undefined
+      ? {
+          environmentId: ctx.activeThreadEnvironmentId,
+          threadId: projected.sourceThreadId,
+          itemId: projected.sourceItemId,
+          revision: turnItemDetailRevision(projected.item),
+        }
+      : null,
+    ctx.turnItemSource?.detail,
+  );
+  const fetchedItem = detail.data?.item;
+  const fetchedReasoning = fetchedItem?.type === "reasoning" ? fetchedItem : null;
+  const text = fetchedReasoning !== null ? fetchedReasoning.text : (entry.detail ?? "");
+  const pending = fetches && fetchedReasoning === null && detail.isPending;
+  const unavailable = fetches && fetchedReasoning === null && detail.data?.item === null;
+  const error = fetches && fetchedReasoning === null && !unavailable ? detail.error : null;
   return (
-    <WorkLogDetails followLive={entries.some(isStreaming)}>
-      {entries.map((entry) => (
+    <>
+      {text ? (
         <ChatMarkdown
-          key={entry.id}
           className="text-foreground"
-          text={entry.detail ?? ""}
+          text={text}
           cwd={ctx.markdownCwd}
           threadRef={ctx.threadRef ?? undefined}
           skills={ctx.skills}
-          isStreaming={isStreaming(entry)}
+          isStreaming={isStreaming}
           streamingId={entry.id}
           headingLevelOffset={MESSAGE_HEADING_LEVEL}
           onUseArtifactTemplate={ctx.onUseArtifactTemplate}
           onImageExpand={ctx.onImageExpand}
           lineBreaks
         />
+      ) : null}
+      {pending || error || unavailable ? (
+        <TurnItemDetailStatus pending={pending} error={error} unavailable={unavailable} />
+      ) : null}
+    </>
+  );
+}
+
+export function ReasoningTraceContent({ entries }: { entries: ReadonlyArray<TimelineWorkEntry> }) {
+  const { isWorking, latestRunId } = use(TimelineRowActivityCtx);
+  const isStreaming = (entry: TimelineWorkEntry) =>
+    isWorking && entry.runId === latestRunId && entry.toolLifecycleStatus === "inProgress";
+  return (
+    <WorkLogDetails followLive={entries.some(isStreaming)}>
+      {entries.map((entry) => (
+        <ReasoningTraceEntry key={entry.id} entry={entry} isStreaming={isStreaming(entry)} />
       ))}
     </WorkLogDetails>
   );
@@ -291,16 +350,17 @@ type WorkEntryRowProps = {
   displayLabel?: string | undefined;
   onToggleEntry?: ((collapsed: boolean) => void) | undefined;
   onContentReady?: (() => void) | undefined;
+  groupAnchorKey?: string;
 };
 
 export const SimpleWorkEntryRow = memo(function SimpleWorkEntryRow(props: WorkEntryRowProps) {
-  const ctx = use(TimelineRowCtx);
   const item = props.workEntry.projectedItem?.item;
   const childThreadId =
     item?.type === "notification" ? notificationChildThreadId(item.source) : undefined;
   if (item?.type !== "notification" || childThreadId === undefined) {
     return <WorkEntryLogRow {...props} />;
   }
+  const ctx = use(TimelineRowCtx);
   return (
     <SubagentNotificationLink
       parentRef={scopeThreadRef(ctx.activeThreadEnvironmentId, item.threadId)}
@@ -348,8 +408,9 @@ export function ViewedImagesTimelineRow({
 }
 
 function StandardWorkEntryLogRow(props: WorkEntryRowProps) {
-  const { workEntry, workspaceRoot, displayLabel } = props;
+  const { workEntry, workspaceRoot, displayLabel, groupAnchorKey } = props;
   const ctx = use(TimelineRowCtx);
+  const serverIcon = useMcpServerIcon(workEntry.toolSource?.key);
   const gt = useGT();
   const m = useMessages();
   const { threadRef, onImageExpand, timestampFormat } = ctx;
@@ -368,9 +429,9 @@ function StandardWorkEntryLogRow(props: WorkEntryRowProps) {
       ? notificationChildThreadId(workEntry.projectedItem.item.source)
       : undefined;
   const groupView = use(WorkGroupViewCtx);
-  const [expanded, setExpanded] = useState(
-    () => groupView?.state.expandedEntries.has(workEntry.id) ?? false,
-  );
+  const expandedEntries =
+    groupView?.state.expandedEntries ?? ctx.workGroupViewState.expandedEntries;
+  const [expanded, setExpanded] = useState(() => expandedEntries.has(workEntry.id));
   const syncLayout = useSyncLayout();
   const onInitialOutputReady = () => {
     if (groupView) groupView.onContentReady?.(workEntry.id);
@@ -384,6 +445,9 @@ function StandardWorkEntryLogRow(props: WorkEntryRowProps) {
       else groupView.state.expandedEntries.delete(workEntry.id);
     } else {
       props.onToggleEntry?.(!next);
+      if (groupAnchorKey !== undefined) ctx.onToggleWorkEntry(groupAnchorKey, !next, workEntry.id);
+      if (next) expandedEntries.add(workEntry.id);
+      else expandedEntries.delete(workEntry.id);
     }
     setExpanded(next);
     syncLayout();
@@ -395,8 +459,8 @@ function StandardWorkEntryLogRow(props: WorkEntryRowProps) {
   const previewText =
     isReasoning && expanded
       ? workEntry.toolLifecycleStatus === "inProgress"
-        ? gt("Thinking")
-        : gt("Thought")
+        ? gt`Thinking`
+        : gt`Thought`
       : questionHeading || (displayLabel ?? workEntryDisplayLabel(workEntry, workspaceRoot, m));
   const item = workEntry.projectedItem?.item;
   const labelOnly = item !== undefined && inspectorRepeatsLabel(item, previewText);
@@ -414,6 +478,23 @@ function StandardWorkEntryLogRow(props: WorkEntryRowProps) {
   const pendingApproval =
     item?.type === "approval_request" ? ctx.pendingApprovals.get(item.requestId) : undefined;
   if (pendingApproval) return <TimelinePendingApprovalRow approval={pendingApproval} />;
+  const notice = workEntry.structuredPayload;
+  // The sign-in that finishes a server an agent added for the user; other notices stay rows.
+  if (
+    notice?.type === "system_notice" &&
+    notice.mcpSignIn?.requested === true &&
+    notice.providerThreadId !== null
+  ) {
+    return (
+      <McpSignInCard
+        environmentId={ctx.activeThreadEnvironmentId}
+        threadId={notice.threadId}
+        providerThreadId={notice.providerThreadId}
+        server={notice.mcpSignIn.server}
+        noticeAt={DateTime.toEpochMillis(notice.updatedAt)}
+      />
+    );
+  }
   if (item?.type === "error" && item.status === "failed") {
     const warning = item.failure.class === "usage_limit";
     const resetAt = item.failure.resetAt;
@@ -426,8 +507,8 @@ function StandardWorkEntryLogRow(props: WorkEntryRowProps) {
       : null;
     const label = warning
       ? resetTime
-        ? gt("Usage limit reached. Retry after {resetTime}.", { resetTime })
-        : gt("Usage limit reached.")
+        ? gt`Usage limit reached. Retry after ${{ resetTime }}.`
+        : gt`Usage limit reached.`
       : workEntry.label;
     const retryRunId =
       item.runId !== null &&
@@ -506,7 +587,7 @@ function StandardWorkEntryLogRow(props: WorkEntryRowProps) {
   const entryToolIcon =
     showWarningIndicator || showDestructiveRowStyle
       ? undefined
-      : (workEntry.toolIcon ?? workEntry.toolSource?.icon);
+      : (workEntry.toolIcon ?? workEntry.toolSource?.icon ?? serverIcon);
   const answerPreview =
     workEntry.questionAnswer && hasQuestionAnswer(workEntry.questionAnswer)
       ? getQuestionAnswerPreview(
@@ -532,12 +613,12 @@ function StandardWorkEntryLogRow(props: WorkEntryRowProps) {
     payload?.type === "dynamic_tool"
       ? claudeSkillInvocation(payload.toolName, payload.input)
       : undefined;
-  const plainOutput =
-    toolGroupAction(workEntry) === "read"
-      ? workEntryReadOutput(workEntry, workspaceRoot)
-      : skill
-        ? (skill.args ?? null)
-        : undefined;
+  const fileRead = toolGroupAction(workEntry) === "read";
+  const plainOutput = fileRead
+    ? workEntryReadOutput(workEntry, workspaceRoot)
+    : skill
+      ? (skill.args ?? null)
+      : undefined;
   const viewedImage =
     viewedImagePath && threadRef
       ? resolveViewedImageAsset(viewedImagePath, {
@@ -574,18 +655,24 @@ function StandardWorkEntryLogRow(props: WorkEntryRowProps) {
             m,
           )
       : null;
-  const plainOutputFetches =
+  const plainBody = expandedBody ? (
+    <pre className={toolCallExpandedBodyClassName}>{expandedBody}</pre>
+  ) : null;
+  const showsPlainToolOutput =
     plainOutput !== undefined &&
-    workEntry.projectedItem !== undefined &&
-    turnItemNeedsDetailFetch(workEntry.projectedItem.item);
+    item !== undefined &&
+    (turnItemNeedsDetailFetch(item) ||
+      (fileRead && item.type === "dynamic_tool" && item.output != null));
   const canExpandProjectedItem = labelOnly
     ? expanded || labelCutOff
     : plainOutput !== undefined
-      ? Boolean(plainOutput || viewedImage || workEntry.questionAnswer || plainOutputFetches)
+      ? Boolean(plainOutput || viewedImage || workEntry.questionAnswer || showsPlainToolOutput)
       : item === undefined
         ? canExpand
         : isReasoning
-          ? Boolean(workEntry.detail?.trim())
+          ? Boolean(
+              workEntry.detail?.trim() || (item.type === "reasoning" && item.textOmitted === true),
+            )
           : Boolean(viewedImage || workEntry.questionAnswer || inspectorHasDetail(item));
   const iconWrapperClass = cn(
     "flex size-4 items-center justify-center",
@@ -611,7 +698,7 @@ function StandardWorkEntryLogRow(props: WorkEntryRowProps) {
     .filter(Boolean)
     .join(": ");
   const accessibleDisplayText = showFailedIndicator
-    ? gt("{label}, tool call failed", { label: accessiblePreview })
+    ? gt`${{ label: accessiblePreview }}, tool call failed`
     : accessiblePreview;
   const rowToggleProps = canExpandProjectedItem
     ? {
@@ -640,7 +727,7 @@ function StandardWorkEntryLogRow(props: WorkEntryRowProps) {
         <span
           className={iconWrapperClass}
           role={showFailedIndicator ? "img" : undefined}
-          aria-label={showFailedIndicator ? gt("Tool call failed") : undefined}
+          aria-label={showFailedIndicator ? gt`Tool call failed` : undefined}
         >
           <ToolActivityIconView
             icon={entryToolIcon}
@@ -683,8 +770,8 @@ function StandardWorkEntryLogRow(props: WorkEntryRowProps) {
                   parseRawHtml={false}
                   extensions={
                     workEntry.toolLifecycleStatus === "inProgress"
-                      ? thoughtPreviewMarkdown(gt("Thinking"))
-                      : thoughtPreviewMarkdown(gt("Thought"))
+                      ? thoughtPreviewMarkdown(gt`Thinking`)
+                      : thoughtPreviewMarkdown(gt`Thought`)
                   }
                 />
               ) : threadLabel ? (
@@ -726,8 +813,8 @@ function StandardWorkEntryLogRow(props: WorkEntryRowProps) {
               className="shrink-0 rounded-sm text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               aria-label={
                 createdThread.title != null
-                  ? gt("Open {title}", { title: createdThread.title })
-                  : gt("Open created thread")
+                  ? gt`Open ${{ title: createdThread.title }}`
+                  : gt`Open created thread`
               }
               onClick={(event) => {
                 event.stopPropagation();
@@ -739,16 +826,11 @@ function StandardWorkEntryLogRow(props: WorkEntryRowProps) {
             </button>
           ) : null}
           {notifiedSubagentThreadId ? (
-            <InlineButton
-              aria-label={gt("Open subagent thread")}
-              onClick={(event) => {
-                event.stopPropagation();
-                ctx.onOpenThread(notifiedSubagentThreadId);
-              }}
+            <NotifiedSubagentOpenButton
+              threadId={notifiedSubagentThreadId}
+              onOpenThread={ctx.onOpenThread}
               onKeyDown={stopRowToggle}
-            >
-              <T>Open subagent</T>
-            </InlineButton>
+            />
           ) : null}
           {showFailedIndicator &&
           !showDestructiveRowStyle &&
@@ -800,7 +882,7 @@ function StandardWorkEntryLogRow(props: WorkEntryRowProps) {
       !workEntry.questionAnswer &&
       canExpandProjectedItem &&
       (expandedBody ||
-        plainOutputFetches ||
+        showsPlainToolOutput ||
         (workEntry.projectedItem && plainOutput === undefined)) ? (
         <WorkLogDetails kind={item?.type === "file_change" ? "compact-panel" : "panel"}>
           {workEntry.projectedItem && plainOutput === undefined ? (
@@ -814,21 +896,21 @@ function StandardWorkEntryLogRow(props: WorkEntryRowProps) {
               onImageExpand={expandImage}
               source={ctx.turnItemSource}
             />
+          ) : showsPlainToolOutput && workEntry.projectedItem ? (
+            <FetchedToolOutput
+              onInitialOutputReady={onInitialOutputReady}
+              projectedItem={workEntry.projectedItem}
+              environmentId={ctx.activeThreadEnvironmentId}
+              fileRead={fileRead}
+              cwd={ctx.markdownCwd ?? workspaceRoot}
+              workspaceRoot={workspaceRoot}
+              fallbackBody={plainBody}
+              onImageExpand={expandImage}
+              source={ctx.turnItemSource}
+              showsViewedImage={Boolean(viewedImage)}
+            />
           ) : (
-            <>
-              {expandedBody ? (
-                <pre className={toolCallExpandedBodyClassName}>{expandedBody}</pre>
-              ) : null}
-              {plainOutputFetches && workEntry.projectedItem ? (
-                <FetchedToolOutput
-                  onInitialOutputReady={onInitialOutputReady}
-                  projectedItem={workEntry.projectedItem}
-                  environmentId={ctx.activeThreadEnvironmentId}
-                  onImageExpand={expandImage}
-                  source={ctx.turnItemSource}
-                />
-              ) : null}
-            </>
+            plainBody
           )}
         </WorkLogDetails>
       ) : null}
@@ -927,7 +1009,7 @@ export function AgentDelegationRow({
         sourceMessageId={delegation.sourceMessageId}
         allowArchived
       />
-      <span>{gt(": I got it. I’ll continue in my chat.")}</span>
+      <span>{gt`: I got it. I’ll continue in my chat.`}</span>
       <span className="ml-2 inline-flex align-middle">
         <AgentMessageStatus
           sourceThreadRef={threadRef}
@@ -936,5 +1018,35 @@ export function AgentDelegationRow({
         />
       </span>
     </div>
+  );
+}
+
+function NotifiedSubagentOpenButton(props: {
+  readonly threadId: ThreadId;
+  readonly onOpenThread: (
+    threadId: ThreadId,
+    environmentId?: EnvironmentId,
+    intent?: SideThreadOpenIntent,
+  ) => void;
+  readonly onKeyDown: (event: KeyboardEvent) => void;
+}) {
+  const gt = useGT();
+  const trigger = useSideThreadTrigger();
+  const handlers = trigger((intent) => props.onOpenThread(props.threadId, undefined, intent));
+  return (
+    <InlineButton
+      aria-label={gt`Open subagent thread`}
+      {...handlers}
+      onClick={(event) => {
+        event.stopPropagation();
+        handlers.onClick?.(event);
+      }}
+      onKeyDown={(event) => {
+        props.onKeyDown(event);
+        handlers.onKeyDown?.(event);
+      }}
+    >
+      <T>Open subagent</T>
+    </InlineButton>
   );
 }

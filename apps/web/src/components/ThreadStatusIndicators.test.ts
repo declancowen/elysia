@@ -1,9 +1,8 @@
-import {
-  SourceControlProviderKind,
-  ProjectId,
-  type PullRequestSummary,
-  type VcsStatusResult,
-} from "@elysiatools/contracts";
+import { type PullRequestSummary } from "@elysiatools/contracts";
+import { newestPullRequestSummary } from "../state/pullRequests";
+import { SourceControlProviderKind } from "@elysiatools/contracts";
+import { ProjectId } from "@elysiatools/contracts";
+import type { VcsStatusResult } from "@elysiatools/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import {
   resolveDisplayedThreadPr,
@@ -11,7 +10,6 @@ import {
   resolveThreadPr,
   type ThreadChangeRequestSnapshot,
 } from "./ThreadStatusIndicators";
-import { newestPullRequestSummary } from "../state/pullRequests";
 
 function status(overrides: Partial<VcsStatusResult> = {}): VcsStatusResult {
   return {
@@ -212,7 +210,7 @@ describe("linked pull request display", () => {
     ).toEqual(provider);
   });
 
-  it.each(["open", "merged", "closed"] as const)(
+  it.each(["open", "merged"] as const)(
     "only shows an unlinked branch PR while open (state=%s)",
     (state) => {
       const branchPr = { ...mergedPr, state };

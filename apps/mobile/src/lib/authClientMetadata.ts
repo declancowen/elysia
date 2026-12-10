@@ -9,7 +9,7 @@ export function authClientMetadata(appVersion?: string): AuthClientPresentationM
   const deviceModel = Device.modelName?.trim();
 
   return {
-    label: m(msg("{app} Mobile", { app: "Elysia" })),
+    label: m(msg`${{ app: "Elysia" }} Mobile`),
     deviceType:
       Device.deviceType === Device.DeviceType.TABLET
         ? "tablet"

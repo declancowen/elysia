@@ -66,7 +66,7 @@ export function ConnectDeviceApprovalSettings({
   };
 
   return (
-    <SettingsSection id="connect-devices" title={gt("Connections devices")}>
+    <SettingsSection id="connect-devices" title={gt`Connections devices`}>
       {requests.map((request) => {
         const connectRequest = request.connectDeviceRequest;
         if (!connectRequest) return null;
@@ -98,7 +98,7 @@ export function ConnectDeviceApprovalSettings({
                   onClick={() =>
                     void run(request.id, async () =>
                       reportFailure(
-                        gt("Could not deny the device"),
+                        gt`Could not deny the device`,
                         await deny({ environmentId, input: { id: request.id } }),
                       ),
                     )
@@ -112,13 +112,13 @@ export function ConnectDeviceApprovalSettings({
                   onClick={() =>
                     void run(request.id, async () =>
                       reportFailure(
-                        gt("Could not approve the device"),
+                        gt`Could not approve the device`,
                         await approve({ environmentId, input: { pairingLinkId: request.id } }),
                       ),
                     )
                   }
                 >
-                  {busy ? gt("Saving…") : gt("Approve")}
+                  {busy ? gt`Saving…` : gt`Approve`}
                 </Button>
               </div>
             </div>
@@ -154,22 +154,20 @@ export function ConnectDeviceApprovalSettings({
                   variant="destructive-outline"
                   disabled={!canWrite || busy}
                   onClick={() =>
-                    requestRevoke(
-                      gt("Revoke {name}?", { name: connectDeviceName(device, resolve) }),
-                      () =>
-                        run(device.proofKeyThumbprint, async () =>
-                          reportFailure(
-                            gt("Could not revoke the device"),
-                            await revoke({
-                              environmentId,
-                              input: { proofKeyThumbprint: device.proofKeyThumbprint },
-                            }),
-                          ),
+                    requestRevoke(gt`Revoke ${{ name: connectDeviceName(device, resolve) }}?`, () =>
+                      run(device.proofKeyThumbprint, async () =>
+                        reportFailure(
+                          gt`Could not revoke the device`,
+                          await revoke({
+                            environmentId,
+                            input: { proofKeyThumbprint: device.proofKeyThumbprint },
+                          }),
                         ),
+                      ),
                     )
                   }
                 >
-                  {busy ? gt("Revoking…") : gt("Revoke")}
+                  {busy ? gt`Revoking…` : gt`Revoke`}
                 </Button>
               </div>
             </div>

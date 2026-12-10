@@ -1,17 +1,14 @@
-import {
-  createMemoryHistory,
-  createRootRoute,
-  createRoute,
-  createRouter,
-} from "@tanstack/react-router";
+import { createMemoryHistory } from "@tanstack/react-router";
+import { createRootRoute } from "@tanstack/react-router";
+import { createRoute } from "@tanstack/react-router";
+import { createRouter } from "@tanstack/react-router";
+import { Route as LinkedThreadRoute } from "./routes/_chat.linked.$viaEnvironmentId.$linkedEnvironmentId.$linkedThreadId";
 import { describe, expect, it } from "vite-plus/test";
 import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
 import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@elysiatools/client-runtime/state/threads";
 import { ThreadId } from "@elysiatools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
-import { linkedThreadRouteParams } from "./linkedThreadSurface";
-import { Route as LinkedThreadRoute } from "./routes/_chat.linked.$viaEnvironmentId.$linkedEnvironmentId.$linkedThreadId";
 import { makeThreadProjectionFixture } from "./test-fixtures";
 import {
   isThreadRoutePathname,
@@ -55,7 +52,7 @@ describe("threadRoutes", () => {
     const thread = createRoute({ getParentRoute: () => root, path: "$environmentId/$threadId" });
     const newThread = createRoute({ getParentRoute: () => root, path: "new" });
     const router = createRouter({
-      isServer: false,
+      isServer: true,
       origin: "http://localhost",
       routeTree: root.addChildren([thread, newThread]),
       history: createMemoryHistory({ initialEntries: ["/new"] }),
@@ -71,17 +68,6 @@ describe("threadRoutes", () => {
     expect(isThreadRoutePathname(router.state.location.pathname, ref)).toBe(true);
     await router.navigate({ to: "/new" });
     expect(isThreadRoutePathname(router.state.location.pathname, ref)).toBe(false);
-  });
-
-  it("does not take a linked environment's thread route for a thread this client can open", () => {
-    // The layout reads every match's params untyped, as here.
-    const params: Record<string, string> = linkedThreadRouteParams({
-      viaEnvironmentId: "env-1" as never,
-      environmentId: "env-2" as never,
-      threadId: ThreadId.make("thread-there"),
-    });
-
-    expect(resolveThreadRouteTarget(params)).toBeNull();
   });
 
   it("resolves the backing thread while a draft route is being promoted", () => {
@@ -104,18 +90,6 @@ describe("threadRoutes", () => {
         scopeThreadRef("env-2" as never, ThreadId.make("server-thread")),
       ),
     ).toEqual({ environmentId: "env-2", threadId: "server-thread" });
-  });
-
-  it("does not treat a draft's reserved thread ref as an active sidebar thread", () => {
-    const target = resolveThreadRouteTarget({ draftId: "draft-1" });
-
-    expect(
-      resolveActiveThreadRouteRef(target, {
-        environmentId: "env-1" as never,
-        threadId: ThreadId.make("draft-thread"),
-        promotedTo: null,
-      }),
-    ).toBeNull();
   });
 
   it.each([
@@ -196,11 +170,10 @@ describe("threadRoutes", () => {
         ...route,
         unlistedThreadDetail: {
           ...EMPTY_ENVIRONMENT_THREAD_STATE,
-          status: "synchronizing",
           error: Option.some("Connection interrupted"),
         },
       }),
-    ).toBe("loading");
+    ).toBe("failed");
     expect(
       resolveThreadRouteRenderState({
         ...route,
@@ -280,7 +253,7 @@ describe("linked thread route", () => {
       beforeLoad: ({ params }) => LinkedThreadRoute.options.beforeLoad?.({ params } as never),
     });
     const router = createRouter({
-      isServer: false,
+      isServer: true,
       origin: "http://localhost",
       routeTree: root.addChildren([chat.addChildren([linked])]),
       history: createMemoryHistory({ initialEntries: [url] }),

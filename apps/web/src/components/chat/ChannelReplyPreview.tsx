@@ -38,7 +38,7 @@ export function ChannelReplyPreview({
         density="comfortable"
         className="absolute inset-x-0 bottom-0 z-20 max-h-[50dvh]"
         role="region"
-        aria-label={gt("Reply preview")}
+        aria-label={gt`Reply preview`}
       >
         <ComposerBanner.Row>
           <ComposerBanner.Icon>
@@ -54,7 +54,7 @@ export function ChannelReplyPreview({
                 <span className="truncate">{author.title}</span>
               </>
             ) : (
-              <span>{message.role === "user" ? gt("your message") : gt("agent response")}</span>
+              <span>{message.role === "user" ? gt`your message` : gt`agent response`}</span>
             )}
           </ComposerBanner.Content>
           <ComposerBanner.Actions>
@@ -62,7 +62,7 @@ export function ChannelReplyPreview({
               type="button"
               variant="ghost"
               size="icon-xs"
-              aria-label={expanded ? gt("Collapse reply preview") : gt("Expand reply preview")}
+              aria-label={expanded ? gt`Collapse reply preview` : gt`Expand reply preview`}
               aria-expanded={expanded}
               onPointerDown={(event) => event.preventDefault()}
               onClick={() => setExpanded((value) => !value)}
@@ -76,7 +76,7 @@ export function ChannelReplyPreview({
             <ComposerBanner.Dismiss
               onPointerDown={(event) => event.preventDefault()}
               onClick={onCancel}
-              aria-label={gt("Cancel reply")}
+              aria-label={gt`Cancel reply`}
             />
           </ComposerBanner.Actions>
         </ComposerBanner.Row>

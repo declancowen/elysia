@@ -85,7 +85,7 @@ export function AppTopbar({ sidebarControl }: { sidebarControl: ReactNode }) {
             <TooltipTrigger
               render={
                 <Button
-                  aria-label={gt("Back")}
+                  aria-label={gt`Back`}
                   data-workspace-header-action=""
                   disabled={!canGoBack}
                   variant="ghost-muted"
@@ -104,7 +104,7 @@ export function AppTopbar({ sidebarControl }: { sidebarControl: ReactNode }) {
             <TooltipTrigger
               render={
                 <Button
-                  aria-label={gt("Forward")}
+                  aria-label={gt`Forward`}
                   data-workspace-header-action=""
                   variant="ghost-muted"
                   size="icon-sm"

@@ -17,7 +17,8 @@ export function useTabOverflow(activeId: string | null) {
   const updateTabScrollState = useStableCallback(() => {
     const viewport = tabScrollViewport(tabListRef.current);
     if (!viewport) return;
-    const hasOverflow = viewport.scrollWidth - viewport.clientWidth > 1;
+    const strip = tabListRef.current?.closest<HTMLDivElement>("[data-tab-overflow-strip]");
+    const hasOverflow = viewport.scrollWidth - (strip?.clientWidth ?? viewport.clientWidth) > 1;
     const canScrollLeft = hasOverflow && viewport.scrollLeft > 1;
     const canScrollRight =
       hasOverflow && viewport.scrollLeft + viewport.clientWidth < viewport.scrollWidth - 1;
@@ -53,8 +54,9 @@ export function useTabOverflow(activeId: string | null) {
     const viewport = tabScrollViewport(root);
     if (!viewport) return;
     const content = viewport.firstElementChild;
+    const strip = root?.closest<HTMLDivElement>("[data-tab-overflow-strip]");
     const stopObserving = observeResize(
-      content ? [viewport, content] : viewport,
+      [viewport, ...(content ? [content] : []), ...(strip ? [strip] : [])],
       updateTabScrollState,
     );
     viewport.addEventListener("scroll", updateTabScrollState, { passive: true });

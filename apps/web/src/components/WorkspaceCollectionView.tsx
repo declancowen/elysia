@@ -62,9 +62,7 @@ export function CollectionPropertiesPicker({
   const gt = useGT();
   return (
     <Menu>
-      <MenuTrigger
-        render={<Button variant="outline" size="compact" aria-label={gt("Properties")} />}
-      >
+      <MenuTrigger render={<Button variant="outline" size="compact" aria-label={gt`Properties`} />}>
         <SlidersHorizontalIcon />
         <T>Properties</T>
       </MenuTrigger>
@@ -152,7 +150,7 @@ export function CollectionViewPicker({
   const gt = useGT();
   return (
     <Menu>
-      <MenuTrigger render={<Button variant="outline" size="compact" aria-label={gt("View")} />}>
+      <MenuTrigger render={<Button variant="outline" size="compact" aria-label={gt`View`} />}>
         {view === "wall" ? (
           <DashboardSquare02Icon />
         ) : view === "board" ? (
@@ -165,14 +163,14 @@ export function CollectionViewPicker({
           <ListIcon />
         )}
         {view === "wall"
-          ? gt("Wall")
+          ? gt`Wall`
           : view === "card"
-            ? gt("Cards")
+            ? gt`Cards`
             : view === "board"
-              ? gt("Board")
+              ? gt`Board`
               : view === "table"
-                ? gt("Table")
-                : gt("List")}
+                ? gt`Table`
+                : gt`List`}
       </MenuTrigger>
       <MenuPopup align="start">
         <MenuGroup>

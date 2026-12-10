@@ -6,7 +6,8 @@ import {
 } from "@elysiatools/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { msg } from "gt-react";
+import { msg, plural, part } from "gt-react";
+
 import { m, type MessageResolver } from "../../i18n/messages";
 
 const parseSimlockDeviceHostDraft = Schema.decodeUnknownOption(SimlockDeviceHostConfig);
@@ -54,10 +55,13 @@ export function simlockLeaseLimits(
   resolve: MessageResolver = m,
 ) {
   return resolve(
-    msg(
-      "{count, plural, one {Up to {count} device at once, each released after {minutes} min} other {Up to {count} devices at once, each released after {minutes} min}}",
-      { count: host.maxLeases, minutes: host.maxLeaseMinutes },
-    ),
+    msg`${plural(
+      { count: host.maxLeases },
+      {
+        one: part`Up to ${{ count: host.maxLeases }} device at once, each released after ${{ minutes: host.maxLeaseMinutes }} min`,
+        other: part`Up to ${{ count: host.maxLeases }} devices at once, each released after ${{ minutes: host.maxLeaseMinutes }} min`,
+      },
+    )}`,
   );
 }
 

@@ -28,7 +28,7 @@ it("focuses the document body on request and leaves disabled pages unfocused", a
   });
   const host = document.createElement("div");
   document.body.append(host);
-  await using root = await renderUi(null, { i18n: true, container: host, router: false });
+  await using root = await renderUi(null, { container: host, router: false });
   const ref = createRef<WorkspaceRichTextEditorHandle>();
   const title = document.createElement("input");
   document.body.append(title);

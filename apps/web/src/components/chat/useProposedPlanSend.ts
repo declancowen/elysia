@@ -225,7 +225,7 @@ export function usePlanFollowUpSend(input: PlanFollowUpSendInput) {
       const error = squashAtomCommandFailure(failure);
       setThreadError(
         threadIdForSend,
-        error instanceof Error ? error.message : gt("Failed to send plan follow-up."),
+        error instanceof Error ? error.message : gt`Failed to send plan follow-up.`,
       );
     }
     sendInFlightRef.current = false;
@@ -384,11 +384,11 @@ export function useImplementPlanInNewThread(input: ImplementPlanInNewThreadInput
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt("Could not start implementation thread"),
+            title: gt`Could not start implementation thread`,
             description:
               error instanceof Error
                 ? error.message
-                : gt("An error occurred while creating the new thread."),
+                : gt`An error occurred while creating the new thread.`,
           }),
         );
       }

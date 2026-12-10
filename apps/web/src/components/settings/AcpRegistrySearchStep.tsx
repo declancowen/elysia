@@ -14,8 +14,17 @@ import {
   squashAtomCommandFailure,
 } from "@elysiatools/client-runtime/state/runtime";
 import { ExternalLinkIcon, SearchIcon } from "~/icons";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { msg } from "gt-react";
+import { T } from "gt-react";
+import { useGT } from "gt-react";
+import { useMessages } from "gt-react";
+import { Var } from "gt-react";
+import { plural } from "gt-react";
+import { part } from "gt-react";
+import type { FormEvent } from "react";
+import { useState } from "react";
+import { useEffect } from "react";
+import { useRef } from "react";
 import { useDeadlinePassed } from "../../hooks/useDeadline";
 import { m } from "../../i18n/messages";
 import { serverEnvironment } from "../../state/server";
@@ -203,7 +212,7 @@ export function AcpRegistrySearchStep({
           </InputGroupAddon>
           {/* Native search inputs clear on Escape even during IME composition. */}
           <InputGroupInput
-            aria-label={gt("Search ACP Registry")}
+            aria-label={gt`Search ACP Registry`}
             maxLength={ACP_REGISTRY_SEARCH_QUERY_MAX_LENGTH}
             disabled={preparingId !== null}
             enterKeyHint="search"
@@ -218,7 +227,7 @@ export function AcpRegistrySearchStep({
               event.preventDefault();
               if (query) registry.type("");
             }}
-            placeholder={gt("Search agents…")}
+            placeholder={gt`Search agents…`}
             role="searchbox"
             size="sm"
             type="text"
@@ -249,14 +258,17 @@ export function AcpRegistrySearchStep({
 
       <div className="sr-only" role="status">
         {isInitialSearch
-          ? gt("Searching the ACP Registry.")
+          ? gt`Searching the ACP Registry.`
           : isRefreshing
-            ? gt("Refreshing ACP Registry results.")
+            ? gt`Refreshing ACP Registry results.`
             : results
-              ? gt(
-                  "{count, plural, one {{count} compatible agent found.} other {{count} compatible agents found.}}",
+              ? gt`${plural(
                   { count: resultCount },
-                )
+                  {
+                    one: part`${{ count: resultCount }} compatible agent found.`,
+                    other: part`${{ count: resultCount }} compatible agents found.`,
+                  },
+                )}`
               : ""}
       </div>
 
@@ -317,12 +329,12 @@ function AcpRegistryAgentRow({
   readonly onAdd: (agent: AcpRegistrySearchAgent) => void;
 }) {
   const gt = useGT();
-  const progressLabel = agent.distribution === "binary" ? gt("Downloading") : gt("Preparing");
+  const progressLabel = agent.distribution === "binary" ? gt`Downloading` : gt`Preparing`;
   const aboutUrl = agent.website || agent.repository;
   return (
     <article className="min-w-0 py-2.5">
       <div className="flex min-w-0 items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
+        <div className="grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3">
           <ProviderInstanceIcon
             driverKind={ProviderDriverKind.make("acpRegistry")}
             displayName={agent.name}
@@ -330,14 +342,12 @@ function AcpRegistryAgentRow({
             acpRegistryIconUrl={agent.icon ?? undefined}
             iconClassName="size-6 rounded-md text-muted-foreground"
           />
-          <div className="min-w-0 flex-1">
-            <div className="flex min-w-0 items-baseline gap-2">
-              <h4 className="min-w-0 truncate text-sm font-medium text-foreground">{agent.name}</h4>
-            </div>
-            {agent.description ? (
-              <p className="mt-0.5 truncate text-xs text-muted-foreground">{agent.description}</p>
-            ) : null}
-          </div>
+          <h4 className="min-w-0 truncate text-sm font-medium text-foreground">{agent.name}</h4>
+          {agent.description ? (
+            <p className="col-start-2 mt-0.5 truncate text-xs text-muted-foreground">
+              {agent.description}
+            </p>
+          ) : null}
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           {aboutUrl ? (
@@ -346,7 +356,7 @@ function AcpRegistryAgentRow({
                 <Button
                   size="icon-xs"
                   variant="ghost-muted"
-                  aria-label={gt("About {name}", { name: agent.name })}
+                  aria-label={gt`About ${{ name: agent.name }}`}
                   render={<a href={aboutUrl} target="_blank" rel="noreferrer" />}
                 >
                   <ExternalLinkIcon />
@@ -364,12 +374,12 @@ function AcpRegistryAgentRow({
           <Button
             aria-label={
               alreadyAdded
-                ? gt("Already added {name}", { name: agent.name })
+                ? gt`Already added ${{ name: agent.name }}`
                 : isPreparing
                   ? agent.distribution === "binary"
-                    ? gt("Downloading {name}", { name: agent.name })
-                    : gt("Preparing {name}", { name: agent.name })
-                  : gt("Add {name}", { name: agent.name })
+                    ? gt`Downloading ${{ name: agent.name }}`
+                    : gt`Preparing ${{ name: agent.name }}`
+                  : gt`Add ${{ name: agent.name }}`
             }
             disabled={!canAdd || alreadyAdded}
             onClick={() => onAdd(agent)}
@@ -377,10 +387,10 @@ function AcpRegistryAgentRow({
             variant={isPreparing ? "secondary" : "outline"}
           >
             {alreadyAdded
-              ? gt("Added")
+              ? gt`Added`
               : isPreparing
                 ? progressLabel
-                : gt("Add", { $context: "verb, adds an agent" })}
+                : gt({ context: "verb, adds an agent" })`Add`}
           </Button>
         </div>
       </div>

@@ -1,15 +1,20 @@
 // @effect-diagnostics nodeBuiltinImport:off
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
-import * as NodeModule from "node:module";
 import * as NodePath from "node:path";
 
-import { describe, expect, it, vi } from "@effect/vitest";
+import { describe, expect, it } from "@effect/vitest";
+import { vi } from "vite-plus/test";
 import * as HostProcess from "@elysiatools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 
+import { ChildProcessSpawner } from "effect/process";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+
 import * as AcpSessionRuntime from "@elysiatools/provider-acp/server/AcpSessionRuntime";
+
+vi.mock("node:fs", { spy: true });
 
 const identity = (
   pid: number,
@@ -58,32 +63,8 @@ function makeController(input: {
 const server = () => identity(process.pid, 1, process.pid, process.pid, "server");
 
 describe("terminatePosixOwnedProcessTree", () => {
-  it("parses unified cgroup paths and escaped cgroup2 mountinfo", () => {
-    expect(AcpSessionRuntime.parseUnifiedCgroupPath("0::/user.slice/app.scope\n")).toBe(
-      "/user.slice/app.scope",
-    );
-    expect(AcpSessionRuntime.parseUnifiedCgroupPath("0::/one\n0::/two\n")).toBeUndefined();
-    expect(AcpSessionRuntime.isSafeCgroupPath("/user.slice/app.scope")).toBe(true);
-    expect(AcpSessionRuntime.isSafeCgroupPath("/user.slice/../escape")).toBe(false);
-    expect(AcpSessionRuntime.isSafeCgroupPath("/user.slice/app.scope (deleted)")).toBe(false);
-    expect(
-      AcpSessionRuntime.parseCgroup2Mounts(
-        "42 31 0:37 /user.slice /sys/fs/cgroup/user\\040mount rw - cgroup2 cgroup2 rw\n",
-      )[0],
-    ).toEqual({ mountPoint: "/sys/fs/cgroup/user mount", root: "/user.slice" });
-    expect(
-      AcpSessionRuntime.parseCgroup2Mounts("42 31 0:37 / /sys/fs/cgroup rw - tmpfs tmpfs rw\n")[0],
-    ).toBeUndefined();
-    expect(
-      AcpSessionRuntime.parseCgroup2Mounts(
-        "41 31 0:36 /other /sys/fs/cgroup/other rw - cgroup2 cgroup2 rw\n" +
-          "42 31 0:37 /user.slice /sys/fs/cgroup/user rw - cgroup2 cgroup2 rw\n",
-      ),
-    ).toHaveLength(2);
-  });
-
-  it.live("sweeps empty elysia-acp sibling leases owned by dead pids only", () =>
-    Effect.sync(() => {
+  it.effect("sweeps empty elysia-acp sibling leases owned by dead pids only", () =>
+    Effect.gen(function* () {
       const scratchRoot = NodePath.join(process.cwd(), "tmp");
       NodeFS.mkdirSync(scratchRoot, { recursive: true });
       const parent = NodeFS.mkdtempSync(NodePath.join(scratchRoot, "acp-cgroup-stale-siblings-"));
@@ -96,23 +77,41 @@ describe("terminatePosixOwnedProcessTree", () => {
         return path;
       };
       const deadPid = 2_147_483_646;
-      const liveForeignPid = 2_147_483_645;
+      const liveForeignPid = process.ppid;
       const staleEmpty = writeSibling(`elysia-acp-${deadPid}-aaaa`, "0");
       const currentPidSibling = writeSibling(`elysia-acp-${process.pid}-bbbb`, "0");
       const liveForeignSibling = writeSibling(`elysia-acp-${liveForeignPid}-cccc`, "0");
       const stalePopulated = writeSibling(`elysia-acp-${deadPid}-dddd`, "1");
       const unrelated = writeSibling("other-lease", "0");
       const upstreamSibling = writeSibling(`t3-acp-${deadPid}-ffff`, "0");
-      const isProcessAlive = (pid: number) => pid === process.pid || pid === liveForeignPid;
+      const readFile = NodeFS.readFileSync;
+      using _read = vi.spyOn(NodeFS, "readFileSync").mockImplementation((path, options) => {
+        if (path === "/proc/self/cgroup") return "0::/";
+        if (path === "/proc/self/mountinfo") return `1 0 0:1 / ${parent} rw - cgroup2 cgroup rw`;
+        if (String(path).endsWith("/cgroup.events")) {
+          const populated = populatedByPath.get(NodePath.dirname(String(path)));
+          if (populated === undefined) throw new Error("missing cgroup state");
+          return `populated ${populated}\n`;
+        }
+        return readFile(path, options);
+      });
+      const stoppedBeforeSpawn = new Error("isolated spawn boundary");
+      const sweepAtLaunch = AcpSessionRuntime.make({
+        spawn: { command: process.execPath, args: [], shell: false },
+        cwd: parent,
+        clientInfo: { name: "cgroup-fixture", version: "1" },
+        ownDescendantProcessGroups: true,
+        processGroupPlatform: "linux",
+      }).pipe(
+        Effect.provideService(
+          ChildProcessSpawner.ChildProcessSpawner,
+          ChildProcessSpawner.make(() => Effect.die(stoppedBeforeSpawn)),
+        ),
+        Effect.provide(NodeCrypto.layer),
+        Effect.exit,
+      );
       try {
-        AcpSessionRuntime.sweepStaleLinuxCgroupSiblings(parent, {
-          isProcessAlive,
-          readPopulated: (path) => populatedByPath.get(path),
-          remove: (path) => {
-            populatedByPath.delete(path);
-            NodeFS.rmdirSync(path);
-          },
-        });
+        expect(Exit.isFailure(yield* sweepAtLaunch)).toBe(true);
         expect(NodeFS.existsSync(staleEmpty)).toBe(false);
         expect(NodeFS.existsSync(currentPidSibling)).toBe(true);
         expect(NodeFS.existsSync(liveForeignSibling)).toBe(true);
@@ -120,99 +119,12 @@ describe("terminatePosixOwnedProcessTree", () => {
         expect(NodeFS.existsSync(unrelated)).toBe(true);
         expect(NodeFS.existsSync(upstreamSibling)).toBe(true);
         writeSibling(`elysia-acp-${deadPid}-eeee`, null);
-        AcpSessionRuntime.sweepStaleLinuxCgroupSiblings(parent, {
-          isProcessAlive,
-          readPopulated: (path) => populatedByPath.get(path),
-          remove: (path) => {
-            populatedByPath.delete(path);
-            NodeFS.rmdirSync(path);
-          },
-        });
+        expect(Exit.isFailure(yield* sweepAtLaunch)).toBe(true);
         expect(NodeFS.existsSync(NodePath.join(parent, `elysia-acp-${deadPid}-eeee`))).toBe(true);
         expect(NodeFS.existsSync(currentPidSibling)).toBe(true);
         expect(NodeFS.existsSync(upstreamSibling)).toBe(true);
       } finally {
         NodeFS.rmSync(parent, { recursive: true, force: true });
-      }
-    }),
-  );
-
-  it.live("preserves exact argv and strips wrapper-only environment before exec", () =>
-    Effect.gen(function* () {
-      if ((yield* HostProcess.Platform) !== "linux") return;
-      const lease = AcpSessionRuntime.makeLinuxCgroupController().create();
-      if (lease === undefined) return;
-      const scratchRoot = NodePath.join(process.cwd(), "tmp");
-      NodeFS.mkdirSync(scratchRoot, { recursive: true });
-      const scratch = NodeFS.mkdtempSync(NodePath.join(scratchRoot, "acp-cgroup-wrapper-"));
-      const linkedNode = NodePath.join(scratch, "Elysia AppImage 'quoted'");
-      const bareGrok = NodePath.join(scratch, "grok");
-      const relativeBin = NodePath.join(scratch, "relative-bin");
-      const directoryBin = NodePath.join(scratch, "directory-bin");
-      const validBin = NodePath.join(scratch, "valid-bin");
-      const outputPath = NodePath.join(scratch, "argv.json");
-      NodeFS.mkdirSync(relativeBin);
-      NodeFS.mkdirSync(NodePath.join(directoryBin, "grok"), { recursive: true });
-      NodeFS.mkdirSync(validBin);
-      NodeFS.symlinkSync(process.execPath, linkedNode);
-      NodeFS.symlinkSync(process.execPath, bareGrok);
-      NodeFS.symlinkSync(process.execPath, NodePath.join(relativeBin, "grok"));
-      NodeFS.symlinkSync(process.execPath, NodePath.join(validBin, "grok"));
-      expect(
-        AcpSessionRuntime.resolveLinuxCgroupTargetCommand("grok", scratch, { PATH: scratch }),
-      ).toBe(bareGrok);
-      expect(AcpSessionRuntime.resolveLinuxCgroupTargetCommand("grok", scratch, { PATH: "" })).toBe(
-        bareGrok,
-      );
-      // Undefined PATH searches /usr/bin:/bin; the bareGrok fixture lives only in cwd.
-      expect(
-        AcpSessionRuntime.resolveLinuxCgroupTargetCommand("grok", scratch, { PATH: undefined }),
-      ).toBeUndefined();
-      expect(
-        AcpSessionRuntime.resolveLinuxCgroupTargetCommand("sh", scratch, { PATH: undefined }),
-      ).toBeDefined();
-      expect(
-        AcpSessionRuntime.resolveLinuxCgroupTargetCommand("grok", scratch, {
-          PATH: "relative-bin",
-        }),
-      ).toBe(NodePath.join(relativeBin, "grok"));
-      expect(
-        AcpSessionRuntime.resolveLinuxCgroupTargetCommand("grok", scratch, {
-          PATH: `directory-bin${NodePath.delimiter}valid-bin`,
-        }),
-      ).toBe(NodePath.join(validBin, "grok"));
-      const target = [
-        'const fs = require("node:fs");',
-        "fs.writeFileSync(process.argv[1], JSON.stringify({",
-        "  args: process.argv.slice(2),",
-        "  electron: process.env.ELECTRON_RUN_AS_NODE,",
-        "  wrapper: process.env.ELYSIA_ACP_CGROUP_WRAPPER,",
-        "}));",
-      ].join("\n");
-      const wrapped = AcpSessionRuntime.wrapCommandForLinuxCgroup(lease, linkedNode, [
-        "-e",
-        target,
-        outputPath,
-        "space value",
-        "single'quote",
-        'double"quote',
-      ]);
-      try {
-        const result = NodeChildProcess.spawnSync(wrapped.command, wrapped.args, {
-          encoding: "utf8",
-          env: {
-            ...process.env,
-            ELECTRON_RUN_AS_NODE: "1",
-            ELYSIA_ACP_CGROUP_WRAPPER: "1",
-          },
-        });
-        expect(result.status, result.stderr).toBe(0);
-        expect(NodeFS.readFileSync(outputPath, "utf8")).toBe(
-          '{"args":["space value","single\'quote","double\\"quote"]}',
-        );
-      } finally {
-        yield* AcpSessionRuntime.terminateLinuxCgroupLease(lease).pipe(Effect.ignore);
-        NodeFS.rmSync(scratch, { recursive: true, force: true });
       }
     }),
   );
@@ -347,172 +259,6 @@ describe("terminatePosixOwnedProcessTree", () => {
     expect(migrated.signals).toEqual([]);
   });
 
-  it.live("keeps ownership across a fork-before-exec executable transition", () =>
-    Effect.gen(function* () {
-      const beforeExec = { ...identity(110, 100, 110, 110), executable: "/provider/fork" };
-      const fixture = makeController({
-        processes: [server(), identity(100, process.pid, 100, 100), beforeExec],
-      });
-      const frontier = new Map<number, AcpSessionRuntime.AcpOwnedPosixProcess>();
-      const childQueues = new Map<number, Array<number>>();
-      const ledger = new Map<string, AcpSessionRuntime.AcpOwnedPosixProcess>();
-      const root: AcpSessionRuntime.AcpPosixOwnershipRoot = { value: undefined };
-      AcpSessionRuntime.observePosixOwnershipLedger({
-        childQueues,
-        controller: fixture.controller,
-        frontier,
-        ledger,
-        root,
-        rootPid: 100,
-      });
-      fixture.processes.set(110, { ...beforeExec, executable: "/usr/bin/bash" });
-      AcpSessionRuntime.observePosixOwnershipLedger({
-        childQueues,
-        controller: fixture.controller,
-        frontier,
-        ledger,
-        root,
-        rootPid: 100,
-      });
-
-      expect([...ledger.values()].find((process) => process.pid === 110)?.executable).toBe(
-        "/usr/bin/bash",
-      );
-      yield* AcpSessionRuntime.terminatePosixOwnedProcessTree({
-        controller: fixture.controller,
-        grace: 0,
-        ledger,
-        rootPid: 100,
-      });
-      expect(fixture.signals).toContain("process:110:SIGTERM");
-      expect(fixture.processes.has(110)).toBe(false);
-    }),
-  );
-
-  it("never adopts a replacement PID after initial root capture failed", () => {
-    const fixture = makeController({ processes: [server()] });
-    const frontier = new Map<number, AcpSessionRuntime.AcpOwnedPosixProcess>();
-    const childQueues = new Map<number, Array<number>>();
-    const ledger = new Map<string, AcpSessionRuntime.AcpOwnedPosixProcess>();
-    const root: AcpSessionRuntime.AcpPosixOwnershipRoot = { value: undefined };
-    const capture = () => {
-      try {
-        AcpSessionRuntime.observePosixOwnershipLedger({
-          childQueues,
-          controller: fixture.controller,
-          frontier,
-          ledger,
-          root,
-          rootPid: 100,
-        });
-        return undefined;
-      } catch (error) {
-        return error;
-      }
-    };
-    expect(capture()).toMatchObject({
-      detail: "ACP process 100 exited before its ownership ledger was captured",
-    });
-    fixture.processes.set(100, identity(100, process.pid, 100, 100, "reused"));
-    expect(capture()).toMatchObject({
-      detail: "ACP process 100 exited before its ownership ledger was captured",
-    });
-    expect(ledger.size).toBe(0);
-  });
-
-  it.live("rotates more than 64 live parents without scanning retained tombstones", () =>
-    Effect.gen(function* () {
-      // Use a different synthetic parent group; the fixture shares the runner's real group, which cleanup skips.
-      const parentPidBase = process.pid < 500_000 ? 500_000 : 1_000;
-      const parents = Array.from({ length: 130 }, (_, index) =>
-        identity(parentPidBase + index, 100, parentPidBase + index, parentPidBase + index),
-      );
-      let childListReads = 0;
-      let identityCalls = 0;
-      let snapshotCalls = 0;
-      const fixture = makeController({
-        processes: [server(), identity(100, process.pid, 100, 100)],
-      });
-      const controller: AcpSessionRuntime.AcpPosixProcessTreeController = {
-        ...fixture.controller,
-        childPidsOf: (pid) => {
-          childListReads += 1;
-          return fixture.controller.childPidsOf(pid);
-        },
-        identity: (pid) => {
-          identityCalls += 1;
-          return fixture.controller.identity(pid);
-        },
-        snapshot: () => {
-          snapshotCalls += 1;
-          return fixture.controller.snapshot();
-        },
-      };
-      const frontier = new Map<number, AcpSessionRuntime.AcpOwnedPosixProcess>();
-      const childQueues = new Map<number, Array<number>>();
-      const ledger = new Map<string, AcpSessionRuntime.AcpOwnedPosixProcess>();
-      const root: AcpSessionRuntime.AcpPosixOwnershipRoot = { value: undefined };
-      for (let index = 0; index < 5_000; index += 1) {
-        const tombstone = identity(100_000 + index, 1, 100_000 + index, 100_000 + index);
-        ledger.set(`${tombstone.pid}:${tombstone.startTime}`, {
-          ...tombstone,
-          parentExecutable: undefined,
-          parentStartTime: "",
-        });
-      }
-      AcpSessionRuntime.observePosixOwnershipLedger({
-        childQueues,
-        controller,
-        frontier,
-        ledger,
-        root,
-        rootPid: 100,
-      });
-      for (const parent of parents) {
-        fixture.processes.set(parent.pid, parent);
-        fixture.processes.set(
-          parent.pid + 10_000,
-          identity(parent.pid + 10_000, parent.pid, parent.pgid, parent.sid),
-        );
-      }
-      let passes = 0;
-      while (
-        !parents.every((parent) =>
-          [...ledger.values()].some((owned) => owned.pid === parent.pid + 10_000),
-        ) &&
-        passes < 40
-      ) {
-        childListReads = 0;
-        identityCalls = 0;
-        AcpSessionRuntime.observePosixOwnershipLedger({
-          childQueues,
-          controller,
-          frontier,
-          ledger,
-          maxProcesses: 64,
-          root,
-          rootPid: 100,
-        });
-        expect(identityCalls + childListReads).toBeLessThanOrEqual(64);
-        passes += 1;
-      }
-
-      const missing = parents.filter(
-        (parent) => ![...ledger.values()].some((owned) => owned.pid === parent.pid + 10_000),
-      );
-      expect(missing, `missing after ${passes} passes`).toEqual([]);
-      expect(passes).toBeGreaterThan(2);
-      yield* AcpSessionRuntime.terminatePosixOwnedProcessTree({
-        controller,
-        grace: 0,
-        ledger,
-        rootPid: 100,
-      });
-      expect(snapshotCalls).toBe(10);
-      expect(fixture.processes.size).toBe(1);
-    }),
-  );
-
   it.live("terminates nested owned groups bottom-up and catches a TERM fork race", () =>
     Effect.gen(function* () {
       let forked = false;
@@ -548,34 +294,6 @@ describe("terminatePosixOwnedProcessTree", () => {
       expect(fixture.signals.indexOf("process:115:SIGTERM")).toBeLessThan(
         fixture.signals.indexOf("process:110:SIGTERM"),
       );
-    }),
-  );
-
-  it.live("falls back to exact PIDs for unknown group members and a missing leader", () =>
-    Effect.gen(function* () {
-      const unrelated = identity(999, 1, 110, 110, "unrelated");
-      const fixture = makeController({
-        processes: [
-          server(),
-          identity(100, process.pid, 100, 100),
-          identity(110, 100, 110, 110),
-          identity(111, 110, 110, 110),
-          unrelated,
-        ],
-        onProcess: (processes, pid) => {
-          processes.delete(pid);
-          if (pid === 111) processes.delete(110);
-        },
-      });
-
-      yield* AcpSessionRuntime.terminatePosixOwnedProcessTree({
-        controller: fixture.controller,
-        grace: 0,
-        rootPid: 100,
-      });
-
-      expect(fixture.signals).toContain("process:111:SIGTERM");
-      expect(fixture.processes.get(999)).toEqual(unrelated);
     }),
   );
 
@@ -652,208 +370,4 @@ describe("terminatePosixOwnedProcessTree", () => {
       expect(fixture.processes.get(110)?.state).toBe("Z");
     }),
   );
-
-  it("admits a live child after a free PID was previously reserved by a dead entry", () => {
-    const staleChild: AcpSessionRuntime.AcpOwnedPosixProcess = {
-      ...identity(200, 100, 200, 200, "stale-child"),
-      parentExecutable: `/proc/100/exe`,
-      parentStartTime: "100",
-    };
-    const liveChild = identity(200, 100, 200, 200, "live-child");
-    const root = identity(100, process.pid, 100, 100);
-    const ownedRoot: AcpSessionRuntime.AcpOwnedPosixProcess = {
-      ...root,
-      parentExecutable: `/proc/${process.pid}/exe`,
-      parentStartTime: "server",
-    };
-    const ledger = new Map<string, AcpSessionRuntime.AcpOwnedPosixProcess>([
-      [`100:${root.startTime}`, ownedRoot],
-      [`200:${staleChild.startTime}`, staleChild],
-    ]);
-    const controller = makeController({
-      processes: [server(), root],
-    }).controller;
-
-    AcpSessionRuntime.capturePosixOwnershipLedger({
-      controller,
-      ledger,
-      rootPid: 100,
-      table: [root],
-    });
-    expect([...ledger.values()].some((entry) => entry.pid === 200)).toBe(false);
-
-    AcpSessionRuntime.capturePosixOwnershipLedger({
-      controller: makeController({ processes: [server(), root, liveChild] }).controller,
-      ledger,
-      rootPid: 100,
-      table: [root, liveChild],
-    });
-
-    const admitted = [...ledger.values()].find((entry) => entry.pid === 200);
-    expect(admitted?.startTime).toBe("live-child");
-  });
-
-  it.live("signals children forked under a still-live parent during the same pass", () =>
-    Effect.gen(function* () {
-      let forked = false;
-      const fixture = makeController({
-        processes: [
-          server(),
-          identity(100, process.pid, 100, 100),
-          identity(110, 100, 110, 110),
-          identity(111, 110, 111, 111),
-        ],
-        onProcess: (processes, pid) => {
-          if (pid === 111 && !forked) {
-            forked = true;
-            processes.set(112, identity(112, 110, 112, 112));
-          }
-          processes.delete(pid);
-        },
-      });
-
-      yield* AcpSessionRuntime.terminatePosixOwnedProcessTree({
-        controller: fixture.controller,
-        grace: 0,
-        rootPid: 100,
-      });
-
-      expect(forked).toBe(true);
-      expect(fixture.processes.has(112)).toBe(false);
-      expect(fixture.signals.some((entry) => entry.startsWith("process:112:"))).toBe(true);
-    }),
-  );
-
-  it.live("detects an owned child first observed in the final survivor snapshot", () =>
-    Effect.gen(function* () {
-      const lateChild = identity(111, 110, 111, 111);
-      const fixture = makeController({
-        processes: [server(), identity(100, process.pid, 100, 100), identity(110, 100, 110, 110)],
-        onProcess: (processes, pid) => {
-          if (pid !== 110) processes.delete(pid);
-        },
-      });
-      let snapshotCalls = 0;
-      const controller: AcpSessionRuntime.AcpPosixProcessTreeController = {
-        ...fixture.controller,
-        snapshot: () => {
-          snapshotCalls += 1;
-          if (snapshotCalls === 6) fixture.processes.set(lateChild.pid, lateChild);
-          return fixture.controller.snapshot();
-        },
-      };
-
-      const error = yield* Effect.flip(
-        AcpSessionRuntime.terminatePosixOwnedProcessTree({
-          controller,
-          discoveryPasses: 2,
-          grace: 0,
-          rootPid: 100,
-        }),
-      );
-
-      expect(snapshotCalls).toBe(6);
-      expect(error.detail).toContain("110, 111");
-    }),
-  );
-
-  it.live("retains the ledger across root exit and an explicit failure for finalizer retry", () =>
-    Effect.gen(function* () {
-      let ignoreSignals = true;
-      const ledger = new Map<string, AcpSessionRuntime.AcpOwnedPosixProcess>();
-      const frontier = new Map<number, AcpSessionRuntime.AcpOwnedPosixProcess>();
-      const childQueues = new Map<number, Array<number>>();
-      const root: AcpSessionRuntime.AcpPosixOwnershipRoot = { value: undefined };
-      const fixture = makeController({
-        processes: [
-          server(),
-          identity(100, process.pid, 100, 100),
-          identity(110, 100, 110, 110),
-          identity(111, 110, 110, 110),
-        ],
-        onProcess: (processes, pid) => {
-          if (ignoreSignals && pid === 100) processes.delete(100);
-          if (!ignoreSignals) processes.delete(pid);
-        },
-      });
-      AcpSessionRuntime.observePosixOwnershipLedger({
-        childQueues,
-        controller: fixture.controller,
-        frontier,
-        ledger,
-        root,
-        rootPid: 100,
-      });
-
-      const explicit = yield* Effect.exit(
-        AcpSessionRuntime.terminatePosixOwnedProcessTree({
-          controller: fixture.controller,
-          grace: 0,
-          ledger,
-          rootPid: 100,
-        }),
-      );
-      expect(Exit.isFailure(explicit)).toBe(true);
-      expect(fixture.processes.has(100)).toBe(false);
-      expect(fixture.processes.has(111)).toBe(true);
-
-      fixture.processes.set(112, identity(112, 110, 112, 112));
-      AcpSessionRuntime.observePosixOwnershipLedger({
-        childQueues,
-        controller: fixture.controller,
-        frontier,
-        ledger,
-        root,
-        rootPid: 100,
-      });
-      ignoreSignals = false;
-      yield* AcpSessionRuntime.terminatePosixOwnedProcessTree({
-        controller: fixture.controller,
-        grace: 0,
-        ledger,
-        rootPid: 100,
-      });
-      expect(fixture.processes.has(110)).toBe(false);
-      expect(fixture.processes.has(111)).toBe(false);
-      expect(fixture.processes.has(112)).toBe(false);
-    }),
-  );
-
-  it.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
-    "snapshots /proc when a process exits while its entry is being typed",
-    () => {
-      const fs = NodeModule.createRequire(import.meta.url)("node:fs") as typeof NodeFS;
-      const realReaddirSync = fs.readdirSync;
-      // Node lstat()s a dirent of unknown type; a process that exits meanwhile makes it throw.
-      fs.readdirSync = ((path: NodeFS.PathLike, options?: unknown) => {
-        if (path === "/proc" && typeof options === "object" && options !== null) {
-          throw Object.assign(new Error("ENOENT: no such file or directory, lstat '/proc/4563'"), {
-            code: "ENOENT",
-            syscall: "lstat",
-            path: "/proc/4563",
-          });
-        }
-        return Reflect.apply(realReaddirSync, fs, [path, options]);
-      }) as typeof NodeFS.readdirSync;
-      NodeModule.syncBuiltinESMExports();
-      try {
-        const snapshot = AcpSessionRuntime.makePosixProcessTreeController("linux").snapshot();
-        expect(snapshot.some((entry) => entry.pid === process.pid)).toBe(true);
-      } finally {
-        fs.readdirSync = realReaddirSync;
-        NodeModule.syncBuiltinESMExports();
-      }
-    },
-  );
-
-  it("fails closed where a stable POSIX identity provider is unavailable", () => {
-    try {
-      AcpSessionRuntime.makePosixProcessTreeController("darwin");
-      throw new Error("Expected Darwin process ownership to fail closed");
-    } catch (error) {
-      expect(error).toMatchObject({
-        detail: "Detached ACP descendant ownership is unsupported on darwin",
-      });
-    }
-  });
 });

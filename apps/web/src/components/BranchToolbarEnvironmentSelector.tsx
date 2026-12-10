@@ -6,10 +6,20 @@ import { ComposerContextLabel } from "./ComposerContextLabel";
 import { useAtomValue } from "@effect/atom-react";
 import { shortcutLabelForCommand } from "../keybindings";
 import { primaryServerKeybindingsAtom } from "../state/server";
-import { type EnvironmentId } from "@elysiatools/contracts";
-import { CircleArrowUpIcon, PlusIcon, ScaleIcon } from "~/icons";
+import type { EnvironmentId } from "@elysiatools/contracts";
+import { PlusIcon } from "~/icons";
+import { ScaleIcon } from "~/icons";
+import { Fragment } from "react";
 import { memo } from "react";
+import { useState } from "react";
+import { CircleArrowUpIcon } from "~/icons";
 
+import {
+  handleHighlightedPinKeyDown,
+  isPinnedSectionBoundary,
+  useSetEnvironmentPinned,
+} from "../hooks/useEnvironmentPin";
+import { useOrderWhileOpen } from "../hooks/useOrderWhileOpen";
 import { ADD_TO_MACHINE_LABEL_CLASS, type EnvironmentOption } from "./BranchToolbar.logic";
 import {
   ServerUpdateAction,
@@ -17,6 +27,7 @@ import {
   type ServerUpdateControl,
 } from "./ServerUpdateAction";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
+import { ProjectPinButton } from "./ProjectPinButton";
 import { useComposerMenuProps } from "./chat/composerEventScope";
 import {
   Select,
@@ -24,6 +35,7 @@ import {
   SelectGroupLabel,
   SelectItem,
   SelectPopup,
+  SelectSeparator,
   SelectValue,
 } from "./ui/select";
 
@@ -71,26 +83,32 @@ function EnvironmentSelector({
   updateControl: ServerUpdateControl | null;
 }) {
   const gt = useGT();
+  const [open, setOpen] = useState(false);
+  const setEnvironmentPinned = useSetEnvironmentPinned();
   const composerFloatingLayerProps = useComposerMenuProps();
-  const shortcutLabel = shortcutLabelForCommand(
-    useAtomValue(primaryServerKeybindingsAtom),
-    "composer.host",
+  const keybindings = useAtomValue(primaryServerKeybindingsAtom);
+  const shortcutLabel = shortcutLabelForCommand(keybindings, "composer.host");
+  const pinShortcutLabel = shortcutLabelForCommand(keybindings, "thread.pin");
+  const orderedEnvironments = useOrderWhileOpen(
+    availableEnvironments,
+    (env) => env.environmentId,
+    open,
   );
   const activeEnvironment =
     availableEnvironments.find((env) => env.environmentId === environmentId) ?? null;
 
   const environmentItems = [
     ...(onAutoEnvironment
-      ? [{ value: AUTO_VALUE, label: autoEnvironmentLabel ?? gt("Auto balance") }]
+      ? [{ value: AUTO_VALUE, label: autoEnvironmentLabel ?? gt`Auto balance` }]
       : []),
-    ...availableEnvironments.map((env) => ({
+    ...orderedEnvironments.map((env) => ({
       value: environmentValue(env.environmentId),
       label: env.label,
     })),
     ...(serverUpdate && updateControl
       ? [{ value: UPDATE_VALUE, label: `${updateControl.label} ${serverUpdate.serverLabel}` }]
       : []),
-    ...(onAddToMachine ? [{ value: ADD_MACHINE_VALUE, label: gt("Add to another machine") }] : []),
+    ...(onAddToMachine ? [{ value: ADD_MACHINE_VALUE, label: gt`Add to another machine` }] : []),
   ];
   const updateTooltip = serverUpdate
     ? `${serverUpdate.serverLabel} ${serverUpdate.serverVersion} → ${serverUpdate.targetVersion}. ${
@@ -111,7 +129,7 @@ function EnvironmentSelector({
     <>
       {environmentIcon}
       <ComposerContextLabel>
-        {activeEnvironment?.label ?? serverUpdate?.serverLabel ?? gt("Run on")}
+        {activeEnvironment?.label ?? serverUpdate?.serverLabel ?? gt`Run on`}
       </ComposerContextLabel>
     </>
   );
@@ -152,7 +170,7 @@ function EnvironmentSelector({
           }
         />
         <TooltipPopup role={serverUpdate ? "tooltip" : undefined}>
-          {updateTooltip ?? activeEnvironment?.label ?? gt("Run on")}
+          {updateTooltip ?? activeEnvironment?.label ?? gt`Run on`}
         </TooltipPopup>
       </Tooltip>
     );
@@ -161,6 +179,8 @@ function EnvironmentSelector({
   return (
     <Select
       modal={false}
+      open={open}
+      onOpenChange={setOpen}
       value={autoEnvironmentLabel ? AUTO_VALUE : environmentValue(environmentId)}
       onValueChange={(value) => {
         if (value === UPDATE_VALUE) {
@@ -181,7 +201,7 @@ function EnvironmentSelector({
             <ComposerSelectControl
               size="xs"
               className="min-w-0 max-w-full"
-              aria-label={gt("Run on")}
+              aria-label={gt`Run on`}
               data-composer-shortcut="composer.host"
               data-composer-context-control
             />
@@ -197,11 +217,23 @@ function EnvironmentSelector({
           </ComposerContextLabel>
         </TooltipTrigger>
         <TooltipPopup role={serverUpdate ? "tooltip" : undefined}>
-          {updateTooltip ?? autoEnvironmentLabel ?? activeEnvironment?.label ?? gt("Run on")}
+          {updateTooltip ?? autoEnvironmentLabel ?? activeEnvironment?.label ?? gt`Run on`}
           {shortcutLabel ? ` · ${shortcutLabel}` : null}
         </TooltipPopup>
       </Tooltip>
-      <SelectPopup alignItemWithTrigger={false} {...composerFloatingLayerProps}>
+      <SelectPopup
+        alignItemWithTrigger={false}
+        onKeyDown={(event) =>
+          handleHighlightedPinKeyDown(
+            event,
+            keybindings,
+            orderedEnvironments,
+            (env) => env.environmentId,
+            (env) => setEnvironmentPinned(env.environmentId, !env.pinned),
+          )
+        }
+        {...composerFloatingLayerProps}
+      >
         <SelectGroup>
           <SelectGroupLabel>
             <T>Run on</T>
@@ -215,26 +247,44 @@ function EnvironmentSelector({
             >
               <span className="inline-flex items-center gap-1.5">
                 <ScaleIcon className="size-3" aria-hidden="true" />
-                {autoEnvironmentLabel ?? gt("Auto balance")}
+                {autoEnvironmentLabel ?? gt`Auto balance`}
               </span>
             </SelectItem>
           )}
-          {availableEnvironments.map((env) => (
-            <SelectItem
-              key={env.environmentId}
-              value={environmentValue(env.environmentId)}
-              disabled={onEnvironmentChange === undefined && env.environmentId !== environmentId}
-            >
-              <span className="inline-flex items-center gap-1.5">
-                {serverUpdate?.environmentId === env.environmentId ? (
-                  <CircleArrowUpIcon aria-hidden="true" className="size-3" />
-                ) : (
-                  <EnvironmentMachineIcon kind={env.machine} className="size-3" />
-                )}
-                {env.label}
-              </span>
-            </SelectItem>
-          ))}
+          {orderedEnvironments.map((env, index) => {
+            const showPinnedBreak = isPinnedSectionBoundary(
+              orderedEnvironments,
+              index,
+              (candidate) => candidate.pinned === true,
+            );
+            return (
+              <Fragment key={env.environmentId}>
+                {showPinnedBreak ? <SelectSeparator /> : null}
+                <SelectItem
+                  value={environmentValue(env.environmentId)}
+                  data-pin-item-id={env.environmentId}
+                  disabled={
+                    onEnvironmentChange === undefined && env.environmentId !== environmentId
+                  }
+                >
+                  <span className="flex w-full min-w-0 items-center gap-1.5">
+                    {serverUpdate?.environmentId === env.environmentId ? (
+                      <CircleArrowUpIcon aria-hidden="true" className="size-3" />
+                    ) : (
+                      <EnvironmentMachineIcon kind={env.machine} className="size-3 shrink-0" />
+                    )}
+                    <span className="min-w-0 flex-1 truncate">{env.label}</span>
+                    <ProjectPinButton
+                      name={env.label}
+                      pinned={env.pinned === true}
+                      shortcutLabel={pinShortcutLabel}
+                      onToggle={() => setEnvironmentPinned(env.environmentId, !env.pinned)}
+                    />
+                  </span>
+                </SelectItem>
+              </Fragment>
+            );
+          })}
           {onAddToMachine ? (
             <SelectItem value={ADD_MACHINE_VALUE}>
               <span className={ADD_TO_MACHINE_LABEL_CLASS}>

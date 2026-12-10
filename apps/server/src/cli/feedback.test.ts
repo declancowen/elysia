@@ -26,7 +26,7 @@ vi.mock("@elysiatools/contracts", async (importOriginal) => ({
 
 import { makeCli } from "../binCli.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
-import { FEEDBACK_OFF_MESSAGE, ELYSIA_CLI_COMMANDS } from "../feedback/FeedbackReport.ts";
+import { FEEDBACK_OFF_MESSAGE, resolveFeedbackSubject } from "../feedback/FeedbackReport.ts";
 import * as McpBridge from "../mcp/AcpMcpStdioBridge.ts";
 import {
   makePersistedServerRuntimeState,
@@ -60,9 +60,9 @@ const listedPaths = (command: Command.Command.Any, path: string): ReadonlyArray<
 ];
 
 it("feedback subjects name every listed Elysia command", () => {
-  expect([...ELYSIA_CLI_COMMANDS].sort()).toEqual(
-    [...listedPaths(makeCli({ cloudEnabled: true }), "elysia")].sort(),
-  );
+  for (const command of listedPaths(makeCli({ cloudEnabled: true }), "elysia")) {
+    expect(resolveFeedbackSubject(command, []), command).toBe(command);
+  }
 });
 
 const hidden = (tool: string) =>

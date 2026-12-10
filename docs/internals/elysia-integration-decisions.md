@@ -106,6 +106,8 @@ Channel replies select a member from the canonical stored source run, after repl
 
 The server's exclusive data-directory ownership lock remains authoritative. Upstream's pre-0.1 version heuristic cannot distinguish Elysia's 0.0.x releases from an old runtime without that lock. Detect the actual ownership capability instead of bypassing the lock, deleting its database or stopping an unrelated process. Revisit capability detection when the upstream ownership protocol changes; verify both supported upgrades and genuine competing owners.
 
+On macOS, environment markers cannot identify protected system executables that detach before a process-table observation. Cleanup must remain limited to captured process identities and verifiable markers; never substitute a name or broad process-group search. The detached-job fixture uses a user runtime on macOS and also covers system executables on Linux, where `/proc` exposes the marker.
+
 ## UPSTREAM-003: Existing state and disabled capabilities survive merges
 
 **Accepted, 2026-10-26.** Integration baseline: upstream `e762f09e26`, existing Elysia migration ledger through 73.
@@ -118,17 +120,19 @@ A newly added upstream connection feature must pass the same Elysia policy at th
 
 ## UPSTREAM-004: Elysia and T3 Code own separate application state
 
-**Accepted, 2026-11-20; reviewed, 2026-12-01.** Extends [UPSTREAM-003](#upstream-003-existing-state-and-disabled-capabilities-survive-merges).
+**Accepted, 2026-11-20; reviewed, 2026-12-10.** Extends [UPSTREAM-003](#upstream-003-existing-state-and-disabled-capabilities-survive-merges).
 
 Elysia's default home is `~/.elysia`; upstream T3 Code's is `~/.t3`. Keep application databases, Electron profiles, service identities, app launchers and update feeds separate across installs and upstream merges. Neither app may silently adopt the other's state. Elysia reads `ELYSIA_HOME` for an explicit custom home and ignores the upstream `T3CODE_HOME` variable. An existing custom Elysia home can be selected by setting `ELYSIA_HOME` to its existing path, or by passing `--base-dir`; no directory is copied or adopted automatically. This prevents a global upstream override from joining the two applications.
 
 Service installation may retire a legacy registration only after verifying that its canonical home and pinned executable belong to the requested Elysia installation. A current Elysia registration takes precedence; a foreign legacy registration remains untouched. Do not infer ownership from an upstream service name alone.
 
+Generated desktop launchers already use `T3CODE_CLI_PATH` and Windows console markers. Keep those launcher contracts paired with their readers until existing shims have an upgrade path; they select an executable, not the application home. `ELYSIA_HOME` remains the data-directory authority.
+
 Repository-local branch-base metadata is separate from application state. Older Elysia builds wrote upstream-named Git config keys; retain those as read-only compatibility inputs, prefer Elysia keys and write only Elysia keys. Removing the old records would lose existing branch bases, while inconsistent precedence between polling and full reads would show different diffs for the same branch.
 
 Machine policy also has a separate authority: Elysia policy files, the `com.informa.elysia` managed-preference domain and `HKLM\SOFTWARE\Policies\Informa\Elysia`. Upstream policy cannot be attributed to Elysia safely, so do not import it or add a fallback. Administrators using old shared identifiers must regenerate and redeploy Elysia templates. Preserve strict parsing and refusal of competing Elysia policy sources.
 
-The existing desktop renderer origins and preview partitions remain unchanged inside Elysia’s separate Electron user-data directory; changing an origin would otherwise strand local browser storage and authenticated preview sessions. Their spelling does not select the upstream profile. Mobile has no installed Elysia product or profile to migrate, so retained mobile source uses Elysia bundle identifiers and schemes from its first build, without upstream EAS, OTA, store or signing identities. Publishing remains disabled.
+The existing desktop renderer origins and preview partitions remain unchanged inside Elysia’s separate Electron user-data directory; changing an origin would otherwise strand local browser storage and authenticated preview sessions. Their spelling does not select the upstream profile. The retained Expo client uses Elysia bundle identifiers and schemes, without upstream EAS, OTA, store or signing identities. The incoming Nitro client remains unavailable through the native-client installer under the fork policy: its native metadata still belongs to upstream. Give it separate identities and signing before enabling it. Elysia has no installed mobile profile to migrate, and mobile publishing remains disabled.
 
 The migration identities are incompatible: Elysia records `57_ProjectionProjectAgentProfile`, while upstream records `57_ScheduledTaskWebhooks`. Separate directories can still contain an incompatible historical copy. Preserve that data before recovery; do not rename or delete migration records to make the other build start. A per-launch home override can verify startup with a separate profile, but does not repair or migrate the original database or establish that normal Finder startup uses the new home.
 

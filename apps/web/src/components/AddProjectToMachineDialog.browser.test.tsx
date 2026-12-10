@@ -1,7 +1,9 @@
+import { page } from "vite-plus/test/browser";
 import { EnvironmentId, ProjectId, type ProjectCloneSnapshot } from "@elysiatools/contracts";
 import { scopeProjectRef } from "@elysiatools/client-runtime/environment";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
+import { userEvent } from "vite-plus/test/browser";
+
 import { act, render } from "../../test/render";
 import {
   AddProjectToMachineDialogHost,
@@ -9,6 +11,18 @@ import {
 } from "./AddProjectToMachineDialog";
 import { ProjectCloneToastCoordinator } from "./ProjectCloneToastCoordinator";
 import { ToastProvider } from "./ui/toast";
+const searchableProjectRef = scopeProjectRef(
+  EnvironmentId.make("environment-3"),
+  ProjectId.make("project-3"),
+);
+function CloneDialogWithToasts() {
+  return (
+    <ToastProvider>
+      <ProjectCloneToastCoordinator />
+      <AddProjectToMachineDialogHost />
+    </ToastProvider>
+  );
+}
 
 const clone = vi.hoisted(() => vi.fn());
 const snapshots = vi.hoisted(() => vi.fn<() => ReadonlyArray<ProjectCloneSnapshot>>());
@@ -101,15 +115,13 @@ vi.mock(import("../hooks/useLogicalProjectEnvironments"), async (original) => ({
   ...(await original()),
   useLogicalProjectEnvironments: (() => []) as never,
 }));
+vi.mock(import("../state/use-atom-command"), () => ({
+  useAtomCommand: (() => async () => ({ _tag: "Success" })) as never,
+}));
 
 const environmentId = EnvironmentId.make("environment-1");
-const projectRef = scopeProjectRef(environmentId, ProjectId.make("project-1"));
 const nextProjectRef = scopeProjectRef(environmentId, ProjectId.make("project-2"));
-// Only environment-3 can list ignored files.
-const searchableProjectRef = scopeProjectRef(
-  EnvironmentId.make("environment-3"),
-  ProjectId.make("project-3"),
-);
+const projectRef = scopeProjectRef(environmentId, ProjectId.make("project-1"));
 const PROJECT = {
   environmentId,
   id: projectRef.projectId,
@@ -117,15 +129,6 @@ const PROJECT = {
   workspaceRoot: "/repo",
   repositoryIdentity: null,
 };
-
-function CloneDialogWithToasts() {
-  return (
-    <ToastProvider>
-      <ProjectCloneToastCoordinator />
-      <AddProjectToMachineDialogHost />
-    </ToastProvider>
-  );
-}
 
 describe("AddProjectToMachineDialog", () => {
   it("keeps the replacement open after the dismissed clone finishes starting", async () => {

@@ -85,7 +85,7 @@ export const ComposerPendingApprovalPanel = memo(function ComposerPendingApprova
         tabIndex={0}
       >
         {approval.responseCapability === "not_resumable"
-          ? gt("Provider process is gone. Interrupt or restart the run to respond.")
+          ? gt`Provider process is gone. Interrupt or restart the run to respond.`
           : approval.detail || fallbackLabel}
       </Detail>
       {approval.reason ? (

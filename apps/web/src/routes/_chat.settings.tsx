@@ -1,3 +1,4 @@
+import { movedSettingsPath } from "../components/settings/settingsSearch";
 import { workspaceAreaProps } from "../lib/workspaceFocus";
 import {
   Navigate,
@@ -118,15 +119,10 @@ function SettingsScopeBoundary({ pathname, children }: { pathname: string; child
         eligibleEnvironmentIds={targetAvailability.eligibleEnvironmentIds}
       >
         {SINGLE_PROVIDER_UI
-          ? gt("Update Elysia to use {title}.", { title: m(searchTarget.title) })
+          ? gt`Update Elysia to use ${{ title: m(searchTarget.title) }}.`
           : targetAvailability.eligibleEnvironmentIds.length > 0
-            ? gt("{title} requires a supporting environment. Choose one to continue.", {
-                title: m(searchTarget.title),
-              })
-            : gt(
-                "{title} requires a supporting environment. Connect or update an environment to continue.",
-                { title: m(searchTarget.title) },
-              )}
+            ? gt`${{ title: m(searchTarget.title) }} requires a supporting environment. Choose one to continue.`
+            : gt`${{ title: m(searchTarget.title) }} requires a supporting environment. Connect or update an environment to continue.`}
       </SettingsScopeNotice>
     );
   }
@@ -143,14 +139,16 @@ function SettingsScopeBoundary({ pathname, children }: { pathname: string; child
         : "all";
     return (
       <SettingsScopeNotice target={target} targetId={hash}>
-        {gt(
-          "{title} is not available for the selected target. Choose its owning scope to continue.",
-          { title: m(searchTarget.title) },
-        )}
+        {gt`${{ title: m(searchTarget.title) }} is not available for the selected target. Choose its owning scope to continue.`}
       </SettingsScopeNotice>
     );
   }
-  if (SETTINGS_DEVICE_ONLY_PATHS.has(pathname) || pathname === "/settings/projects") {
+  // Scheduled tasks shows disconnected machines itself and must keep an open editor's draft.
+  if (
+    SETTINGS_DEVICE_ONLY_PATHS.has(pathname) ||
+    pathname === "/settings/projects" ||
+    pathname === "/settings/scheduled-tasks"
+  ) {
     return children;
   }
   if (scope.kind === "unavailable")
@@ -158,7 +156,7 @@ function SettingsScopeBoundary({ pathname, children }: { pathname: string; child
       <SettingsPageContainer>
         <p className="text-sm text-muted-foreground">
           {SINGLE_PROVIDER_UI
-            ? gt("These settings are no longer available. Choose another project or Chats.")
+            ? gt`These settings are no longer available. Choose another project or Chats.`
             : scope.message}
         </p>
       </SettingsPageContainer>
@@ -168,7 +166,7 @@ function SettingsScopeBoundary({ pathname, children }: { pathname: string; child
       <SettingsPageContainer>
         <p className="text-sm text-muted-foreground">
           {SINGLE_PROVIDER_UI ? (
-            gt("Reconnect Elysia to change its settings.")
+            gt`Reconnect Elysia to change its settings.`
           ) : (
             <T>
               Reconnect <Var>{scope.label}</Var> to change its settings.
@@ -185,12 +183,14 @@ function SettingsContentLayout() {
   const navigateToMainApp = useNavigateToMainApp();
   useEscapeToGoBack(navigateToMainApp);
   const gt = useGT();
-  const contentArea = workspaceAreaProps("settings", 1, gt("Settings content"));
+  const contentArea = workspaceAreaProps("settings", 1, gt`Settings content`);
   const pathname = useRenderedSettingsPathname();
   const [restoreSignal, setRestoreSignal] = useState(0);
   const { search, environment } = useSettingsScope();
   const contentScopeKey =
-    pathname === "/settings/diagnostics" || pathname === "/settings/providers"
+    pathname === "/settings/diagnostics" ||
+    pathname === "/settings/providers" ||
+    pathname === "/settings/tools"
       ? environment?.environmentId
       : JSON.stringify(search);
 
@@ -241,7 +241,10 @@ function SettingsRouteLayout() {
     <SettingsScopeProvider
       search={rawSearch}
       singleEnvironment={
-        SINGLE_PROVIDER_UI || pathname === "/settings/providers" || pathname === "/settings/secrets"
+        SINGLE_PROVIDER_UI ||
+        pathname === "/settings/providers" ||
+        pathname === "/settings/secrets" ||
+        pathname === "/settings/tools"
       }
       deviceOnly={SETTINGS_DEVICE_ONLY_PATHS.has(pathname)}
       onChange={(next) => {
@@ -280,6 +283,8 @@ export const Route = createFileRoute("/_chat/settings")({
     if (location.pathname === "/settings") {
       throw redirect({ to: "/settings/general", replace: true });
     }
+    const moved = movedSettingsPath(location.pathname, location.hash);
+    if (moved) throw redirect({ to: moved, search: true, hash: true, replace: true });
   },
   component: SettingsRouteLayout,
 });

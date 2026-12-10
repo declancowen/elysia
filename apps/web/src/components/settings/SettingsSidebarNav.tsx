@@ -49,6 +49,7 @@ import { resolveEventKeys } from "@elysiatools/shared/keybindings";
 import { SidebarChromeHeader, SidebarUtilityMenu } from "../sidebar/SidebarChrome";
 import { Button } from "../ui/button";
 import { Kbd } from "../ui/kbd";
+import { PickerRowContent } from "../ui/picker-row-content";
 import {
   SidebarContent,
   SidebarFooter,
@@ -70,9 +71,8 @@ import {
   type SettingsPath,
   type SettingsSearchItem,
 } from "./settingsSearch";
-import { isSettingsPathVisibleInWorkspace } from "./settingsWorkspace";
 import { useAvailableSettingsSearchItems } from "./useAvailableSettingsSearchItems";
-
+import { isSettingsPathVisibleInWorkspace } from "./settingsWorkspace";
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
 
 const SnapShotIcon = ScanIcon;
@@ -100,6 +100,7 @@ const SETTINGS_SECTION_ICONS: Readonly<
   "/settings/snap-shot": SnapShotIcon,
   "/settings/providers": BubblesIcon,
   "/settings/mcp": Plug2Icon,
+  "/settings/tools": Plug2Icon,
   "/settings/browser": GlobeIcon,
   "/settings/devices": SmartphoneIcon,
   "/settings/scheduled-tasks": ClockIcon,
@@ -129,7 +130,6 @@ const SETTINGS_NAV_ITEMS: ReadonlyArray<{
     icon: SETTINGS_SECTION_ICONS[to],
   }));
 
-// Attached only to the highlighted result, so it runs whenever the highlight lands on a row.
 function scrollResultIntoView(row: HTMLElement | null) {
   row?.scrollIntoView({ block: "nearest" });
 }
@@ -173,7 +173,7 @@ function SettingsTabButton({
         event.preventDefault();
         void readLocalApi()
           ?.contextMenu.show(
-            [{ id: "open-tab", label: gt("Open in new tab"), icon: "open-new-tab" }],
+            [{ id: "open-tab", label: gt`Open in new tab`, icon: "open-new-tab" }],
             {
               x: event.clientX,
               y: event.clientY,
@@ -182,9 +182,7 @@ function SettingsTabButton({
           .then((action) => {
             if (action === "open-tab") openInTab();
           })
-          .catch(() =>
-            toastManager.add({ type: "error", title: gt("Could not open the tab menu") }),
-          );
+          .catch(() => toastManager.add({ type: "error", title: gt`Could not open the tab menu` }));
       }}
     >
       {children}
@@ -202,7 +200,7 @@ export function SettingsSidebarNav({
   const codeWorkspace = useCodeWorkspace();
   const gt = useGT();
   const m = useMessages();
-  const navArea = workspaceAreaProps("settings-nav", 0, gt("Settings sections"));
+  const navArea = workspaceAreaProps("settings-nav", 0, gt`Settings sections`);
   const navigate = useNavigate();
   const preloadSection = useSettingsSectionPrefetch();
   const currentHash = useLocation({ select: (location) => location.hash });
@@ -222,6 +220,7 @@ export function SettingsSidebarNav({
   const [query, setQuery] = useState("");
   const [searchVisible, setSearchVisible] = useState(false);
   const [activeResultIndex, setActiveResultIndex] = useState(0);
+  const [scrollActiveResult, setScrollActiveResult] = useState(true);
   const searchableItems = useAvailableSettingsSearchItems();
   const results = searchSettings(query, searchableItems, m);
   const isSearching = query.trim().length > 0;
@@ -229,6 +228,7 @@ export function SettingsSidebarNav({
   const maxResultIndex = Math.max(results.length - 1, 0);
   // Persist the clamp so a shrink-then-recover of results keeps the clamped highlight.
   if (activeResultIndex > maxResultIndex) {
+    setScrollActiveResult(true);
     setActiveResultIndex(maxResultIndex);
   }
 
@@ -294,6 +294,7 @@ export function SettingsSidebarNav({
 
   const clearSearch = () => {
     setQuery("");
+    setScrollActiveResult(true);
     setActiveResultIndex(0);
   };
   const handleSearchResultClick = (item: SettingsSearchItem) => {
@@ -326,6 +327,7 @@ export function SettingsSidebarNav({
     if (event.key === "ArrowDown") {
       event.preventDefault();
       const next = (activeResultIndex + 1) % results.length;
+      setScrollActiveResult(true);
       setActiveResultIndex(next);
       const result = results[next];
       if (result) preloadSection(result.to);
@@ -334,6 +336,7 @@ export function SettingsSidebarNav({
     if (event.key === "ArrowUp") {
       event.preventDefault();
       const next = (activeResultIndex - 1 + results.length) % results.length;
+      setScrollActiveResult(true);
       setActiveResultIndex(next);
       const result = results[next];
       if (result) preloadSection(result.to);
@@ -350,12 +353,12 @@ export function SettingsSidebarNav({
     <>
       <SidebarChromeHeader
         isElectron={isElectron}
-        title={gt("Settings")}
+        title={gt`Settings`}
         search={
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label={gt("Search settings")}
+            aria-label={gt`Search settings`}
             aria-expanded={searchVisible}
             onClick={() => {
               setSearchVisible(!searchVisible);
@@ -380,11 +383,12 @@ export function SettingsSidebarNav({
                   value={query}
                   onChange={(event) => {
                     setQuery(event.currentTarget.value);
+                    setScrollActiveResult(true);
                     setActiveResultIndex(0);
                   }}
                   onKeyDown={handleSearchKeyDown}
-                  placeholder={gt("Search")}
-                  aria-label={gt("Search settings")}
+                  placeholder={gt`Search`}
+                  aria-label={gt`Search settings`}
                   role="combobox"
                   aria-autocomplete="list"
                   aria-expanded={isSearching && hasResults}
@@ -402,7 +406,7 @@ export function SettingsSidebarNav({
                     size="icon-micro"
                     variant="ghost"
                     className="shrink-0"
-                    aria-label={gt("Clear settings search")}
+                    aria-label={gt`Clear settings search`}
                     onClick={() => {
                       clearSearch();
                       searchInputRef.current?.focus();
@@ -427,13 +431,17 @@ export function SettingsSidebarNav({
               <SidebarMenu
                 id={hasResults ? `${searchId}-results` : undefined}
                 role={hasResults ? "listbox" : undefined}
-                aria-label={hasResults ? gt("Settings search results") : undefined}
+                aria-label={hasResults ? gt`Settings search results` : undefined}
               >
                 {results.map((item, index) => (
                   <SidebarMenuItem
                     key={item.id}
                     role="presentation"
-                    ref={index === activeResultIndex ? scrollResultIntoView : undefined}
+                    ref={
+                      scrollActiveResult && index === activeResultIndex
+                        ? scrollResultIntoView
+                        : undefined
+                    }
                   >
                     <SidebarMenuButton
                       id={`${searchId}-result-${item.id}`}
@@ -442,20 +450,27 @@ export function SettingsSidebarNav({
                       tabIndex={-1}
                       size="sm"
                       isActive={index === activeResultIndex}
-                      className="h-auto min-h-10 items-start"
-                      onMouseMove={() => setActiveResultIndex(index)}
+                      className="h-auto min-h-10"
+                      onMouseMove={() => {
+                        setScrollActiveResult(false);
+                        setActiveResultIndex(index);
+                      }}
                       onPointerEnter={() => preloadSection(item.to)}
                       onClick={() => handleSearchResultClick(item)}
                     >
-                      <SettingsSectionIcon to={item.to} />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium text-sidebar-foreground">
-                          {m(item.title)}
-                        </span>
-                        <span className="block truncate text-2xs text-sidebar-muted-foreground/75">
-                          {m(SETTINGS_SECTION_LABELS[item.to])}
-                        </span>
-                      </span>
+                      <PickerRowContent
+                        icon={<SettingsSectionIcon to={item.to} />}
+                        title={
+                          <span className="truncate text-sm font-medium text-sidebar-foreground">
+                            {m(item.title)}
+                          </span>
+                        }
+                        description={
+                          <span className="truncate text-2xs text-sidebar-muted-foreground/75">
+                            {m(SETTINGS_SECTION_LABELS[item.to])}
+                          </span>
+                        }
+                      />
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 ))}

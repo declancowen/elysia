@@ -155,8 +155,8 @@ function HostedStaticOnboardingState() {
               </div>
               <EmptyTitle>
                 {CONNECTIONS_ENABLED
-                  ? gt("Connect to a computer running Elysia")
-                  : gt("Start Elysia on this computer")}
+                  ? gt`Connect to a computer running Elysia`
+                  : gt`Start Elysia on this computer`}
               </EmptyTitle>
               <EmptyDescription>
                 <T>

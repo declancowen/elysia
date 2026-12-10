@@ -55,7 +55,7 @@ export function RemoveElysiaConnectEnvironmentDialog({
       <T>Connections settings</T>
     </InlineButton>
   ) : (
-    gt("Connections settings")
+    gt`Connections settings`
   );
 
   return (
@@ -83,7 +83,7 @@ export function RemoveElysiaConnectEnvironmentDialog({
                   <Var>{accountPageLink}</Var> to free it.
                 </T>
               ) : shown.registration === "unregistered" ? (
-                gt("It's no longer on your Connections account.")
+                gt`It's no longer on your Connections account.`
               ) : (
                 <T>
                   This doesn't change your Connections account. To deregister it there, use{" "}

@@ -94,7 +94,7 @@ it("navigates rail pages and keeps the thread switcher in Workspace", async () =
   });
   const container = document.createElement("div");
   document.body.append(container);
-  await using root = await renderUi(null, { i18n: true, container: container, router: false });
+  await using root = await renderUi(null, { container: container, router: false });
   const render = () => {
     for (const listener of state.listeners) listener();
     root.rerender(
@@ -231,7 +231,7 @@ it("keeps Work/Code beside Settings, preserves sidebar layout, and hides both sw
   });
   const container = document.createElement("div");
   document.body.append(container);
-  await using root = await renderUi(null, { i18n: true, container: container, router: false });
+  await using root = await renderUi(null, { container: container, router: false });
   const environmentId = EnvironmentId.make("local");
   const render = () => {
     for (const listener of state.listeners) listener();
@@ -339,7 +339,7 @@ it("starts the new top-level chat in Chats and expands the section", async () =>
   state.startScratchThread.mockReset();
   const container = document.createElement("div");
   document.body.append(container);
-  await using root = await renderUi(null, { i18n: true, container: container, router: false });
+  await using root = await renderUi(null, { container: container, router: false });
   try {
     await act(async () =>
       root.rerender(
@@ -383,7 +383,7 @@ it("opens search from its icon in each view and keeps the command shortcut avail
   );
   const host = document.createElement("div");
   document.body.append(host);
-  await using root = await renderUi(null, { i18n: true, container: host, router: false });
+  await using root = await renderUi(null, { container: host, router: false });
   const openPalette = vi.fn();
   const keyDown = vi.fn();
   function Search() {

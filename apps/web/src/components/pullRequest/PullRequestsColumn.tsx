@@ -71,7 +71,7 @@ function ExpandableSearch({
     <Button
       size="icon-sm"
       variant="ghost"
-      aria-label={gt("Search pull requests")}
+      aria-label={gt`Search pull requests`}
       onClick={() => onOpenChange(true)}
     >
       <SearchIcon className="size-4" />
@@ -127,7 +127,7 @@ export function PullRequestsColumn({
 }) {
   const gt = useGT();
   const resolve = useMessages();
-  const contentArea = workspaceAreaProps("pull-requests", 1, gt("Pull requests"));
+  const contentArea = workspaceAreaProps("pull-requests", 1, gt`Pull requests`);
   const markerRef = useRef<HTMLDivElement | null>(null);
   const [condensed, setCondensed] = useState(false);
   // oxlint-disable-next-line elysia/no-unreasoned-state-sync -- IntersectionObserver on the scroll marker condenses the topbar
@@ -189,10 +189,10 @@ export function PullRequestsColumn({
             {sortMenu}
             {filtersMenu}
             <CompactFilterMenu
-              label={gt("Filter by provider")}
+              label={gt`Filter by provider`}
               outlined
               iconOnly
-              triggerLabel={gt("All")}
+              triggerLabel={gt`All`}
               value={host ?? ""}
               options={hostMenuOptions}
               onChange={(next) => onHost(next === "" ? undefined : next)}
@@ -226,7 +226,7 @@ export function PullRequestsColumn({
       >
         {titlebarControls}
         {condensed ? (
-          <WorkspaceBreadcrumb ariaLabel={gt("Pull request scope")} className="overflow-hidden">
+          <WorkspaceBreadcrumb ariaLabel={gt`Pull request scope`} className="overflow-hidden">
             <WorkspaceBreadcrumbItem current className={cn(searchExpanded && "sr-only")}>
               <h1 className="truncate">
                 <T>Pull requests</T>
@@ -235,21 +235,21 @@ export function PullRequestsColumn({
             {searchExpanded ? null : <WorkspaceBreadcrumbSeparator />}
             <WorkspaceBreadcrumbItem className="shrink gap-1.5">
               <PullRequestCompactFilterMenu
-                label={gt("Filter by state")}
+                label={gt`Filter by state`}
                 value={state}
                 options={resolveFilterOptions(STATE_TABS, resolve)}
                 onChange={onState}
                 className="shrink-0"
               />
               <PullRequestCompactFilterMenu
-                label={gt("Filter by involvement")}
+                label={gt`Filter by involvement`}
                 value={involvement}
                 options={resolveFilterOptions(INVOLVEMENT_TABS, resolve)}
                 onChange={onInvolvement}
               />
               {hostMenuOptions.length > 2 ? (
                 <PullRequestCompactFilterMenu
-                  label={gt("Filter by host")}
+                  label={gt`Filter by host`}
                   value={host ?? ""}
                   options={hostMenuOptions}
                   onChange={(next) => onHost(next === "" ? undefined : next)}
@@ -258,7 +258,7 @@ export function PullRequestsColumn({
             </WorkspaceBreadcrumbItem>
           </WorkspaceBreadcrumb>
         ) : (
-          <WorkspaceBreadcrumb ariaLabel={gt("Pull requests breadcrumb")}>
+          <WorkspaceBreadcrumb ariaLabel={gt`Pull requests breadcrumb`}>
             <WorkspaceBreadcrumbItem current>
               <h1 className="truncate">
                 <T>Pull requests</T>
@@ -298,11 +298,11 @@ export function PullRequestsColumn({
               {filtersMenu}
               {savedViewsMenu}
               <PullRequestCompactFilterMenu
-                label={gt("Filter by provider")}
+                label={gt`Filter by provider`}
                 outlined
                 iconOnly={host !== undefined}
                 triggerIcon={<Plug2Icon aria-hidden className="size-4" />}
-                triggerLabel={gt("All", { $context: "all providers" })}
+                triggerLabel={gt({ context: "all providers" })`All`}
                 value={host ?? ""}
                 options={hostMenuOptions}
                 onChange={(next) => onHost(next === "" ? undefined : next)}

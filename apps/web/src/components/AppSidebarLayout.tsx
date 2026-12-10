@@ -15,6 +15,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
+import { useMatches } from "@tanstack/react-router";
 import { useAgentDialogStore } from "./agents/agentDialogStore";
 import { AgentSectionDialog } from "./agents/AgentSidebarOrganization";
 import { isCommandPaletteOpen } from "../commandPaletteBus";
@@ -36,8 +37,11 @@ import {
 import { isEditableFocused } from "../lib/editableFocus";
 import { isPreviewFocused } from "../lib/previewFocus";
 import { isTerminalFocused } from "../lib/terminalFocus";
-import { cn, isMacPlatform } from "../lib/utils";
 import { isModelPickerOpen } from "../modelPickerVisibility";
+import { isRightPanelOpen } from "../rightPanelStore";
+import { cn } from "../lib/utils";
+import { isMacPlatform } from "../lib/utils";
+import { useClientSettings } from "../hooks/useSettings";
 import {
   PanelAnimationSuppressionProvider,
   usePanelAnimationSettings,
@@ -161,7 +165,7 @@ function isKeybindingCaptureTarget(event: KeyboardEvent) {
 
 function readRoutePanelsOpen(router: AnyRouter) {
   const routeThreadRef = resolveThreadRouteRef(router.state.matches.at(-1)?.params ?? {});
-  if (!routeThreadRef) return { terminalOpen: false, previewOpen: false };
+  if (!routeThreadRef) return { terminalOpen: false, previewOpen: false, rightPanelOpen: false };
   return {
     terminalOpen: selectThreadTerminalUiState(
       useTerminalUiStateStore.getState().terminalUiStateByThreadKey,
@@ -170,10 +174,11 @@ function readRoutePanelsOpen(router: AnyRouter) {
     previewOpen:
       selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, routeThreadRef) ===
       "preview",
+    rightPanelOpen: isRightPanelOpen(routeThreadRef),
   };
 }
 
-export function registerNavigationHistoryCommands(router: AnyRouter): () => void {
+function registerNavigationHistoryCommands(router: AnyRouter): () => void {
   return registerCommands(
     {
       "navigation.back": (event) => {
@@ -188,6 +193,7 @@ export function registerNavigationHistoryCommands(router: AnyRouter): () => void
       },
     },
     {
+      capture: true,
       when: (event) => !isKeybindingCaptureTarget(event),
       context: () => ({
         ...readRoutePanelsOpen(router),
@@ -253,7 +259,8 @@ function registerThreadUndoCommands(
           event,
           appAtomRegistry.get(primaryServerKeybindingsAtom),
           {
-            context: {
+            matchCommand: (candidate) => candidate === "thread.undo",
+            readContext: () => ({
               terminalFocus: isTerminalFocused(),
               previewFocus: isPreviewFocused(),
               ...readRoutePanelsOpen(router),
@@ -262,7 +269,7 @@ function registerThreadUndoCommands(
                 isEditableFocused(event.target) &&
                 !(readSidebarVisible() && threadUndoClaimsShortcut()),
               modelPickerOpen: isModelPickerOpen(),
-            },
+            }),
           },
         );
         if (command !== "thread.undo") {
@@ -352,12 +359,12 @@ function SidebarControl({
       }
       if (
         !isSidebarToggleShortcut(event, keybindings, {
-          context: {
+          readContext: () => ({
             terminalFocus: isTerminalFocused(),
             previewFocus: isPreviewFocused(),
             ...readRoutePanelsOpen(router),
             usagePageOpen,
-          },
+          }),
         })
       )
         return;
@@ -408,13 +415,13 @@ function SidebarControl({
                 "pointer-events-auto",
                 isSidebarVisible && stageBackdropVariant && "relative top-auto translate-y-0",
               )}
-              aria-label={gt("Toggle main sidebar")}
+              aria-label={gt`Toggle main sidebar`}
             />
           }
           label={
             shortcutLabel
-              ? gt("Toggle main sidebar ({shortcut})", { shortcut: shortcutLabel })
-              : gt("Toggle main sidebar")
+              ? gt`Toggle main sidebar (${{ shortcut: shortcutLabel }})`
+              : gt`Toggle main sidebar`
           }
           side="bottom"
         />
@@ -436,7 +443,7 @@ export function AppSidebarLayout({
   showSidebar?: boolean;
 }) {
   const gt = useGT();
-  const sidebarArea = workspaceAreaProps("sidebar", 0, gt("Threads"));
+  const sidebarArea = workspaceAreaProps("sidebar", 0, gt`Threads`);
   useArchivedConversationTabs();
   const legacySidebarEnabled = useLegacySidebarEnabled();
   const [sidebarRouteReveal] = useState<SidebarRouteReveal>(() => ({
@@ -445,8 +452,13 @@ export function AppSidebarLayout({
   }));
   const { active: panelAnimationsActive, durationMs: panelAnimationDurationMs } =
     usePanelAnimationSettings();
-  const pathname = useLocation({ select: (location) => location.pathname });
-  const panelAnimationsSuppressed = usePanelNavigationSuppression(pathname);
+  // The rendered route, not the location: a navigation moves the location one commit before
+  // its route renders, and suppressing from there rendered the outgoing thread once more.
+  const renderedPathname = useMatches({ select: (matches) => matches.at(-1)?.pathname ?? "" });
+  const panelAnimationsSuppressed = usePanelNavigationSuppression(
+    renderedPathname,
+    panelAnimationsActive,
+  );
   const routePanelAnimationsActive = panelAnimationsActive && !panelAnimationsSuppressed;
   // oxlint-disable-next-line elysia/no-unreasoned-state-sync -- Keeps the document animation duration aligned with the mounted workspace layout.
   useLayoutEffect(() => {
@@ -461,6 +473,7 @@ export function AppSidebarLayout({
       else root.style.removeProperty("--panel-animation-duration");
     };
   }, [panelAnimationDurationMs, routePanelAnimationsActive]);
+  const pathname = useLocation({ select: (location) => location.pathname });
   const isOnSettings = pathname === "/settings" || pathname.startsWith("/settings/");
   const isOnScheduled = SINGLE_PROVIDER_UI && pathname === "/settings/scheduled-tasks";
   const isPullRequestsPage = SINGLE_PROVIDER_UI && pathname === "/pull-requests";
@@ -518,7 +531,8 @@ export function AppSidebarLayout({
   const viewportWidth = useSyncExternalStore(subscribeToViewportWidth, readViewportWidth);
 
   const [brandWidth, setBrandWidth] = useState(0);
-  const sidebarMinimumWidth = resolveThreadSidebarMinimumWidth(brandWidth);
+  const interfaceFontSize = useClientSettings((settings) => settings.fontSizeInterface);
+  const sidebarMinimumWidth = resolveThreadSidebarMinimumWidth(brandWidth, interfaceFontSize);
   const sidebarMaximumWidth = resolveThreadSidebarMaximumWidth(viewportWidth, sidebarMinimumWidth);
   const resetSidebarWidth = () => {
     try {
@@ -575,7 +589,7 @@ export function AppSidebarLayout({
               >
                 <Tooltip>
                   <TooltipTrigger
-                    render={<SidebarTrigger aria-label={gt("Toggle main sidebar")} />}
+                    render={<SidebarTrigger aria-label={gt`Toggle main sidebar`} />}
                   />
                   <TooltipPopup side="bottom">
                     <T>Toggle main sidebar</T>
@@ -606,20 +620,20 @@ export function AppSidebarLayout({
                   role="navigation"
                   aria-label={
                     collectionKind === "pages"
-                      ? gt("Pages")
+                      ? gt`Pages`
                       : collectionKind === "tasks"
-                        ? gt("Tasks")
+                        ? gt`Tasks`
                         : isProjectsPage
-                          ? gt("Projects")
+                          ? gt`Projects`
                           : isPullRequestsPage
-                            ? gt("Pull requests")
+                            ? gt`Pull requests`
                             : isOnScheduled
-                              ? gt("Scheduled")
+                              ? gt`Scheduled`
                               : isOnSettings
-                                ? gt("Settings")
+                                ? gt`Settings`
                                 : showAgentsSidebar
-                                  ? gt("Agents")
-                                  : gt("Threads")
+                                  ? gt`Agents`
+                                  : gt`Threads`
                   }
                   resizable={{
                     collapseOnResize: true,

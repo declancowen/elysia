@@ -53,6 +53,9 @@ const create: typeof createRenderer = (ui, options) => {
   return renderer;
 };
 
+vi.mock("../../i18n/I18nProvider", () => ({ useFormattingLocale: () => "en" }));
+vi.mock("./ReadAloudButton", () => ({ ReadAloudButton: () => null }));
+
 const activityTestState = vi.hoisted(() => ({
   expanded: false,
   expandedRuns: false,
@@ -125,7 +128,7 @@ beforeEach(() => {
 const legendListTestState = vi.hoisted(() => ({
   data: undefined as unknown,
   onScroll: undefined as (() => void) | undefined,
-  onMetricsChange: undefined as (() => void) | undefined,
+  onMetricsChange: undefined as ((metrics: { headerSize: number }) => void) | undefined,
   attachedList: undefined as LegendListRef | undefined,
 }));
 
@@ -168,7 +171,7 @@ vi.mock("@legendapp/list/react", async () => {
     className?: string;
     contentInsetEndAdjustment?: number;
     onScroll?: () => void;
-    onMetricsChange?: () => void;
+    onMetricsChange?: (metrics: { headerSize: number }) => void;
     ref?: RefCallback<LegendListRef>;
   }) => {
     useLayoutEffect(() => {
@@ -358,7 +361,7 @@ describe("timeline tooltip scroll dismissal", () => {
       await vi.importActual<typeof import("../ui/tooltip")>("../ui/tooltip");
     const container = document.createElement("div");
     document.body.append(container);
-    await using root = await renderUi(null, { i18n: true, container, router: false });
+    await using root = await renderUi(null, { container, router: false });
     const onMouseEnter = vi.fn();
     const query = await import("~/state/query");
     const querySpy = isPullRequest
@@ -903,7 +906,7 @@ describe("MessagesTimeline", () => {
         await act(() => toggle.props.onClick());
         await flushFrame();
         timelineIsAtEnd = isAtEnd;
-        await act(() => legendListTestState.onMetricsChange?.());
+        await act(() => legendListTestState.onMetricsChange?.({ headerSize: 0 }));
         await flushFrame();
         expect(isResting).toBe(!isAtEnd);
       } finally {

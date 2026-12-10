@@ -27,7 +27,7 @@ import {
   resolveProjectIconSymbol,
   type ProjectIconGlyph,
 } from "../lib/projectIcon";
-import { resolveProjectFaviconColorScheme } from "../lib/projectFaviconColorScheme";
+import { resolveProjectFaviconColorScheme } from "@elysiatools/shared/projectFaviconColorScheme";
 
 import {
   beginProjectFaviconRequest,
@@ -274,7 +274,7 @@ function ProjectFaviconImage(props: {
           }
           cachePolicy={inlineFaviconUrl !== null ? "memory" : "memory-disk"}
           recyclingKey={faviconRequest.cacheKey}
-          accessibilityLabel={gt("{projectTitle} favicon", { projectTitle: props.projectTitle })}
+          accessibilityLabel={gt`${{ projectTitle: props.projectTitle }} favicon`}
           style={{
             width: props.size,
             height: props.size,

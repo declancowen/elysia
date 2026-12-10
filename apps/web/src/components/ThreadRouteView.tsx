@@ -6,26 +6,25 @@ import {
 } from "@elysiatools/client-runtime/environment";
 import { currentConversationTabsStore } from "../conversationTabsStore";
 import { useConversationTabNavigation } from "../hooks/useConversationTabNavigation";
-import {
-  useProject,
-  useEnvironmentThreadRefs,
-  useAnyEnvironmentHiding,
-  useQuietThreadShell,
-} from "../state/entities";
+import { useProject, useAnyEnvironmentHiding, useQuietThreadShell } from "../state/entities";
 import { useAtomValue } from "@effect/atom-react";
 import { parseThreadKey, threadKey } from "@elysiatools/client-runtime/state/entities";
+import { threadErrorText } from "@elysiatools/client-runtime/state/threads";
 import { visibilityParentKey } from "@elysiatools/client-runtime/state/threads";
 import * as Option from "effect/Option";
-import { Link, Navigate, useNavigate } from "@tanstack/react-router";
-import { T } from "gt-react";
+import { Link, Navigate, useNavigate, useRouterState } from "@tanstack/react-router";
+import { T, useMessages } from "gt-react";
 import { useEffect, useState } from "react";
 import ChatView from "./ChatView";
+import { PoppedOutThreadState } from "./ThreadPopoutHost";
 import { BackgroundThreadContext, HiddenThreadContext } from "./chat/backgroundThread";
 import { Button } from "./ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "./ui/empty";
 import { SidebarInset } from "./ui/sidebar";
 import { useComposerDraftStore } from "../composerDraftStore";
 import { useSidebarPendingFileDropStore } from "../sidebarPendingFileDropStore";
+import { useThreadPopout } from "../threadPopoutStore";
+
 import { environmentUnreachableAtom } from "../state/presentation";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { useEnvironmentShellStatus } from "../state/shell";
@@ -34,6 +33,7 @@ import {
   buildThreadRouteParams,
   isThreadRouteSnapshotAuthoritative,
   resolveThreadRouteRenderState,
+  type ThreadRouteRenderState,
   type ThreadRouteTarget,
 } from "../threadRoutes";
 
@@ -56,6 +56,29 @@ export function useOpenThreadFamily(threadRef: ScopedThreadRef | null, missing: 
 }
 
 /**
+ * The load error of an unloaded thread, or null. Each retry clears the error while it runs, so
+ * the failure stays until a retry succeeds or the thread changes.
+ */
+export function useThreadLoadFailure(
+  threadRef: ScopedThreadRef | null,
+  renderState: ThreadRouteRenderState,
+  error: Option.Option<string>,
+): string | null {
+  const key = threadRef === null ? null : scopedThreadKey(threadRef);
+  const [last, setLast] = useState<{ key: string; error: string } | null>(null);
+  const next =
+    renderState === "failed" && key !== null && Option.isSome(error)
+      ? last?.key === key && last.error === error.value
+        ? last
+        : { key, error: error.value }
+      : renderState === "loading" && last?.key === key
+        ? last
+        : null;
+  if (next !== last) setLast(next);
+  return next?.error ?? null;
+}
+
+/**
  * Unkeyed so navigating between server threads reuses one ChatView. Rendered by the `_chat`
  * layout, since an element only survives a route swap when the same parent renders it. Draft
  * promotion runs in the draft store; this only follows the redirect it leaves behind.
@@ -70,6 +93,8 @@ export function ThreadRouteView({
 }) {
   const navigate = useNavigate();
   const navigateTab = useConversationTabNavigation();
+  // Matches still name the thread being left while a navigation away from it loads.
+  const navigating = useRouterState({ select: (state) => state.isLoading });
   const draftId = target.kind === "draft" ? target.draftId : null;
   const draftSession = useComposerDraftStore((store) =>
     draftId === null ? null : store.getDraftSession(draftId),
@@ -87,8 +112,9 @@ export function ThreadRouteView({
   const archived =
     serverThreadShell?.archivedAt != null || project?.agentProfile?.archived === true;
 
+  // One view per thread: its own window has the chat, so this one offers the way back.
+  const poppedOut = useThreadPopout(serverThreadRef) !== undefined;
   const shellStatus = useEnvironmentShellStatus(serverThreadRef?.environmentId ?? null);
-  const environmentThreadRefs = useEnvironmentThreadRefs(serverThreadRef?.environmentId ?? null);
   const environmentUnreachable = useAtomValue(
     environmentUnreachableAtom(serverThreadRef?.environmentId ?? null),
   );
@@ -116,9 +142,6 @@ export function ThreadRouteView({
   if (nextHandoffKey !== handoffKey) {
     setHandoffKey(nextHandoffKey);
   }
-  const environmentHasDraftThreads = useComposerDraftStore((store) =>
-    serverThreadRef ? store.hasDraftThreadsInEnvironment(serverThreadRef.environmentId) : false,
-  );
   // Until the shell lists the thread, its own load (HTTP, then the socket)
   // decides whether it exists. Read only then: once listed, ChatView keeps
   // this stream open and its updates need not re-render the route.
@@ -161,7 +184,11 @@ export function ThreadRouteView({
     draftThreadExists: draftThread !== null,
     environmentUnreachable,
   });
-  const environmentHasAnyThreads = environmentThreadRefs.length > 0 || environmentHasDraftThreads;
+  const loadFailure = useThreadLoadFailure(
+    unlistedThreadRef,
+    renderState,
+    unlistedThreadDetail.error,
+  );
 
   // oxlint-disable-next-line elysia/no-unreasoned-state-sync -- Synchronize browser route changes with the retained conversation-tab store.
   useEffect(() => {
@@ -201,20 +228,11 @@ export function ThreadRouteView({
       const next = SINGLE_PROVIDER_UI
         ? currentConversationTabsStore().getState().forget(target)
         : null;
-      if (background) return;
+      if (background || navigating) return;
       if (next) void navigateTab(next, true);
-      else if (SINGLE_PROVIDER_UI || environmentHasAnyThreads)
-        void navigate({ to: "/", replace: true });
+      else void navigate({ to: "/", replace: true });
     }
-  }, [
-    background,
-    bootstrapComplete,
-    environmentHasAnyThreads,
-    navigate,
-    navigateTab,
-    renderState,
-    target,
-  ]);
+  }, [background, bootstrapComplete, navigate, navigateTab, navigating, renderState, target]);
 
   let view: React.ReactNode = null;
   let redirect: React.ReactNode = null;
@@ -274,9 +292,13 @@ export function ThreadRouteView({
     view = <UnreachableEnvironmentState />;
   } else if (hiddenByTagFilter) {
     redirect = <Navigate to="/" replace />;
+  } else if (loadFailure !== null) {
+    view = <ThreadLoadFailedState error={loadFailure} />;
   } else if (offShellBlocked) {
     // Before the shell bootstraps, a listed visible thread can still look off-shell.
     if (bootstrapComplete && unlistedThread !== null) redirect = <Navigate to="/" replace />;
+  } else if (poppedOut) {
+    view = <PoppedOutThreadState threadRef={target.threadRef} />;
   } else if (renderState === "ready" || (renderState === "loading" && serverThreadShell !== null)) {
     view = (
       <ChatView
@@ -300,6 +322,20 @@ export function ThreadRouteView({
       </BackgroundThreadContext>
       {background ? null : redirect}
     </SidebarInset>
+  );
+}
+
+function ThreadLoadFailedState({ error }: { error: string }) {
+  const messages = useMessages();
+  return (
+    <Empty className="flex-1">
+      <EmptyHeader>
+        <EmptyTitle>
+          <T>Could not load this thread</T>
+        </EmptyTitle>
+        <EmptyDescription>{threadErrorText(error, messages)}</EmptyDescription>
+      </EmptyHeader>
+    </Empty>
   );
 }
 

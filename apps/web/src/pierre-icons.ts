@@ -354,5 +354,5 @@ export function ensurePierreIconSprite(): void {
   container.style.overflow = "hidden";
   container.style.pointerEvents = "none";
   container.innerHTML = `${getBuiltInSpriteSheet("complete")}${ELYSIA_FILE_ICON_SPRITE}`;
-  document.body.prepend(container);
+  document.body.append(container);
 }

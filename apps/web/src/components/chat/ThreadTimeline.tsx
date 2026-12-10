@@ -39,20 +39,25 @@ export function ThreadTimeline({
   channelMembers?: Parameters<typeof channelConversationItems>[2];
 }) {
   const visibleTurnItems = useTimelineVisibleTurnItems(threadDetailRef);
-  const serverEntries = useIncrementalTimelineEntries(activeThreadKey, {
-    ...entriesInput,
-    visibleTurnItems: channelConversationItems(
-      visibleTurnItems,
-      timelineProps.channel === true,
-      channelMembers ?? [],
-    ),
-  });
+  const remembered = peekRememberedThreadTimeline<ReadonlyArray<TimelineEntry>>(activeThreadKey);
+  const serverEntries = useIncrementalTimelineEntries(
+    activeThreadKey,
+    {
+      ...entriesInput,
+      visibleTurnItems: channelConversationItems(
+        visibleTurnItems,
+        timelineProps.channel === true,
+        channelMembers ?? [],
+      ),
+    },
+    remembered,
+  );
   const entries = draftEntries ?? serverEntries;
   const displayedEntries = resolveThreadSwitchTimeline({
     loading: entries.length === 0 && syncing,
     activeThreadKey,
     nextEntries: entries,
-    rememberedForActive: peekRememberedThreadTimeline<typeof entries>(activeThreadKey),
+    rememberedForActive: remembered,
   });
   // oxlint-disable-next-line elysia/no-unreasoned-state-sync -- stores the committed ready timeline in the module-level cache used during thread switches
   useLayoutEffect(() => {

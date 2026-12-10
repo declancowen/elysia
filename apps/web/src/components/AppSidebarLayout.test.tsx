@@ -109,7 +109,7 @@ it("opens and closes the mobile sidebar from the main page", async () => {
   });
   const container = document.createElement("div");
   document.body.append(container);
-  await using root = await renderUi(null, { container: container, router: false, i18n: true });
+  await using root = await renderUi(null, { container: container, router: false });
   try {
     await act(async () =>
       root.rerender(
@@ -162,7 +162,7 @@ it("retains Agents beside its conversations and restores each Home sidebar and u
   }));
   const host = document.createElement("div");
   document.body.append(host);
-  await using root = await renderUi(null, { container: host, router: false, i18n: true });
+  await using root = await renderUi(null, { container: host, router: false });
   const render = async () =>
     await act(async () =>
       root.rerender(
@@ -254,7 +254,7 @@ it("restores each surface width and resets only the current surface", async () =
   };
   const host = document.createElement("div");
   document.body.append(host);
-  await using root = await renderUi(null, { container: host, router: false, i18n: true });
+  await using root = await renderUi(null, { container: host, router: false });
   const render = async (pathname: string) => {
     state.pathname = pathname;
     return await act(async () =>

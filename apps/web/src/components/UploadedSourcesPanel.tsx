@@ -1,3 +1,4 @@
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { useMessages, msg, T, useGT } from "gt-react";
 import { m, type MessageResolver } from "~/i18n/messages";
 
@@ -30,6 +31,7 @@ export function UploadedSourcesPanel(props: {
   onUpload?: () => void;
 }) {
   const messages = useMessages();
+  const formattingLocale = useFormattingLocale();
 
   const gt = useGT();
   const sources = uploadedSources(props.messages);
@@ -42,7 +44,7 @@ export function UploadedSourcesPanel(props: {
           <T> uploaded to this thread</T>
         </span>
         {props.onUpload ? (
-          <FileSurfaceAction label={gt("Upload sources")} onPress={props.onUpload}>
+          <FileSurfaceAction label={gt`Upload sources`} onPress={props.onUpload}>
             <PlusIcon className="size-3.5" />
           </FileSurfaceAction>
         ) : null}
@@ -67,7 +69,7 @@ export function UploadedSourcesPanel(props: {
         </div>
       ) : (
         <ScrollArea className="min-h-0 flex-1" viewportTabIndex={-1}>
-          <ul aria-label={gt("Uploaded sources")} className="space-y-1 p-2">
+          <ul aria-label={gt`Uploaded sources`} className="space-y-1 p-2">
             {sources.map((attachment) => {
               const image = isImageAttachment(attachment);
               const file = isFileAttachment(attachment);
@@ -86,8 +88,8 @@ export function UploadedSourcesPanel(props: {
                     <span className="block truncate text-sm font-medium">{attachment.name}</span>
                     <span className="block text-xs text-muted-foreground">
                       {sourceKind(attachment, messages)} ·{" "}
-                      {formatAttachmentSize(attachment.sizeBytes)}
-                      {unavailable ? gt(" · Preview unavailable") : ""}
+                      {formatAttachmentSize(attachment.sizeBytes, messages, formattingLocale)}
+                      {unavailable ? gt` · Preview unavailable` : ""}
                     </span>
                   </span>
                   {unavailable ? null : (
@@ -105,7 +107,7 @@ export function UploadedSourcesPanel(props: {
                   ) : (
                     <button
                       type="button"
-                      aria-label={gt("Open {name}", { name: attachment.name })}
+                      aria-label={gt`Open ${{ name: attachment.name }}`}
                       onClick={() => props.onOpenAttachment(attachment)}
                       className="flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                     >

@@ -177,9 +177,7 @@ export function AgentGroupDialog({
       .then((result) => {
         if (result._tag === "Failure" && ownsResult()) {
           const cause = squashAtomCommandFailure(result);
-          setError(
-            cause instanceof Error ? cause.message : gt("Could not save channel. Try again."),
-          );
+          setError(cause instanceof Error ? cause.message : gt`Could not save channel. Try again.`);
         }
       })
       .finally(() => {
@@ -207,7 +205,7 @@ export function AgentGroupDialog({
     >
       <Header className={page ? "space-y-2" : undefined}>
         <Title className={page ? "text-xl font-semibold" : undefined}>
-          {existing ? gt("Edit channel") : gt("New channel")}
+          {existing ? gt`Edit channel` : gt`New channel`}
         </Title>
         <Description className={page ? "text-sm text-muted-foreground" : undefined}>
           <T>Choose at least two agents and a lead. Each member uses its own selected model.</T>
@@ -219,7 +217,7 @@ export function AgentGroupDialog({
             <T>Name</T>
           </span>
           <Input
-            aria-label={gt("Channel name")}
+            aria-label={gt`Channel name`}
             autoFocus
             maxLength={80}
             value={name}
@@ -232,7 +230,7 @@ export function AgentGroupDialog({
             <T>Channel description</T>
           </span>
           <Textarea
-            aria-label={gt("Channel description")}
+            aria-label={gt`Channel description`}
             maxLength={32000}
             value={description}
             onChange={(event) => setDescription(event.target.value)}
@@ -251,10 +249,10 @@ export function AgentGroupDialog({
             }}
             disabled={pending}
           >
-            <SelectTrigger aria-label={gt("Linked project")}>
+            <SelectTrigger aria-label={gt`Linked project`}>
               <SelectValue>
                 {projects.find((project) => project.id === linkedProjectId)?.title ??
-                  gt("No linked project")}
+                  gt`No linked project`}
               </SelectValue>
             </SelectTrigger>
             <SelectPopup>
@@ -276,8 +274,8 @@ export function AgentGroupDialog({
             </span>
             <div className="flex gap-2">
               <Input
-                aria-label={gt("Linked folder")}
-                placeholder={gt("Absolute folder path on this computer")}
+                aria-label={gt`Linked folder`}
+                placeholder={gt`Absolute folder path on this computer`}
                 value={workspaceRoot}
                 onValueChange={setWorkspaceRoot}
                 disabled={pending}
@@ -368,7 +366,7 @@ export function AgentGroupDialog({
             }}
             disabled={pending}
           >
-            <SelectTrigger className="w-full" aria-label={gt("Lead agent")}>
+            <SelectTrigger className="w-full" aria-label={gt`Lead agent`}>
               <SelectValue>
                 <span className="flex min-w-0 items-center gap-2">
                   {selectedLead?.agentProfile ? (
@@ -377,7 +375,7 @@ export function AgentGroupDialog({
                       className="size-5 shrink-0"
                     />
                   ) : null}
-                  <span className="truncate">{selectedLead?.title ?? gt("Choose lead agent")}</span>
+                  <span className="truncate">{selectedLead?.title ?? gt`Choose lead agent`}</span>
                 </span>
               </SelectValue>
             </SelectTrigger>
@@ -420,7 +418,7 @@ export function AgentGroupDialog({
             (!existing && !selection?.lead.project.defaultModelSelection)
           }
         >
-          {pending ? gt("Saving…") : existing ? gt("Save channel") : gt("Create channel")}
+          {pending ? gt`Saving…` : existing ? gt`Save channel` : gt`Create channel`}
         </Button>
       </Footer>
     </form>

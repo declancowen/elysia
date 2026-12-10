@@ -1,4 +1,4 @@
-import { T, Var, msg, useGT, useMessages } from "gt-react";
+import { T, Var, msg, useGT, useMessages, plural, part } from "gt-react";
 import { m, type MessageResolver } from "../i18n/messages";
 import {
   closestCorners,
@@ -533,9 +533,9 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Unable to open preview"),
+          title: gt`Unable to open preview`,
           description:
-            error instanceof Error ? error.message : gt("The preview could not be opened."),
+            error instanceof Error ? error.message : gt`The preview could not be opened.`,
         }),
       );
     })();
@@ -612,8 +612,8 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
           toastManager.add(
             stackedThreadToast({
               type: "error",
-              title: gt("Thread action failed"),
-              description: error instanceof Error ? error.message : gt("An error occurred."),
+              title: gt`Thread action failed`,
+              description: error instanceof Error ? error.message : gt`An error occurred.`,
             }),
           );
         }
@@ -635,8 +635,8 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt("Thread action failed"),
-            description: error instanceof Error ? error.message : gt("An error occurred."),
+            title: gt`Thread action failed`,
+            description: error instanceof Error ? error.message : gt`An error occurred.`,
           }),
         );
       }
@@ -809,7 +809,7 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
               onPointerDown={(event) => event.stopPropagation()}
               onClick={handlePrClick}
               className="text-muted-foreground"
-              aria-label={gt("PR #{number}, status pending", { number: currentLinkedPr.number })}
+              aria-label={gt`PR #${{ number: currentLinkedPr.number }}, status pending`}
             >
               <PullRequestGlyph.pullRequest className="size-3" />
             </a>
@@ -849,9 +849,7 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
                 render={
                   <button
                     type="button"
-                    aria-label={gt("Open localhost:{port}", {
-                      port: discoveredPorts[0]?.port ?? "",
-                    })}
+                    aria-label={gt`Open localhost:${{ port: discoveredPorts[0]?.port ?? "" }}`}
                     className="inline-flex cursor-pointer items-center justify-center text-success-foreground outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
                     onClick={handleOpenDiscoveredPort}
                   />
@@ -861,11 +859,8 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
               </TooltipTrigger>
               <TooltipPopup side="top">
                 {discoveredPorts.length > 1
-                  ? gt("Open localhost:{port} (+{count})", {
-                      port: discoveredPorts[0]?.port ?? "",
-                      count: discoveredPorts.length - 1,
-                    })
-                  : gt("Open localhost:{port}", { port: discoveredPorts[0]?.port ?? "" })}
+                  ? gt`Open localhost:${{ port: discoveredPorts[0]?.port ?? "" }} (+${{ count: discoveredPorts.length - 1 }})`
+                  : gt`Open localhost:${{ port: discoveredPorts[0]?.port ?? "" }}`}
               </TooltipPopup>
             </Tooltip>
           )}
@@ -893,8 +888,8 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
                           data-thread-selection-safe
                           aria-label={
                             thread.pinnedAt != null
-                              ? gt("Unpin {title}", { title: thread.title })
-                              : gt("Pin {title}", { title: thread.title })
+                              ? gt`Unpin ${{ title: thread.title }}`
+                              : gt`Pin ${{ title: thread.title }}`
                           }
                           className={SIDEBAR_ICON_ACTION_BUTTON_CLASS}
                           onPointerDown={stopPropagationOnPointerDown}
@@ -915,8 +910,8 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
                     </TooltipTrigger>
                     <TooltipPopup side="top">
                       {thread.pinnedAt != null
-                        ? gt("Unpin", { $context: "verb, unpins a thread" })
-                        : gt("Pin", { $context: "verb, pins a thread" })}
+                        ? gt({ context: "verb, unpins a thread" })`Unpin`
+                        : gt({ context: "verb, pins a thread" })`Pin`}
                     </TooltipPopup>
                   </Tooltip>
                 </div>
@@ -927,7 +922,7 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
                 type="button"
                 data-thread-selection-safe
                 data-testid={`thread-archive-confirm-${thread.id}`}
-                aria-label={gt("Confirm archive {title}", { title: thread.title })}
+                aria-label={gt`Confirm archive ${{ title: thread.title }}`}
                 className="absolute top-1/2 right-1 inline-flex h-5 -translate-y-1/2 cursor-pointer items-center rounded-md bg-destructive/12 px-2 text-3xs font-medium text-destructive transition-colors hover:bg-destructive/18 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-destructive/40"
                 onPointerDown={stopPropagationOnPointerDown}
                 onClick={handleConfirmArchiveClick}
@@ -941,7 +936,7 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
                     type="button"
                     data-thread-selection-safe
                     data-testid={`thread-archive-${thread.id}`}
-                    aria-label={gt("Archive {title}", { title: thread.title })}
+                    aria-label={gt`Archive ${{ title: thread.title }}`}
                     className={SIDEBAR_ICON_ACTION_BUTTON_CLASS}
                     onPointerDown={stopPropagationOnPointerDown}
                     onClick={handleStartArchiveConfirmation}
@@ -958,7 +953,7 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
                           type="button"
                           data-thread-selection-safe
                           data-testid={`thread-archive-${thread.id}`}
-                          aria-label={gt("Archive {title}", { title: thread.title })}
+                          aria-label={gt`Archive ${{ title: thread.title }}`}
                           className={SIDEBAR_ICON_ACTION_BUTTON_CLASS}
                           onPointerDown={stopPropagationOnPointerDown}
                           onClick={handleArchiveImmediateClick}
@@ -981,7 +976,7 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
                     <TooltipTrigger
                       render={
                         <span
-                          aria-label={threadEnvironmentLabel ?? gt("Remote")}
+                          aria-label={threadEnvironmentLabel ?? gt`Remote`}
                           className="inline-flex items-center justify-center"
                         />
                       }
@@ -1329,7 +1324,7 @@ function useProjectThreads(project: SidebarProjectSnapshot, pinnedOnly: boolean)
     ]),
   );
   const manualThreadOrder = useUiStateStore((state) => state.sidebarThreadOrder);
-  const visible = filterSidebarV2VisibleThreads(sidebarThreads, null, delegatedUnderParent).filter(
+  const visible = filterSidebarV2VisibleThreads(sidebarThreads, { delegatedUnderParent }).filter(
     (thread) => pinnedOnly === (thread.pinnedAt != null),
   );
   const sortedThreads = pinnedOnly
@@ -1487,7 +1482,7 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
     onCopy: (ctx) => {
       toastManager.add({
         type: "success",
-        title: gt("Thread ID copied"),
+        title: gt`Thread ID copied`,
         description: ctx.threadId,
       });
     },
@@ -1495,8 +1490,8 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Failed to copy thread ID"),
-          description: error instanceof Error ? error.message : gt("An error occurred."),
+          title: gt`Failed to copy thread ID`,
+          description: error instanceof Error ? error.message : gt`An error occurred.`,
         }),
       );
     },
@@ -1507,7 +1502,7 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
     onCopy: (ctx) => {
       toastManager.add({
         type: "success",
-        title: gt("Path copied"),
+        title: gt`Path copied`,
         description: ctx.path,
       });
     },
@@ -1515,8 +1510,8 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Failed to copy path"),
-          description: error instanceof Error ? error.message : gt("An error occurred."),
+          title: gt`Failed to copy path`,
+          description: error instanceof Error ? error.message : gt`An error occurred.`,
         }),
       );
     },
@@ -1672,11 +1667,11 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
       const warningToastId = toastManager.add(
         stackedThreadToast({
           type: "warning",
-          title: gt("Project is not empty"),
-          description: gt("Delete all threads in this project before removing it."),
+          title: gt`Project is not empty`,
+          description: gt`Delete all threads in this project before removing it.`,
           actionVariant: "destructive",
           actionProps: {
-            children: gt("Delete anyway"),
+            children: gt`Delete anyway`,
             onClick: () => {
               void (async () => {
                 toastManager.close(warningToastId);
@@ -1731,11 +1726,11 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
                   toastManager.add(
                     stackedThreadToast({
                       type: "error",
-                      title: gt('Failed to remove "{title}"', { title: member.title }),
+                      title: gt`Failed to remove "${{ title: member.title }}"`,
                       description:
                         error instanceof Error
                           ? error.message
-                          : gt("Unknown error removing project."),
+                          : gt`Unknown error removing project.`,
                     }),
                   );
                 }
@@ -1750,7 +1745,7 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
                 toastManager.add(
                   stackedThreadToast({
                     type: "error",
-                    title: gt('Failed to remove "{title}"', { title: member.title }),
+                    title: gt`Failed to remove "${{ title: member.title }}"`,
                     description: message,
                   }),
                 );
@@ -1786,7 +1781,7 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt('Failed to remove "{title}"', { title: member.title }),
+          title: gt`Failed to remove "${{ title: member.title }}"`,
           description: message,
         }),
       );
@@ -1916,7 +1911,7 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
           buildTargetedItem("copy-path", "Copy Path"),
           {
             id: "project-settings",
-            label: gt("Project settings"),
+            label: gt`Project settings`,
             icon: "settings",
           },
           buildTargetedItem("delete", "Remove", {
@@ -2059,9 +2054,7 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
     if (clicked === "archive") {
       if (appSettingsConfirmThreadArchive) {
         const confirmed = await api.dialogs.confirm(
-          gt("{count, plural, one {Archive {count} thread?} other {Archive {count} threads?}}", {
-            count,
-          }),
+          gt`${plural({ count: count }, { one: part`Archive ${{ count: count }} thread?`, other: part`Archive ${{ count: count }} threads?` })}`,
         );
         if (!confirmed) return;
       }
@@ -2085,8 +2078,8 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt("Thread archived, but navigation failed"),
-            description: error instanceof Error ? error.message : gt("An error occurred."),
+            title: gt`Thread archived, but navigation failed`,
+            description: error instanceof Error ? error.message : gt`An error occurred.`,
           }),
         );
       }
@@ -2097,8 +2090,8 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
           toastManager.add(
             stackedThreadToast({
               type: "error",
-              title: gt("Failed to archive threads"),
-              description: error instanceof Error ? error.message : gt("An error occurred."),
+              title: gt`Failed to archive threads`,
+              description: error instanceof Error ? error.message : gt`An error occurred.`,
             }),
           );
         }
@@ -2137,8 +2130,8 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Failed to delete threads"),
-          description: firstError instanceof Error ? firstError.message : gt("An error occurred."),
+          title: gt`Failed to delete threads`,
+          description: firstError instanceof Error ? firstError.message : gt`An error occurred.`,
         }),
       );
     }
@@ -2162,8 +2155,8 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt("Could not create thread"),
-            description: error instanceof Error ? error.message : gt("An error occurred."),
+            title: gt`Could not create thread`,
+            description: error instanceof Error ? error.message : gt`An error occurred.`,
           }),
         );
       }
@@ -2199,8 +2192,8 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt("Could not choose environment"),
-            description: error instanceof Error ? error.message : gt("An error occurred."),
+            title: gt`Could not choose environment`,
+            description: error instanceof Error ? error.message : gt`An error occurred.`,
           }),
         );
         return;
@@ -2236,8 +2229,8 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Could not update pin"),
-          description: error instanceof Error ? error.message : gt("An error occurred."),
+          title: gt`Could not update pin`,
+          description: error instanceof Error ? error.message : gt`An error occurred.`,
         }),
       );
     }
@@ -2250,8 +2243,8 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Failed to archive thread"),
-          description: error instanceof Error ? error.message : gt("An error occurred."),
+          title: gt`Failed to archive thread`,
+          description: error instanceof Error ? error.message : gt`An error occurred.`,
         }),
       );
     }
@@ -2284,7 +2277,7 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
     if (trimmed.length === 0) {
       toastManager.add({
         type: "warning",
-        title: gt("Thread title cannot be empty"),
+        title: gt`Thread title cannot be empty`,
       });
       finishRename();
       return;
@@ -2305,8 +2298,8 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Failed to rename thread"),
-          description: error instanceof Error ? error.message : gt("An error occurred."),
+          title: gt`Failed to rename thread`,
+          description: error instanceof Error ? error.message : gt`An error occurred.`,
         }),
       );
     }
@@ -2324,7 +2317,7 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
     if (trimmed.length === 0) {
       toastManager.add({
         type: "warning",
-        title: gt("Project title cannot be empty"),
+        title: gt`Project title cannot be empty`,
       });
       return;
     }
@@ -2346,8 +2339,8 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Failed to rename project"),
-          description: error instanceof Error ? error.message : gt("An error occurred."),
+          title: gt`Failed to rename project`,
+          description: error instanceof Error ? error.message : gt`An error occurred.`,
         }),
       );
     }
@@ -2409,7 +2402,7 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
             ? [
                 {
                   id: "open-new-tab",
-                  label: gt("Open in new tab"),
+                  label: gt`Open in new tab`,
                   icon: "open-new-tab",
                 },
               ]
@@ -2419,7 +2412,7 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
                 {
                   id: "new-thread-on-branch",
                   icon: "message-square-plus",
-                  label: gt("New thread on {branch}", { branch: thread.branch }),
+                  label: gt`New thread on ${{ branch: thread.branch }}`,
                 },
               ]
             : []),
@@ -2435,29 +2428,29 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
             id: "rename",
             separatorBefore: true,
             icon: "pencil",
-            label: gt("Rename thread"),
+            label: gt`Rename thread`,
             disabled: !canOperateThread,
           },
           {
             id: "mark-unread",
             icon: "mail-open",
-            label: gt("Mark unread"),
+            label: gt`Mark unread`,
           },
           {
             id: "copy-path",
             separatorBefore: true,
             icon: "folder",
-            label: gt("Copy Path"),
+            label: gt`Copy Path`,
           },
           {
             id: "copy-thread-id",
             icon: "hash",
-            label: gt("Copy Thread ID"),
+            label: gt`Copy Thread ID`,
           },
           {
             id: "project-settings",
             icon: "settings",
-            label: projectless ? gt("Chat settings") : gt("Project settings"),
+            label: projectless ? gt`Chat settings` : gt`Project settings`,
           },
           {
             id: "delete",
@@ -2508,8 +2501,8 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
           toastManager.add(
             stackedThreadToast({
               type: "error",
-              title: gt("Could not create thread"),
-              description: error instanceof Error ? error.message : gt("An error occurred."),
+              title: gt`Could not create thread`,
+              description: error instanceof Error ? error.message : gt`An error occurred.`,
             }),
           );
         }
@@ -2533,8 +2526,8 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
           toastManager.add(
             stackedThreadToast({
               type: "error",
-              title: gt("Path unavailable"),
-              description: gt("This thread does not have a workspace path to copy."),
+              title: gt`Path unavailable`,
+              description: gt`This thread does not have a workspace path to copy.`,
             }),
           );
           return;
@@ -2573,8 +2566,8 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt("Failed to delete thread"),
-            description: error instanceof Error ? error.message : gt("An error occurred."),
+            title: gt`Failed to delete thread`,
+            description: error instanceof Error ? error.message : gt`An error occurred.`,
           }),
         );
       }
@@ -2630,8 +2623,8 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
                   <span
                     aria-label={
                       project.allRemoteMembersAreDesktopLocal
-                        ? gt("Local sandbox project")
-                        : gt("Remote project")
+                        ? gt`Local sandbox project`
+                        : gt`Remote project`
                     }
                     className="pointer-events-none absolute top-1/2 right-1.5 inline-flex size-5 -translate-y-1/2 items-center justify-center rounded-md text-icon-muted transition-opacity duration-150 max-sm:right-7 group-hover/project-header:opacity-0 group-focus-within/project-header:opacity-0 max-sm:group-hover/project-header:opacity-100 max-sm:group-focus-within/project-header:opacity-100"
                   />
@@ -2641,12 +2634,8 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
               </TooltipTrigger>
               <TooltipPopup side="top">
                 {project.allRemoteMembersAreDesktopLocal
-                  ? gt("Local sandbox: {environments}", {
-                      environments: project.remoteEnvironmentLabels.join(", "),
-                    })
-                  : gt("Remote environment: {environments}", {
-                      environments: project.remoteEnvironmentLabels.join(", "),
-                    })}
+                  ? gt`Local sandbox: ${{ environments: project.remoteEnvironmentLabels.join(", ") }}`
+                  : gt`Remote environment: ${{ environments: project.remoteEnvironmentLabels.join(", ") }}`}
               </TooltipPopup>
             </Tooltip>
           )}
@@ -2656,9 +2645,7 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
                 <div className="pointer-events-none absolute top-[calc(50%+1px)] right-0.5 -translate-y-1/2 opacity-0 transition-opacity duration-150 max-sm:pointer-events-auto max-sm:opacity-100 group-hover/project-header:pointer-events-auto group-hover/project-header:opacity-100 group-focus-within/project-header:pointer-events-auto group-focus-within/project-header:opacity-100">
                   <button
                     type="button"
-                    aria-label={gt("Create new thread in {project}", {
-                      project: project.displayName,
-                    })}
+                    aria-label={gt`Create new thread in ${{ project: project.displayName }}`}
                     data-testid="new-thread-button"
                     className={SIDEBAR_ICON_ACTION_BUTTON_CLASS}
                     onClick={handleCreateThreadClick}
@@ -2670,8 +2657,8 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
             />
             <TooltipPopup side="top">
               {newThreadShortcutLabel
-                ? gt("New thread ({shortcut})", { shortcut: newThreadShortcutLabel })
-                : gt("New thread")}
+                ? gt`New thread (${{ shortcut: newThreadShortcutLabel }})`
+                : gt`New thread`}
             </TooltipPopup>
           </Tooltip>
         </div>
@@ -2732,8 +2719,8 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
             </DialogTitle>
             <DialogDescription>
               {projectRenameTarget
-                ? gt("Update the title for {path}.", { path: projectRenameTarget.workspaceRoot })
-                : gt("Update the project title.")}
+                ? gt`Update the title for ${{ path: projectRenameTarget.workspaceRoot }}.`
+                : gt`Update the project title.`}
             </DialogDescription>
           </DialogHeader>
           <DialogPanel>
@@ -2742,7 +2729,7 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
                 <T>Project title</T>
               </span>
               <Input
-                aria-label={gt("Project title")}
+                aria-label={gt`Project title`}
                 disabled={!canRenameProject}
                 value={projectRenameTitle}
                 onChange={(event) => setProjectRenameTitle(event.target.value)}
@@ -2793,10 +2780,8 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
             </DialogTitle>
             <DialogDescription>
               {projectGroupingTarget
-                ? gt("Choose how {path} should be grouped in the sidebar.", {
-                    path: projectGroupingTarget.workspaceRoot,
-                  })
-                : gt("Choose how this project should be grouped in the sidebar.")}
+                ? gt`Choose how ${{ path: projectGroupingTarget.workspaceRoot }} should be grouped in the sidebar.`
+                : gt`Choose how this project should be grouped in the sidebar.`}
             </DialogDescription>
           </DialogHeader>
           <DialogPanel>
@@ -2817,16 +2802,16 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
                   }
                 }}
               >
-                <SelectTrigger className="w-full" aria-label={gt("Project grouping rule")}>
+                <SelectTrigger className="w-full" aria-label={gt`Project grouping rule`}>
                   <SelectValue>
                     {projectGroupingSelection === "inherit"
-                      ? gt("Use global default ({grouping})", {
+                      ? gt`Use global default (${{
                           grouping: messages(
                             PROJECT_GROUPING_MODE_LABELS[
                               projectGroupingSettings.sidebarProjectGroupingMode
                             ],
                           ),
-                        })
+                        }})`
                       : messages(PROJECT_GROUPING_MODE_LABELS[projectGroupingSelection])}
                   </SelectValue>
                 </SelectTrigger>
@@ -2948,7 +2933,7 @@ function LocalSecondaryStatus() {
             {failed
               .map((entry) => entry.error)
               .filter(Boolean)
-              .join("; ") || gt("The backend didn't respond.")}
+              .join("; ") || gt`The backend didn't respond.`}
           </AlertDescription>
         </Alert>
       ) : null}
@@ -2991,7 +2976,7 @@ function ProjectSortMenu({
         <TooltipTrigger
           render={
             <MenuTrigger
-              render={<Button size="icon-xs" variant="ghost" aria-label={gt("Sidebar options")} />}
+              render={<Button size="icon-xs" variant="ghost" aria-label={gt`Sidebar options`} />}
             />
           }
         >
@@ -3046,7 +3031,7 @@ function ProjectSortMenu({
           </div>
           <div className="px-2 py-1">
             <NumberField
-              aria-label={gt("Visible thread count")}
+              aria-label={gt`Visible thread count`}
               className="w-28"
               max={MAX_SIDEBAR_THREAD_PREVIEW_COUNT}
               min={MIN_SIDEBAR_THREAD_PREVIEW_COUNT}
@@ -3057,18 +3042,18 @@ function ProjectSortMenu({
             >
               <NumberFieldGroup>
                 <NumberFieldDecrement
-                  aria-label={gt("Decrease visible thread count")}
+                  aria-label={gt`Decrease visible thread count`}
                   className="[&_svg]:size-3.5"
                 />
                 <NumberFieldInput
-                  aria-label={gt("Visible thread count")}
+                  aria-label={gt`Visible thread count`}
                   inputMode="numeric"
                   onKeyDownCapture={(event) => {
                     event.stopPropagation();
                   }}
                 />
                 <NumberFieldIncrement
-                  aria-label={gt("Increase visible thread count")}
+                  aria-label={gt`Increase visible thread count`}
                   className="[&_svg]:size-3.5"
                 />
               </NumberFieldGroup>
@@ -3306,8 +3291,8 @@ const SidebarProjectsContent = memo(function SidebarProjectsContent(
                   onClick={handleDesktopUpdateButtonClick}
                 >
                   {desktopUpdateButtonAction === "download"
-                    ? gt("Download ARM build")
-                    : gt("Install ARM build")}
+                    ? gt`Download ARM build`
+                    : gt`Install ARM build`}
                 </Button>
               </AlertAction>
             ) : null}
@@ -3318,7 +3303,7 @@ const SidebarProjectsContent = memo(function SidebarProjectsContent(
       {!projectsOnly && (pinnedProjects.length > 0 || hasPinnedAgents) && (
         <SidebarGroup>
           <SidebarSectionHeader
-            label={gt("Pinned")}
+            label={gt`Pinned`}
             expanded={pinnedExpanded}
             onToggle={() => setPinnedExpanded(!pinnedExpanded)}
           />
@@ -3373,7 +3358,7 @@ const SidebarProjectsContent = memo(function SidebarProjectsContent(
                 <SidebarGroup>
                   <div>
                     <SidebarSectionHeader
-                      label={gt("Projects")}
+                      label={gt`Projects`}
                       expanded={projectsExpanded}
                       onToggle={() => setProjectsExpanded(!projectsExpanded)}
                     >
@@ -3391,7 +3376,7 @@ const SidebarProjectsContent = memo(function SidebarProjectsContent(
                             <Button
                               size="icon-xs"
                               variant="ghost"
-                              aria-label={gt("Add project")}
+                              aria-label={gt`Add project`}
                               data-testid="sidebar-add-project-trigger"
                               onClick={() => {
                                 setProjectsExpanded(true);
@@ -3564,11 +3549,9 @@ function useSortedLegacySidebarProjects(input: {
     ...project,
     id: project.projectKey,
   }));
-  const sortableThreads = filterSidebarV2VisibleThreads(
-    sidebarThreads,
-    null,
+  const sortableThreads = filterSidebarV2VisibleThreads(sidebarThreads, {
     delegatedUnderParent,
-  ).map((thread) => {
+  }).map((thread) => {
     const physicalKey =
       projectPhysicalKeyByScopedRef.get(
         scopedProjectKey(scopeProjectRef(thread.environmentId, thread.projectId)),
@@ -3639,7 +3622,7 @@ function useLegacySidebarThreads(input: {
     ? logicalProjectKeyForThread(activeRouteThread)
     : null;
   const threadsByProjectKey = new Map<string, SidebarThreadSummary[]>();
-  for (const thread of filterSidebarV2VisibleThreads(sidebarThreads, null, delegatedUnderParent)) {
+  for (const thread of filterSidebarV2VisibleThreads(sidebarThreads, { delegatedUnderParent })) {
     const logicalKey = logicalProjectKeyForThread(thread);
     const existing = threadsByProjectKey.get(logicalKey);
     if (existing) {
@@ -3994,8 +3977,8 @@ export default function LegacySidebar({
                 position: "bottom-right",
                 hideCopyButton: true,
               },
-              title: gt("Could not download update"),
-              description: gt("Please try again."),
+              title: gt`Could not download update`,
+              description: gt`Please try again.`,
             }),
           );
         })
@@ -4007,8 +3990,8 @@ export default function LegacySidebar({
                 position: "bottom-right",
                 hideCopyButton: true,
               },
-              title: gt("Could not start update download"),
-              description: gt("Please try again."),
+              title: gt`Could not start update download`,
+              description: gt`Please try again.`,
             }),
           );
         })
@@ -4030,8 +4013,8 @@ export default function LegacySidebar({
               position: "bottom-right",
               hideCopyButton: true,
             },
-            title: gt("Could not confirm update"),
-            description: gt("Please try again."),
+            title: gt`Could not confirm update`,
+            description: gt`Please try again.`,
           }),
         );
         return;
@@ -4053,8 +4036,8 @@ export default function LegacySidebar({
                 position: "bottom-right",
                 hideCopyButton: true,
               },
-              title: gt("Could not install update"),
-              description: gt("Please try again."),
+              title: gt`Could not install update`,
+              description: gt`Please try again.`,
             }),
           );
         })
@@ -4066,8 +4049,8 @@ export default function LegacySidebar({
                 position: "bottom-right",
                 hideCopyButton: true,
               },
-              title: gt("Could not install update"),
-              description: gt("Please try again."),
+              title: gt`Could not install update`,
+              description: gt`Please try again.`,
             }),
           );
         })
@@ -4099,7 +4082,7 @@ export default function LegacySidebar({
         isElectron={isElectron}
         {...(projectsOnly
           ? {
-              title: gt("Projects"),
+              title: gt`Projects`,
             }
           : {})}
         search={<SidebarHeaderSearch shortcutLabel={commandPaletteShortcutLabel} />}

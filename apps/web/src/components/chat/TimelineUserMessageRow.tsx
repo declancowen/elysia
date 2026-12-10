@@ -4,13 +4,12 @@ import {
   ChevronDownIcon,
   DownloadIcon,
   EyeIcon,
-  MessagesSquareIcon,
-  Redo2Icon,
-  PencilIcon,
   LinkIcon,
+  MessagesSquareIcon,
+  PencilIcon,
+  Redo2Icon,
 } from "~/icons";
-import type { LucideIcon } from "~/icons";
-
+import { type LucideIcon } from "~/icons";
 import { agentTaskHandoff } from "@elysiatools/shared/agentMentions";
 import {
   type EnvironmentId,
@@ -20,7 +19,7 @@ import {
   type ServerProviderSkill,
   ThreadId,
 } from "@elysiatools/contracts";
-import { useThreadShell, useQuietThreadShell } from "../../state/entities";
+import { useQuietThreadShell, useThreadShell } from "../../state/entities";
 import {
   ChannelReplyAction,
   MESSAGE_HEADING_LEVEL,
@@ -33,22 +32,19 @@ import { copySnapshot as copySnapshotToClipboard } from "./copySnapshot";
 import { InlineAudioPreview } from "../files/InlineAudioPreview";
 import { filePreviewKind } from "@elysiatools/shared/filePreview";
 import { type MarkdownExtensions } from "~/markdown/wordsHast";
-
 import { findRevealRef } from "./markdownFindContext";
 import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
 import { resolveUserMessagePresentation } from "@elysiatools/client-runtime/user-message";
 import { Link } from "@tanstack/react-router";
-
 import { useEnvironment, useEnvironmentMachines } from "../../state/environments";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
-
 import { replaceComposerContextReferences } from "@elysiatools/shared/composerContextReferences";
 import { composerFileLinksToPlainText } from "@elysiatools/shared/composerInlineTokens";
 import {
   collectComposerContextReferences,
   formatComposerContextReference,
 } from "@elysiatools/shared/composerContextReferences";
-import { memo, use, useState, type ReactNode } from "react";
+import { memo, type ReactNode, use, useState } from "react";
 import {
   createMessageAttachmentPreviewProjector,
   selectMessageImageResources,
@@ -61,7 +57,7 @@ import {
 } from "../../types";
 import ChatMarkdown from "../ChatMarkdown";
 import { ArrowRightIcon, MonitorUpIcon } from "~/icons";
-import type { ChatMarkdownContextReference } from "../ChatMarkdown";
+import { type ChatMarkdownContextReference } from "../ChatMarkdown";
 import { Button, InlineButton } from "../ui/button";
 import { TimelineSystemDivider } from "./TimelineSystemDivider";
 import { FreshSessionRow, ModelSwitchRow } from "./V2LifecycleRow";
@@ -77,7 +73,7 @@ import {
   SNAP_SHOT_ATTACHMENT_FRAME_CLASS,
   SnapShotAttachmentDetails,
 } from "./SnapShotAttachmentDetails";
-import { GuestMessageName, guestBubbleClassName } from "./guestMessageStyle";
+import { guestBubbleClassName, GuestMessageName } from "./guestMessageStyle";
 import { MessageCopyButton } from "./MessageCopyButton";
 import { promptLinkFor } from "../promptLinks/copyPromptLink";
 import { PierreEntryIcon } from "./PierreEntryIcon";
@@ -99,7 +95,7 @@ import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
 import { WorkflowOpeningBlock } from "./WorkflowOpeningBlock";
 import { useTallEnoughToFold } from "./useTallEnoughToFold";
-import { TimelineRowCtx, TimelineRowActivityCtx, type TimelineRow } from "./timelineRowContext";
+import { type TimelineRow, TimelineRowActivityCtx, TimelineRowCtx } from "./timelineRowContext";
 import { UserMessageContextReferenceChip } from "./UserMessageContextChips";
 import {
   resolvePreviewAnnotationImage,
@@ -110,10 +106,8 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 // Drawn inside the media so dark screenshots keep an edge on the dark background.
 const MEDIA_EDGE_CLASS_NAME =
   "relative after:pointer-events-none after:absolute after:inset-0 after:z-10 after:rounded-[inherit] after:ring-1 after:ring-inset after:ring-black/9 dark:after:ring-white/12";
-
 const BUBBLE_CHIP_CLASS_NAME =
   "[&_[data-slot=context-chip]]:[--context-chip-message-ink:var(--context-chip-message)]";
-
 function UserFileCard({
   file,
   copyMarkdown,
@@ -128,7 +122,9 @@ function UserFileCard({
   const label = userMessageFileLabel(file, m);
   const extension =
     /\.([a-z0-9]{1,8})$/i.exec(file.name)?.[1]?.toUpperCase() ??
-    gt("File", { $context: "file type badge when the name has no extension" });
+    gt({
+      context: "file type badge when the name has no extension",
+    })`File`;
   const identity = (
     <>
       <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-background/60">
@@ -159,12 +155,7 @@ function UserFileCard({
       {file.downloadable === false ? (
         <>
           <div className="flex min-w-0 flex-1 items-center gap-3">{identity}</div>
-          <Button
-            size="icon-xs"
-            variant="ghost-muted"
-            disabled
-            aria-label={gt("Sending attachment")}
-          >
+          <Button size="icon-xs" variant="ghost-muted" disabled aria-label={gt`Sending attachment`}>
             <DownloadIcon />
           </Button>
         </>
@@ -172,7 +163,9 @@ function UserFileCard({
         <>
           <button
             type="button"
-            aria-label={gt("Preview {label}", { label })}
+            aria-label={gt`Preview ${{
+              label,
+            }}`}
             onClick={() => ctx.onFileOpen(file)}
             className="group/file focus-visible:ring-ring/70 flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl text-left focus-visible:ring-2 focus-visible:ring-inset focus-visible:outline-none"
           >
@@ -183,7 +176,9 @@ function UserFileCard({
               <Button
                 size="icon-xs"
                 variant="ghost-muted"
-                aria-label={gt("Download {label}", { label })}
+                aria-label={gt`Download ${{
+                  label,
+                }}`}
                 onClick={() => ctx.onFileDownload(file)}
               />
             }
@@ -202,7 +197,6 @@ function UserFileCard({
     </div>
   );
 }
-
 function UserVideoAttachment({
   file,
   standalone = false,
@@ -220,12 +214,15 @@ function UserVideoAttachment({
   const asset =
     downloadable === false
       ? null
-      : buildAttachmentVideoAsset(environmentId, { id, mimeType, name });
+      : buildAttachmentVideoAsset(environmentId, {
+          id,
+          mimeType,
+          name,
+        });
   const resource = asset?.resource ?? null;
   const assetUrl = useAssetUrlState(ctx.activeThreadEnvironmentId, resource);
   const refreshAssetUrl = useAssetUrlRefresh(ctx.activeThreadEnvironmentId, resource);
   const src = assetUrl._tag === "Success" ? assetUrl.url : (file.previewUrl ?? null);
-
   if (asset === null && src === null) {
     return (
       <div
@@ -240,7 +237,6 @@ function UserVideoAttachment({
       </div>
     );
   }
-
   const player = (
     <MediaVideoPlayer
       src={src}
@@ -263,7 +259,16 @@ function UserVideoAttachment({
         !standalone && "rounded-lg border border-border/80",
       )}
       onRetry={asset ? refreshAssetUrl : undefined}
-      actionsSource={asset ? { kind: "video", name: file.name, src, asset } : undefined}
+      actionsSource={
+        asset
+          ? {
+              kind: "video",
+              name: file.name,
+              src,
+              asset,
+            }
+          : undefined
+      }
     />
   );
   return standalone ? (
@@ -274,8 +279,16 @@ function UserVideoAttachment({
     player
   );
 }
-
-export function UserMessageRow({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
+export function UserMessageRow({
+  row,
+}: {
+  row: Extract<
+    TimelineRow,
+    {
+      kind: "message";
+    }
+  >;
+}) {
   const ctx = use(TimelineRowCtx);
   const item = row.projectedItem?.item;
   const modelSwitch = item?.type === "user_message" ? item.modelSwitch : undefined;
@@ -289,8 +302,16 @@ export function UserMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mes
     </>
   );
 }
-
-function UserMessageContent({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
+function UserMessageContent({
+  row,
+}: {
+  row: Extract<
+    TimelineRow,
+    {
+      kind: "message";
+    }
+  >;
+}) {
   const ctx = use(TimelineRowCtx);
   return ctx.workflowOpening?.messageId === row.message.id ? (
     <WorkflowOpeningBlock
@@ -338,11 +359,11 @@ function ThreadMovedRow(props: {
     <TimelineSystemDivider
       icon={MonitorUpIcon}
       // A read-only view has no environment of its own to name as the destination.
-      label={from !== null && arrives === null ? gt("Thread moved from") : gt("Thread moved")}
+      label={from !== null && arrives === null ? gt`Thread moved from` : gt`Thread moved`}
       showDetailSeparator={false}
       detail={
         <span className="inline-flex min-w-0 flex-wrap items-center justify-center gap-1.5">
-          {from === null ? gt("from another machine") : endpoint(from)}
+          {from === null ? gt`from another machine` : endpoint(from)}
           {arrives !== null ? (
             <>
               <ArrowRightIcon aria-hidden="true" className="size-3 shrink-0" />
@@ -356,7 +377,16 @@ function ThreadMovedRow(props: {
 }
 
 /** Automation prompts are long, repeated runbooks; a folded bubble keeps them out of the way. */
-function AutomationMessageRow({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
+function AutomationMessageRow({
+  row,
+}: {
+  row: Extract<
+    TimelineRow,
+    {
+      kind: "message";
+    }
+  >;
+}) {
   const ctx = use(TimelineRowCtx);
   const gt = useGT();
   const [expanded, setExpanded] = useState(false);
@@ -366,12 +396,10 @@ function AutomationMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mess
     useScheduledTaskTitle(ctx.activeThreadEnvironmentId, scheduledTaskId) ??
     text.trim().split(/\r?\n/, 1)[0] ??
     "";
-
   const revertTurnCount = row.revertTurnCount;
   const promptLink = promptLinkFor(text);
   // Find reads the DOM, so a folded prompt stays mounted but hidden while find is open.
   const bodyMounted = expanded || ctx.findActive;
-
   return (
     <div className="group flex flex-col items-end gap-1" data-user-message-attribution="automation">
       {row.message.inputIntent === "steer" ||
@@ -389,10 +417,10 @@ function AutomationMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mess
         )}
         data-user-message-bubble=""
       >
-        <MessageAuthorHeading>{gt("Automation")}</MessageAuthorHeading>
+        <MessageAuthorHeading>{gt`Automation`}</MessageAuthorHeading>
         <FoldedMessageHeader
           icon={CalendarClockIcon}
-          label={gt("Automation")}
+          label={gt`Automation`}
           fitLabel
           summary={summary}
           expanded={expanded}
@@ -417,7 +445,10 @@ function AutomationMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mess
             {scheduledTaskId ? (
               <Link
                 to="/settings/scheduled-tasks"
-                search={{ environmentId: ctx.activeThreadEnvironmentId, taskId: scheduledTaskId }}
+                search={{
+                  environmentId: ctx.activeThreadEnvironmentId,
+                  taskId: scheduledTaskId,
+                }}
                 className="rounded-sm text-xs text-muted-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
               >
                 <T>Open automation</T>
@@ -436,7 +467,7 @@ function AutomationMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mess
               {promptLink !== null && (
                 <MessageCopyButton
                   text={promptLink}
-                  label={gt("Copy prompt link")}
+                  label={gt`Copy prompt link`}
                   icon={LinkIcon}
                   variant="ghost"
                 />
@@ -448,7 +479,6 @@ function AutomationMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mess
     </div>
   );
 }
-
 export function FoldedMessageHeader(props: {
   icon: LucideIcon;
   label: string;
@@ -487,8 +517,16 @@ export function FoldedMessageHeader(props: {
     </button>
   );
 }
-
-function UserMessageProjectedStatus({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
+function UserMessageProjectedStatus({
+  row,
+}: {
+  row: Extract<
+    TimelineRow,
+    {
+      kind: "message";
+    }
+  >;
+}) {
   const status = row.projectedItem?.item.status;
   if (
     status === undefined ||
@@ -505,13 +543,23 @@ function UserMessageProjectedStatus({ row }: { row: Extract<TimelineRow, { kind:
     </div>
   );
 }
-
-function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
+function UserTimelineRow({
+  row,
+}: {
+  row: Extract<
+    TimelineRow,
+    {
+      kind: "message";
+    }
+  >;
+}) {
   const ctx = use(TimelineRowCtx);
   const gt = useGT();
   const m = useMessages();
   const { onImageExpand, onFileOpen } = ctx;
-  const coarsePointer = useMediaQuery({ pointer: "coarse" });
+  const coarsePointer = useMediaQuery({
+    pointer: "coarse",
+  });
   // A linked environment's agent sent it from a thread there.
   const senderRef =
     row.message.linkedSender ??
@@ -551,7 +599,10 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
   const senderShell = useQuietThreadShell(folded ? senderRef : null);
   const senderTitle = senderShell?.title.trim() || row.message.linkedSender?.title.trim();
   const senderLabel =
-    senderTitle || gt("Agent", { $context: "sender of a message from another agent" });
+    senderTitle ||
+    gt({
+      context: "sender of a message from another agent",
+    })`Agent`;
   // Only an environment this client is connected to can open the sender's thread there.
   const linkedSenderEnvironment = useEnvironment(row.message.linkedSender?.environmentId ?? null);
   const canOpenSender =
@@ -561,7 +612,24 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
     ...row.message,
     text: handoff?.ask ?? userMessage.text,
   });
-  const previewImages = userImages.filter((image) => image.name.startsWith("preview-annotation-"));
+  const annotationImages = new Map(
+    resolvedContext.records.flatMap((candidate) => {
+      const record = asKnownContextRecord(candidate);
+      if (record?.kind !== "preview-annotation") return [];
+      const image = resolvePreviewAnnotationImage({
+        record,
+        recordsById: resolvedContext.recordsById,
+        userImages,
+        legacy: row.message.context === undefined,
+      });
+      return image ? [[record.contextId, image] as const] : [];
+    }),
+  );
+  const annotationScreenshotIds = new Set(
+    Array.from(annotationImages.values(), (image) => image.id),
+  );
+  const isAnnotationScreenshot = (image: { readonly id: string }) =>
+    annotationScreenshotIds.has(image.id);
   const revertTurnCount = row.revertTurnCount;
   const attachmentReferences = collectComposerContextReferences(resolvedContext.text).flatMap(
     (occurrence) => {
@@ -580,7 +648,7 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
   const chippedAttachmentIds = new Set(
     attachmentReferences.map((reference) => reference.attachmentId),
   );
-  const regularImages = userImages.filter((image) => !image.name.startsWith("preview-annotation-"));
+  const regularImages = userImages.filter((image) => !isAnnotationScreenshot(image));
   const unchippedFiles = otherUserFiles.filter((file) => !chippedAttachmentIds.has(file.id));
   // Images or videos sent without words show as media, not as a bubble around them.
   const mediaOnly =
@@ -641,9 +709,6 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
         ? ""
         : reference.label,
     ).trim() === "";
-  const annotationRecordIds = resolvedContext.records
-    .filter((record) => record.kind === "preview-annotation")
-    .map((record) => record.contextId);
   const plainText = replaceComposerContextReferences(
     resolvedContext.text,
     (reference) => reference.label,
@@ -675,7 +740,11 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
           version: 1,
           source: {
             environmentId: ctx.activeThreadEnvironmentId,
-            ...(ctx.threadRef ? { threadId: ctx.threadRef.threadId } : {}),
+            ...(ctx.threadRef
+              ? {
+                  threadId: ctx.threadRef.threadId,
+                }
+              : {}),
             messageId: row.message.id,
           },
           records: copyRecords,
@@ -688,13 +757,25 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
       .map(asKnownContextRecord)
       .find((candidate) => candidate?.kind === "image" && candidate.attachmentId === id);
     if (!image?.previewUrl || record?.kind !== "image")
-      throw new Error(gt("Snapshot is no longer available."));
+      throw new Error(gt`Snapshot is no longer available.`);
     const fragment = encodeComposerContextFragment({
       version: 1,
-      source: { environmentId: ctx.activeThreadEnvironmentId, messageId: row.message.id },
-      records: [{ ...record, ...(image.source ? { source: image.source } : {}) }],
+      source: {
+        environmentId: ctx.activeThreadEnvironmentId,
+        messageId: row.message.id,
+      },
+      records: [
+        {
+          ...record,
+          ...(image.source
+            ? {
+                source: image.source,
+              }
+            : {}),
+        },
+      ],
     });
-    if (!fragment) throw new Error(gt("The snapshot is too large to copy."));
+    if (!fragment) throw new Error(gt`The snapshot is too large to copy.`);
     await copySnapshotToClipboard(
       image.previewUrl,
       formatComposerContextReference(record),
@@ -720,7 +801,11 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
       markdown: copiedMarkdown.join("\n"),
       records: resolvedContext.records,
       environmentId: ctx.activeThreadEnvironmentId,
-      ...(ctx.threadRef ? { threadId: ctx.threadRef.threadId } : {}),
+      ...(ctx.threadRef
+        ? {
+            threadId: ctx.threadRef.threadId,
+          }
+        : {}),
       messageId: row.message.id,
     });
     if (!fragment) return;
@@ -743,13 +828,7 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
       return null;
     const annotationImage =
       record?.kind === "preview-annotation"
-        ? resolvePreviewAnnotationImage({
-            record,
-            recordsById: resolvedContext.recordsById,
-            userImages,
-            previewImages,
-            annotationRecordIds,
-          })
+        ? (annotationImages.get(record.contextId) ?? null)
         : null;
     const attachment =
       record?.kind === "image"
@@ -778,7 +857,6 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
       </span>
     );
   };
-
   const mediaBlock =
     regularImages.length > 0 || userVideos.length > 0 ? (
       <div
@@ -840,7 +918,9 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
               <button
                 type="button"
                 className="block h-full w-full cursor-zoom-in"
-                aria-label={gt("Preview {label}", { label: image.name })}
+                aria-label={gt`Preview ${{
+                  label: image.name,
+                }}`}
                 onClick={() => {
                   const preview = buildExpandedImagePreview(regularImages, image.id, copySnapshot);
                   if (!preview) return;
@@ -947,7 +1027,7 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
         {promptLink !== null && (
           <MessageCopyButton
             text={promptLink}
-            label={gt("Copy prompt link")}
+            label={gt`Copy prompt link`}
             icon={LinkIcon}
             variant="ghost"
           />
@@ -989,7 +1069,9 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
         <div className="flex max-w-[80%] justify-end">
           {/* The heading leads the media so screen readers reach it before the images. */}
           <MessageAuthorHeading>
-            {gt("You", { $context: "author of the user's own message" })}
+            {gt({
+              context: "author of the user's own message",
+            })`You`}
           </MessageAuthorHeading>
           {mediaBlock}
         </div>
@@ -1020,8 +1102,12 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
             {folded
               ? senderLabel
               : userMessage.guestName === undefined
-                ? gt("You", { $context: "author of the user's own message" })
-                : gt("{name} (guest)", { name: userMessage.guestName })}
+                ? gt({
+                    context: "author of the user's own message",
+                  })`You`
+                : gt`${{
+                    name: userMessage.guestName,
+                  }} (guest)`}
           </MessageAuthorHeading>
         )}
         {folded ? (
@@ -1111,7 +1197,9 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
                       <div key={file.id} className="flex min-w-0 items-center gap-1">
                         <button
                           type="button"
-                          aria-label={gt("Preview {label}", { label })}
+                          aria-label={gt`Preview ${{
+                            label,
+                          }}`}
                           onClick={() => ctx.onFileOpen(file)}
                           className="focus-visible:ring-ring/70 flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md py-1 text-left text-sm hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:outline-none"
                         >
@@ -1123,7 +1211,9 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
                             <Button
                               size="icon-xs"
                               variant="ghost-muted"
-                              aria-label={gt("Download {label}", { label })}
+                              aria-label={gt`Download ${{
+                                label,
+                              }}`}
                               onClick={() => ctx.onFileDownload(file)}
                             />
                           }
@@ -1140,7 +1230,6 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
                       </div>
                     );
                   }
-
                   return (
                     <div key={file.id} className="flex min-w-0 items-center gap-2 py-1 text-sm">
                       {fileIdentity}
@@ -1199,10 +1288,8 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
     </div>
   );
 }
-
 const ACTIONS_REVEAL_CLASS_NAME =
   "items-center text-xs tabular-nums opacity-0 transition-opacity duration-200 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover:opacity-100";
-
 function UserMessageIntentMarker({
   intent,
   unread,
@@ -1221,22 +1308,21 @@ function UserMessageIntentMarker({
       }
       label={
         unread
-          ? gt(
-              "Waiting for the agent to read this. It reads steers between steps, after a running command finishes.",
-            )
+          ? gt`Waiting for the agent to read this. It reads steers between steps, after a running command finishes.`
           : intent === "promoted_queued_to_steer"
-            ? gt("Originally queued, then promoted to steer the active turn")
-            : gt("Steered the active turn")
+            ? gt`Originally queued, then promoted to steer the active turn`
+            : gt`Steered the active turn`
       }
     >
       <Redo2Icon aria-hidden="true" className="size-3" />
       {unread
-        ? gt("Steer · waiting to be read")
-        : gt("Steer", { $context: "noun, a message that steers the running turn" })}
+        ? gt`Steer · waiting to be read`
+        : gt({
+            context: "noun, a message that steers the running turn",
+          })`Steer`}
     </SharedTooltipTrigger>
   );
 }
-
 function RevertUserMessageButton({
   turnCount,
   messageId,
@@ -1247,7 +1333,6 @@ function RevertUserMessageButton({
   const ctx = use(TimelineRowCtx);
   const activity = use(TimelineRowActivityCtx);
   const gt = useGT();
-
   return (
     <SharedTooltipTrigger
       render={
@@ -1257,7 +1342,7 @@ function RevertUserMessageButton({
           variant="ghost"
           disabled={activity.isRevertingCheckpoint || activity.isWorking}
           onClick={() => ctx.onRevertToTurnCount(turnCount, messageId)}
-          aria-label={gt("Edit from here")}
+          aria-label={gt`Edit from here`}
         />
       }
       label={
@@ -1270,11 +1355,8 @@ function RevertUserMessageButton({
     </SharedTooltipTrigger>
   );
 }
-
 const COLLAPSED_USER_MESSAGE_FADE_HEIGHT_REM = 1.75;
-
 const COLLAPSED_USER_MESSAGE_FADE_MASK = `linear-gradient(to bottom, black calc(100% - ${COLLAPSED_USER_MESSAGE_FADE_HEIGHT_REM}rem), transparent)`;
-
 const CollapsibleUserMessageBody = memo(function CollapsibleUserMessageBody(props: {
   text: string;
   renderContextReference: (reference: ChatMarkdownContextReference) => ReactNode;
@@ -1291,7 +1373,6 @@ const CollapsibleUserMessageBody = memo(function CollapsibleUserMessageBody(prop
   );
   const isCollapsed = canCollapse && !expanded;
   const showCollapseControl = canCollapse;
-
   return (
     <div>
       {hasVisibleBody ? (
@@ -1343,9 +1424,10 @@ const CollapsibleUserMessageBody = memo(function CollapsibleUserMessageBody(prop
     </div>
   );
 });
-
-const USER_MESSAGE_MARKDOWN: MarkdownExtensions = { userMessage: true, leadingWhitespace: true };
-
+const USER_MESSAGE_MARKDOWN: MarkdownExtensions = {
+  userMessage: true,
+  leadingWhitespace: true,
+};
 const UserMessageBody = memo(function UserMessageBody(props: {
   text: string;
   renderContextReference?: (reference: ChatMarkdownContextReference) => ReactNode;
@@ -1371,7 +1453,6 @@ const UserMessageBody = memo(function UserMessageBody(props: {
     />
   );
 });
-
 function AgentTaskReceivedHeading({
   handoff,
   environmentId,
@@ -1396,13 +1477,17 @@ function AgentTaskReceivedHeading({
     </p>
   );
 }
-
 export function useScheduledTaskTitle(
   environmentId: EnvironmentId,
   scheduledTaskId: ScheduledTaskId | undefined,
 ): string | undefined {
   const tasksQuery = useEnvironmentQuery(
-    scheduledTaskId ? serverEnvironment.scheduledTasksLive({ environmentId, input: {} }) : null,
+    scheduledTaskId
+      ? serverEnvironment.scheduledTasksLive({
+          environmentId,
+          input: {},
+        })
+      : null,
   );
   return tasksQuery.data?.tasks.find((task) => task.id === scheduledTaskId)?.title;
 }

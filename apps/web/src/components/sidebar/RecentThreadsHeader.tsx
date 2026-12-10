@@ -23,7 +23,7 @@ export function RecentThreadsHeader({ environmentId }: { environmentId: Environm
   return (
     <div className="sticky top-0 z-[1]">
       <SidebarSectionHeader
-        label={gt("Chats")}
+        label={gt`Chats`}
         expanded={expanded}
         onToggle={() => setExpanded(!expanded)}
       >
@@ -33,7 +33,7 @@ export function RecentThreadsHeader({ environmentId }: { environmentId: Environm
               <Button
                 size="icon-xs"
                 variant="ghost"
-                aria-label={gt("New chat")}
+                aria-label={gt`New chat`}
                 disabled={targetEnvironmentId === null}
                 onClick={() => {
                   if (targetEnvironmentId === null) return;

@@ -122,12 +122,7 @@ export const ComposerTasksBadge = memo(function ComposerTasksBadge({
     <ComposerBanner.Row
       render={<button type="button" />}
       aria-expanded={expanded}
-      aria-label={gt("{value}: {completedSteps} of {totalSteps} complete. Current task: {step}", {
-        value: expanded ? "Collapse tasks" : "Tasks",
-        completedSteps: progress.completedSteps,
-        totalSteps: progress.totalSteps,
-        step: progress.step,
-      })}
+      aria-label={gt`${{ value: expanded ? "Collapse tasks" : "Tasks" }}: ${{ completedSteps: progress.completedSteps }} of ${{ totalSteps: progress.totalSteps }} complete. Current task: ${{ step: progress.step }}`}
       data-composer-tasks-badge="true"
       onClick={onToggle}
       onPointerDown={(event) => event.preventDefault()}
@@ -172,10 +167,7 @@ export const ComposerTasksContent = memo(function ComposerTasksContent({
         <ComposerBanner.Scroll data-composer-tasks-scroll="true">
           <ComposerBanner.Children
             render={<ul role="list" />}
-            aria-label={gt("Task list. {completedSteps} of {totalSteps} complete.", {
-              completedSteps: progress.completedSteps,
-              totalSteps: progress.totalSteps,
-            })}
+            aria-label={gt`Task list. ${{ completedSteps: progress.completedSteps }} of ${{ totalSteps: progress.totalSteps }} complete.`}
             data-composer-tasks-list="true"
           >
             {keyedTaskSteps(steps).map(({ key, step }) => (

@@ -121,18 +121,18 @@ export function ElysiaSetupSection({
         setError(message);
         toastManager.add({
           type: "error",
-          title: gt("Could not connect Elysia"),
+          title: gt`Could not connect Elysia`,
           description: message,
         });
       }
     })
       .then((result) => {
         if (result._tag === "Failure") {
-          setError(gt("Elysia could not complete the request. Check the setup status and retry."));
+          setError(gt`Elysia could not complete the request. Check the setup status and retry.`);
           toastManager.add({
             type: "error",
-            title: gt("Could not connect Elysia"),
-            description: gt("Check the setup status and retry."),
+            title: gt`Could not connect Elysia`,
+            description: gt`Check the setup status and retry.`,
           });
         }
       })
@@ -152,21 +152,17 @@ export function ElysiaSetupSection({
         <>
           <WizardSteps steps={["Installation", "Sign in"]} currentStep={signingIn ? 1 : 0} />
           <h2 className="text-xl font-semibold">
-            {signingIn ? gt("Sign in to Elysia") : gt("Install Elysia")}
+            {signingIn ? gt`Sign in to Elysia` : gt`Install Elysia`}
           </h2>
         </>
       ) : null}
       {onContinue ? (
         <p className="text-xs text-muted-foreground">
           {connected
-            ? gt("Your Elysia credentials are saved.")
+            ? gt`Your Elysia credentials are saved.`
             : signingIn
-              ? gt(
-                  "Enter your company credentials to connect Elysia and enable native context compression.",
-                )
-              : gt(
-                  "Check Claude Code and Elysia below. Missing packages are installed automatically when you continue.",
-                )}
+              ? gt`Enter your company credentials to connect Elysia and enable native context compression.`
+              : gt`Check Claude Code and Elysia below. Missing packages are installed automatically when you continue.`}
         </p>
       ) : null}
       {auth?.phase === "starting" && !packagesReady ? (
@@ -182,7 +178,7 @@ export function ElysiaSetupSection({
             className="h-1.5 w-full overflow-hidden rounded-full bg-muted appearance-none [&::-moz-progress-bar]:bg-foreground [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-foreground"
             max={100}
             value={progress}
-            aria-label={gt("Elysia installation progress")}
+            aria-label={gt`Elysia installation progress`}
           />
         </div>
       ) : null}
@@ -200,10 +196,10 @@ export function ElysiaSetupSection({
               <section
                 key={String(installedGroup)}
                 className="space-y-2"
-                aria-label={installedGroup ? gt("Installed") : gt("Not installed")}
+                aria-label={installedGroup ? gt`Installed` : gt`Not installed`}
               >
                 <h3 className="text-xs font-semibold">
-                  {installedGroup ? gt("Installed") : gt("Not installed")}
+                  {installedGroup ? gt`Installed` : gt`Not installed`}
                 </h3>
                 {packages.map((item) => (
                   <p
@@ -330,7 +326,7 @@ export function ElysiaSetupSection({
             size={onContinue ? "default" : "sm"}
             disabled={disabled}
           >
-            {canUpdateDetails && !onContinue ? gt("Save credentials") : gt("Connect")}
+            {canUpdateDetails && !onContinue ? gt`Save credentials` : gt`Connect`}
           </Button>
         ) : (
           <Button
@@ -344,17 +340,17 @@ export function ElysiaSetupSection({
           >
             {active
               ? auth?.phase === "verifying"
-                ? gt("Connecting…")
+                ? gt`Connecting…`
                 : packagesReady
-                  ? gt("Continue")
-                  : gt("Installing…")
+                  ? gt`Continue`
+                  : gt`Installing…`
               : onContinue
-                ? gt("Continue")
+                ? gt`Continue`
                 : canUpdateDetails
-                  ? gt("Change credentials")
+                  ? gt`Change credentials`
                   : packagesReady
-                    ? gt("Connect")
-                    : gt("Install")}
+                    ? gt`Connect`
+                    : gt`Install`}
             {onContinue && !active ? <ArrowRightIcon className="size-3.5" /> : null}
           </Button>
         )}

@@ -264,7 +264,7 @@ export function CollectionSidebar({ kind }: { kind: "tasks" | "pages" }) {
             toastManager.add(
               stackedThreadToast({
                 type: "error",
-                title: gt("Could not move pages"),
+                title: gt`Could not move pages`,
                 description: failures.join("\n"),
               }),
             );
@@ -276,7 +276,7 @@ export function CollectionSidebar({ kind }: { kind: "tasks" | "pages" }) {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Could not move pages"),
+          title: gt`Could not move pages`,
           description: error instanceof Error ? error.message : String(error),
         }),
       );
@@ -327,12 +327,9 @@ export function CollectionSidebar({ kind }: { kind: "tasks" | "pages" }) {
             : undefined
         }
         onDragLeave={(event) => {
-          if (
-            !(
-              event.relatedTarget instanceof Node &&
-              event.currentTarget.contains(event.relatedTarget)
-            )
-          )
+          if (!(
+            event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)
+          ))
             clearFolderHover();
         }}
         actions={
@@ -397,7 +394,7 @@ export function CollectionSidebar({ kind }: { kind: "tasks" | "pages" }) {
   return (
     <>
       <CollectionSidebarHeader
-        title={kind === "tasks" ? gt("Tasks") : gt("Pages")}
+        title={kind === "tasks" ? gt`Tasks` : gt`Pages`}
         query={search}
         onQueryChange={setSearch}
         actions={
@@ -405,7 +402,7 @@ export function CollectionSidebar({ kind }: { kind: "tasks" | "pages" }) {
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label={gt("Create task")}
+              aria-label={gt`Create task`}
               disabled={!environmentId}
               onClick={() => void navigate({ to: "/tasks", search: { create: true } })}
             >
@@ -418,7 +415,7 @@ export function CollectionSidebar({ kind }: { kind: "tasks" | "pages" }) {
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={gt("Create page or folder")}
+                    aria-label={gt`Create page or folder`}
                     disabled={!environmentId}
                   />
                 }
@@ -494,14 +491,14 @@ function ScheduledSidebar() {
   return (
     <SettingsScopeProvider search={scopeSearch} onChange={setScopeSearch}>
       <CollectionSidebarHeader
-        title={gt("Scheduled")}
+        title={gt`Scheduled`}
         query={search}
         onQueryChange={setSearch}
         actions={
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label={gt("Create scheduled task")}
+            aria-label={gt`Create scheduled task`}
             disabled={!environment}
             onClick={() => {
               if (!environment) return;

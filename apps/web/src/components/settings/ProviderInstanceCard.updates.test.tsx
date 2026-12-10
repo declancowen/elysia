@@ -31,7 +31,7 @@ it("allows either native package to be checked and blocks duplicate checks while
   const button = (label: string) =>
     screen.container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
 
-  await using screen = await render(view(), { router: false, i18n: true });
+  await using screen = await render(view(), { router: false });
   expect(
     button("Check Claude Code for updates").closest("section")?.querySelector("h2")?.textContent,
   ).toBe("Claude Code");

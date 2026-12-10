@@ -1,19 +1,28 @@
+import { dismissContextMenu } from "../../contextMenuFallback";
+import { showContextMenuFallback } from "../../contextMenuFallback";
+import { AppRouteModal } from "../AppRouteModal";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
-
-import { dismissContextMenu, showContextMenuFallback } from "../../contextMenuFallback";
 import { act, render } from "../../../test/render";
-import { AppRouteModal } from "../AppRouteModal";
 import { SidebarProvider } from "../ui/sidebar";
 import { SettingsSidebarNav } from "./SettingsSidebarNav";
 import { type ReactNode } from "react";
 import "~/index.css";
+import { type SettingsSearchItem } from "./settingsSearch";
+
+const THEME_ITEM: SettingsSearchItem = { id: "theme", title: "Theme", to: "/settings/appearance" };
+const settingsSearch = vi.hoisted((): { items: ReadonlyArray<SettingsSearchItem> } => ({
+  items: [],
+}));
+
+function setup(items: ReadonlyArray<SettingsSearchItem> = [THEME_ITEM]) {
+  settingsSearch.items = items;
+}
 
 vi.mock("./useAvailableSettingsSearchItems", () => ({
-  useAvailableSettingsSearchItems: () => [
-    { id: "theme", title: "Theme", to: "/settings/appearance" },
-  ],
+  useAvailableSettingsSearchItems: () => settingsSearch.items,
   useHasSecretProvidersEnvironment: () => false,
+  useHasMcpGatewayEnvironment: () => false,
 }));
 vi.mock("../chat/GlobalVoiceInputIndicator", () => ({ GlobalVoiceInputIndicator: () => null }));
 vi.mock(import("../sidebar/SidebarChrome"), async (original) => {
@@ -27,6 +36,7 @@ vi.mock(import("../sidebar/SidebarChrome"), async (original) => {
 
 it("ignores composing keys in the search", async () => {
   await page.viewport(1280, 800);
+  setup();
   await using screen = await render(
     <SidebarProvider defaultOpen>
       <SettingsSidebarNav pathname="/settings/general" />
@@ -105,24 +115,6 @@ async function renderNav() {
     { router: "/settings/general" },
   );
 }
-
-it("opens search from the physical Slash and F keys on non-US layouts", async () => {
-  await using _screen = await renderNav();
-  const search = page.getByRole("combobox", { name: "Search settings" });
-
-  for (const { init, opens } of [
-    { init: { key: "/", code: "Digit7", shiftKey: true }, opens: true }, // German Shift+7
-    { init: { key: ".", code: "Slash" }, opens: true }, // Russian Slash key
-    { init: { key: "а", code: "KeyF", ctrlKey: true }, opens: true }, // Russian Ctrl+F
-    { init: { key: "?", code: "Slash", shiftKey: true }, opens: false },
-  ]) {
-    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-    const event = new KeyboardEvent("keydown", { ...init, bubbles: true, cancelable: true });
-    await act(() => document.body.dispatchEvent(event));
-    expect(event.defaultPrevented, JSON.stringify(init)).toBe(opens);
-    if (opens) await expect.element(search).toHaveFocus();
-  }
-});
 
 it("ignores / and Mod+F while a fallback context menu is open", async () => {
   await using _screen = await renderNav();

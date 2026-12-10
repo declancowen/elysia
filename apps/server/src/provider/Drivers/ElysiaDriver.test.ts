@@ -130,9 +130,30 @@ it.layer(testLayer)("Elysia startup", (it) => {
       failSync: false,
       rejectModel: true,
     },
+    {
+      name: "saved native model restrictions",
+      savedDefault: "gpt-6.1-sol",
+      allowed: ["gpt-6.1-sol", "retired-fixture"],
+      modelMetadata: {
+        "gpt-6.1-sol": {},
+        "amazon.ergo-1.0": { contextWindowTokens: 1000000, autoCompactWindowTokens: 850000 },
+      },
+      switchModel: true,
+      failSync: false,
+      rejectModel: false,
+    },
   ])(
     "preserves native model policy for $name",
-    ({ name, savedDefault, allowed, switchModel, failSync, rejectModel, changeCredentials }) =>
+    ({
+      name,
+      savedDefault,
+      allowed,
+      switchModel,
+      failSync,
+      rejectModel,
+      changeCredentials,
+      modelMetadata,
+    }) =>
       Effect.gen(function* () {
         const path = yield* Path.Path;
         const { stateDir } = yield* ServerConfig;
@@ -180,7 +201,7 @@ it.layer(testLayer)("Elysia startup", (it) => {
                 : Option.none(),
             ),
             modelEnvironment: () => Effect.succeed({ ...process.env }),
-            modelMetadata: Effect.succeed({}),
+            modelMetadata: Effect.succeed(modelMetadata ?? {}),
             modelPricing: Effect.succeed({}),
             compression: Effect.succeedNone,
             connectionError: Effect.succeed(null),
@@ -330,6 +351,11 @@ it.layer(testLayer)("Elysia startup", (it) => {
           allowed !== null,
         );
         assert.equal((yield* instance.snapshot.getSnapshot).auth.status, "authenticated");
+        if (modelMetadata)
+          assert.deepEqual(
+            (yield* instance.snapshot.getSnapshot).models.map((model) => model.slug),
+            ["gpt-6.1-sol"],
+          );
         assert.deepEqual(
           operations,
           changeCredentials

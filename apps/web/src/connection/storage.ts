@@ -9,8 +9,10 @@ import {
   putRemoteDpopTokenInCatalog,
   registerConnectionInCatalog,
   removeCatalogValue,
+  forgetRemovedConnectionsInCatalog,
   removeConnectionFromCatalog,
   setConnectionEnabledInCatalog,
+  setConnectionPinnedInCatalog,
   setRoutesInCatalog,
   replaceCatalogValue,
   Persistence,
@@ -31,8 +33,8 @@ import {
   pullRequestRoutingConnectionKey,
   pullRequestRoutingPermissionFor,
 } from "@elysiatools/client-runtime/connection";
-import { EnvironmentId, ServerConfig, ThreadId, VcsListRefsResult } from "@elysiatools/contracts";
 import { EnvironmentQueryStore } from "@elysiatools/client-runtime/state/query-persistence";
+import { EnvironmentId, ServerConfig, ThreadId, VcsListRefsResult } from "@elysiatools/contracts";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -98,53 +100,73 @@ const decodeStoredVcsRefs = Schema.decodeUnknownEffect(StoredVcsRefsJson);
 const encodeStoredVcsRefs = Schema.encodeEffect(StoredVcsRefsJson);
 
 const CATALOG_FAILURE = {
-  open: msg("Could not open the local connection catalog: {cause}"),
-  read: msg("Could not read the local connection catalog: {cause}"),
-  write: msg("Could not write the local connection catalog: {cause}"),
-  remove: msg("Could not remove the local connection catalog: {cause}"),
-  decode: msg("Could not decode the local connection catalog: {cause}"),
-  encode: msg("Could not encode the local connection catalog: {cause}"),
-  load: msg("Could not load the local connection catalog: {cause}"),
-  save: msg("Could not save the local connection catalog: {cause}"),
-  "save pull request routing permissions in": msg(
-    "Could not save pull request routing permissions in the local connection catalog: {cause}",
-  ),
+  open: ({ cause }: { cause: string }) =>
+    msg`Could not open the local connection catalog: ${{ cause }}`,
+  read: ({ cause }: { cause: string }) =>
+    msg`Could not read the local connection catalog: ${{ cause }}`,
+  write: ({ cause }: { cause: string }) =>
+    msg`Could not write the local connection catalog: ${{ cause }}`,
+  remove: ({ cause }: { cause: string }) =>
+    msg`Could not remove the local connection catalog: ${{ cause }}`,
+  decode: ({ cause }: { cause: string }) =>
+    msg`Could not decode the local connection catalog: ${{ cause }}`,
+  encode: ({ cause }: { cause: string }) =>
+    msg`Could not encode the local connection catalog: ${{ cause }}`,
+  load: ({ cause }: { cause: string }) =>
+    msg`Could not load the local connection catalog: ${{ cause }}`,
+  save: ({ cause }: { cause: string }) =>
+    msg`Could not save the local connection catalog: ${{ cause }}`,
+  "save pull request routing permissions in": ({ cause }: { cause: string }) =>
+    msg`Could not save pull request routing permissions in the local connection catalog: ${{ cause }}`,
 };
 
 function catalogError(operation: keyof typeof CATALOG_FAILURE, cause: unknown) {
   return new ConnectionTransientError({
     reason: "remote-unavailable",
-    detail: m(CATALOG_FAILURE[operation], { cause: String(cause) }),
+    detail: m(CATALOG_FAILURE[operation]({ cause: String(cause) })),
   });
 }
 
 const PERSISTENCE_FAILURE = {
-  "list-targets": msg("Could not list targets: {cause}"),
-  "list-disabled-targets": msg("Could not list disabled targets: {cause}"),
-  "register-connection": msg("Could not register connection: {cause}"),
-  "set-connection-routes": msg("Could not set connection routes: {cause}"),
-  "remove-connection": msg("Could not remove connection: {cause}"),
-  "set-connection-enabled": msg("Could not set connection enabled: {cause}"),
-  "load-shell": msg("Could not load shell: {cause}"),
-  "save-shell": msg("Could not save shell: {cause}"),
-  "load-thread": msg("Could not load thread: {cause}"),
-  "save-thread": msg("Could not save thread: {cause}"),
-  "remove-thread": msg("Could not remove thread: {cause}"),
-  "load-server-config": msg("Could not load server config: {cause}"),
-  "save-server-config": msg("Could not save server config: {cause}"),
-  "load-vcs-refs": msg("Could not load vcs refs: {cause}"),
-  "save-vcs-refs": msg("Could not save vcs refs: {cause}"),
-  "remove-vcs-refs": msg("Could not remove vcs refs: {cause}"),
-  "clear-vcs-refs": msg("Could not clear vcs refs: {cause}"),
-  "clear-environment": msg("Could not clear environment: {cause}"),
+  "list-targets": ({ cause }: { cause: string }) => msg`Could not list targets: ${{ cause }}`,
+  "list-disabled-targets": ({ cause }: { cause: string }) =>
+    msg`Could not list disabled targets: ${{ cause }}`,
+  "list-pinned-targets": ({ cause }: { cause: string }) =>
+    msg`Could not list pinned targets: ${{ cause }}`,
+  "register-connection": ({ cause }: { cause: string }) =>
+    msg`Could not register connection: ${{ cause }}`,
+  "set-connection-routes": ({ cause }: { cause: string }) =>
+    msg`Could not set connection routes: ${{ cause }}`,
+  "remove-connection": ({ cause }: { cause: string }) =>
+    msg`Could not remove connection: ${{ cause }}`,
+  "set-connection-enabled": ({ cause }: { cause: string }) =>
+    msg`Could not set connection enabled: ${{ cause }}`,
+  "set-connection-pinned": ({ cause }: { cause: string }) =>
+    msg`Could not set connection pinned: ${{ cause }}`,
+  "load-shell": ({ cause }: { cause: string }) => msg`Could not load shell: ${{ cause }}`,
+  "save-shell": ({ cause }: { cause: string }) => msg`Could not save shell: ${{ cause }}`,
+  "load-thread": ({ cause }: { cause: string }) => msg`Could not load thread: ${{ cause }}`,
+  "save-thread": ({ cause }: { cause: string }) => msg`Could not save thread: ${{ cause }}`,
+  "remove-thread": ({ cause }: { cause: string }) => msg`Could not remove thread: ${{ cause }}`,
+  "load-server-config": ({ cause }: { cause: string }) =>
+    msg`Could not load server config: ${{ cause }}`,
+  "save-server-config": ({ cause }: { cause: string }) =>
+    msg`Could not save server config: ${{ cause }}`,
+  "load-vcs-refs": ({ cause }: { cause: string }) => msg`Could not load vcs refs: ${{ cause }}`,
+  "save-vcs-refs": ({ cause }: { cause: string }) => msg`Could not save vcs refs: ${{ cause }}`,
+  "remove-vcs-refs": ({ cause }: { cause: string }) => msg`Could not remove vcs refs: ${{ cause }}`,
+  "clear-vcs-refs": ({ cause }: { cause: string }) => msg`Could not clear vcs refs: ${{ cause }}`,
+  "clear-environment": ({ cause }: { cause: string }) =>
+    msg`Could not clear environment: ${{ cause }}`,
 };
 
 function persistenceError(operation: keyof typeof PERSISTENCE_FAILURE, cause: unknown) {
   return new Persistence.ConnectionPersistenceError({
     operation,
-    message: m(PERSISTENCE_FAILURE[operation], { cause: String(cause) }),
+    message: m(PERSISTENCE_FAILURE[operation]({ cause: String(cause) })),
   });
 }
+
 const openDatabase = Effect.fn("web.connectionStorage.openDatabase")(function* () {
   return yield* Effect.callback<IDBDatabase, ConnectionTransientError>((resume) => {
     if (typeof indexedDB === "undefined") {
@@ -192,10 +214,12 @@ const openDatabase = Effect.fn("web.connectionStorage.openDatabase")(function* (
     }
   });
 });
+
 interface DatabaseHandle {
   readonly get: Effect.Effect<IDBDatabase, ConnectionTransientError>;
   readonly invalidate: (database: IDBDatabase) => Effect.Effect<void>;
 }
+
 const makeDatabaseHandle = Effect.fn("web.connectionStorage.makeDatabaseHandle")(function* () {
   const lock = yield* Semaphore.make(1);
   let current: IDBDatabase | null = null;
@@ -230,10 +254,7 @@ const makeDatabaseHandle = Effect.fn("web.connectionStorage.makeDatabaseHandle")
     get,
     invalidate: (database) => Effect.sync(() => forget(database)),
   };
-  return {
-    handle,
-    close,
-  };
+  return { handle, close };
 });
 
 // Browsers can omit close events; retry InvalidStateError with a fresh connection.
@@ -247,27 +268,21 @@ function withDatabase<A>(
       Effect.catchIf(
         (error) => error.detail.includes("InvalidStateError"),
         (error) =>
-          database.invalidate(opened).pipe(
-            Effect.andThen(
-              Effect.fail({
-                [closedConnection]: error,
-              } as const),
-            ),
-          ),
+          database
+            .invalidate(opened)
+            .pipe(Effect.andThen(Effect.fail({ [closedConnection]: error } as const))),
       ),
     ),
   );
   return attempt.pipe(
     Effect.catchIf(
-      (
-        error,
-      ): error is {
-        readonly [closedConnection]: ConnectionTransientError;
-      } => closedConnection in error,
+      (error): error is { readonly [closedConnection]: ConnectionTransientError } =>
+        closedConnection in error,
       () => Effect.flatMap(database.get, use),
     ),
   );
 }
+
 function readDatabaseValueOnConnection(database: IDBDatabase, storeName: string, key: IDBValidKey) {
   return Effect.callback<unknown, ConnectionTransientError>((resume) => {
     try {
@@ -287,6 +302,7 @@ function readDatabaseValueOnConnection(database: IDBDatabase, storeName: string,
     }
   }).pipe(Effect.withSpan("web.connectionStorage.readDatabaseValue"));
 }
+
 function writeDatabaseValueOnConnection(
   database: IDBDatabase,
   storeName: string,
@@ -313,6 +329,7 @@ function writeDatabaseValueOnConnection(
     }
   }).pipe(Effect.withSpan("web.connectionStorage.writeDatabaseValue"));
 }
+
 function removeDatabaseValueOnConnection(
   database: IDBDatabase,
   storeName: string,
@@ -337,6 +354,7 @@ function removeDatabaseValueOnConnection(
     }
   }).pipe(Effect.withSpan("web.connectionStorage.removeDatabaseValue"));
 }
+
 function removeDatabaseValuesInRangeOnConnection(
   database: IDBDatabase,
   storeName: string,
@@ -455,6 +473,7 @@ function saveQueryOnConnection(
 function readDatabaseValue(database: DatabaseHandle, storeName: string, key: IDBValidKey) {
   return withDatabase(database, (opened) => readDatabaseValueOnConnection(opened, storeName, key));
 }
+
 function writeDatabaseValue(
   database: DatabaseHandle,
   storeName: string,
@@ -465,11 +484,13 @@ function writeDatabaseValue(
     writeDatabaseValueOnConnection(opened, storeName, key, value),
   );
 }
+
 function removeDatabaseValue(database: DatabaseHandle, storeName: string, key: IDBValidKey) {
   return withDatabase(database, (opened) =>
     removeDatabaseValueOnConnection(opened, storeName, key),
   );
 }
+
 function removeDatabaseValuesInRange(
   database: DatabaseHandle,
   storeName: string,
@@ -479,6 +500,7 @@ function removeDatabaseValuesInRange(
     removeDatabaseValuesInRangeOnConnection(opened, storeName, range),
   );
 }
+
 function threadCacheKey(environmentId: EnvironmentId, threadId: ThreadId) {
   return `${environmentId}:${threadId}`;
 }
@@ -494,11 +516,13 @@ function queryBatchKey(environmentId: EnvironmentId) {
 function vcsRefsCacheKey(environmentId: EnvironmentId, cwd: string) {
   return `${environmentId}:${cwd}`;
 }
+
 const decodeCatalog = Effect.fn("web.connectionStorage.decodeCatalog")(function* (raw: string) {
   return yield* decodeConnectionCatalogDocument(raw).pipe(
     Effect.mapError((cause) => catalogError("decode", cause)),
   );
 });
+
 const encodeCatalog = Effect.fn("web.connectionStorage.encodeCatalog")(function* (
   catalog: ConnectionCatalogDocumentType,
 ) {
@@ -506,6 +530,7 @@ const encodeCatalog = Effect.fn("web.connectionStorage.encodeCatalog")(function*
     Effect.mapError((cause) => catalogError("encode", cause)),
   );
 });
+
 export interface CatalogBackend {
   readonly read: Effect.Effect<string | null, ConnectionTransientError>;
   readonly write: (
@@ -514,7 +539,8 @@ export interface CatalogBackend {
   ) => Effect.Effect<void, ConnectionTransientError>;
   readonly quarantine?: (raw: string) => Effect.Effect<void, ConnectionTransientError>;
 }
-export function makeCatalogBackend(database: DatabaseHandle): CatalogBackend {
+
+function makeCatalogBackend(database: DatabaseHandle): CatalogBackend {
   const bridge = window.desktopBridge;
   if (bridge !== undefined) {
     return {
@@ -540,6 +566,7 @@ export function makeCatalogBackend(database: DatabaseHandle): CatalogBackend {
         ),
     };
   }
+
   return {
     read: readDatabaseValue(database, CATALOG_STORE_NAME, CATALOG_KEY).pipe(
       Effect.map((value) => (typeof value === "string" ? value : null)),
@@ -549,21 +576,28 @@ export function makeCatalogBackend(database: DatabaseHandle): CatalogBackend {
       writeDatabaseValue(database, CATALOG_STORE_NAME, `${CATALOG_KEY}:corrupt:${Date.now()}`, raw),
   };
 }
+
 interface CatalogStore {
   readonly read: Effect.Effect<ConnectionCatalogDocumentType, ConnectionTransientError>;
+  /** Reads the stored document again, past this tab's cached copy. */
+  readonly readStored: Effect.Effect<ConnectionCatalogDocumentType, ConnectionTransientError>;
   readonly update: (
     transform: (catalog: ConnectionCatalogDocumentType) => ConnectionCatalogDocumentType,
     sshTunnelClaim?: string,
   ) => Effect.Effect<void, ConnectionTransientError>;
 }
+
 export const makeCatalogStore = Effect.fn("web.connectionStorage.makeCatalogStore")(function* (
   backend: CatalogBackend,
 ) {
   const state = yield* Ref.make<Option.Option<ConnectionCatalogDocumentType>>(Option.none());
   const lock = yield* Semaphore.make(1);
-  const loadUnlocked = Effect.fn("web.connectionStorage.loadCatalog")(function* () {
+
+  // Other tabs and windows write this document too. `stored` skips the cached copy, so a write
+  // here starts from their changes and does not undo them, such as a removal record.
+  const loadUnlocked = Effect.fn("web.connectionStorage.loadCatalog")(function* (stored = false) {
     const cached = yield* Ref.get(state);
-    if (Option.isSome(cached)) {
+    if (!stored && Option.isSome(cached)) {
       return cached.value;
     }
     const raw = yield* backend.read;
@@ -600,22 +634,22 @@ export const makeCatalogStore = Effect.fn("web.connectionStorage.makeCatalogStor
     yield* Ref.set(state, Option.some(catalog));
     return catalog;
   });
+
   const read = lock.withPermits(1)(loadUnlocked());
+  const readStored = lock.withPermits(1)(loadUnlocked(true));
   const update: CatalogStore["update"] = Effect.fn("web.connectionStorage.updateCatalog")(
     function* (transform, sshTunnelClaim) {
       yield* lock.withPermits(1)(
         Effect.gen(function* () {
-          const next = transform(yield* loadUnlocked());
+          const next = transform(yield* loadUnlocked(true));
           yield* backend.write(yield* encodeCatalog(next), sshTunnelClaim);
           yield* Ref.set(state, Option.some(next));
         }),
       );
     },
   );
-  return {
-    read,
-    update,
-  } satisfies CatalogStore;
+
+  return { read, readStored, update } satisfies CatalogStore;
 });
 
 // The stored names predate the rename and stay, so a tab still on an older version and an
@@ -731,15 +765,14 @@ const yieldToBrowserTask = Effect.callback<void>((resume) => {
       port1.close();
       resume(Effect.void);
     },
-    {
-      once: true,
-    },
+    { once: true },
   );
   port1.start();
   port2.postMessage(null);
   // A closed port delivers nothing, so interruption needs no listener bookkeeping.
   return Effect.sync(() => port1.close());
 });
+
 export const layer = Layer.effectContext(
   Effect.gen(function* () {
     const { handle: database } = yield* Effect.acquireRelease(
@@ -767,6 +800,14 @@ export const layer = Layer.effectContext(
         Effect.map((document) => document.disabledEnvironmentIds),
         Effect.mapError((cause) => persistenceError("list-disabled-targets", cause)),
       ),
+      listRemoved: catalog.readStored.pipe(
+        Effect.map((document) => document.removedEnvironmentIds ?? []),
+        Effect.mapError((cause) => persistenceError("list-targets", cause)),
+      ),
+      listPinned: catalog.read.pipe(
+        Effect.map((document) => document.pinnedEnvironmentIds),
+        Effect.mapError((cause) => persistenceError("list-pinned-targets", cause)),
+      ),
     });
     const registrationStore = Persistence.ConnectionRegistrationStore.of({
       register: Effect.fn("Persistence.ConnectionRegistrationStore.register")(
@@ -786,16 +827,28 @@ export const layer = Layer.effectContext(
             .pipe(Effect.mapError((cause) => persistenceError("set-connection-routes", cause)));
         },
       ),
-      remove: Effect.fn("Persistence.ConnectionRegistrationStore.remove")(function (environmentId) {
-        return catalog
-          .update((document) => removeConnectionFromCatalog(document, environmentId))
-          .pipe(Effect.mapError((cause) => persistenceError("remove-connection", cause)));
-      }),
+      remove: Effect.fn("Persistence.ConnectionRegistrationStore.remove")(
+        function (environmentId, options) {
+          return catalog
+            .update((document) => removeConnectionFromCatalog(document, environmentId, options))
+            .pipe(Effect.mapError((cause) => persistenceError("remove-connection", cause)));
+        },
+      ),
       setEnabled: Effect.fn("Persistence.ConnectionRegistrationStore.setEnabled")(
         function (environmentId, enabled) {
           return catalog
             .update((document) => setConnectionEnabledInCatalog(document, environmentId, enabled))
             .pipe(Effect.mapError((cause) => persistenceError("set-connection-enabled", cause)));
+        },
+      ),
+      forgetRemoved: catalog
+        .update(forgetRemovedConnectionsInCatalog)
+        .pipe(Effect.mapError((cause) => persistenceError("remove-connection", cause))),
+      setPinned: Effect.fn("Persistence.ConnectionRegistrationStore.setPinned")(
+        function (environmentId, pinned) {
+          return catalog
+            .update((document) => setConnectionPinnedInCatalog(document, environmentId, pinned))
+            .pipe(Effect.mapError((cause) => persistenceError("set-connection-pinned", cause)));
         },
       ),
     });
@@ -1105,10 +1158,7 @@ export const layer = Layer.effectContext(
               IDBKeyRange.bound(`${environmentId}:`, `${environmentId}:\uffff`),
             ),
           ],
-          {
-            concurrency: "unbounded",
-            discard: true,
-          },
+          { concurrency: "unbounded", discard: true },
         ).pipe(Effect.mapError((cause) => persistenceError("clear-environment", cause)));
       }),
     });

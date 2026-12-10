@@ -45,6 +45,16 @@ export function isMarkdownHostFileHref(href: string): boolean {
   return path !== null && (isNetworkPath(path) || isWindowsAbsolutePath(path));
 }
 
+const WINDOWS_DRIVE_PATH_REGEX = /^[A-Za-z]:[\\/]/;
+
+export function normalizeMarkdownLinkHrefKey(href: string): string {
+  const normalizedHref = normalizeMarkdownLinkDestination(href);
+  const rewrittenHref = markdownDestinationHostPath(normalizedHref) ?? normalizedHref;
+  return WINDOWS_DRIVE_PATH_REGEX.test(rewrittenHref)
+    ? rewrittenHref.replaceAll("\\", "/")
+    : rewrittenHref;
+}
+
 export function isLocalEditorFileHref(href: string): boolean {
   try {
     return isLocalEditorFileUrl(new URL(href));

@@ -25,18 +25,14 @@ import { useComposerMenuProps } from "./composerEventScope";
 import { ComposerPrimaryActions } from "./ComposerPrimaryActions";
 import { resolveModelPickerSelectedModel } from "./ModelPickerContent";
 import { ProviderModelPicker } from "./ProviderModelPicker";
-import { resolveRuntimeModeOption, runtimeModeConfig } from "./runtimeModeConfig";
+import { resolveRuntimeModeOption } from "./runtimeModeConfig";
 import { useComposerMenuState } from "./useComposerMenuState";
 import {
   RuntimeModeLimitsTargetContext,
   useProviderRuntimeModeLimits,
 } from "../../state/runtimeModeLimits";
 
-export type RuntimeModeOption = {
-  mode: RuntimeMode;
-  disabledReason?: string;
-} & (typeof runtimeModeConfig)[RuntimeMode];
-
+export type RuntimeModeOption = ReturnType<typeof resolveRuntimeModeOption>;
 export const ComposerFooterModeControls = memo(function ComposerFooterModeControls(props: {
   iconOnly?: boolean;
   accessDisplay?: "label" | "icon";
@@ -92,7 +88,7 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
             />
           )}
           <span data-composer-control-label className="sr-only sm:not-sr-only">
-            {props.interactionMode === "plan" ? gt("Plan") : gt("Build")}
+            {props.interactionMode === "plan" ? gt`Plan` : gt`Build`}
           </span>
         </TooltipTrigger>
         <TooltipPopup side="top">{interactionModeTooltip}</TooltipPopup>
@@ -116,7 +112,7 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
                 iconOnly={Boolean(props.iconOnly)}
                 data-composer-shortcut="composer.mode"
                 size={size}
-                aria-label={props.iconOnly ? runtimeModeOption.label : gt("Runtime mode")}
+                aria-label={props.iconOnly ? runtimeModeOption.label : gt`Runtime mode`}
               />
             }
           >
@@ -190,7 +186,7 @@ export function ComposerPermissionsSection(props: {
         <T>Permissions</T>
       </div>
       <MenuPrimitive.RadioGroup
-        aria-label={gt("Permissions")}
+        aria-label={gt`Permissions`}
         value={props.runtimeMode}
         onValueChange={(value: RuntimeMode) => {
           if (value !== props.runtimeMode) props.onRuntimeModeChange(value);

@@ -1,4 +1,4 @@
-import { decodeOptions } from "gt-react-native";
+import { mFallback } from "gt-react-native";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { MessageResolver } from "../i18n/messages";
@@ -17,13 +17,14 @@ import {
 
 describe("composerChipSizeSuffix", () => {
   it("shows a file chip's size in the app language", () => {
-    const french = ((message: string, options?: Record<string, unknown>) => {
-      const vars = { ...decodeOptions(message), ...options };
-      const units: Record<string, string> = { "{size} KB": "{size} Ko", "{size} MB": "{size} Mo" };
-      return (units[String(vars.$_source)] ?? String(vars.$_source)).replace(
-        "{size}",
-        String(vars.size),
-      );
+    const french = ((
+      message: Parameters<MessageResolver>[0],
+      options?: Record<string, unknown>,
+    ) => {
+      const translated = mFallback(message, options);
+      return typeof translated === "string"
+        ? translated.replace(/KB$/, "Ko").replace(/MB$/, "Mo")
+        : translated;
     }) as MessageResolver;
     expect(composerChipSizeSuffix({ kind: "file", sizeBytes: 12 * 1024 }, french)).toBe("12 Ko");
     expect(composerChipSizeSuffix({ kind: "image", sizeBytes: 3 * 1024 * 1024 }, french)).toBe(

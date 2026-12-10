@@ -31,7 +31,7 @@ export function CollectionSidebarHeader({
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label={gt("Search {value}", { value: title.toLowerCase() })}
+              aria-label={gt`Search ${{ value: title.toLowerCase() }}`}
               aria-expanded={searchVisible}
               aria-controls={searchId}
               onClick={() => {
@@ -54,8 +54,8 @@ export function CollectionSidebarHeader({
             <InputGroupInput
               type="search"
               autoFocus
-              aria-label={gt("Search {value}", { value: title.toLowerCase() })}
-              placeholder={gt("Search {value}", { value: title.toLowerCase() })}
+              aria-label={gt`Search ${{ value: title.toLowerCase() }}`}
+              placeholder={gt`Search ${{ value: title.toLowerCase() }}`}
               value={query}
               onValueChange={onQueryChange}
             />

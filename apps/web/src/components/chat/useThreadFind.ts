@@ -1,7 +1,8 @@
-import { type InlineSkill } from "@elysiatools/shared/inlineSkills";
-import {
-  type OrchestrationV2SearchThreadResult,
-  type ScopedThreadRef,
+import type { InlineSkill } from "@elysiatools/shared/inlineSkills";
+import type {
+  OrchestrationV2SearchThreadResult,
+  ProviderInstanceId,
+  ScopedThreadRef,
 } from "@elysiatools/contracts";
 import { scopedThreadKey } from "@elysiatools/client-runtime/environment";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
@@ -10,8 +11,13 @@ import { useRenderedAppearance } from "~/hooks/useTheme";
 import { useThreadProjection } from "~/state/entities";
 import { useEnvironmentQuery } from "~/state/query";
 import { useDebouncedValue } from "~/state/queries";
-import { type ThemeAppearance } from "~/themePalette";
-import { type ThreadFindMatch, type ThreadFindStart, stepThreadFindIndex } from "./threadFind";
+import type { ThemeAppearance } from "~/themePalette";
+import {
+  buildThreadFindInput,
+  type ThreadFindMatch,
+  type ThreadFindStart,
+  stepThreadFindIndex,
+} from "./threadFind";
 import {
   CLOSED_THREAD_FIND,
   closeThreadFind,
@@ -28,17 +34,25 @@ export function useThreadFind({
   thread,
   enabled,
   progressive = false,
+  serverSkills = false,
+  providerInstanceId = null,
   skills = EMPTY_SKILLS,
 }: {
   thread: ScopedThreadRef | null;
   enabled: boolean;
   progressive?: boolean;
+  serverSkills?: boolean;
+  providerInstanceId?: ProviderInstanceId | null;
   skills?: readonly InlineSkill[];
 }) {
   // Read here rather than passed in: a streamed delta re-renders only the find
   // provider, which refreshes open results from it.
   const content = useThreadProjection(enabled ? thread : null)?.projection;
+  const skillsKey = serverSkills
+    ? skills.map(({ name, displayName }) => `${name}\0${displayName ?? ""}`).join("\n")
+    : "";
   const lastContentRef = useRef(content);
+  const lastSkillsKeyRef = useRef(skillsKey);
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const refreshAfterSearchRef = useRef(false);
   const threadKey = thread ? scopedThreadKey(thread) : null;
@@ -62,6 +76,8 @@ export function useThreadFind({
     requestId,
     state.start,
     skills,
+    serverSkills,
+    providerInstanceId,
     progressive,
     theme,
   );
@@ -204,16 +220,19 @@ export function useThreadFind({
     refreshAfterSearchRef.current = false;
     if (!remote.error) refreshLiveResults();
   }, [remote.isPending, remote.error]);
-  // oxlint-disable-next-line elysia/no-unreasoned-state-sync -- starts a debounce timer to refresh find results when streamed thread content changes
+  // oxlint-disable-next-line elysia/no-unreasoned-state-sync -- starts a debounce timer to refresh find results when streamed thread content or server skill catalogs change
   useEffect(() => {
-    if (lastContentRef.current === content) return;
+    const contentChanged = lastContentRef.current !== content;
+    const skillsChanged = serverSkills && lastSkillsKeyRef.current !== skillsKey;
+    if (!contentChanged && !skillsChanged) return;
     lastContentRef.current = content;
+    lastSkillsKeyRef.current = skillsKey;
     if (!isOpen || !state.query.trim() || refreshTimerRef.current !== null) return;
     refreshTimerRef.current = setTimeout(() => {
       refreshTimerRef.current = null;
       refreshLiveResults();
     }, 300);
-  }, [content, isOpen, state.query]);
+  }, [content, isOpen, serverSkills, skillsKey, state.query]);
   // oxlint-disable-next-line elysia/no-unreasoned-state-sync -- clears the pending refresh timer when the thread, open state or query changes
   useEffect(() => {
     if (!isOpen || threadKey === null || !state.query.trim()) return;
@@ -294,10 +313,14 @@ function useServerResults(
   navigationId: number,
   start: ThreadFindStart | undefined,
   skills: readonly InlineSkill[],
+  serverSkills: boolean,
+  providerInstanceId: ProviderInstanceId | null,
   progressive: boolean,
   theme: ThemeAppearance,
 ) {
-  const skillLabels = skills.map(({ name, displayName }) => ({ name, displayName }));
+  const skillLabels = serverSkills
+    ? null
+    : skills.map(({ name, displayName }) => ({ name, displayName }));
   const normalizedQuery = query.trim();
   const debouncedQuery = useDebouncedValue(normalizedQuery, 100);
   const environmentId = thread?.environmentId;
@@ -306,14 +329,16 @@ function useServerResults(
     environmentId && threadId && debouncedQuery && normalizedQuery === debouncedQuery
       ? {
           environmentId,
-          input: {
+          input: buildThreadFindInput({
             threadId,
             query: debouncedQuery,
             theme,
-            ...(start ? { start } : {}),
-            ...(offset !== 0 ? { offset } : {}),
-            skills: skillLabels,
-          },
+            start,
+            offset,
+            skills: skillLabels ?? EMPTY_SKILLS,
+            serverSkills,
+            providerInstanceId,
+          }),
         }
       : null;
   const targetKey = target ? JSON.stringify([progressive, target]) : null;
@@ -328,7 +353,13 @@ function useServerResults(
   }
   const result = useEnvironmentQuery(atom);
   const key = thread
-    ? JSON.stringify([thread.environmentId, thread.threadId, normalizedQuery, skillLabels, theme])
+    ? JSON.stringify([
+        thread.environmentId,
+        thread.threadId,
+        normalizedQuery,
+        serverSkills ? providerInstanceId : skillLabels,
+        theme,
+      ])
     : null;
   const [previous, setPrevious] = useState({
     key,

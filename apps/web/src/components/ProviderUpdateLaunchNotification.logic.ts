@@ -14,7 +14,8 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@elysiatools/client-runtime/state/runtime";
-import { msg } from "gt-react";
+import { msg, plural, part } from "gt-react";
+
 import { m, type MessageResolver } from "../i18n/messages";
 
 export type ProviderUpdateSnapshot = ServerProvider & {
@@ -84,9 +85,9 @@ export function providerUpdateTargetName(
   provider: Pick<ProviderUpdateSnapshot, "driver" | "updateTarget">,
 ): string {
   return provider.updateTarget === "runtime"
-    ? m(msg("{provider} CLI", { provider: "Claude" }))
+    ? m(msg`${{ provider: "Claude" }} CLI`)
     : provider.driver === "claudeAgent"
-      ? m(msg("{provider} CLI", { provider: "Elysia" }))
+      ? m(msg`${{ provider: "Elysia" }} CLI`)
       : (PROVIDER_DISPLAY_NAMES[provider.driver] ?? provider.driver);
 }
 export type ProviderUpdateCandidate = ProviderUpdateSnapshot & {
@@ -98,7 +99,6 @@ export type ProviderUpdateCandidate = ProviderUpdateSnapshot & {
 export type ProviderSettingsUpdateCandidate = ProviderUpdateSnapshot & {
   readonly versionAdvisory: NonNullable<ProviderUpdateSnapshot["versionAdvisory"]> & {
     readonly canUpdate: true;
-    readonly updateCommand: string;
   };
 };
 export type ProviderUpdateToastType = "warning" | "loading" | "error" | "success";
@@ -175,13 +175,8 @@ function getProviderUpdatedTitle(
   const providerName = providerUpdateTargetName(provider);
   const version = provider.installedVersion ?? provider.version;
   return version
-    ? resolve(
-        msg("{provider} updated: {version}", {
-          provider: providerName,
-          version: formatVersion(version),
-        }),
-      )
-    : resolve(msg("{provider} updated", { provider: providerName }));
+    ? resolve(msg`${{ provider: providerName }} updated: ${{ version: formatVersion(version) }}`)
+    : resolve(msg`${{ provider: providerName }} updated`);
 }
 
 // Only OpenCode reports an installed CLI apart from a running external server.
@@ -212,12 +207,9 @@ function getProviderFailedUpdateTitle(
   const attemptedVersion = provider.versionAdvisory?.latestVersion;
   return attemptedVersion
     ? resolve(
-        msg("{provider} {version} update failed", {
-          provider: providerName,
-          version: formatVersion(attemptedVersion),
-        }),
+        msg`${{ provider: providerName }} ${{ version: formatVersion(attemptedVersion) }} update failed`,
       )
-    : resolve(msg("{provider} update failed", { provider: providerName }));
+    : resolve(msg`${{ provider: providerName }} update failed`);
 }
 export function isProviderUpdateCandidate(
   provider: ProviderUpdateSnapshot,
@@ -252,18 +244,15 @@ export function isProviderSettingsUpdateCandidate(
     provider.compatibilityAdvisory?.latestVersionStatus !== "broken" &&
     provider.compatibilityAdvisory?.latestVersionStatus !== "unsupported" &&
     provider.versionAdvisory?.status === "behind_latest" &&
-    provider.versionAdvisory.canUpdate === true &&
-    provider.versionAdvisory.updateCommand !== null
+    provider.versionAdvisory.canUpdate === true
   );
 }
-export function hasOneClickUpdateProviderCandidate(
+
+function hasOneClickUpdateProviderCandidate(
   candidate: ProviderUpdateCandidate,
   providers: ReadonlyArray<ProviderUpdateSnapshot>,
 ): boolean {
-  if (
-    candidate.versionAdvisory.canUpdate !== true ||
-    candidate.versionAdvisory.updateCommand === null
-  ) {
+  if (candidate.versionAdvisory.canUpdate !== true) {
     return false;
   }
   const driverProviders = projectProviderUpdateTargets(providers).filter(
@@ -272,13 +261,15 @@ export function hasOneClickUpdateProviderCandidate(
   if (driverProviders.length === 0) {
     return false;
   }
-  const updateCommands = new Set<string>();
+
+  // A null command is an installer Elysia runs itself, such as a managed runtime.
+  const updateCommands = new Set<string | null>();
   for (const provider of driverProviders) {
     if (!isProviderUpdateCandidate(provider)) {
       continue;
     }
     const advisory = provider.versionAdvisory;
-    if (!advisory || advisory.canUpdate !== true || advisory.updateCommand === null) {
+    if (!advisory || advisory.canUpdate !== true) {
       return false;
     }
     updateCommands.add(advisory.updateCommand);
@@ -346,13 +337,10 @@ function formatProviderList(
   const names = providers.map(providerUpdateTargetName);
   if (names.length <= 1) return names.join("");
   if (names.length === 2) {
-    return resolve(msg("{first} and {second}", { first: names[0], second: names[1] }));
+    return resolve(msg`${{ first: names[0] }} and ${{ second: names[1] }}`);
   }
   return resolve(
-    msg("{items}, and {last}", {
-      items: names.slice(0, -1).join(", "),
-      last: names[names.length - 1],
-    }),
+    msg`${{ items: names.slice(0, -1).join(", ") }}, and ${{ last: names[names.length - 1] }}`,
   );
 }
 
@@ -398,7 +386,7 @@ export function getProviderUpdateInitialToastView(input: {
       ? describeInitialUpdates(input)
       : input.oneClickProviders.length > 0
         ? version
-        : m(msg("{version} Update in provider settings.", { version })),
+        : m(msg`${{ version }} Update in provider settings.`),
   };
 }
 function getProviderUpdateRunningToastView(providerCount: number): ProviderUpdateToastView {
@@ -450,10 +438,7 @@ export function getProviderUpdateProgressToastView(input: {
           ? m(msg("Provider still needs an update"))
           : m(msg("Providers still need updates")),
       description: m(
-        msg(
-          "{providers} {count, plural, one {still appears} other {still appear}} outdated. Check provider settings for details.",
-          { providers: formatProviderList(unchangedProviders), count: unchangedProviders.length },
-        ),
+        msg`${{ providers: formatProviderList(unchangedProviders) }} ${plural({ count: unchangedProviders.length }, { one: "still appears", other: "still appear" })} outdated. Check provider settings for details.`,
       ),
     };
   }
@@ -556,10 +541,13 @@ export function getProviderUpdateRunToastView(
         settled.length === 1
           ? resolve(msg("Provider updated"))
           : resolve(
-              msg(
-                "{count, plural, one {{count} providers updated} other {{count} providers updated}}",
+              msg`${plural(
                 { count: settled.length },
-              ),
+                {
+                  one: part`${{ count: settled.length }} providers updated`,
+                  other: part`${{ count: settled.length }} providers updated`,
+                },
+              )}`,
             ),
       description:
         successMessages.join("\n") || getProviderUpdatedDescription(settled.length, resolve),
@@ -570,13 +558,13 @@ export function getProviderUpdateRunToastView(
     title:
       failureLines.length < settled.length
         ? resolve(
-            msg(
-              "{total, plural, one {{failed} of {total} provider updates failed} other {{failed} of {total} provider updates failed}}",
+            msg`${plural(
+              { total: settled.length },
               {
-                failed: failureLines.length,
-                total: settled.length,
+                one: part`${{ failed: failureLines.length }} of ${{ total: settled.length }} provider updates failed`,
+                other: part`${{ failed: failureLines.length }} of ${{ total: settled.length }} provider updates failed`,
               },
-            ),
+            )}`,
           )
         : settled.length === 1
           ? resolve(msg("Provider update failed"))
@@ -689,24 +677,23 @@ export function getProviderUpdateSidebarPillView(
       tone: "loading",
       title:
         activeProviders.length === 1
-          ? resolve(msg("Updating {provider}", { provider: activeProviderName }))
+          ? resolve(msg`Updating ${{ provider: activeProviderName }}`)
           : resolve(
-              msg(
-                "{count, plural, one {Updating {count} providers} other {Updating {count} providers}}",
+              msg`${plural(
                 { count: activeProviders.length },
-              ),
+                {
+                  one: part`Updating ${{ count: activeProviders.length }} providers`,
+                  other: part`Updating ${{ count: activeProviders.length }} providers`,
+                },
+              )}`,
             ),
       description:
         activeProviders.length === 1
           ? resolve(
-              msg("{providers} update in progress.", {
-                providers: formatProviderList(activeProviders, resolve),
-              }),
+              msg`${{ providers: formatProviderList(activeProviders, resolve) }} update in progress.`,
             )
           : resolve(
-              msg("{providers} updates are in progress.", {
-                providers: formatProviderList(activeProviders, resolve),
-              }),
+              msg`${{ providers: formatProviderList(activeProviders, resolve) }} updates are in progress.`,
             ),
     };
   }
@@ -728,10 +715,13 @@ export function getProviderUpdateSidebarPillView(
         failedProviders.length === 1
           ? getProviderFailedUpdateTitle(failedProvider, resolve)
           : resolve(
-              msg(
-                "{count, plural, one {{count} provider updates failed} other {{count} provider updates failed}}",
+              msg`${plural(
                 { count: failedProviders.length },
-              ),
+                {
+                  one: part`${{ count: failedProviders.length }} provider updates failed`,
+                  other: part`${{ count: failedProviders.length }} provider updates failed`,
+                },
+              )}`,
             ),
       description: getFailedProviderUpdateDescription(failedProviders, resolve),
       dismissible: true,
@@ -748,24 +738,23 @@ export function getProviderUpdateSidebarPillView(
       tone: "warning",
       title:
         unchangedProviders.length === 1
-          ? resolve(msg("{provider} still needs an update", { provider: unchangedProviderName }))
+          ? resolve(msg`${{ provider: unchangedProviderName }} still needs an update`)
           : resolve(
-              msg(
-                "{count, plural, one {{count} providers still need updates} other {{count} providers still need updates}}",
+              msg`${plural(
                 { count: unchangedProviders.length },
-              ),
+                {
+                  one: part`${{ count: unchangedProviders.length }} providers still need updates`,
+                  other: part`${{ count: unchangedProviders.length }} providers still need updates`,
+                },
+              )}`,
             ),
       description:
         unchangedProviders.length === 1
           ? resolve(
-              msg("{providers} still appears outdated. Review provider settings for details.", {
-                providers: formatProviderList(unchangedProviders, resolve),
-              }),
+              msg`${{ providers: formatProviderList(unchangedProviders, resolve) }} still appears outdated. Review provider settings for details.`,
             )
           : resolve(
-              msg("{providers} still appear outdated. Review provider settings for details.", {
-                providers: formatProviderList(unchangedProviders, resolve),
-              }),
+              msg`${{ providers: formatProviderList(unchangedProviders, resolve) }} still appear outdated. Review provider settings for details.`,
             ),
       dismissible: true,
     });
@@ -782,10 +771,13 @@ export function getProviderUpdateSidebarPillView(
         succeededProviders.length === 1
           ? getProviderUpdatedTitle(succeededProvider, resolve)
           : resolve(
-              msg(
-                "{count, plural, one {{count} providers updated} other {{count} providers updated}}",
+              msg`${plural(
                 { count: succeededProviders.length },
-              ),
+                {
+                  one: part`${{ count: succeededProviders.length }} providers updated`,
+                  other: part`${{ count: succeededProviders.length }} providers updated`,
+                },
+              )}`,
             ),
       description:
         [...new Set(succeededProviders.map(getProviderRestartNotice).filter(Boolean))].join("\n") ||
@@ -836,9 +828,7 @@ function getFailedProviderUpdateDescription(
     }
   }
   return resolve(
-    msg("{providers} failed to update. Check provider settings for details.", {
-      providers: formatProviderList(providers, resolve),
-    }),
+    msg`${{ providers: formatProviderList(providers, resolve) }} failed to update. Check provider settings for details.`,
   );
 }
 export interface LocalProviderUpdateOutcome {

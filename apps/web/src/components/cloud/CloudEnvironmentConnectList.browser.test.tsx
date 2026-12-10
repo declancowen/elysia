@@ -252,7 +252,6 @@ describe("cloud onboarding discovery", () => {
       new Map([[newMachineId, entry(ORCHESTRATION_PROTOCOL_VERSION + 1)]]),
     );
     const onSelectionChange = vi.fn();
-    const autoSelectedComputers = new Set<EnvironmentId>();
     function Setup() {
       const [selectedIds, setSelectedIds] = useState<ReadonlySet<EnvironmentId>>(
         new Set([newMachineId]),
@@ -263,7 +262,6 @@ describe("cloud onboarding discovery", () => {
           savedEnvironments={[]}
           showSavedEnvironments
           selection={{
-            autoSelectedComputers,
             selectedIds,
             onChange: (id, checked) => {
               onSelectionChange(id, checked);
@@ -305,7 +303,6 @@ describe("cloud onboarding discovery", () => {
     const { render, publish, checked, toggle } = fixture;
 
     discovery.listEnvironments.mockResolvedValue(linkedMachines);
-    const autoSelectedComputers = new Set<EnvironmentId>();
     function Setup() {
       const [selectedIds, setSelectedIds] = useState<ReadonlySet<EnvironmentId>>(new Set());
       return (
@@ -314,7 +311,6 @@ describe("cloud onboarding discovery", () => {
           savedEnvironments={[]}
           showSavedEnvironments
           selection={{
-            autoSelectedComputers,
             selectedIds,
             onChange: (id, checked) =>
               setSelectedIds((current) => {

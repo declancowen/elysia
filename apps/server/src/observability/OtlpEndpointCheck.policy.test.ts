@@ -1,3 +1,4 @@
+import * as ServerSettings from "../serverSettings.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -26,6 +27,7 @@ it.effect("does not probe a diagnostic endpoint when reporting is disabled by fo
       OtlpEndpointCheck.layer.pipe(
         Layer.provide(Layer.succeed(HttpClient.HttpClient, client)),
         Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "elysia-privacy-" })),
+        Layer.provide(ServerSettings.layerTest()),
         Layer.provide(NodeServices.layer),
       ),
     ),

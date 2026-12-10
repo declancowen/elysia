@@ -1,12 +1,13 @@
-import { type ScopedThreadRef } from "@elysiatools/contracts";
+import type { ScopedThreadRef } from "@elysiatools/contracts";
+import { joinPath } from "@elysiatools/shared/fileLinks";
 import {
   isAbsolutePath,
   isWindowsAbsolutePath,
-  normalizeProjectPathForComparison,
+  normalizeFileMetadataPath,
   workspaceRelativeFilePath,
 } from "@elysiatools/shared/path";
+
 import { useRightPanelStore } from "./rightPanelStore";
-import { resolvePathLinkTarget } from "@elysiatools/shared/fileLinks";
 
 interface OpenDiffFilePrimaryActionInput {
   readonly threadRef: ScopedThreadRef | null;
@@ -41,8 +42,8 @@ function repositoryRelativeWorkspaceSegments(
 ): ReadonlyArray<string> | null {
   if (!workspaceRoot || !repositoryRoot) return null;
 
-  const normalizedWorkspaceRoot = normalizeProjectPathForComparison(workspaceRoot);
-  const normalizedRepositoryRoot = normalizeProjectPathForComparison(repositoryRoot);
+  const normalizedWorkspaceRoot = normalizeFileMetadataPath(workspaceRoot);
+  const normalizedRepositoryRoot = normalizeFileMetadataPath(repositoryRoot);
   if (normalizedWorkspaceRoot === normalizedRepositoryRoot) return [];
 
   const separator = isWindowsAbsolutePath(normalizedRepositoryRoot) ? "\\" : "/";
@@ -95,6 +96,10 @@ export function resolveDiffPathForWorkspace(input: {
   return relativeSegments.length > 0 ? relativeSegments.join("/") : null;
 }
 
+export function joinDiffFilePath(cwd: string, relativePath: string): string {
+  return joinPath(cwd, relativePath, isWindowsAbsolutePath(cwd) ? "\\" : "/");
+}
+
 export function openDiffFilePrimaryAction({
   threadRef,
   filePath,
@@ -114,5 +119,5 @@ export function openDiffFilePrimaryAction({
     return;
   }
 
-  openInEditor(activeCwd ? resolvePathLinkTarget(workspaceFilePath, activeCwd) : workspaceFilePath);
+  openInEditor(activeCwd ? joinDiffFilePath(activeCwd, workspaceFilePath) : workspaceFilePath);
 }

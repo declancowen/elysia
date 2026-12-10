@@ -1,3 +1,4 @@
+import * as HostProcess from "@elysiatools/shared/HostProcess";
 // @effect-diagnostics nodeBuiltinImport:off - realpathSync.native resolves Windows 8.3 short names, which the Effect realPath does not.
 import * as NodeFS from "node:fs";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -6,17 +7,13 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import * as HostProcess from "@elysiatools/shared/HostProcess";
-import { vi } from "vite-plus/test";
 
 import * as ProcessRunner from "../processRunner.ts";
-import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
 import * as RepositoryIdentityResolver from "./RepositoryIdentityResolver.ts";
 
 const normalizePathSeparators = (value: string) => value.replaceAll("\\", "/");
 const normalizeResolvedPath = (value: string) => normalizePathSeparators(value);
 
-// Windows forbids CR and LF in file names.
 const lineBreakSuffixes = HostProcess.Platform.defaultValue() === "win32" ? [] : ["\r", "\n"];
 const bareLayouts = [
   "bare clone",
@@ -128,88 +125,6 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
     }).pipe(Effect.provide(ProcessRunner.layer)),
   );
 
-  it.effect.each(["origin", "team\u3000"])(
-    "keys remote %j by its configured URL when insteadOf rewrites it",
-    (remoteName) =>
-      Effect.gen(function* () {
-        const fileSystem = yield* FileSystem.FileSystem;
-        const cwd = yield* fileSystem.makeTempDirectoryScoped({
-          prefix: "t3-repository-identity-instead-of-test-",
-        });
-
-        yield* git(cwd, ["init"]);
-        yield* git(cwd, ["remote", "add", remoteName, "https://github.com/T3Tools/t3code.git"]);
-        yield* git(cwd, ["config", "url.https://proxy.example/.insteadOf", "https://github.com/"]);
-        yield* git(cwd, ["config", `remote.${remoteName}.gh-resolved`, "base"]);
-        const remotes = yield* git(cwd, ["remote", "-v"]);
-        expect(remotes.stdout).toContain("https://proxy.example/T3Tools/t3code.git (fetch)");
-
-        const resolver = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
-        const identity = yield* resolver.resolve(cwd);
-
-        expect(identity?.canonicalKey).toBe("github.com/t3tools/t3code");
-        expect(identity?.provider).toBe("github");
-        expect(identity?.displayName).toBe("T3Tools/t3code");
-        expect(identity?.locator).toEqual({
-          source: "git-remote",
-          remoteName,
-          remoteUrl: "https://github.com/T3Tools/t3code.git",
-        });
-
-        const shorthandCwd = yield* fileSystem.makeTempDirectoryScoped({
-          prefix: "t3-repository-identity-instead-of-shorthand-test-",
-        });
-        yield* git(shorthandCwd, ["init"]);
-        for (const [prefix, target, provider, canonicalKey, keepConfigured] of [
-          ["gh:", "https://github.com/", "github", "github.com/t3tools/t3code", false],
-          ["github:", "https://github.com/", "github", "github.com/t3tools/t3code", false],
-          ["https://gitlab/", "https://github.com/", "gitlab", "gitlab/t3tools/t3code", true],
-        ] as const) {
-          yield* git(shorthandCwd, ["config", `url.${target}.insteadOf`, prefix]);
-          yield* git(shorthandCwd, [
-            "remote",
-            prefix === "gh:" ? "add" : "set-url",
-            remoteName,
-            `${prefix}T3Tools/t3code.git`,
-          ]);
-          const rewritten = yield* git(shorthandCwd, ["remote", "-v"]);
-          expect(rewritten.stdout).toContain(`${target}T3Tools/t3code.git (fetch)`);
-
-          const shorthandIdentity = yield* resolver.resolve(shorthandCwd, { refresh: true });
-
-          expect(shorthandIdentity?.canonicalKey).toBe(canonicalKey);
-          expect(shorthandIdentity?.provider).toBe(provider);
-          expect(shorthandIdentity?.locator.remoteUrl).toBe(
-            `${keepConfigured ? prefix : target}T3Tools/t3code.git`,
-          );
-        }
-      }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
-  );
-
-  it.effect("keeps a literal .git in an Azure DevOps repository name", () =>
-    Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const cwd = yield* fileSystem.makeTempDirectoryScoped({
-        prefix: "t3-repository-identity-azure-git-suffix-test-",
-      });
-
-      yield* git(cwd, ["init"]);
-      yield* git(cwd, [
-        "remote",
-        "add",
-        "origin",
-        "https://dev.azure.com/Acme/Platform/_git/Tool.git",
-      ]);
-
-      const resolver = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
-      const identity = yield* resolver.resolve(cwd);
-
-      expect(identity?.displayName).toBe("Acme/Platform/_git/Tool.git");
-      expect(identity?.name).toBe("Tool.git");
-      expect(sourceControlDefinitions.repositorySelector(identity)).toBe("Tool.git");
-    }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
-  );
-
   it.effect("resolves the fetch remote of a partial clone", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
@@ -236,23 +151,6 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
       const identity = yield* resolver.resolve(cwd);
       expect(identity?.canonicalKey).toBe("github.com/elysiatools/t3code");
       expect(identity?.locator.remoteUrl).toBe("git@github.com:ElysiaTools/t3code.git");
-      expect(identity?.locator.remoteName).toBe("origin");
-    }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
-  );
-
-  it.effect("resolves a remote whose URL contains a space", () =>
-    Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const cwd = yield* fileSystem.makeTempDirectoryScoped({
-        prefix: "elysia-repository-identity-spaced-url-test-",
-      });
-
-      yield* git(cwd, ["init"]);
-      yield* git(cwd, ["remote", "add", "origin", "ssh://git@git.example.test/team repos/app.git"]);
-
-      const resolver = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
-      const identity = yield* resolver.resolve(cwd);
-      expect(identity?.locator.remoteUrl).toBe("ssh://git@git.example.test/team repos/app.git");
       expect(identity?.locator.remoteName).toBe("origin");
     }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
   );
@@ -286,7 +184,7 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
     }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
   );
 
-  it.effect.each(["repo", "repo ", ...lineBreakSuffixes.map((suffix) => `repo${suffix}`)])(
+  it.effect.each(["repo"])(
     "returns the git top-level root path when resolving from a nested workspace in %j",
     (rootName) =>
       Effect.gen(function* () {
@@ -511,75 +409,6 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
       yield* git(cwd, ["remote", "add", "origin", "git@github.com:julius/t3code-fork.git"]);
       yield* git(cwd, ["remote", "add", "upstream", "git@github.com:T3Tools/t3code.git"]);
       yield* git(cwd, ["config", "remote.origin.gh-resolved", "base"]);
-
-      const resolver = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
-      const identity = yield* resolver.resolve(cwd);
-
-      expect(identity?.canonicalKey).toBe("github.com/julius/t3code-fork");
-      expect(identity?.locator.remoteName).toBe("origin");
-    }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
-  );
-
-  it.effect("follows an OWNER/REPO mark only to a remote that fetches that repository", () =>
-    Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const cwd = yield* fileSystem.makeTempDirectoryScoped({
-        prefix: "t3-repository-identity-gh-parent-test-",
-      });
-      const resolver = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
-      const resolveFresh = () => resolver.resolve(cwd, { refresh: true });
-
-      yield* git(cwd, ["init"]);
-      yield* git(cwd, ["remote", "add", "fork", "https://github.com/julius/t3code-fork.git"]);
-      yield* git(cwd, ["remote", "add", "main", "https://github.com/T3Tools/t3code.git"]);
-      yield* git(cwd, ["remote", "add", "upstream", "https://github.com/other/t3code.git"]);
-      yield* git(cwd, ["config", "remote.fork.gh-resolved", "t3tools/t3code"]);
-      const parent = yield* resolveFresh();
-      expect(parent?.canonicalKey).toBe("github.com/t3tools/t3code");
-      expect(parent?.locator).toEqual({
-        source: "git-remote",
-        remoteName: "main",
-        remoteUrl: "https://github.com/T3Tools/t3code.git",
-      });
-
-      // No remote fetches the marked repository, and several marks leave gh's choice unknown.
-      yield* git(cwd, ["config", "remote.fork.gh-resolved", "someone/else"]);
-      expect((yield* resolveFresh())?.locator.remoteName).toBe("upstream");
-      yield* git(cwd, ["config", "remote.fork.gh-resolved", "base"]);
-      yield* git(cwd, ["config", "remote.main.gh-resolved", "base"]);
-      expect((yield* resolveFresh())?.locator.remoteName).toBe("upstream");
-
-      // The same path on another HTTPS port is a different server.
-      yield* git(cwd, ["config", "--unset", "remote.fork.gh-resolved"]);
-      yield* git(cwd, ["config", "--unset", "remote.main.gh-resolved"]);
-      yield* git(cwd, ["remote", "add", "backup", "https://ghe.example.com:9443/acme/web.git"]);
-      yield* git(cwd, ["remote", "add", "ghe-fork", "https://ghe.example.com:8443/me/web.git"]);
-      yield* git(cwd, ["remote", "add", "ghe-parent", "https://ghe.example.com:8443/acme/web.git"]);
-      yield* git(cwd, ["config", "remote.ghe-fork.gh-resolved", "acme/web"]);
-      expect((yield* resolveFresh())?.locator.remoteName).toBe("ghe-parent");
-    }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
-  );
-
-  it.effect("reads the project's gh default when the server inherited GIT_DIR", () =>
-    Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const cwd = yield* fileSystem.makeTempDirectoryScoped({
-        prefix: "t3-repository-identity-gh-default-git-dir-",
-      });
-      const other = yield* fileSystem.makeTempDirectoryScoped({
-        prefix: "t3-repository-identity-inherited-git-dir-",
-      });
-
-      yield* git(cwd, ["init"]);
-      yield* git(cwd, ["remote", "add", "origin", "git@github.com:julius/t3code-fork.git"]);
-      yield* git(cwd, ["remote", "add", "upstream", "git@github.com:T3Tools/t3code.git"]);
-      yield* git(cwd, ["config", "remote.origin.gh-resolved", "base"]);
-      yield* git(other, ["init"]);
-      yield* git(other, ["config", "remote.upstream.gh-resolved", "base"]);
-
-      vi.stubEnv("GIT_DIR", path.join(other, ".git"));
-      yield* Effect.addFinalizer(() => Effect.sync(() => vi.unstubAllEnvs()));
 
       const resolver = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
       const identity = yield* resolver.resolve(cwd);

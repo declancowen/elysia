@@ -7,7 +7,7 @@ import { SettingsScreen } from "../settings/components/SettingsScreen";
 export function ElysiaUsageRouteScreen() {
   const gt = useGT();
   return (
-    <SettingsScreen title={gt("Compression savings")}>
+    <SettingsScreen title={gt`Compression savings`}>
       <ScreenScrollView contentContainerClassName="gap-4 p-5">
         <Text className="text-lg font-t3-bold">
           <T>

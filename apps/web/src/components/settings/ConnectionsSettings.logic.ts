@@ -1,7 +1,8 @@
 import { thrownErrorMessage } from "@elysiatools/client-runtime/errors";
 import * as DateTime from "effect/DateTime";
 import type { TimestampFormat } from "@elysiatools/contracts/settings";
-import { msg } from "gt-react";
+import { msg, plural, part as gtPart } from "gt-react";
+
 import { resolveDesktopPairingUrl, resolveHostedPairingUrl } from "./pairingUrls";
 import { getPairingTokenFromUrl, setPairingTokenOnUrl } from "@elysiatools/shared/remote";
 import { readHostedPairingRequest } from "../../hostedPairing";
@@ -112,7 +113,7 @@ export function resolveLocalVersionStatusLabel(
   if (!state) return resolve(msg("Up to date"));
   if (state.status === "downloading") {
     return state.availableVersion
-      ? resolve(msg("Downloading update {version}", { version: state.availableVersion }))
+      ? resolve(msg`Downloading update ${{ version: state.availableVersion }}`)
       : resolve(msg("Downloading update"));
   }
   const action = resolveDesktopUpdateButtonAction(state);
@@ -123,12 +124,12 @@ export function resolveLocalVersionStatusLabel(
   ) {
     const version = getDesktopUpdateDownloadedVersion(state);
     return version
-      ? resolve(msg("Update {version} downloaded", { version }))
+      ? resolve(msg`Update ${{ version }} downloaded`)
       : resolve(msg("Update downloaded"));
   }
   if (action === "download") {
     return state.availableVersion
-      ? resolve(msg("Update {version} available", { version: state.availableVersion }))
+      ? resolve(msg`Update ${{ version: state.availableVersion }} available`)
       : resolve(msg("Update available"));
   }
   return resolve(msg("Up to date"));
@@ -321,15 +322,23 @@ export function summarizeAuthorizedClients(
 ): string {
   const parts = [
     resolve(
-      msg("{count, plural, one {{count} client} other {{count} clients}}", {
-        count: sessions.length,
-      }),
+      msg`${plural(
+        { count: sessions.length },
+        {
+          one: gtPart`${{ count: sessions.length }} client`,
+          other: gtPart`${{ count: sessions.length }} clients`,
+        },
+      )}`,
     ),
     links.length > 0
       ? resolve(
-          msg("{count, plural, one {{count} pairing link} other {{count} pairing links}}", {
-            count: links.length,
-          }),
+          msg`${plural(
+            { count: links.length },
+            {
+              one: gtPart`${{ count: links.length }} pairing link`,
+              other: gtPart`${{ count: links.length }} pairing links`,
+            },
+          )}`,
         )
       : null,
   ];
@@ -449,7 +458,7 @@ export function resolveCurrentOriginPairingUrl(
   currentHref: string = window.location.href,
 ): string | null {
   const url = new URL("/pair", currentHref);
-  // The packaged desktop window loads from elysia://app, which no other device can open.
+  // The packaged desktop window loads from t3code://app, which no other device can open.
   if ((url.protocol !== "http:" && url.protocol !== "https:") || isLoopbackHostname(url.hostname)) {
     return null;
   }
@@ -504,7 +513,7 @@ export function resolveAccessEnvironmentId(input: {
   );
 }
 
-/** A short name for a Connections device: its label, or what it runs on. */
+/** A short name for a T3 Connect device: its label, or what it runs on. */
 export function connectDeviceName(
   {
     client,
@@ -516,7 +525,7 @@ export function connectDeviceName(
   return client?.label ?? client?.os ?? client?.browser ?? resolve(msg("this device"));
 }
 
-/** How a Connections device describes itself. It can say anything, so the code is what to trust. */
+/** How a T3 Connect device describes itself. It can say anything, so the code is what to trust. */
 export function describeConnectDeviceClient(
   {
     client,

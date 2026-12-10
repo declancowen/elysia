@@ -278,9 +278,9 @@ export function useComposerSelection(input: ComposerSelectionInput) {
           const error = squashAtomCommandFailure(result);
           toastManager.add({
             type: "error",
-            title: gt("Could not change agent model"),
+            title: gt`Could not change agent model`,
             description:
-              error instanceof Error ? error.message : gt("The agent model could not be changed."),
+              error instanceof Error ? error.message : gt`The agent model could not be changed.`,
           });
         }
       });

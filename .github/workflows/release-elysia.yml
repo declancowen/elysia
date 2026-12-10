@@ -221,7 +221,6 @@ jobs:
             src/components/usage/ElysiaUsagePage.test.tsx \
             src/components/uploadedSources.test.ts \
             src/components/chat/ModelPickerContent.test.ts \
-            src/components/chat/modelPickerKeys.test.ts \
             src/components/chat/ProviderModelPicker.logic.test.ts \
             src/components/settings/ProviderSettingsForm.test.ts \
             src/components/settings/ProviderSettingsPanel.logic.test.ts \

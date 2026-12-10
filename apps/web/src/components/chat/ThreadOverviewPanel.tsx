@@ -366,7 +366,7 @@ function OverviewPopover({
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label={gt("Thread overview")}
+            aria-label={gt`Thread overview`}
             data-thread-overview-trigger
             data-overview-docked={wide}
             data-pressed={open ? "" : undefined}
@@ -420,9 +420,7 @@ function OverviewPopover({
                   variant="ghost"
                   size="icon-xs"
                   aria-label={
-                    view.kind === "subagent"
-                      ? gt("Back to subagents")
-                      : gt("Back to thread overview")
+                    view.kind === "subagent" ? gt`Back to subagents` : gt`Back to thread overview`
                   }
                   onClick={() => {
                     setExpanded(false);
@@ -438,7 +436,7 @@ function OverviewPopover({
                   params={buildThreadRouteParams(
                     scopeThreadRef(sourceThreadRef.environmentId, selectedAgent.job.agentThreadId),
                   )}
-                  aria-label={gt("Open {name} chat", { name: selectedAgent.name })}
+                  aria-label={gt`Open ${{ name: selectedAgent.name }} chat`}
                   onClick={() => setOpen(false)}
                   className="flex min-w-0 flex-1 items-center gap-2 rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 >
@@ -467,7 +465,7 @@ function OverviewPopover({
                     >
                       {selectedAgent?.name ??
                         selectedSubagent?.title ??
-                        (view?.kind === "subagents" ? gt("Subagents") : gt("Workspace"))}
+                        (view?.kind === "subagents" ? gt`Subagents` : gt`Workspace`)}
                     </span>
                   </PopoverTitle>
                 </>
@@ -478,19 +476,19 @@ function OverviewPopover({
                   role="status"
                 >
                   {selectedAgent.working ? (
-                    <Spinner size="xs" aria-label={gt("Agent working")} />
+                    <Spinner size="xs" aria-label={gt`Agent working`} />
                   ) : null}
                   {selectedAgent.working
                     ? selectedAgent.data?.status === "waiting"
-                      ? gt("Needs input")
-                      : gt("Working")
+                      ? gt`Needs input`
+                      : gt`Working`
                     : selectedAgent.data?.status === "completed"
-                      ? gt("Finished")
+                      ? gt`Finished`
                       : selectedAgent.data?.status === "error"
-                        ? gt("Failed")
+                        ? gt`Failed`
                         : selectedAgent.data?.status === "interrupted"
-                          ? gt("Stopped")
-                          : gt("Unavailable")}
+                          ? gt`Stopped`
+                          : gt`Unavailable`}
                 </span>
               ) : null}
               {view && (expanded || expandedWidth > collapsedWidth) ? (
@@ -500,11 +498,11 @@ function OverviewPopover({
                   aria-label={
                     view
                       ? expanded
-                        ? gt("Collapse agent responses")
-                        : gt("Expand agent responses")
+                        ? gt`Collapse agent responses`
+                        : gt`Expand agent responses`
                       : gitExpanded
-                        ? gt("Hide Git")
-                        : gt("Show Git")
+                        ? gt`Hide Git`
+                        : gt`Show Git`
                   }
                   aria-expanded={view ? expanded : gitExpanded}
                   onClick={() => (view ? setExpanded(!expanded) : setGitExpanded(!gitExpanded))}
@@ -564,7 +562,7 @@ function OverviewPopover({
                       </h3>
                       <div
                         className="flex items-center gap-2 overflow-x-auto"
-                        aria-label={gt("Agents and channels")}
+                        aria-label={gt`Agents and channels`}
                       >
                         {grouped.map((agent) => (
                           <Tooltip key={agent.job.agentProjectId}>
@@ -573,7 +571,7 @@ function OverviewPopover({
                                 <button
                                   type="button"
                                   className="flex shrink-0 cursor-pointer items-center gap-2 rounded-lg p-1 hover:bg-accent/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                                  aria-label={gt("View {name} responses", { name: agent.name })}
+                                  aria-label={gt`View ${{ name: agent.name }} responses`}
                                   onClick={() => {
                                     setExpanded(false);
                                     setView({ kind: "agent", id: agent.job.agentProjectId });
@@ -596,7 +594,7 @@ function OverviewPopover({
                             </TooltipTrigger>
                             <TooltipPopup>
                               {agent.name}
-                              {agent.working ? gt(" · Working") : ""}
+                              {agent.working ? gt` · Working` : ""}
                             </TooltipPopup>
                           </Tooltip>
                         ))}
@@ -624,7 +622,7 @@ function OverviewPopover({
                       <button
                         type="button"
                         aria-expanded={gitExpanded}
-                        aria-label={gitExpanded ? gt("Hide Git") : gt("Show Git")}
+                        aria-label={gitExpanded ? gt`Hide Git` : gt`Show Git`}
                         className="mb-1 flex w-full cursor-pointer items-center justify-between text-xs text-muted-foreground"
                         onClick={() => setGitExpanded(!gitExpanded)}
                       >
@@ -693,7 +691,7 @@ function OverviewPopover({
                       <button
                         type="button"
                         aria-expanded={sourcesExpanded}
-                        aria-label={sourcesExpanded ? gt("Collapse sources") : gt("Expand sources")}
+                        aria-label={sourcesExpanded ? gt`Collapse sources` : gt`Expand sources`}
                         className="flex cursor-pointer items-center gap-1.5 rounded-sm text-xs text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                         onClick={() => setSourcesExpanded((expanded) => !expanded)}
                       >
@@ -712,7 +710,7 @@ function OverviewPopover({
                       <Button
                         variant="ghost"
                         size="icon-xs"
-                        aria-label={gt("Add sources")}
+                        aria-label={gt`Add sources`}
                         onClick={() => openView(onAddSources)}
                       >
                         <PlusIcon className="size-3.5" />
@@ -808,7 +806,7 @@ function OverviewPopover({
                           avatar={responder?.agentProfile?.avatar}
                           working={working}
                         >
-                          <div aria-label={gt("Task summary")}>
+                          <div aria-label={gt`Task summary`}>
                             {ask ? (
                               <ChatMarkdown
                                 text={ask}
@@ -818,8 +816,8 @@ function OverviewPopover({
                             ) : (
                               <p className="text-sm text-muted-foreground">
                                 {working
-                                  ? gt("Summarising the request…")
-                                  : gt("No task summary was recorded for this earlier response.")}
+                                  ? gt`Summarising the request…`
+                                  : gt`No task summary was recorded for this earlier response.`}
                               </p>
                             )}
                           </div>
@@ -831,10 +829,7 @@ function OverviewPopover({
                               working={working}
                               bubble={false}
                             >
-                              <div
-                                className="flex min-w-0 flex-col gap-3"
-                                aria-label={gt("Result")}
-                              >
+                              <div className="flex min-w-0 flex-col gap-3" aria-label={gt`Result`}>
                                 {results.map((message) => (
                                   <ChatMarkdown
                                     key={message.id}
@@ -856,16 +851,16 @@ function OverviewPopover({
                             </AgentMessageBubble>
                           </div>
                         ) : (
-                          <p className="text-sm text-muted-foreground" aria-label={gt("Result")}>
+                          <p className="text-sm text-muted-foreground" aria-label={gt`Result`}>
                             {working
                               ? data?.status === "waiting"
-                                ? gt("Needs input in the agent chat.")
-                                : gt("Working…")
+                                ? gt`Needs input in the agent chat.`
+                                : gt`Working…`
                               : data?.status === "error"
-                                ? gt("This task failed.")
+                                ? gt`This task failed.`
                                 : data?.status === "completed"
-                                  ? gt("Task finished.")
-                                  : gt("Response unavailable.")}
+                                  ? gt`Task finished.`
+                                  : gt`Response unavailable.`}
                           </p>
                         )}
                         {data?.truncated ? (
@@ -881,13 +876,13 @@ function OverviewPopover({
                 <div className="flex flex-col gap-3">
                   <div
                     className="rounded-2xl bg-message text-message-foreground p-3"
-                    aria-label={gt("Ask")}
+                    aria-label={gt`Ask`}
                   >
                     <ChatMarkdown text={selectedSubagent.title} cwd={undefined} />
                   </div>
                   <div
                     className="flex items-start gap-2 rounded-2xl bg-background/30 p-3"
-                    aria-label={gt("Result")}
+                    aria-label={gt`Result`}
                   >
                     <BubblesIcon aria-hidden className="mt-1 size-5 shrink-0" />
                     <div className="min-w-0 flex-1">
@@ -897,7 +892,7 @@ function OverviewPopover({
                           selectedSubagent.result ??
                           selectedSubagent.error ??
                           selectedSubagent.progress ??
-                          gt("Working…")
+                          gt`Working…`
                         }
                       />
                     </div>

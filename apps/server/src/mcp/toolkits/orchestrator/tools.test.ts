@@ -1,7 +1,8 @@
+import { Tool } from "effect/ai";
 import { assert, expect, it } from "@effect/vitest";
 import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
-import { Tool } from "effect/ai";
+
 import { OrchestratorToolkit } from "./tools.ts";
 
 it("publishes member collaboration on the send tool with a bounded automatic budget", () => {

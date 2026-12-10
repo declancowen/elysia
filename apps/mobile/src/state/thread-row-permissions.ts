@@ -10,7 +10,7 @@ import {
 } from "@elysiatools/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 
-import { canShareWithGuest } from "../features/threads/guestShareAvailability";
+import { canShareWithGuest } from "@elysiatools/client-runtime/state/guest-share";
 
 export interface ThreadRowPermissions {
   readonly canOperateThread: boolean;

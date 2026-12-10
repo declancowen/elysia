@@ -41,7 +41,7 @@ export function AgentMentionChip({
       <UnresolvedChip
         label={label}
         {...(copyMarkdown === undefined ? {} : { copyMarkdown })}
-        tooltip={gt("This agent is no longer available.")}
+        tooltip={gt`This agent is no longer available.`}
       />
     );
   }
@@ -55,7 +55,7 @@ export function AgentMentionChip({
     return (
       <button
         type="button"
-        aria-label={gt("View {title} responses", { title: project.title })}
+        aria-label={gt`View ${{ title: project.title }} responses`}
         onClick={onOpen}
         data-markdown-copy={copyMarkdown}
         className="inline-flex max-w-full cursor-pointer items-center gap-1 align-middle rounded-sm font-semibold text-inherit focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&>svg]:size-[1em]"
@@ -138,12 +138,12 @@ export function AgentMessageStatus({
       className={`inline-flex h-5 items-center justify-center gap-1.5 whitespace-nowrap text-xs [&>svg]:size-4 ${working ? "text-info-foreground" : "text-muted-foreground"}`}
       aria-label={
         working
-          ? gt("Agents working")
+          ? gt`Agents working`
           : completed
-            ? gt("Agents finished")
+            ? gt`Agents finished`
             : failed
-              ? gt("Agents need attention")
-              : gt("Agents stopped")
+              ? gt`Agents need attention`
+              : gt`Agents stopped`
       }
     >
       {working ? (

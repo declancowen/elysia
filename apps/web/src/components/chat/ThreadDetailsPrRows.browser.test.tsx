@@ -80,6 +80,7 @@ vi.mock(import("../pullRequest/usePullRequestActions"), async (original) => ({
 vi.mock(import("../BranchToolbarBranchSelector"), () => ({
   BranchToolbarBranchSelector: () => (
     <ThreadDetailsPrRows
+      projectId={null}
       threadRef={threadRef}
       links={manyLinks}
       currentLink={manyLinks[0]!}
@@ -154,6 +155,7 @@ async function setup() {
 async function render(links: ReadonlyArray<ThreadPullRequestLink>, current: ThreadPullRequestLink) {
   await root.rerender(
     <ThreadDetailsPrRows
+      projectId={null}
       threadRef={{
         environmentId: EnvironmentId.make("environment"),
         threadId: ThreadId.make("thread"),

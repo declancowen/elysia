@@ -27,13 +27,13 @@ export function AgentAvatarPicker({
       <div
         className="flex justify-center-safe gap-2 overflow-x-auto py-1"
         role="group"
-        aria-label={gt("Avatar color")}
+        aria-label={gt`Avatar color`}
       >
         {AGENT_AVATAR_COLORS.map((color) => (
           <button
             key={color}
             type="button"
-            aria-label={gt("Color {color}", { color: color })}
+            aria-label={gt`Color ${{ color: color }}`}
             aria-pressed={avatar.color === color}
             className={cn(
               "flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
@@ -48,7 +48,7 @@ export function AgentAvatarPicker({
       <div
         className="flex justify-center-safe gap-2 overflow-x-auto py-1"
         role="group"
-        aria-label={gt("Avatar shape")}
+        aria-label={gt`Avatar shape`}
       >
         {AGENT_AVATAR_PRESETS.map((preset) => (
           <button

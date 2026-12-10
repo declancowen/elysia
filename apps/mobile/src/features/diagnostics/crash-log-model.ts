@@ -54,7 +54,9 @@ export function formatStartupCrashReport(
   app: { readonly version: string; readonly build: string },
 ): string {
   const header = `Elysia ${app.version} (${app.build})`;
-  if (records.length === 0) return m(msg("{header}\nNo startup crashes recorded.", { header }));
+  if (records.length === 0)
+    return m(msg`${{ header }}
+No startup crashes recorded.`);
   return [
     header,
     ...records.map(

@@ -104,7 +104,7 @@ function BetaLinkQr({ url, label }: { url: string; label: string }) {
         <QRCodeSvg value={url} size={128} level="M" marginSize={1} title={label} />
       </div>
       <Button size="xs" variant="outline" onClick={() => copyToClipboard(url)}>
-        {isCopied ? gt("Copied") : gt("Copy link")}
+        {isCopied ? gt`Copied` : gt`Copy link`}
       </Button>
     </div>
   );
@@ -117,10 +117,8 @@ export function NightlyMobileBetaRow() {
   return (
     <SettingsRow
       id={ROW_ID}
-      title={gt("Mobile app")}
-      description={gt(
-        "Nightly needs the beta app. The App Store and Google Play versions cannot connect.",
-      )}
+      title={gt`Mobile app`}
+      description={gt`Nightly needs the beta app. The App Store and Google Play versions cannot connect.`}
       control={
         <div className="flex items-center gap-2">
           <Popover>
@@ -138,7 +136,7 @@ export function NightlyMobileBetaRow() {
                     <T>Scan with your iPhone camera.</T>
                   </p>
                 </div>
-                <BetaLinkQr url={IOS_TESTFLIGHT_URL} label={gt("TestFlight beta link")} />
+                <BetaLinkQr url={IOS_TESTFLIGHT_URL} label={gt`TestFlight beta link`} />
               </div>
             </PopoverPopup>
           </Popover>
@@ -157,7 +155,7 @@ export function NightlyMobileBetaRow() {
                     <T>Scan with your phone, then download and install the APK.</T>
                   </p>
                 </div>
-                <BetaLinkQr url={ANDROID_APK_RELEASE_URL} label={gt("Android beta APK link")} />
+                <BetaLinkQr url={ANDROID_APK_RELEASE_URL} label={gt`Android beta APK link`} />
               </div>
             </PopoverPopup>
           </Popover>

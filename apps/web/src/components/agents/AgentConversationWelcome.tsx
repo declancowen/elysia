@@ -20,7 +20,7 @@ export function AgentConversationWelcome({ project }: { project: Project }) {
     <div className="flex flex-col items-center gap-5 p-6 text-center">
       <div
         className="flex flex-wrap justify-center gap-3"
-        aria-label={profile.group ? gt("Channel members") : gt("Agent")}
+        aria-label={profile.group ? gt`Channel members` : gt`Agent`}
       >
         {members.map((member) => (
           <AgentAvatar key={member.id} avatar={member.agentProfile!.avatar} className="size-12" />

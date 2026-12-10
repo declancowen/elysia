@@ -19,7 +19,11 @@ import { PULL_REQUESTS_PANEL_REF } from "~/rightPanelStore";
 import ChatMarkdown from "../ChatMarkdown";
 import { markdownImageCopy } from "../chat/ChatMarkdownMedia";
 import { MediaVideoPlayer } from "../media/MediaVideoPlayer";
-import { splitPullRequestBody, type PullRequestBodySegment } from "./pullRequestMarkdown.logic";
+import {
+  pullRequestFootnoteExtensions,
+  splitPullRequestBody,
+  type PullRequestBodySegment,
+} from "./pullRequestMarkdown.logic";
 
 export const PullRequestMarkdownContext = createContext<{
   /** Stable per repository, so comments share one renderer and its parse cache. */
@@ -82,7 +86,7 @@ function PullRequestHostMedia({
     <MediaVideoPlayer
       src={src === null ? null : src + markdownImageSourceFragment(url)}
       originalUrl={url}
-      label={label ?? gt("Pull request video")}
+      label={label ?? gt`Pull request video`}
       className="w-full"
       videoClassName="rounded-lg border border-border/60"
       onRetry={refreshAssetUrl}
@@ -157,7 +161,11 @@ function PullRequestBodySegmentView({
         threadRef={threadRef}
         pullRequestPanelRef={threadRef ?? listPanelRef}
         environmentId={environmentId}
-        {...(context ? { extensions: context.extensions } : {})}
+        {...(segment.kind === "markdown" && segment.footnotes
+          ? { extensions: pullRequestFootnoteExtensions(context?.extensions, segment.footnotes) }
+          : context
+            ? { extensions: context.extensions }
+            : {})}
         lineBreaks={lineBreaks}
         sourceControlMedia
         sourceControlMediaRepository={repository}
@@ -214,7 +222,7 @@ function PullRequestBodySegmentView({
       key={`${segment.id}:${segment.url}`}
       src={segment.url}
       originalUrl={segment.url}
-      label={segment.label ?? gt("Pull request video")}
+      label={segment.label ?? gt`Pull request video`}
       className="w-full"
       videoClassName="rounded-lg border border-border/60"
     />

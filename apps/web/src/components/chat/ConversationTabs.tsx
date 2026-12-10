@@ -79,7 +79,7 @@ export function ConversationTabs() {
     <WorkspaceTabStrip
       tabs={tabs}
       activeId={selected?.id ?? null}
-      label={gt("Conversations")}
+      label={gt`Conversations`}
       onSelect={(tab) => {
         activate(tab.id);
         void navigateTo(tab.target);
@@ -117,8 +117,8 @@ export function ConversationTabs() {
             {...controls}
             title={
               tab.target.selection.kind === "empty"
-                ? gt("Scheduled")
-                : (tab.target.selection.task?.title ?? gt("New task"))
+                ? gt`Scheduled`
+                : (tab.target.selection.task?.title ?? gt`New task`)
             }
             icon={<Clock3Icon className="size-4" />}
           />
@@ -162,7 +162,7 @@ function AgentCreationTab({
   return (
     <WorkspaceTab
       {...controls}
-      title={channel ? gt("New channel") : gt("New agent")}
+      title={channel ? gt`New channel` : gt`New agent`}
       icon={
         channel ? (
           <ChannelIcon aria-hidden className="size-4" />

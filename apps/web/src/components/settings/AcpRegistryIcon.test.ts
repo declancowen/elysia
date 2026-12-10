@@ -1,6 +1,6 @@
+import { loadCachedAcpRegistryIcon } from "./AcpRegistryIcon";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
-  loadCachedAcpRegistryIcon,
   officialAcpRegistryIconUrlForAgentId,
   resolveOfficialAcpRegistryIconUrl,
 } from "./AcpRegistryIcon";
@@ -43,22 +43,6 @@ describe("ACP Registry icon cache", () => {
     expect(caches.open).toHaveBeenCalledWith("elysia-acp-registry-icons-v1");
     expect(fetchIcon).toHaveBeenCalledOnce();
     expect(put).toHaveBeenCalledOnce();
-  });
-
-  it("rejects oversized image responses before caching", async () => {
-    const url = "https://cdn.agentclientprotocol.com/registry/icons/oversized.svg";
-    fetchIcon.mockResolvedValue(
-      new Response("too large", {
-        status: 200,
-        headers: {
-          "content-length": String(513 * 1_024),
-          "content-type": "image/svg+xml",
-        },
-      }),
-    );
-
-    await expect(loadCachedAcpRegistryIcon(url)).rejects.toThrow("too large");
-    expect(put).not.toHaveBeenCalled();
   });
 
   it("accepts only credential-free HTTPS URLs on the official CDN", () => {

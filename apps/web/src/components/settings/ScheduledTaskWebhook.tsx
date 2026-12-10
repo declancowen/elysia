@@ -134,8 +134,8 @@ export function WebhookDeliveriesDialog({
                 ) : null}
               </div>
               {selected.error ? <p className="text-sm text-destructive">{selected.error}</p> : null}
-              <DeliveryBlock title={gt("Prompt sent to the agent")}>
-                {selected.renderedPrompt ?? gt("No run was started for this request.")}
+              <DeliveryBlock title={gt`Prompt sent to the agent`}>
+                {selected.renderedPrompt ?? gt`No run was started for this request.`}
               </DeliveryBlock>
               {selected.missingFields.length > 0 ? (
                 <p className="text-sm text-muted-foreground">
@@ -143,16 +143,16 @@ export function WebhookDeliveriesDialog({
                   {selected.missingFields.join(", ")}
                 </p>
               ) : null}
-              <DeliveryBlock title={gt("Headers")}>
+              <DeliveryBlock title={gt`Headers`}>
                 {Object.entries(selected.headers)
                   .map(([name, value]) => `${name}: ${value}`)
                   .join("\n")}
               </DeliveryBlock>
               {selected.query ? (
-                <DeliveryBlock title={gt("Query")}>{selected.query}</DeliveryBlock>
+                <DeliveryBlock title={gt`Query`}>{selected.query}</DeliveryBlock>
               ) : null}
-              <DeliveryBlock title={selected.bodyTruncated ? gt("Body (truncated)") : gt("Body")}>
-                {selected.body || gt("(empty)")}
+              <DeliveryBlock title={selected.bodyTruncated ? gt`Body (truncated)` : gt`Body`}>
+                {selected.body || gt`(empty)`}
               </DeliveryBlock>
             </div>
           ) : selectedId !== null ? null : deliveries === null ? (
@@ -262,7 +262,7 @@ export function WebhookEndpointField({
       })) ??
       // No themed dialog host is mounted; fall back to the native prompt
       // rather than rotating unasked.
-      window.confirm(gt("Rotate this webhook URL? The current URL stops working."));
+      window.confirm(gt`Rotate this webhook URL? The current URL stops working.`);
     if (!confirmed) return;
     setRotating(true);
     const result = await rotate({ environmentId, input: { id: task.id } });
@@ -271,7 +271,7 @@ export function WebhookEndpointField({
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Could not rotate webhook URL"),
+          title: gt`Could not rotate webhook URL`,
           description: String(squashAtomCommandFailure(result)),
         }),
       );
@@ -282,7 +282,7 @@ export function WebhookEndpointField({
       <div className="flex items-center gap-2">
         <Input
           readOnly
-          aria-label={gt("Webhook URL")}
+          aria-label={gt`Webhook URL`}
           value={url}
           onFocus={(event) => event.currentTarget.select()}
         />
@@ -295,7 +295,7 @@ export function WebhookEndpointField({
           onClick={() => copyToClipboard(url, undefined)}
         >
           <CopyIcon />
-          {isCopied ? gt("Copied") : gt("Copy")}
+          {isCopied ? gt`Copied` : gt`Copy`}
         </Button>
         <Button
           size="sm"
@@ -327,8 +327,8 @@ function WebhookDeliveryMode({ environmentId }: { readonly environmentId: Enviro
   return (
     <p className="text-xs text-muted-foreground">
       {cloudLink.data.holdWebhooksWhileOffline
-        ? gt("Held for up to 24 hours while this environment is offline. ")
-        : gt("Forwarded live. Requests fail while this environment is offline. ")}
+        ? gt`Held for up to 24 hours while this environment is offline. `
+        : gt`Forwarded live. Requests fail while this environment is offline. `}
       <Link to="/settings/connections" className="underline underline-offset-2">
         <T>Change in Connections</T>
       </Link>

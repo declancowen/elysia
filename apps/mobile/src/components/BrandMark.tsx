@@ -8,7 +8,7 @@ import { AppText as Text } from "./ui/AppText";
 const appVariant = Constants.expoConfig?.extra?.appVariant;
 const BRAND_MARK_SOURCE = require("../../assets/elysia.png");
 const DEFAULT_STAGE_LABEL =
-  appVariant === "development" ? msg("Dev", { $context: "app release stage badge" }) : null;
+  appVariant === "development" ? msg({ context: "app release stage badge" })`Dev` : null;
 
 export function BrandMark(props: { readonly compact?: boolean; readonly stageLabel?: string }) {
   const m = useMessages();

@@ -78,7 +78,7 @@ export function AgentConversationList({
   if (!active.length)
     return (
       <p className="px-3 py-2 text-sm text-sidebar-muted-foreground">
-        {search ? gt("No matching agents.") : gt("No agents yet.")}
+        {search ? gt`No matching agents.` : gt`No agents yet.`}
       </p>
     );
   return (
@@ -191,7 +191,7 @@ function AgentConversationRow({
           ref={pinned ? drag?.setActivatorNodeRef : undefined}
           {...(pinned ? drag?.attributes : undefined)}
           {...(pinned ? drag?.listeners : undefined)}
-          aria-label={gt("Open {title} chat", { title: project.title })}
+          aria-label={gt`Open ${{ title: project.title }} chat`}
           aria-current={selected ? "page" : undefined}
           {...conversationClick}
           disabled={!thread}
@@ -256,7 +256,7 @@ function AgentConversationRow({
                 variant="ghost"
                 size="icon-sm"
                 disabled={pending}
-                aria-label={gt("Actions for {title}", { title: project.title })}
+                aria-label={gt`Actions for ${{ title: project.title }}`}
               />
             }
           >
@@ -292,11 +292,11 @@ function AgentConversationRow({
               onClick={() => openAgentDialog(scopeProjectRef(project.environmentId, project.id))}
             >
               <Edit03Icon />
-              {profile.group ? gt("Edit channel") : gt("Edit agent")}
+              {profile.group ? gt`Edit channel` : gt`Edit agent`}
             </MenuItem>
             <MenuItem disabled={busy} onClick={() => void archive()}>
               <ArchiveIcon />
-              {profile.group ? gt("Archive channel") : gt("Archive agent")}
+              {profile.group ? gt`Archive channel` : gt`Archive agent`}
             </MenuItem>
           </MenuPopup>
         </div>

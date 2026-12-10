@@ -1001,7 +1001,7 @@ it("opens a disclosure only when find selects a match inside it", async () => {
   vi.stubGlobal("CSS", { highlights, escape: (value: string) => value });
   const container = document.createElement("div");
   document.body.append(container);
-  await using root = await renderUi(null, { container, router: false, i18n: true });
+  await using root = await renderUi(null, { container, router: false });
   const openStates = () =>
     [...container.querySelectorAll("[data-markdown-details-open]")].map((node) =>
       node.getAttribute("data-markdown-details-open"),
@@ -1079,7 +1079,7 @@ it("keeps Mermaid diagrams rendered until find selects a match in their source",
   vi.stubGlobal("CSS", { highlights, escape: (value: string) => value });
   const container = document.createElement("div");
   document.body.append(container);
-  await using root = await renderUi(null, { container, router: false, i18n: true });
+  await using root = await renderUi(null, { container, router: false });
   const diagram = "```mermaid\ngraph TD; Alpha-->Beta\n```";
   function Probe({ query }: { query: string }) {
     useThreadFindHighlights({
@@ -1175,7 +1175,7 @@ it.each([
     vi.stubGlobal("CSS", { highlights, escape: (value: string) => value });
     const container = document.createElement("div");
     document.body.append(container);
-    await using root = await renderUi(null, { container, router: false, i18n: true });
+    await using root = await renderUi(null, { container, router: false });
     function Probe() {
       useThreadFindHighlights({
         container,
@@ -1255,7 +1255,7 @@ describe("ChatMarkdown in-page links", () => {
     async (parseRawHtml) => {
       const container = document.createElement("div");
       document.body.append(container);
-      await using root = await renderUi(null, { container, router: false, i18n: true });
+      await using root = await renderUi(null, { container, router: false });
       window.history.replaceState(null, "", "/#/env/thread");
       const scrollIntoView = vi.fn();
       HTMLElement.prototype.scrollIntoView = scrollIntoView;

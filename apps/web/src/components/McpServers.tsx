@@ -50,7 +50,7 @@ export function McpServers({
       <SettingsPageContainer>
         <SettingsSection
           id="mcp-servers"
-          title={gt("Claude profile MCP servers")}
+          title={gt`Claude profile MCP servers`}
           variant="plain"
           headerAction={refresh}
         >
@@ -103,14 +103,12 @@ function McpInventory({
                 <div className="flex min-w-0 items-center gap-2">
                   <Plug2Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                   <h3 className="min-w-0 flex-1 wrap-anywhere font-medium">{server.name}</h3>
-                  <Badge variant="outline">
-                    {server.disabled ? gt("Disabled") : gt("Configured")}
-                  </Badge>
+                  <Badge variant="outline">{server.disabled ? gt`Disabled` : gt`Configured`}</Badge>
                 </div>
                 <p className="wrap-anywhere text-sm text-muted-foreground">
                   {server.project === null
-                    ? gt("All projects")
-                    : gt("Project · {project}", { project: server.project })}
+                    ? gt`All projects`
+                    : gt`Project · ${{ project: server.project }}`}
                   {server.transport
                     ? ` · ${server.transport === "stdio" ? "Stdio" : server.transport.toUpperCase()}`
                     : ""}
@@ -124,8 +122,8 @@ function McpInventory({
           {unavailableMessage ??
             error ??
             (isPending
-              ? gt("Loading MCP servers…")
-              : gt("No MCP servers configured in Claude Code or Elysia."))}
+              ? gt`Loading MCP servers…`
+              : gt`No MCP servers configured in Claude Code or Elysia.`)}
         </p>
       )}
     </div>

@@ -162,7 +162,7 @@ export function SidebarHoverPreviewProvider({
         <section
           ref={panelRef}
           role="navigation"
-          aria-label={gt("{value} sidebar preview", { value: presence.value })}
+          aria-label={gt`${{ value: presence.value }} sidebar preview`}
           inert={section === null}
           onPointerEnter={clearTimers}
           onPointerLeave={leave}
@@ -191,7 +191,7 @@ export function SidebarHoverPreviewProvider({
           <div
             role="separator"
             tabIndex={0}
-            aria-label={gt("Resize floating sidebar")}
+            aria-label={gt`Resize floating sidebar`}
             aria-orientation="vertical"
             aria-valuemin={240}
             aria-valuemax={640}

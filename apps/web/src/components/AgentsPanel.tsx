@@ -283,7 +283,7 @@ function WorkflowScriptView({
           size="icon-micro"
           variant="ghost-muted"
           onClick={onClose}
-          aria-label={gt("Close script")}
+          aria-label={gt`Close script`}
           className="ml-auto"
         >
           <X aria-hidden className="size-3" />
@@ -357,10 +357,7 @@ function PhaseSection({
             ? "pending"
             : phase.state === "done"
               ? `${phase.settledCount} done`
-              : gt("{activeCount} active · {settledCount} done", {
-                  activeCount: phase.activeCount,
-                  settledCount: phase.settledCount,
-                })}
+              : gt`${{ activeCount: phase.activeCount }} active · ${{ settledCount: phase.settledCount }} done`}
         </span>
         {!open && phase.members.length > 0 ? (
           <span className="ml-auto flex items-center gap-0.5">
@@ -426,7 +423,7 @@ function ExpandedWorkflowSection({
           size="icon-micro"
           variant="ghost-muted"
           onClick={onCollapse}
-          aria-label={gt("Collapse workflow")}
+          aria-label={gt`Collapse workflow`}
         >
           <ChevronDown aria-hidden className="size-3" />
         </Button>

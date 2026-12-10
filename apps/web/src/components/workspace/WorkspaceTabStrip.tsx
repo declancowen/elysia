@@ -40,6 +40,7 @@ export function WorkspaceTabStrip<T extends { id: string }>({
   });
   return (
     <div
+      data-tab-overflow-strip
       data-workspace-tab-strip
       className="flex h-full min-w-0 flex-1 items-center gap-1 [-webkit-app-region:no-drag]"
     >
@@ -73,14 +74,14 @@ export function WorkspaceTabStrip<T extends { id: string }>({
       {tabScrollState.hasOverflow ? (
         <div
           role="group"
-          aria-label={gt("Scroll {value} tabs", { value: label.toLowerCase() })}
+          aria-label={gt`Scroll ${{ value: label.toLowerCase() }} tabs`}
           className="flex shrink-0 items-center gap-0.5"
         >
           <Button
             data-workspace-header-action=""
             variant="ghost"
             size="icon-sm"
-            aria-label={gt("Scroll {value} tabs left", { value: label.toLowerCase() })}
+            aria-label={gt`Scroll ${{ value: label.toLowerCase() }} tabs left`}
             disabled={!tabScrollState.canScrollLeft}
             onClick={() => scrollTabs(-1)}
           >
@@ -90,7 +91,7 @@ export function WorkspaceTabStrip<T extends { id: string }>({
             data-workspace-header-action=""
             variant="ghost"
             size="icon-sm"
-            aria-label={gt("Scroll {value} tabs right", { value: label.toLowerCase() })}
+            aria-label={gt`Scroll ${{ value: label.toLowerCase() }} tabs right`}
             disabled={!tabScrollState.canScrollRight}
             onClick={() => scrollTabs(1)}
           >
@@ -180,7 +181,7 @@ export function WorkspaceTab({
           data-workspace-header-action=""
           variant="ghost"
           size="icon-xs"
-          aria-label={gt("Close {title} tab", { title: title })}
+          aria-label={gt`Close ${{ title: title }} tab`}
           onClick={onClose}
         >
           <X />

@@ -1,13 +1,19 @@
-import { T, useGT, useMessages, msg } from "gt-react";
+import type { OfficePreviewKind } from "@elysiatools/shared/filePreview";
+import { lazy } from "react";
+import { Suspense } from "react";
+import { useState } from "react";
+import { FileSurfaceLoading } from "./fileSurfaceChrome";
+import { T } from "gt-react";
+import { useGT } from "gt-react";
+import { useMessages } from "gt-react";
+import { msg } from "gt-react";
 import { readFilePreviewBytes } from "@elysiatools/client-runtime/file-preview";
-import {
-  OFFICE_PREVIEW_MAX_BYTES,
-  type OfficePreviewFormat,
-  type OfficePreviewKind,
-} from "@elysiatools/shared/filePreview";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { OFFICE_PREVIEW_MAX_BYTES } from "@elysiatools/shared/filePreview";
+import type { OfficePreviewFormat } from "@elysiatools/shared/filePreview";
+import { useEffect } from "react";
 import { Button } from "~/components/ui/button";
-import { FileSurfaceFailure, FileSurfaceLoading, FileSurfaceNotice } from "./fileSurfaceChrome";
+import { FileSurfaceFailure } from "./fileSurfaceChrome";
+import { FileSurfaceNotice } from "./fileSurfaceChrome";
 import { loadOfficePreview } from "./officePreview";
 
 // Only the parent runs the trusted renderer. Document scripts, forms, frames and
@@ -100,7 +106,7 @@ export default function LegacyOfficeFilePreview(props: {
           </FileSurfaceNotice>
           <div
             className="flex shrink-0 gap-1 overflow-x-auto border-b px-3 py-1"
-            aria-label={gt("Worksheets")}
+            aria-label={gt`Worksheets`}
           >
             {document.sheetNames.map((name, index) => (
               <Button
@@ -144,10 +150,18 @@ export function OfficeFilePreview(props: {
   readonly name: string;
   readonly kind: OfficePreviewKind;
   readonly sizeBytes?: number;
+  readonly isLocalFile?: boolean;
 }) {
+  const [loadAnyway, setLoadAnyway] = useState(false);
+  const allowLargeFile = props.isLocalFile === true || loadAnyway;
   return (
     <Suspense fallback={<FileSurfaceLoading />}>
-      <OfficeViewer key={JSON.stringify([props.src, props.kind, props.sizeBytes])} {...props} />
+      <OfficeViewer
+        key={JSON.stringify([props.src, props.kind, props.sizeBytes, allowLargeFile])}
+        {...props}
+        allowLargeFile={allowLargeFile}
+        onLoadAnyway={() => setLoadAnyway(true)}
+      />
     </Suspense>
   );
 }

@@ -26,7 +26,7 @@ export function AgentCreateMenu({
             <Button
               variant="ghost"
               size={small ? "icon-xs" : "icon-sm"}
-              aria-label={gt("New agent, channel or section")}
+              aria-label={gt`New agent, channel or section`}
             />
           }
         >

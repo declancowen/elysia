@@ -6,7 +6,7 @@ import { usePanelNavigationSuppression, usePanelPresence } from "./panelAnimatio
 let observed: boolean[] = [];
 
 function SuppressionProbe({ navigationKey }: { navigationKey: string }) {
-  const suppressed = usePanelNavigationSuppression(navigationKey);
+  const suppressed = usePanelNavigationSuppression(navigationKey, true);
   useLayoutEffect(() => {
     observed.push(suppressed);
   }, [suppressed]);

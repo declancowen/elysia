@@ -64,7 +64,7 @@ export function WorkspaceRichTextEditor({
   const messages = useMessages();
 
   const gt = useGT();
-  const label = providedLabel ?? gt("Page");
+  const label = providedLabel ?? gt`Page`;
   const container = useRef<HTMLDivElement>(null);
   const slashRef = useRef<SlashState | null>(null);
   const selectionRef = useRef(0);
@@ -185,7 +185,7 @@ export function WorkspaceRichTextEditor({
       {slash && !disabled ? (
         <div
           role="listbox"
-          aria-label={gt("Insert block")}
+          aria-label={gt`Insert block`}
           className="dropdown-glass absolute z-20 max-h-72 w-70 overflow-y-auto rounded-xl border border-border p-1 shadow-lg [&::-webkit-scrollbar]:w-0.5"
           style={{ left: slash.left, top: slash.top }}
         >

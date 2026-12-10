@@ -54,6 +54,7 @@ import {
   type ThemeMode,
 } from "./ThemePreviewCircles";
 import { ThemeWireframe } from "./ThemeWireframe";
+import { plural, part } from "gt-react";
 
 const BUILT_IN_THEME_CARDS = [
   ...STANDARD_THEME_CARDS,
@@ -176,7 +177,7 @@ function ThemeLibraryRow({
             <div className="relative order-2 shrink-0">
               {variantNavigation ? (
                 <div
-                  aria-label={gt("Light and dark theme variants")}
+                  aria-label={gt`Light and dark theme variants`}
                   className="relative h-20 w-60"
                   role="group"
                   onBlurCapture={(event) => {
@@ -216,15 +217,8 @@ function ThemeLibraryRow({
                           <button
                             aria-label={
                               options.length > 1
-                                ? gt("Choose {mode} variant, {length} options, currently {label}", {
-                                    mode: mode,
-                                    length: options.length,
-                                    label: selected.option.label,
-                                  })
-                                : gt("Use {mode} variant, currently {label}", {
-                                    mode: mode,
-                                    label: selected.option.label,
-                                  })
+                                ? gt`Choose ${{ mode: mode }} variant, ${{ length: options.length }} options, currently ${{ label: selected.option.label }}`
+                                : gt`Use ${{ mode: mode }} variant, currently ${{ label: selected.option.label }}`
                             }
                             aria-pressed={isActive}
                             data-radial-trigger={mode}
@@ -282,17 +276,10 @@ function ThemeLibraryRow({
                                 <ThemeVariantTooltip
                                   key={option.label}
                                   disabled={radialModeOpen !== null}
-                                  label={gt("Use {label} for {mode} mode", {
-                                    label: option.label,
-                                    mode: mode,
-                                  })}
+                                  label={gt`Use ${{ label: option.label }} for ${{ mode: mode }} mode`}
                                 >
                                   <button
-                                    aria-label={gt("Use {label} for {mode} mode{value}", {
-                                      label: option.label,
-                                      mode: mode,
-                                      value: optionIsActive ? ", currently active" : "",
-                                    })}
+                                    aria-label={gt`Use ${{ label: option.label }} for ${{ mode: mode }} mode${{ value: optionIsActive ? ", currently active" : "" }}`}
                                     aria-pressed={optionIsActive}
                                     className={cn(
                                       "absolute left-1/2 top-1 z-30 flex size-7 items-center justify-center rounded-full bg-background shadow-sm outline-none transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
@@ -342,12 +329,11 @@ function ThemeLibraryRow({
               <div className="order-1 min-w-24 flex-1">
                 <div className="flex items-center gap-1.5">
                   <button
-                    aria-label={gt("Use {value}{valueValue}", {
+                    aria-label={gt`Use ${{
                       value: variantNavigation
                         ? `${variantNavigation.collectionLabel}, ${theme.label} variant`
                         : `${theme.label} theme`,
-                      valueValue: isActive ? ", currently active" : "",
-                    })}
+                    }}${{ valueValue: isActive ? ", currently active" : "" }}`}
                     aria-pressed={isActive}
                     className="min-w-0 cursor-pointer truncate rounded-sm text-left text-sm font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
                     type="button"
@@ -367,7 +353,7 @@ function ThemeLibraryRow({
                       <TooltipTrigger
                         render={
                           <Button
-                            aria-label={gt("Duplicate {label}", { label: theme.label })}
+                            aria-label={gt`Duplicate ${{ label: theme.label }}`}
                             size="icon-xs"
                             variant="ghost"
                             onClick={(event) => {
@@ -389,7 +375,7 @@ function ThemeLibraryRow({
                       <TooltipTrigger
                         render={
                           <Button
-                            aria-label={gt("Edit {label}", { label: theme.label })}
+                            aria-label={gt`Edit ${{ label: theme.label }}`}
                             size="icon-xs"
                             variant="ghost"
                             onClick={(event) => {
@@ -411,7 +397,7 @@ function ThemeLibraryRow({
                       <TooltipTrigger
                         render={
                           <Button
-                            aria-label={gt("Export {label}", { label: theme.label })}
+                            aria-label={gt`Export ${{ label: theme.label }}`}
                             size="icon-xs"
                             variant="ghost"
                             onClick={(event) => {
@@ -435,10 +421,8 @@ function ThemeLibraryRow({
                           <Button
                             aria-label={
                               variantNavigation
-                                ? gt("Remove themes from {collectionLabel}", {
-                                    collectionLabel: variantNavigation.collectionLabel,
-                                  })
-                                : gt("Remove {label}", { label: theme.label })
+                                ? gt`Remove themes from ${{ collectionLabel: variantNavigation.collectionLabel }}`
+                                : gt`Remove ${{ label: theme.label }}`
                             }
                             size="icon-xs"
                             variant="ghost-destructive"
@@ -452,7 +436,7 @@ function ThemeLibraryRow({
                         }
                       />
                       <TooltipPopup>
-                        {variantNavigation ? gt("Remove themes") : gt("Remove theme")}
+                        {variantNavigation ? gt`Remove themes` : gt`Remove theme`}
                       </TooltipPopup>
                     </Tooltip>
                   ) : null}
@@ -464,10 +448,10 @@ function ThemeLibraryRow({
       />
       <TooltipPopup>
         {variantNavigation
-          ? gt("Use the first variants for light and dark")
+          ? gt`Use the first variants for light and dark`
           : cardModes.length > 1
-            ? gt("Use for both light and dark")
-            : gt("Use for {value} mode only", { value: cardModes[0] })}
+            ? gt`Use for both light and dark`
+            : gt`Use for ${{ value: cardModes[0] }} mode only`}
       </TooltipPopup>
     </Tooltip>
   );
@@ -598,8 +582,8 @@ export function ThemeLibrary({
     toastManager.add(
       stackedThreadToast({
         type: "error",
-        title: gt("Couldn’t save theme selection"),
-        description: gt("Try again."),
+        title: gt`Couldn’t save theme selection`,
+        description: gt`Try again.`,
       }),
     );
   };
@@ -608,8 +592,8 @@ export function ThemeLibrary({
     toastManager.add(
       stackedThreadToast({
         type: "error",
-        title: gt("Couldn’t remove theme"),
-        description: gt("Try again."),
+        title: gt`Couldn’t remove theme`,
+        description: gt`Try again.`,
       }),
     );
   };
@@ -729,15 +713,13 @@ export function ThemeLibrary({
   );
 
   const renderModeTiles = () => (
-    <div aria-label={gt("Appearance mode")} className="grid w-full grid-cols-3 gap-3" role="group">
+    <div aria-label={gt`Appearance mode`} className="grid w-full grid-cols-3 gap-3" role="group">
       {(["system", "light", "dark"] as const).map((mode) => {
         const isActive = appearanceMode === mode;
         return (
           <button
             aria-label={
-              mode === "system"
-                ? gt("Follow the system appearance")
-                : gt("Use {mode} mode", { mode: mode })
+              mode === "system" ? gt`Follow the system appearance` : gt`Use ${{ mode: mode }} mode`
             }
             aria-pressed={isActive}
             className={cn(
@@ -758,7 +740,7 @@ export function ThemeLibrary({
                 isActive ? "text-foreground" : "text-muted-foreground",
               )}
             >
-              {mode === "system" ? gt("System") : mode === "light" ? gt("Light") : gt("Dark")}
+              {mode === "system" ? gt`System` : mode === "light" ? gt`Light` : gt`Dark`}
             </span>
           </button>
         );
@@ -796,7 +778,7 @@ export function ThemeLibrary({
                 openThemeEditor({
                   editingThemeId: null,
                   seedThemeId: themeId,
-                  seedName: gt("{label} copy", { label: card.label }),
+                  seedName: gt`${{ label: card.label }} copy`,
                   initialAppearance,
                 })
               }
@@ -823,7 +805,7 @@ export function ThemeLibrary({
                 openThemeEditor({
                   editingThemeId: null,
                   seedThemeId: environmentTheme.id,
-                  seedName: gt("{label} copy", { label: environmentTheme.label }),
+                  seedName: gt`${{ label: environmentTheme.label }} copy`,
                   initialAppearance,
                 })
               }
@@ -847,7 +829,7 @@ export function ThemeLibrary({
               openThemeEditor({
                 editingThemeId: null,
                 seedThemeId: customTheme.id,
-                seedName: gt("{label} copy", { label: customTheme.label }),
+                seedName: gt`${{ label: customTheme.label }} copy`,
                 initialAppearance,
               })
             }
@@ -909,14 +891,25 @@ export function ThemeLibrary({
       <ThemeImportDialog
         onImportedMany={(importedThemes, { updated }) => {
           if (updated) refreshTheme();
-          const verb = updated ? "updated" : "added";
+          const title = updated
+            ? gt`${plural(
+                { count: importedThemes.length },
+                {
+                  "=1": part`${{ label: importedThemes[0]!.label }} updated`,
+                  other: part`${{ count: importedThemes.length }} themes updated`,
+                },
+              )}`
+            : gt`${plural(
+                { count: importedThemes.length },
+                {
+                  "=1": part`${{ label: importedThemes[0]!.label }} added`,
+                  other: part`${{ count: importedThemes.length }} themes added`,
+                },
+              )}`;
           toastManager.add(
             stackedThreadToast({
               type: "success",
-              title:
-                importedThemes.length === 1
-                  ? `${importedThemes[0]!.label} ${verb}`
-                  : `${importedThemes.length} themes ${verb}`,
+              title,
               description: importedThemes.map((imported) => imported.label).join(", "),
             }),
           );
@@ -929,7 +922,7 @@ export function ThemeLibrary({
               stackedThreadToast({
                 type: "success",
                 title: `${importedTheme.label} added`,
-                description: gt("It’s now your {value} theme.", { value: modes[0]! }),
+                description: gt`It’s now your ${{ value: modes[0]! }} theme.`,
               }),
             );
             return true;
@@ -938,8 +931,8 @@ export function ThemeLibrary({
           toastManager.add(
             stackedThreadToast({
               type: "success",
-              title: gt("{label} added", { label: importedTheme.label }),
-              description: gt("It’s now active."),
+              title: gt`${{ label: importedTheme.label }} added`,
+              description: gt`It’s now active.`,
             }),
           );
           return true;
@@ -952,17 +945,13 @@ export function ThemeLibrary({
           <AlertDialogHeader>
             <AlertDialogTitle>
               {canRemoveCollection
-                ? gt("Remove themes from “{removeDialogCollectionLabel}”?", {
-                    removeDialogCollectionLabel: removeDialogCollectionLabel,
-                  })
-                : gt("Remove “{value}”?", { value: removeDialogTheme?.label })}
+                ? gt`Remove themes from “${{ removeDialogCollectionLabel: removeDialogCollectionLabel }}”?`
+                : gt`Remove “${{ value: removeDialogTheme?.label }}”?`}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {canRemoveCollection
-                ? gt(
-                    "Select the variants you want to remove. You can restore them by importing the extension again.",
-                  )
-                : gt("You can bring it back anytime by importing its JSON file.")}
+                ? gt`Select the variants you want to remove. You can restore them by importing the extension again.`
+                : gt`You can bring it back anytime by importing its JSON file.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {canRemoveCollection ? (
@@ -1025,10 +1014,8 @@ export function ThemeLibrary({
               onClick={handleConfirmRemoveTheme}
             >
               {canRemoveCollection
-                ? gt("Remove selected{value}", {
-                    value: themeIdsToRemove.length > 0 ? ` (${themeIdsToRemove.length})` : "",
-                  })
-                : gt("Remove theme")}
+                ? gt`Remove selected${{ value: themeIdsToRemove.length > 0 ? ` (${themeIdsToRemove.length})` : "" }}`
+                : gt`Remove theme`}
             </Button>
           </AlertDialogFooter>
         </AlertDialogPopup>

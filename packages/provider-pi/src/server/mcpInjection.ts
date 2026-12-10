@@ -1,3 +1,4 @@
+import { trimUnescapedCliArgEdges } from "@elysiatools/contracts";
 import { tokenizeCliArgs } from "@elysiatools/shared/cliArgs";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -7,6 +8,7 @@ import {
   PI_ELYSIA_MCP_EXTENSION_FILENAME,
   PI_ELYSIA_MCP_EXTENSION_SOURCE,
   ELYSIA_MCP_BEARER_ENV,
+  ELYSIA_MCP_BROWSER_TOOLS_ENV,
   ELYSIA_MCP_URL_ENV,
   ELYSIA_PI_RUNTIME_MODE_ENV,
   ELYSIA_PI_MCP_EXTENSION_PATH_ENV,
@@ -67,6 +69,7 @@ const PI_ARGUMENTS_WITHOUT_VALUES = new Set([
   "-nc",
   "--no-extensions",
   "-ne",
+  "--no-mcp",
   "--no-prompt-templates",
   "-np",
   "--no-skills",
@@ -102,7 +105,9 @@ function normalizePiBuiltInEqualsArguments(args: ReadonlyArray<string>): Readonl
 
 export function resolvePiLaunchArgs(launchArgs: string): PiLaunchArgsResolution {
   // Pi treats equals-form tokens as extension flags; split only known built-ins.
-  const args = normalizePiBuiltInEqualsArguments(tokenizeCliArgs(launchArgs));
+  const args = normalizePiBuiltInEqualsArguments(
+    tokenizeCliArgs(trimUnescapedCliArgEdges(launchArgs)),
+  );
   let hasProvider = false;
   let hasModel = false;
   for (let index = 0; index < args.length; index += 1) {
@@ -253,7 +258,7 @@ export function buildPiRpcLaunch(input: {
   readonly extensionPath: string | undefined;
   readonly sessionPath?: string | undefined;
   readonly ephemeral?: boolean;
-  // Elysia stops these processes as soon as they answer. They run --offline because Pi's startup
+  // T3 stops these processes as soon as they answer. They run --offline because Pi's startup
   // catalog refresh renews expired OAuth tokens, and a stop mid-request loses the rotated one.
   readonly shortLived?: boolean;
   readonly disableExtensions?: boolean;
@@ -293,9 +298,10 @@ export function buildPiRpcLaunch(input: {
     args.push("--extension", input.extensionPath);
   }
   const environment = { ...input.environment };
-  // MCP credentials belong to this Elysia session; discard inherited server/parent credentials.
+  // MCP credentials belong to this T3 session; discard inherited server/parent credentials.
   delete environment[ELYSIA_MCP_URL_ENV];
   delete environment[ELYSIA_MCP_BEARER_ENV];
+  delete environment[ELYSIA_MCP_BROWSER_TOOLS_ENV];
   delete environment[ELYSIA_PI_MCP_EXTENSION_PATH_ENV];
 
   return {
@@ -314,6 +320,8 @@ export function buildPiRpcLaunch(input: {
       ...(hasElysiaMcp && input.mcpSession !== undefined
         ? {
             [ELYSIA_MCP_URL_ENV]: input.mcpSession.endpoint,
+            [ELYSIA_MCP_BROWSER_TOOLS_ENV]:
+              input.mcpSession.capabilities?.has("preview") === true ? "1" : "0",
             [ELYSIA_MCP_BEARER_ENV]: bearerTokenFromAuthorizationHeader(
               input.mcpSession.authorizationHeader,
             ),

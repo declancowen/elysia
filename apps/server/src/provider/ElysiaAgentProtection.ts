@@ -136,7 +136,7 @@ export function elysiaAgentProtection(
               // credentials never become readable by the sandboxed command.
               const nativeCommand =
                 input.tool_name === "Bash" && typeof args.command === "string"
-                  ? /^\s*elysia-code\s+(--config|--models-json|--models|--model|--compression-stats|--compression-enable|--compression-disable)(?:\s+(--json|[a-zA-Z0-9._-]+))?\s*$/.exec(
+                  ? /^\s*elysia-code\s+(--config|--models-json|--model-json|--models|--model|--compression-stats|--compression-enable|--compression-disable)(?:\s+(--json|[a-zA-Z0-9._-]+))?\s*$/.exec(
                       args.command,
                     )
                   : null;

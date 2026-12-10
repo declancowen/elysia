@@ -27,7 +27,7 @@ export function AgentsSidebar({ preview = false }: { preview?: boolean }) {
     <>
       <SidebarChromeHeader
         isElectron={isElectron}
-        title={gt("Agents")}
+        title={gt`Agents`}
         search={
           <div className="flex items-center gap-1">
             <SidebarCommandShortcut />
@@ -37,7 +37,7 @@ export function AgentsSidebar({ preview = false }: { preview?: boolean }) {
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={gt("Toggle agent search")}
+                    aria-label={gt`Toggle agent search`}
                     aria-expanded={searchVisible}
                     aria-controls={searchId}
                     onClick={() => {
@@ -66,8 +66,8 @@ export function AgentsSidebar({ preview = false }: { preview?: boolean }) {
             <InputGroupInput
               type="search"
               autoFocus
-              aria-label={gt("Search agents")}
-              placeholder={gt("Search agents")}
+              aria-label={gt`Search agents`}
+              placeholder={gt`Search agents`}
               value={query}
               onValueChange={setQuery}
             />
@@ -75,7 +75,7 @@ export function AgentsSidebar({ preview = false }: { preview?: boolean }) {
         </div>
       )}
       <SidebarContent>
-        <section aria-label={gt("Agent conversations")} className="px-2">
+        <section aria-label={gt`Agent conversations`} className="px-2">
           <AgentConversationList agents={agents} ready={ready} query={query} />
         </section>
       </SidebarContent>

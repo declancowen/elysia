@@ -56,13 +56,13 @@ export function ChannelFolderPicker({
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label={gt("Parent folder")}
+                aria-label={gt`Parent folder`}
                 disabled={!directory}
                 onClick={() => setPath(`${directory!.replace(/[\\/][^\\/]+[\\/]?$/, "") || "/"}/`)}
               >
                 <ArrowLeftIcon />
               </Button>
-              <Input aria-label={gt("Folder path")} value={path} onValueChange={setPath} />
+              <Input aria-label={gt`Folder path`} value={path} onValueChange={setPath} />
             </div>
             {browse.error ? (
               <p role="alert" className="text-sm text-destructive">

@@ -55,7 +55,7 @@ it("keeps slash search inside the floating Settings sidebar without opening the 
           <SettingsSidebarNav pathname="/settings/general" preview />
         </div>
       </SidebarProvider>,
-      { i18n: true, container: host, router: false },
+      { container: host, router: false },
     );
     await act(async () =>
       document.body.dispatchEvent(

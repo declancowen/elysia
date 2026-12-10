@@ -8,15 +8,15 @@ Install the matching [Elysia desktop release](./install.md) and use its installe
 
 ## Running and connecting
 
-| Command                          | Description                                                                                                                      |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `elysia [path]` / `elysia start` | Start a foreground server and open the web app (optionally in a project directory).                                              |
-| `elysia serve`                   | Start the server without opening a browser (`--lan`, `--tailscale-serve`, `--host`, `--port`, `--base-dir`).                     |
-| `elysia app [path]`              | Open a directory as a project/thread in the running desktop app.                                                                 |
-| `elysia up`                      | Interactive setup for remote access (T3 Connect and/or LAN) plus background service (`--connect`, `--lan`, `--no-lan`, `--yes`). |
-| `elysia connect`                 | Retained remote connection commands (`elysia connect`, `status`, `login`, `logout`, `link`, `unlink`).                           |
-| `elysia status`                  | Show how other devices can reach this host (`--json`).                                                                           |
-| `elysia pair`                    | Generate a one-time pairing URL / QR code (`--tailscale`, `--scope <scope>`).                                                    |
+| Command                          | Description                                                                                                                       |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `elysia [path]` / `elysia start` | Start a foreground server and open the web app (optionally in a project directory).                                               |
+| `elysia serve`                   | Start the server without opening a browser (`--lan`, `--tailscale-serve`, `--host`, `--port`, `--base-dir`).                      |
+| `elysia app [path]`              | Open a directory as a project/thread in the running desktop app.                                                                  |
+| `elysia up`                      | Interactive setup for remote access (Connections and/or LAN) plus background service (`--connect`, `--lan`, `--no-lan`, `--yes`). |
+| `elysia connect`                 | Manage Connections (`elysia connect`, `--for <email>`, `request`, `status`, `login`, `logout`, `link`, `unlink`).                 |
+| `elysia status`                  | Show how other devices can reach this host (`--json`).                                                                            |
+| `elysia pair`                    | Generate a one-time pairing URL / QR code (`--tailscale`, `--scope <scope>`).                                                     |
 
 ## Background service and updates
 
@@ -36,18 +36,18 @@ Install the matching [Elysia desktop release](./install.md) and use its installe
 
 ## Environments, auth, themes, and policy
 
-| Command              | Description                                                                                                                                            |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `elysia environment` | Link or manage peer environments (`elysia environment link <addr> --pairing-code <code> --access <mode>`, `--from <file>`).                            |
-| `elysia auth`        | Manage pairing codes, sessions, and T3 Connect device approvals (`pairing create`, `session list/revoke/issue`, `connect-device list/approve/revoke`). |
-| `elysia theme`       | Manage server-published themes (`set <id>`, `clear`, `show`). See [Appearance](./appearance.md#environment-themes).                                    |
-| `elysia policy`      | Validate, inspect, and generate MDM/GPO templates for [managed policies](./managed-policy.md) (`check`, `show`, `settings`, `templates`).              |
+| Command              | Description                                                                                                                                                                               |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `elysia environment` | Name this environment on every device (`elysia environment name "Big Box"`, `--reset`), or link peer environments (`link <addr> --pairing-code <code> --access <mode>`, `--from <file>`). |
+| `elysia auth`        | Manage pairing codes, sessions, and Connections device approvals (`pairing create`, `session list/revoke/issue`, `connect-device list/approve/revoke`).                                   |
+| `elysia theme`       | Manage server-published themes (`set <id>`, `clear`, `show`). See [Appearance](./appearance.md#environment-themes).                                                                       |
+| `elysia policy`      | Validate, inspect, and generate MDM/GPO templates for [managed policies](./managed-policy.md) (`check`, `show`, `settings`, `templates`).                                                 |
 
 ## Diagnostics and maintenance
 
 | Command                | Description                                                                                                |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `elysia doctor`        | Inspect database size and reclaim disk space (`--dry-run`, `--fix`).                                       |
+| `elysia doctor`        | Inspect database size and reclaim disk space (`--dry-run`, `--fix`); names a settings file it cannot read. |
 | `elysia browser setup` | One-time Linux host setup (AppArmor sandbox profile, libraries, fonts) for the headless preview browser.   |
 | `elysia trace summary` | Summarize local server trace latency and errors (`--since 30m`, `--limit 50`).                             |
 | `elysia triage`        | Launch Claude Code, Codex, or Antigravity in your terminal with the T3 triage playbook.                    |

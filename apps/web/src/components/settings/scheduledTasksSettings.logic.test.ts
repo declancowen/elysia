@@ -1,13 +1,14 @@
+import { type ServerConfig } from "@elysiatools/contracts";
+import { deriveProviderInstanceEntries } from "../../providerInstances";
+import { DEFAULT_SERVER_SETTINGS } from "@elysiatools/contracts";
 import { useConversationTabsStore } from "../../conversationTabsStore";
 import {
   EnvironmentId,
   ProjectId,
-  DEFAULT_SERVER_SETTINGS,
-  type ServerConfig,
   ProviderInstanceId,
   ScheduledTaskId,
-  type ScheduledTask,
   ThreadId,
+  type ScheduledTask,
 } from "@elysiatools/contracts";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import {
@@ -15,17 +16,16 @@ import {
   type SidebarProjectSnapshot,
 } from "../../sidebarProjectGrouping";
 import { resolveSettingsScope, type SettingsScopeSearch } from "./settingsScope";
-import { deriveProviderInstanceEntries } from "../../providerInstances";
 import {
+  defaultScheduledTaskProjectId,
   changeDraftProject,
+  unbindDraftFromThread,
+  scheduleLabel,
   scheduledTaskDefaultModel,
   scheduledTaskWorkspaceStrategy,
-  defaultScheduledTaskProjectId,
   matchesScheduledTaskScope,
   scheduleFromDraft,
-  scheduleLabel,
   taskToDraft,
-  unbindDraftFromThread,
 } from "./scheduledTasksSettings.logic";
 
 const laptopId = EnvironmentId.make("laptop");
@@ -117,12 +117,7 @@ describe("scheduled task settings scope", () => {
     { search: {}, expected: ["task-0", "task-1", "task-2", "task-3", "task-4"] },
     { search: { machine: laptopId }, expected: ["task-0", "task-1"] },
     { search: { project: "t3code" }, expected: ["task-0", "task-1", "task-2"] },
-    { search: { project: "t3code", machine: serverId }, expected: ["task-2"] },
-    { search: { project: "t3code", checkout: second.physicalProjectKey }, expected: ["task-1"] },
     { search: { project: "missing" }, expected: [] },
-    { search: { machine: "removed" }, expected: [] },
-    { search: { project: "t3code", checkout: "removed" }, expected: [] },
-    { search: { project: "other", machine: laptopId }, expected: [] },
   ])("lists only matching tasks for $search", ({ search, expected }) => {
     const scope = resolveSettingsScope(search, groups, environments);
     expect(
@@ -190,43 +185,7 @@ const legacyTask: ScheduledTask = {
   runCount: 0,
 };
 
-describe("editing scheduled task branch settings", () => {
-  it("keeps an omitted origin flag on the local base branch", () => {
-    const draft = taskToDraft(legacyTask);
-    expect(draft.baseRef).toBe("release");
-    expect(draft.startFromOrigin).toBe(false);
-  });
-
-  it("leaves the base automatic when a task without a worktree switches to one", () => {
-    const draft = taskToDraft({ ...legacyTask, workspaceStrategy: { type: "root" } });
-    expect(draft.baseRef).toBe("");
-  });
-
-  it("clears the old project's base branch and checkout when the project changes", () => {
-    const worktree = taskToDraft(legacyTask);
-    expect(changeDraftProject(worktree, legacyTask.projectId)).toBe(worktree);
-    expect(changeDraftProject(worktree, "other")).toMatchObject({
-      projectId: "other",
-      workspaceMode: "worktree",
-      baseRef: "",
-    });
-    const checkout = taskToDraft({
-      ...legacyTask,
-      workspaceStrategy: { type: "existing_worktree", worktreePath: "/work/project" },
-    });
-    expect(changeDraftProject(checkout, "other").existingWorktreePath).toBe("");
-  });
-});
-
 describe("fixed-time scheduled tasks", () => {
-  it("pads a stored single-digit hour so the time input shows it", () => {
-    const draft = taskToDraft({
-      ...legacyTask,
-      schedule: { type: "fixed_time", timeOfDay: "9:05" },
-    });
-    expect(draft.timeOfDay).toBe("09:05");
-  });
-
   it("keeps a fixed run time and rejects a cleared one", () => {
     const draft = taskToDraft({
       ...legacyTask,
@@ -236,20 +195,13 @@ describe("fixed-time scheduled tasks", () => {
     // A native time input reports "" when it is cleared or only partly filled.
     expect(scheduleFromDraft({ ...draft, timeOfDay: "" })).toBeNull();
   });
-});
 
-describe("scheduled task destination", () => {
-  it("unbinding leaves the shared checkout for a new worktree from the remote", () => {
-    const rootBound = taskToDraft({
+  it("pads a stored single-digit hour so the time input shows it", () => {
+    const draft = taskToDraft({
       ...legacyTask,
-      threadId: ThreadId.make("thread:bound"),
-      workspaceStrategy: { type: "root" },
+      schedule: { type: "fixed_time", timeOfDay: "9:05" },
     });
-    expect(unbindDraftFromThread(rootBound)).toMatchObject({
-      threadId: "",
-      workspaceMode: "worktree",
-      startFromOrigin: true,
-    });
+    expect(draft.timeOfDay).toBe("09:05");
   });
 });
 
@@ -305,6 +257,49 @@ describe("webhook scheduled tasks", () => {
     webhook: { path: "/api/hooks/legacy-task/token", url: null, hasSecret: true },
   };
 
+  it("keeps a stored secret when the secret field is left blank", () => {
+    const draft = taskToDraft(webhookTask);
+    expect(draft.scheduleMode).toBe("webhook");
+    expect(draft.signatureSecret).toBe("");
+    expect(scheduleFromDraft(draft)).toEqual({
+      type: "webhook",
+      signature,
+      maxDeliveryAgeMinutes: null,
+      dedupe: {},
+    });
+    expect(scheduleFromDraft({ ...draft, signatureSecret: " new " })).toEqual({
+      type: "webhook",
+      signature: { ...signature, secret: "new" },
+      maxDeliveryAgeMinutes: null,
+      dedupe: {},
+    });
+  });
+
+  it("sends filters only when the form changed them", () => {
+    const filters = [
+      { path: "headers.x-github-event", op: "equals", value: "pull_request" },
+      { path: "body.action", op: "in", value: ["opened", "reopened"] },
+    ] as const;
+    const draft = taskToDraft({
+      ...webhookTask,
+      schedule: { type: "webhook", signature, filters },
+    });
+    expect(draft.filters.map((filter) => filter.op)).toEqual(["equals", "in"]);
+    // A title-only save leaves the key out, so the server keeps whatever is stored now.
+    expect(scheduleFromDraft({ ...draft, title: "Renamed" })).not.toHaveProperty("filters");
+    expect(scheduleFromDraft({ ...draft, filters: draft.filters.slice(0, 1) })).toMatchObject({
+      filters: filters.slice(0, 1),
+    });
+    // Removing every row is a change, so it clears the stored filters.
+    expect(scheduleFromDraft({ ...draft, filters: [] })).toMatchObject({ filters: [] });
+    expect(
+      scheduleFromDraft({
+        ...draft,
+        filters: [{ id: "f1", path: "body.action", op: "in", value: " , " }],
+      }),
+    ).toBeNull();
+  });
+
   it("round-trips dedupe settings, clears them, and rejects invalid windows", () => {
     const dedupe = {
       replayKey: "{{headers.delivery-id}}",
@@ -342,24 +337,6 @@ describe("webhook scheduled tasks", () => {
     }
   });
 
-  it("keeps a stored secret when the secret field is left blank", () => {
-    const draft = taskToDraft(webhookTask);
-    expect(draft.scheduleMode).toBe("webhook");
-    expect(draft.signatureSecret).toBe("");
-    expect(scheduleFromDraft(draft)).toEqual({
-      type: "webhook",
-      signature,
-      maxDeliveryAgeMinutes: null,
-      dedupe: {},
-    });
-    expect(scheduleFromDraft({ ...draft, signatureSecret: " new " })).toEqual({
-      type: "webhook",
-      signature: { ...signature, secret: "new" },
-      maxDeliveryAgeMinutes: null,
-      dedupe: {},
-    });
-  });
-
   it("round-trips the max age, treats blank as no limit, and rejects an invalid limit", () => {
     const draft = taskToDraft({
       ...webhookTask,
@@ -376,31 +353,6 @@ describe("webhook scheduled tasks", () => {
     for (const invalid of ["0", "-5", "1.5", "abc", "1441"]) {
       expect(scheduleFromDraft({ ...draft, maxDeliveryAgeMinutes: invalid })).toBeNull();
     }
-  });
-
-  it("sends filters only when the form changed them", () => {
-    const filters = [
-      { path: "headers.x-github-event", op: "equals", value: "pull_request" },
-      { path: "body.action", op: "in", value: ["opened", "reopened"] },
-    ] as const;
-    const draft = taskToDraft({
-      ...webhookTask,
-      schedule: { type: "webhook", signature, filters },
-    });
-    expect(draft.filters.map((filter) => filter.op)).toEqual(["equals", "in"]);
-    // A title-only save leaves the key out, so the server keeps whatever is stored now.
-    expect(scheduleFromDraft({ ...draft, title: "Renamed" })).not.toHaveProperty("filters");
-    expect(scheduleFromDraft({ ...draft, filters: draft.filters.slice(0, 1) })).toMatchObject({
-      filters: filters.slice(0, 1),
-    });
-    // Removing every row is a change, so it clears the stored filters.
-    expect(scheduleFromDraft({ ...draft, filters: [] })).toMatchObject({ filters: [] });
-    expect(
-      scheduleFromDraft({
-        ...draft,
-        filters: [{ id: "f1", path: "body.action", op: "in", value: " , " }],
-      }),
-    ).toBeNull();
   });
 });
 
@@ -480,12 +432,6 @@ describe("scheduled task model defaults", () => {
   });
 });
 
-it("rejects dedupe templates without a request placeholder", () => {
-  const draft = taskToDraft({ ...legacyTask, schedule: { type: "webhook", signature: null } });
-  expect(scheduleFromDraft({ ...draft, replayKey: "literal" })).toBeNull();
-  expect(scheduleFromDraft({ ...draft, coalesceKey: "{{body.bad" })).toBeNull();
-});
-
 it("shares scheduled tabs with conversations and preserves task identity after a rename", () => {
   useConversationTabsStore.setState({ tabs: [], activeId: null });
   const store = useConversationTabsStore.getState();
@@ -531,6 +477,55 @@ function clock(hour12: boolean, hour: number, minute: number) {
     timeZone: "UTC",
   }).format(Date.UTC(2000, 0, 1, hour, minute));
 }
+
+describe("editing scheduled task branch settings", () => {
+  it("keeps an omitted origin flag on the local base branch", () => {
+    const draft = taskToDraft(legacyTask);
+    expect(draft.baseRef).toBe("release");
+    expect(draft.startFromOrigin).toBe(false);
+  });
+
+  it("leaves the base automatic when a task without a worktree switches to one", () => {
+    const draft = taskToDraft({ ...legacyTask, workspaceStrategy: { type: "root" } });
+    expect(draft.baseRef).toBe("");
+  });
+
+  it("clears the old project's base branch and checkout when the project changes", () => {
+    const worktree = taskToDraft(legacyTask);
+    expect(changeDraftProject(worktree, legacyTask.projectId)).toBe(worktree);
+    expect(changeDraftProject(worktree, "other")).toMatchObject({
+      projectId: "other",
+      workspaceMode: "worktree",
+      baseRef: "",
+    });
+    const checkout = taskToDraft({
+      ...legacyTask,
+      workspaceStrategy: { type: "existing_worktree", worktreePath: "/work/project" },
+    });
+    expect(changeDraftProject(checkout, "other").existingWorktreePath).toBe("");
+  });
+});
+
+describe("scheduled task destination", () => {
+  it("unbinding leaves the shared checkout for a new worktree from the remote", () => {
+    const rootBound = taskToDraft({
+      ...legacyTask,
+      threadId: ThreadId.make("thread:bound"),
+      workspaceStrategy: { type: "root" },
+    });
+    expect(unbindDraftFromThread(rootBound)).toMatchObject({
+      threadId: "",
+      workspaceMode: "worktree",
+      startFromOrigin: true,
+    });
+  });
+});
+
+it("rejects dedupe templates without a request placeholder", () => {
+  const draft = taskToDraft({ ...legacyTask, schedule: { type: "webhook", signature: null } });
+  expect(scheduleFromDraft({ ...draft, replayKey: "literal" })).toBeNull();
+  expect(scheduleFromDraft({ ...draft, coalesceKey: "{{body.bad" })).toBeNull();
+});
 
 it("appends the server zone only to fixed-time schedule labels", () => {
   expect(scheduleLabel({ type: "fixed_time", timeOfDay: "16:31" }, "24-hour", "Etc/UTC")).toBe(

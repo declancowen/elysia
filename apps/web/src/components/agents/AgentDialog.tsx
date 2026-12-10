@@ -160,12 +160,12 @@ export function AgentEditorPage({ projectRef }: { projectRef: ScopedProjectRef |
   const navigate = useNavigate();
   if (projectRef && (!project || !project.agentProfile)) {
     return (
-      <AgentPageFrame title={gt("Edit agent")}>
+      <AgentPageFrame title={gt`Edit agent`}>
         <div className="mx-auto w-full max-w-3xl space-y-4 px-6 py-8">
           <p className="text-sm text-muted-foreground">
             {!bootstrapped && !project
-              ? gt("Loading agent…")
-              : gt("This agent is no longer available.")}
+              ? gt`Loading agent…`
+              : gt`This agent is no longer available.`}
           </p>
           <Button
             variant="ghost"
@@ -418,7 +418,7 @@ function AgentEditor({ project }: { project: Project | null }) {
         if (result._tag === "Failure" && ownsResult()) {
           const cause = squashAtomCommandFailure(result);
           setError(
-            cause instanceof Error ? cause.message : gt("Could not save this agent. Try again."),
+            cause instanceof Error ? cause.message : gt`Could not save this agent. Try again.`,
           );
         }
       })
@@ -441,7 +441,7 @@ function AgentEditor({ project }: { project: Project | null }) {
       void openConversation(ownsResult).catch((cause) => {
         if (ownsResult())
           setError(
-            cause instanceof Error ? cause.message : gt("Could not open this agent. Try again."),
+            cause instanceof Error ? cause.message : gt`Could not open this agent. Try again.`,
           );
       });
     }
@@ -475,12 +475,12 @@ function AgentEditor({ project }: { project: Project | null }) {
     if (!ownsResult()) return;
     if (result._tag === "Failure") {
       const cause = squashAtomCommandFailure(result);
-      setError(cause instanceof Error ? cause.message : gt("Could not save browser access."));
+      setError(cause instanceof Error ? cause.message : gt`Could not save browser access.`);
     }
   }
 
   return (
-    <AgentPageFrame {...(project ? { title: gt("Edit agent") } : {})}>
+    <AgentPageFrame {...(project ? { title: gt`Edit agent` } : {})}>
       <form
         className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-6 py-8"
         onSubmit={(event) => {
@@ -490,7 +490,7 @@ function AgentEditor({ project }: { project: Project | null }) {
       >
         <div className="space-y-2">
           <h2 className="text-xl font-semibold">
-            {project ? gt("Edit agent") : gt("Create new agent")}
+            {project ? gt`Edit agent` : gt`Create new agent`}
           </h2>
           <p className="text-sm text-muted-foreground">
             <T>Give your agent a role. It keeps its own conversation and memory.</T>
@@ -510,7 +510,7 @@ function AgentEditor({ project }: { project: Project | null }) {
                   maxLength={200}
                   required
                   onChange={(event) => setName(event.target.value)}
-                  placeholder={gt("Alex")}
+                  placeholder={gt`Alex`}
                 />
               </label>
               <label className="grid gap-1.5">
@@ -521,7 +521,7 @@ function AgentEditor({ project }: { project: Project | null }) {
                   value={title}
                   maxLength={200}
                   onChange={(event) => setTitle(event.target.value)}
-                  placeholder={gt("Research assistant")}
+                  placeholder={gt`Research assistant`}
                 />
               </label>
             </div>
@@ -535,9 +535,7 @@ function AgentEditor({ project }: { project: Project | null }) {
                 maxLength={32_000}
                 required
                 onChange={(event) => setInstructions(event.target.value)}
-                placeholder={gt(
-                  "Describe what this agent should help with and how it should work.",
-                )}
+                placeholder={gt`Describe what this agent should help with and how it should work.`}
               />
             </label>
             <div className="flex items-center justify-between gap-4">
@@ -554,7 +552,7 @@ function AgentEditor({ project }: { project: Project | null }) {
                   modelOptionsByInstance={options}
                   isComposerOwned={false}
                   disabled={pending || busy}
-                  triggerAriaLabel={gt("Agent default model")}
+                  triggerAriaLabel={gt`Agent default model`}
                   triggerVariant="outline"
                   onInstanceModelChange={(instanceId, slug) =>
                     setModel(createModelSelection(instanceId, slug))
@@ -610,7 +608,7 @@ function AgentEditor({ project }: { project: Project | null }) {
               environment?.connection.phase !== "connected"
             }
           >
-            {pending ? gt("Saving…") : project ? gt("Save agent") : gt("Create agent")}
+            {pending ? gt`Saving…` : project ? gt`Save agent` : gt`Create agent`}
           </Button>
         </div>
       </form>

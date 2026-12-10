@@ -1,4 +1,7 @@
-import { useGT, msg } from "gt-react";
+import { msg } from "gt-react";
+import { GENERIC_MIME_TYPES } from "@elysiatools/shared/image";
+import { imageMimeTypeFromBytes } from "@elysiatools/shared/image";
+import { useGT } from "gt-react";
 import { thrownErrorMessage } from "@elysiatools/client-runtime/errors";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import {
@@ -33,12 +36,14 @@ import { m } from "../../i18n/messages";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import { downloadMedia, readMediaPng } from "./mediaContent";
+import { downloadMedia, readMediaBlob, readMediaPng } from "./mediaContent";
+import { focusedClipboard } from "../../threadPopoutStore";
 
 export interface MediaActionSource {
   readonly kind: "image" | "video";
   readonly name: string;
   readonly src: string | null;
+  readonly copyImageSrc?: string;
   readonly reference?: MediaReference;
   readonly asset?: { readonly environmentId: EnvironmentId; readonly resource: AssetResource };
   readonly onOpenFile?: () => void;
@@ -104,17 +109,33 @@ export function useMediaActions(source: MediaActionSource) {
   };
   const copyImage = async () => {
     assertCanReadMedia();
-    if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") {
+    const desktop = typeof window === "undefined" ? undefined : window.desktopBridge;
+    if (desktop) {
+      const png = await readMediaPng(source.copyImageSrc ?? (await actionUrl()));
+      await desktop.writeClipboardPng(new Uint8Array(await png.arrayBuffer()));
+      return;
+    }
+    if (!focusedClipboard()?.write || typeof ClipboardItem === "undefined") {
       throw new Error(
         m(msg("Image copying is unavailable. Use a secure browser connection or save the image.")),
       );
     }
     // Start the clipboard write in the user gesture; fetching/decoding may finish later.
-    await navigator.clipboard.write([
-      new ClipboardItem({ "image/png": actionUrl().then(readMediaPng) }),
-    ]);
+    const png = source.copyImageSrc
+      ? readMediaPng(source.copyImageSrc)
+      : actionUrl().then(readMediaPng);
+    await focusedClipboard().write([new ClipboardItem({ "image/png": png })]);
   };
-  return { save, copyImage, canReadMedia, assertCanReadMedia };
+  const readAttachmentFile = async () => {
+    const blob = await readMediaBlob(await actionUrl());
+    const reportedType = blob.type.split(";", 1)[0]?.trim() ?? "";
+    const sniffedType =
+      source.kind === "image" && (!reportedType || GENERIC_MIME_TYPES.has(reportedType))
+        ? imageMimeTypeFromBytes(new Uint8Array(await blob.slice(0, 12).arrayBuffer()))
+        : null;
+    return new File([blob], mediaFileName(source), { type: sniffedType ?? reportedType });
+  };
+  return { save, copyImage, readAttachmentFile, canReadMedia, assertCanReadMedia };
 }
 
 export function MediaActions({
@@ -145,7 +166,7 @@ export function MediaActions({
       const unavailable = !canReadMedia || (source.src === null && source.asset === undefined);
       const canCopyImage =
         typeof navigator !== "undefined" &&
-        Boolean(navigator.clipboard?.write) &&
+        Boolean(focusedClipboard()?.write) &&
         typeof ClipboardItem !== "undefined";
       const items: ContextMenuItem<MediaActionId>[] = [];
       if (reference?.kind === "file") {
@@ -162,7 +183,7 @@ export function MediaActions({
       if (source.onOpenFile)
         items.push({
           id: "open-file",
-          label: gt("Open in file viewer"),
+          label: gt`Open in file viewer`,
           icon: "workspace-page",
           separatorBefore: true,
           disabled: !canReadMedia,
@@ -177,7 +198,7 @@ export function MediaActions({
       if (source.kind === "image") {
         items.push({
           id: "copy-image",
-          label: gt("Copy image"),
+          label: gt`Copy image`,
           icon: "copy",
           disabled: unavailable || !canCopyImage,
         });
@@ -285,7 +306,7 @@ export function MediaActions({
           void showMenu({ x: bounds.left, y: bounds.bottom }, "keyboard");
         }}
       />
-      <TooltipPopup variant="code">{tooltip}</TooltipPopup>
+      <TooltipPopup variant={reference?.kind === "file" ? "path" : "code"}>{tooltip}</TooltipPopup>
     </Tooltip>
   );
 }

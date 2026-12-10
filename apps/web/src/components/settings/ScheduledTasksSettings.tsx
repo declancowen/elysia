@@ -7,6 +7,7 @@ import { ConversationTabs } from "../chat/ConversationTabs";
 import { useConversationTabNavigation } from "../../hooks/useConversationTabNavigation";
 import { useConversationRowClick } from "../../hooks/useConversationRowClick";
 import { connectionStatusTitle } from "@elysiatools/client-runtime/connection";
+
 import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
 import {
@@ -34,17 +35,14 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@elysiatools/client-runtime/state/runtime";
-import { formatRelativeTime } from "../../timestampFormat";
-import { type EnvironmentPresentation } from "../../state/environments";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { Msg } from "gt-react";
+
 import { useClientSettings } from "../../hooks/useSettings";
-
 import { requestConfirmDialog } from "../../confirmDialog";
-
 import { Link } from "@tanstack/react-router";
-
-import { useNowMinute } from "../../hooks/useNowMinute";
+import { ScheduledRelativeLabel } from "./ScheduledRelativeLabel";
+import type { EnvironmentPresentation } from "../../state/environments";
 import { useQuietThreadShell } from "../../state/entities";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
@@ -85,43 +83,23 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 // Thread ids are trimmed, so the leading space keeps this from matching one.
 
-const SCOPE_SUMMARY_TEMPLATES: Record<string, string> = {
-  "Not connected:": msg("Not connected: {environments}"),
-  "Loading scheduled tasks on": msg("Loading scheduled tasks on {environments}"),
-  "Could not load scheduled tasks:": msg("Could not load scheduled tasks: {environments}"),
-  "No tasks on": msg("No tasks on {environments}"),
-};
+const SCOPE_SUMMARY_TEMPLATES: Record<string, (values: { environments: string }) => string | Msg> =
+  {
+    "Not connected:": ({ environments }: { environments: string }) =>
+      msg`Not connected: ${{ environments }}`,
+    "Loading scheduled tasks on": ({ environments }: { environments: string }) =>
+      msg`Loading scheduled tasks on ${{ environments }}`,
+    "Could not load scheduled tasks:": ({ environments }: { environments: string }) =>
+      msg`Could not load scheduled tasks: ${{ environments }}`,
+    "No tasks on": ({ environments }: { environments: string }) =>
+      msg`No tasks on ${{ environments }}`,
+  };
 
-/** formatRelativeTime handles only the past; upcoming runs need future labels. */
-function relativeLabel(value: string | null, nowMs: number, resolve: MessageResolver = m): string {
-  if (!value) return resolve(msg("Not scheduled"));
-  const diffMs = new Date(value).getTime() - nowMs;
-  if (diffMs <= 0) {
-    const relative = formatRelativeTime(value, nowMs, resolve);
-    if (!relative) return resolve(msg("Not scheduled"));
-    return relative.label;
-  }
-  const minutes = Math.ceil(diffMs / 60_000);
-  if (minutes < 2) return resolve(msg("in under a minute"));
-  if (minutes < 60) return resolve(msg("in {minutes}m", { minutes }));
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return resolve(msg("in {hours}h", { hours }));
-  return resolve(msg("in {days}d", { days: Math.round(hours / 24) }));
-}
-
-// The clock is the label's own minute tick: the React Compiler caches a
-// `Date.now()` read in render on the timestamp alone.
-export function ScheduledRelativeLabel(props: { value: string | null }) {
-  const messages = useMessages();
-  const nowMinute = useNowMinute();
-  return relativeLabel(props.value, Date.parse(`${nowMinute}:00.000Z`), messages);
-}
-
-const RUN_STATUS_LABELS: Record<ScheduledTask["lastRunStatus"], string> = {
+const RUN_STATUS_LABELS: Record<ScheduledTask["lastRunStatus"], string | Msg> = {
   never: msg("Never run"),
-  running: msg("Running", { $context: "scheduled task run status" }),
+  running: msg({ context: "scheduled task run status" })`Running`,
   succeeded: msg("Succeeded"),
-  failed: msg("Failed", { $context: "scheduled task run status" }),
+  failed: msg({ context: "scheduled task run status" })`Failed`,
 };
 
 function statusVariant(status: ScheduledTask["lastRunStatus"]) {
@@ -209,7 +187,7 @@ function LegacyScheduledTasksSettings(target: ScheduledTasksTarget) {
   return (
     <SettingsPageContainer>
       <SettingsSection
-        title={gt("Scheduled")}
+        title={gt`Scheduled`}
         variant="plain"
         headerAction={
           <Button
@@ -227,7 +205,7 @@ function LegacyScheduledTasksSettings(target: ScheduledTasksTarget) {
         }
       >
         {scope.kind === "unavailable" ? (
-          <SettingsSection title={gt("Unavailable selection")}>
+          <SettingsSection title={gt`Unavailable selection`}>
             <SettingsRow title={scope.message} />
           </SettingsSection>
         ) : environments.length === 0 ? (
@@ -364,14 +342,14 @@ function ScheduledTasksWorkspace(target: ScheduledTasksTarget) {
     <>
       <WorkspaceSidebarContent>
         <CollectionSidebarHeader
-          title={gt("Scheduled")}
+          title={gt`Scheduled`}
           query={search}
           onQueryChange={setSearch}
           actions={
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label={gt("Create scheduled task")}
+              aria-label={gt`Create scheduled task`}
               disabled={!creationEnvironment}
               onClick={createTask}
             >
@@ -452,8 +430,8 @@ function ScheduledTasksWorkspace(target: ScheduledTasksTarget) {
               <EmptyHeader>
                 <EmptyTitle>
                   {target.taskId && linkedTasks.data && !linkedTask
-                    ? gt("Task unavailable")
-                    : gt("Choose a scheduled task")}
+                    ? gt`Task unavailable`
+                    : gt`Choose a scheduled task`}
                 </EmptyTitle>
                 <EmptyDescription>
                   <T>Select a task from the sidebar to edit it, or create a new task.</T>
@@ -579,25 +557,23 @@ function ScheduledTaskEnvironmentList({
       })}
       {taskId && linkedState?.tasks && linkedState.error === null && !linkedTask ? (
         <SettingsRow
-          title={gt("Task unavailable")}
-          description={gt(
-            "This task was deleted or belongs to a different project. Check your project filter.",
-          )}
+          title={gt`Task unavailable`}
+          description={gt`This task was deleted or belongs to a different project. Check your project filter.`}
           role="status"
         />
       ) : null}
       {placeholder ? <ScheduledTaskRowsSkeleton /> : null}
       {populated.length === 0 && loaded.length > 0 && !loading ? (
         <SettingsRow
-          title={gt("No scheduled tasks")}
-          description={gt("No tasks match this environment and project selection.")}
+          title={gt`No scheduled tasks`}
+          description={gt`No tasks match this environment and project selection.`}
         />
       ) : null}
       {Object.entries(summaries).map(([label, entries]) => {
         if (entries.length === 0) return null;
-        const summary = messages(SCOPE_SUMMARY_TEMPLATES[label] ?? label, {
-          environments: entries.join(", "),
-        });
+        const summary = messages(
+          SCOPE_SUMMARY_TEMPLATES[label]?.({ environments: entries.join(", ") }) ?? label,
+        );
         return (
           <SharedTooltipTrigger
             key={label}
@@ -666,10 +642,8 @@ export function ScheduledTaskEnvironmentSection({
           </p>
         ) : (
           <SettingsRow
-            title={gt("Environment disconnected")}
-            description={gt("Reconnect {label} to view its scheduled tasks.", {
-              label: environment.label,
-            })}
+            title={gt`Environment disconnected`}
+            description={gt`Reconnect ${{ label: environment.label }} to view its scheduled tasks.`}
           />
         )
       ) : tasksQuery.error ? (
@@ -678,10 +652,7 @@ export function ScheduledTaskEnvironmentSection({
             {tasksQuery.error}
           </p>
         ) : (
-          <SettingsRow
-            title={gt("Could not load scheduled tasks")}
-            description={tasksQuery.error}
-          />
+          <SettingsRow title={gt`Could not load scheduled tasks`} description={tasksQuery.error} />
         )
       ) : !tasks ? (
         compact ? (
@@ -689,7 +660,7 @@ export function ScheduledTaskEnvironmentSection({
             <T>Loading scheduled tasks…</T>
           </p>
         ) : (
-          <SettingsRow title={gt("Loading scheduled tasks…")} role="status" />
+          <SettingsRow title={gt`Loading scheduled tasks…`} role="status" />
         )
       ) : (
         <>
@@ -700,10 +671,8 @@ export function ScheduledTaskEnvironmentSection({
               </p>
             ) : (
               <SettingsRow
-                title={gt("Task unavailable")}
-                description={gt(
-                  "This task no longer exists or is outside the selected project scope.",
-                )}
+                title={gt`Task unavailable`}
+                description={gt`This task no longer exists or is outside the selected project scope.`}
                 role="status"
               />
             )
@@ -715,8 +684,8 @@ export function ScheduledTaskEnvironmentSection({
               </p>
             ) : (
               <SettingsRow
-                title={gt("No scheduled tasks")}
-                description={gt("No tasks match this environment and project selection.")}
+                title={gt`No scheduled tasks`}
+                description={gt`No tasks match this environment and project selection.`}
               />
             )
           ) : (
@@ -740,7 +709,7 @@ export function ScheduledTaskEnvironmentSection({
     </>
   );
   return compact ? (
-    <section aria-label={gt("Scheduled tasks")} className="space-y-1 px-2">
+    <section aria-label={gt`Scheduled tasks`} className="space-y-1 px-2">
       {rows}
     </section>
   ) : (
@@ -766,7 +735,7 @@ function ScheduledTaskRowsSkeleton() {
   return (
     <div
       role="status"
-      aria-label={gt("Loading scheduled tasks…")}
+      aria-label={gt`Loading scheduled tasks…`}
       className="divide-y divide-border/50"
     >
       {SKELETON_ROWS.map((row) => (
@@ -836,7 +805,7 @@ function ScheduledTaskRow({
   const act = async (action: "toggle" | "run" | "delete") => {
     if (busy || !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return;
     if (action === "delete") {
-      const message = `${gt('Delete "{title}"?', { title: task.title })}\n${gt("This cannot be undone.")}`;
+      const message = `${gt`Delete "${{ title: task.title }}"?`}\n${gt`This cannot be undone.`}`;
       const confirmed =
         (await requestConfirmDialog(message, { variant: "destructive" })) ??
         window.confirm(message);
@@ -854,7 +823,7 @@ function ScheduledTaskRow({
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Could not update scheduled task"),
+          title: gt`Could not update scheduled task`,
           description: String(squashAtomCommandFailure(result)),
         }),
       );
@@ -867,7 +836,7 @@ function ScheduledTaskRow({
           <Switch
             checked={task.enabled}
             disabled={busy || !canOperate}
-            aria-label={gt("Enable {title}", { title: task.title })}
+            aria-label={gt`Enable ${{ title: task.title }}`}
             onCheckedChange={() => void act("toggle")}
           />
         )}
@@ -884,7 +853,7 @@ function ScheduledTaskRow({
                 size="icon-sm"
                 variant="ghost"
                 disabled={busy || !canOperate}
-                aria-label={gt("Actions for {title}", { title: task.title })}
+                aria-label={gt`Actions for ${{ title: task.title }}`}
               />
             }
           >
@@ -955,14 +924,14 @@ function ScheduledTaskRow({
       >
         <button
           type="button"
-          aria-label={gt("Edit {title}", { title: task.title })}
+          aria-label={gt`Edit ${{ title: task.title }}`}
           aria-current={selected ? "true" : undefined}
           {...conversationClick}
           className="flex min-w-0 flex-1 cursor-pointer flex-col gap-1 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         >
           <span className="truncate text-sm font-medium">{task.title}</span>
           <span className="truncate text-xs text-muted-foreground">
-            {task.enabled ? scheduleLabel(task.schedule, "locale") : gt("Paused")}
+            {task.enabled ? scheduleLabel(task.schedule, "locale") : gt`Paused`}
           </span>
           {task.lastRunStatus !== "never" ? (
             <span
@@ -997,15 +966,15 @@ function ScheduledTaskRow({
             {task.blockedByPolicy !== undefined ? (
               task.blockedByPolicy
             ) : !task.enabled ? (
-              gt("Paused")
+              gt`Paused`
             ) : isWebhook ? (
-              gt("Listening")
+              gt`Listening`
             ) : task.nextRunAt ? (
               <T>
                 Next run <ScheduledRelativeLabel value={task.nextRunAt} />
               </T>
             ) : (
-              gt("Not scheduled")
+              gt`Not scheduled`
             )}
           </span>
           {task.lastRunStatus !== "never" ? (
@@ -1040,7 +1009,7 @@ function ScheduledTaskThreadLink({
       params={buildThreadRouteParams(ref)}
       className="max-w-64 truncate underline underline-offset-2 hover:text-foreground"
     >
-      {title || gt("Open thread")}
+      {title || gt`Open thread`}
     </Link>
   );
 }

@@ -1,3 +1,7 @@
+import IconCircleX from "@tabler/icons-react-native/IconCircleX";
+import IconPlayerPlayFilled from "@tabler/icons-react-native/IconPlayerPlayFilled";
+import IconPlayerPauseFilled from "@tabler/icons-react-native/IconPlayerPauseFilled";
+import IconVolume from "@tabler/icons-react-native/IconVolume";
 import IconLetterCase from "@tabler/icons-react-native/IconLetterCase";
 import IconSitemap from "@tabler/icons-react-native/IconSitemap";
 import IconMessageDots from "@tabler/icons-react-native/IconMessageDots";
@@ -167,6 +171,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   "arrow.right": IconArrowRight,
   "arrow.left.arrow.right": IconArrowsLeftRight,
   "arrow.clockwise": IconRefresh,
+  "arrow.triangle.2.circlepath": IconRefresh,
   "arrow.down": IconArrowDown,
   "arrow.down.to.line": IconDownload,
   "arrow.down.circle": IconArrowDownCircle,
@@ -257,6 +262,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   "music.note": IconMusic,
   paintbrush: IconPalette,
   pencil: IconPencil,
+  "pencil.circle": IconPencil,
   "person.crop.circle": IconUserCircle,
   "person.2": IconUsers,
   "person.fill.checkmark": IconUserCheck,
@@ -267,7 +273,9 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   pin: IconPin,
   "pin.slash": IconPinnedOff,
   play: IconPlayerPlay,
+  "play.fill": IconPlayerPlayFilled,
   pause: IconPlayerPause,
+  "pause.fill": IconPlayerPauseFilled,
   plus: IconPlus,
   minus: IconMinus,
   "slash.circle": IconBan,
@@ -289,6 +297,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   "star.fill": IconStarFilled,
   "sun.max": IconSun,
   "stop.fill": IconPlayerStopFilled,
+  "speaker.wave.2": IconVolume,
   target: IconTarget,
   terminal: IconTerminal2,
   "text.alignleft": IconAlignLeft,
@@ -309,6 +318,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   "wifi.slash": IconWifiOff,
   xmark: IconX,
   "xmark.circle.fill": IconCircleXFilled,
+  "xmark.circle": IconCircleX,
 } satisfies Partial<
   Record<
     | SFSymbol

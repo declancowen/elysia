@@ -44,7 +44,7 @@ it.each([null, "Start a new chat to use this model"])(
     }
     const host = document.createElement("div");
     document.body.append(host);
-    await using root = await renderUi(null, { i18n: true, container: host, router: false });
+    await using root = await renderUi(null, { container: host, router: false });
     try {
       await act(async () => root.rerender(<Picker />));
       const star = document.querySelector<HTMLButtonElement>(

@@ -1,12 +1,9 @@
-import {
-  navigationCustomizationAvailable,
-  overflowNavigationTabs,
-} from "../layout/workspace/navigation-tab-order";
+import { overflowNavigationTabs } from "../layout/workspace/navigation-tab-order";
 import {
   NAVIGATION_TAB_ICONS,
-  WORKSPACE_TAB_LABELS,
-  useNavigationTabOrder,
   useHiddenNavigationTabs,
+  useNavigationTabOrder,
+  WORKSPACE_TAB_LABELS,
 } from "../layout/workspace/navigation-tabs";
 import { currentWorkspaceSelections } from "../layout/workspace/workspace-selection-store";
 import { rememberedSettingsPage } from "../layout/workspace/workspace-tab-navigation";
@@ -19,7 +16,7 @@ import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScroll
 import { EmptyState } from "../../components/ui/EmptyState";
 import { useAuth, useUser } from "@clerk/expo";
 import { useNavigation, useNavigationState } from "@react-navigation/native";
-import { use, type ComponentProps } from "react";
+import { type ComponentProps, use } from "react";
 import { Platform, View } from "react-native";
 import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
 import { deriveProjectGroupLabel } from "@elysiatools/client-runtime/state/project-grouping";
@@ -30,14 +27,13 @@ import { useSavedRemoteConnections } from "../../state/use-remote-environment-re
 import { SettingsRow } from "./components/SettingsRow";
 import { SettingsSection, SettingsSidebarContext } from "./components/SettingsSection";
 import { SettingsScreen } from "./components/SettingsScreen";
-import type { SettingsPageTarget } from "./components/settings-page-targets";
+import { type SettingsPageTarget } from "./components/settings-page-targets";
 import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilterHeader";
 import { useSettingsEnvironmentFilter } from "./settings-environment-filter";
 import { filterSettingsSections } from "./settings-search";
 import { CONNECTIONS_ENABLED } from "@elysiatools/contracts";
 import { usePaneRole } from "../../components/ui/Pane";
 import { useGT, useMessages } from "gt-react-native";
-
 export function SettingsRouteScreen() {
   const list = useSettingsListPlacement();
   return <SettingsListScreen sidebar={list.sidebar} selected={list.selected} />;
@@ -47,14 +43,21 @@ export function SettingsRouteScreen() {
 export function WorkspaceSettingsList() {
   const list = useSettingsListPlacement();
   return (
-    <SettingsSidebarContext value={list.sidebar ? { selected: list.selected } : null}>
+    <SettingsSidebarContext
+      value={
+        list.sidebar
+          ? {
+              selected: list.selected,
+            }
+          : null
+      }
+    >
       <View className="flex-1 bg-screen">
         <SettingsListContent />
       </View>
     </SettingsSidebarContext>
   );
 }
-
 function useSettingsListPlacement() {
   const sidebar = usePaneRole() === "sidebar";
   // The page open beside the list: the route right above the Settings tab's route. While
@@ -66,9 +69,11 @@ function useSettingsListPlacement() {
       ? rememberedSettingsPage(currentWorkspaceSelections())
       : (state.routes[list + 1]?.name ?? null);
   });
-  return { sidebar, selected };
+  return {
+    sidebar,
+    selected,
+  };
 }
-
 function SettingsListContent() {
   return CONNECTIONS_ENABLED && hasCloudPublicConfig() ? (
     <ConfiguredSettingsRouteScreen />
@@ -76,7 +81,6 @@ function SettingsListContent() {
     <LocalSettingsRouteScreen />
   );
 }
-
 export function SettingsListScreen(props: {
   readonly sidebar: boolean;
   readonly selected: string | null;
@@ -86,10 +90,18 @@ export function SettingsListScreen(props: {
   const settingsQuery = useWorkspaceTabsSelector((state) => state.tabs.settings.query);
   const environmentMenu = useSettingsEnvironmentMenu();
   return (
-    <SettingsSidebarContext value={props.sidebar ? { selected: props.selected } : null}>
+    <SettingsSidebarContext
+      value={
+        props.sidebar
+          ? {
+              selected: props.selected,
+            }
+          : null
+      }
+    >
       <View className="flex-1 bg-screen">
         <SettingsScreen
-          title={gt("Settings")}
+          title={gt`Settings`}
           workspaceRoot={props.sidebar}
           menus={[environmentMenu]}
           search={
@@ -97,8 +109,12 @@ export function SettingsListScreen(props: {
               ? {
                   value: settingsQuery ?? "",
                   onChangeText: (query) =>
-                    workspace.dispatch({ type: "query", tab: "settings", query }),
-                  placeholder: gt("Search settings"),
+                    workspace.dispatch({
+                      type: "query",
+                      tab: "settings",
+                      query,
+                    }),
+                  placeholder: gt`Search settings`,
                 }
               : undefined
           }
@@ -109,59 +125,57 @@ export function SettingsListScreen(props: {
     </SettingsSidebarContext>
   );
 }
-
-type SettingsListRow = ComponentProps<typeof SettingsRow> & { readonly id: string };
-
+type SettingsListRow = ComponentProps<typeof SettingsRow> & {
+  readonly id: string;
+};
 interface SettingsListSection {
   readonly title?: string;
   readonly rows: readonly SettingsListRow[];
 }
-
 function ConfiguredSettingsRouteScreen() {
   const gt = useGT();
   const navigation = useNavigation();
-  const { isLoaded, isSignedIn } = useAuth({ treatPendingAsSignedOut: false });
+  const { isLoaded, isSignedIn } = useAuth({
+    treatPendingAsSignedOut: false,
+  });
   const { user } = useUser();
   const { savedConnectionsById } = useSavedRemoteConnections();
   const accountLabel = !isLoaded
-    ? gt("Checking")
+    ? gt`Checking`
     : !isSignedIn
-      ? gt("Sign in")
-      : (user?.primaryEmailAddress?.emailAddress ?? gt("Signed in"));
-
+      ? gt`Sign in`
+      : (user?.primaryEmailAddress?.emailAddress ?? gt`Signed in`);
   return (
     <SettingsList
       connections={[
         {
           id: "account",
           icon: "person.crop.circle",
-          label: gt("Elysia Account"),
+          label: gt`Elysia Account`,
           value: accountLabel,
           disabled: !isLoaded,
           onPress: () => navigation.navigate("SettingsAuth"),
         },
-        environmentsRow(gt("Environments"), Object.keys(savedConnectionsById).length),
+        environmentsRow(gt`Environments`, Object.keys(savedConnectionsById).length),
         {
           id: "SettingsNotifications",
           icon: "bell.badge",
-          label: gt("Notifications"),
+          label: gt`Notifications`,
           target: "SettingsNotifications",
         },
       ]}
     />
   );
 }
-
 function LocalSettingsRouteScreen() {
   const gt = useGT();
   const { savedConnectionsById } = useSavedRemoteConnections();
   return (
     <SettingsList
-      connections={[environmentsRow(gt("Environments"), Object.keys(savedConnectionsById).length)]}
+      connections={[environmentsRow(gt`Environments`, Object.keys(savedConnectionsById).length)]}
     />
   );
 }
-
 function environmentsRow(label: string, count: number): SettingsListRow {
   return {
     id: "SettingsEnvironments",
@@ -172,7 +186,6 @@ function environmentsRow(label: string, count: number): SettingsListRow {
     target: "SettingsEnvironments",
   };
 }
-
 function SettingsList(props: { readonly connections: readonly SettingsListRow[] }) {
   const gt = useGT();
   const m = useMessages();
@@ -189,14 +202,22 @@ function SettingsList(props: { readonly connections: readonly SettingsListRow[] 
   const indexSections = useSettingsIndexSections();
   const sections = filterSettingsSections(
     [
-      { rows: overflowRows },
-      ...(CONNECTIONS_ENABLED ? [{ title: gt("Connections"), rows: props.connections }] : []),
+      {
+        rows: overflowRows,
+      },
+      ...(CONNECTIONS_ENABLED
+        ? [
+            {
+              title: gt`Connections`,
+              rows: props.connections,
+            },
+          ]
+        : []),
       ...indexSections,
     ],
     query,
     m,
   );
-
   return (
     <View collapsable={false} className="flex-1">
       <ScrollView
@@ -225,15 +246,16 @@ function SettingsList(props: { readonly connections: readonly SettingsListRow[] 
         ) : (
           <EmptyState
             variant="plain"
-            title={gt("No results")}
-            detail={gt("No settings match “{query}”.", { query: query.trim() })}
+            title={gt`No results`}
+            detail={gt`No settings match “${{
+              query: query.trim(),
+            }}”.`}
           />
         )}
       </ScrollView>
     </View>
   );
 }
-
 function useSettingsIndexSections(): SettingsListSection[] {
   const gt = useGT();
   const { selectedTargets, projectGroups, selectedProjectKey } = useSettingsEnvironmentFilter();
@@ -252,68 +274,77 @@ function useSettingsIndexSections(): SettingsListSection[] {
           representative: scopedProjectMembers[0]!,
           members: scopedProjectMembers,
         })
-      : (selectedProject?.label ?? gt("Unavailable project"));
+      : (selectedProject?.label ?? gt`Unavailable project`);
   const page = (
     target: SettingsPageTarget,
     icon: SettingsListRow["icon"],
     label: string,
     extra?: Pick<SettingsListRow, "disabled" | "value">,
-  ): SettingsListRow => ({ id: target, icon, label, target, ...extra });
+  ): SettingsListRow => ({
+    id: target,
+    icon,
+    label,
+    target,
+    ...extra,
+  });
   const serverPage = (target: SettingsPageTarget, icon: SettingsListRow["icon"], label: string) =>
-    page(target, icon, label, { disabled: noServerTargets });
+    page(target, icon, label, {
+      disabled: noServerTargets,
+    });
   // The same pages and groups as Settings on web, minus what mobile has no setting for.
   return [
     {
       rows: [
-        page("SettingsOrganization", "gearshape", gt("General")),
-        page("SettingsAppearance", "paintbrush", gt("Appearance")),
-        page("SettingsThreadRows", "text.alignleft", gt("Thread rows")),
-        page("SettingsFollowUp", "bubble.left.and.bubble.right", gt("Chat")),
-        ...(navigationCustomizationAvailable()
-          ? [page("SettingsNavigation", "line.3.horizontal", gt("Navigation tabs"))]
-          : []),
-        page("SettingsKeyboard", "keyboard", gt("Keyboard")),
-        page("SettingsVoice", "mic", gt("Voice")),
+        page("SettingsOrganization", "gearshape", gt`General`),
+        page("SettingsAppearance", "paintbrush", gt`Appearance`),
+        page("SettingsThreadRows", "text.alignleft", gt`Thread rows`),
+        page("SettingsFollowUp", "bubble.left.and.bubble.right", gt`Chat`),
+        page("SettingsNavigation", "line.3.horizontal", gt`Navigation tabs`),
+        page("SettingsKeyboard", "keyboard", gt`Keyboard`),
+        page("SettingsVoice", "mic", gt`Voice`),
       ],
     },
     {
-      title: gt("Agents"),
+      title: gt`Agents`,
       rows: [
-        serverPage("SettingsProviderAccounts", "person.crop.circle", gt("Providers")),
-        serverPage("SettingsThreads", "text.bubble", gt("Threads")),
-        page("SettingsScheduledTasks", "clock", gt("Scheduled tasks")),
+        serverPage("SettingsProviderAccounts", "person.crop.circle", gt`Providers`),
+        serverPage("SettingsThreads", "text.bubble", gt`Threads`),
+        page("SettingsScheduledTasks", "clock", gt`Scheduled tasks`),
       ],
     },
     {
-      title: gt("Code"),
+      title: gt`Code`,
       rows: [
         page(
           "SettingsProjectOverview",
           "folder",
-          gt("Projects"),
-          selectedProjectKey !== null ? { value: projectLabel } : undefined,
+          gt`Projects`,
+          selectedProjectKey !== null
+            ? {
+                value: projectLabel,
+              }
+            : undefined,
         ),
         serverPage(
           "SettingsEnvironmentSourceControl",
           "arrow.triangle.branch",
-          gt("Source control & issues"),
+          gt`Source control & issues`,
         ),
-        serverPage("SettingsWorktrees", "square.on.square", gt("Worktrees")),
+        serverPage("SettingsWorktrees", "square.on.square", gt`Worktrees`),
       ],
     },
     {
-      title: gt("App"),
+      title: gt`App`,
       rows: [
-        page("SettingsUsage", "chart.bar.xaxis", gt("Savings")),
-        serverPage("SettingsEnvironmentMaintenance", "arrow.clockwise", gt("Maintenance")),
-        page("SettingsLabs", "flask", gt("Labs")),
-        page("SettingsAbout", "info.circle", gt("About Elysia")),
-        page("SettingsArchive", "archivebox", gt("Archive")),
+        page("SettingsUsage", "chart.bar.xaxis", gt`Savings`),
+        serverPage("SettingsEnvironmentMaintenance", "arrow.clockwise", gt`Maintenance`),
+        page("SettingsLabs", "flask", gt`Labs`),
+        page("SettingsAbout", "info.circle", gt`About Elysia`),
+        page("SettingsArchive", "archivebox", gt`Archive`),
       ],
     },
   ];
 }
-
 function useOverflowRows(): SettingsListRow[] {
   const m = useMessages();
   const order = useNavigationTabOrder();

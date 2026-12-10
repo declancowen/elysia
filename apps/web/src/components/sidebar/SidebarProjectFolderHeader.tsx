@@ -1,13 +1,14 @@
-import { type EnvironmentThreadShell } from "@elysiatools/client-runtime/state/models";
+import type { EnvironmentThreadShell } from "@elysiatools/client-runtime/state/models";
 import { scopedThreadKey, scopeThreadRef } from "@elysiatools/client-runtime/environment";
 import { groupIconFallbacks } from "@elysiatools/client-runtime/state/project-grouping";
-import { type ContextMenuSource } from "@elysiatools/contracts";
-import { ChevronDownIcon, SquarePenIcon } from "~/icons";
+import type { ContextMenuSource } from "@elysiatools/contracts";
+import { ChevronDownIcon, PlusIcon } from "~/icons";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { memo } from "react";
+
 import { cn } from "~/lib/utils";
 import { contextMenuSourceOf } from "../../contextMenuSource";
-import { type SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
+import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { useUiStateStore } from "../../uiStateStore";
 import { resolveSidebarFolderDot, resolveThreadLastVisitedAt } from "../Sidebar.logic";
 import { ProjectFavicon } from "../ProjectFavicon";
@@ -22,10 +23,10 @@ const FOLDER_DOT_CLASS_NAME = {
 } as const;
 
 const FOLDER_DOT_LABEL = {
-  attention: msg(", needs you", { $context: "project folder status, read after its name" }),
-  failed: msg(", failed", { $context: "project folder status, read after its name" }),
-  unread: msg(", done", { $context: "project folder status, read after its name" }),
-  working: msg(", working", { $context: "project folder status, read after its name" }),
+  attention: msg({ context: "project folder status, read after its name" })`, needs you`,
+  failed: msg({ context: "project folder status, read after its name" })`, failed`,
+  unread: msg({ context: "project folder status, read after its name" })`, done`,
+  working: msg({ context: "project folder status, read after its name" })`, working`,
 } as const;
 
 /** The folder's sidebar tree row; its thread rows name it as their parent. */
@@ -133,7 +134,7 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
               data-sidebar-action-for={rowId}
               size="icon-xs"
               variant="ghost-muted"
-              aria-label={gt("New thread in {project}", { project: group.displayName })}
+              aria-label={gt`New thread in ${{ project: group.displayName }}`}
               onClick={() => props.onNewThread(group)}
             />
           }
@@ -145,7 +146,7 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
             </>
           }
         >
-          <SquarePenIcon aria-hidden />
+          <PlusIcon aria-hidden />
         </SharedTooltipTrigger>
       </span>
     </li>

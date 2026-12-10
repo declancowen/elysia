@@ -5,15 +5,20 @@ import {
   RouterProvider,
   type AnyRouter,
 } from "@tanstack/react-router";
-import { createContext, use, type ReactNode } from "react";
+import { getTranslationsSnapshot } from "gt-react";
+import { GTProvider } from "gt-react";
+import { createContext } from "react";
+import { use } from "react";
+import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { vi } from "vite-plus/test";
-import { GTProvider, initializeGT } from "gt-react";
+
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import { page, utils, type Locator, type LocatorSelectors } from "vite-plus/test/browser";
 import { act } from "./act";
 
 export { act } from "./act";
+import { DEFAULT_LOCALE } from "../src/i18n/locales";
 
 export interface RenderOptions {
   /**
@@ -23,8 +28,11 @@ export interface RenderOptions {
   readonly container?: HTMLElement;
   /** Initial location of the test router, or `false` to render without one. */
   readonly router?: string | false;
-  /** Unit fixtures opt into the English source locale when rendering localized UI. */
-  readonly i18n?: boolean;
+  /**
+   * The language GT renders, from the app's catalogs. `false` for a test that mounts the app's
+   * own I18nProvider: GT's providers do not nest.
+   */
+  readonly locale?: string | false;
 }
 
 /** Queries are scoped to the container; use `page` for portals such as menus and dialogs. */
@@ -62,10 +70,9 @@ export async function render(
   {
     container = document.createElement("div"),
     router: path = "/",
-    i18n = false,
+    locale = DEFAULT_LOCALE,
   }: RenderOptions = {},
 ): Promise<Screen> {
-  if (i18n) initializeGT({ defaultLocale: "en", locales: ["en"] });
   // Browser locators serialize this selector; portals can change anonymous sibling positions.
   if (!container.id) container.id = `test-root-${SecureRandom.uuidV4Unsafe()}`;
   if (!container.isConnected) document.body.append(container);
@@ -73,15 +80,18 @@ export async function render(
   const router = path === false ? undefined : createTestRouter(path);
   // The router element is created once so a rerender updates the tree instead of remounting it.
   const routerElement = router && <RouterProvider router={router} />;
+  // Loaded first, so GT's provider renders the language at once instead of its fallback.
+  const translations = locale === false ? undefined : await getTranslationsSnapshot(locale);
   const wrap = (node: ReactNode) => {
-    const content = i18n ? (
-      <GTProvider locale="en" translations={{}}>
-        {node}
-      </GTProvider>
+    const routed = routerElement ? <RoutedUi value={node}>{routerElement}</RoutedUi> : node;
+    // GT's hooks need its provider, as in the app.
+    return locale === false ? (
+      routed
     ) : (
-      node
+      <GTProvider locale={locale} translations={translations}>
+        {routed}
+      </GTProvider>
     );
-    return routerElement ? <RoutedUi value={content}>{routerElement}</RoutedUi> : content;
   };
 
   let mounted = true;

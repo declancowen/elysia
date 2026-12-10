@@ -79,7 +79,7 @@ export function AgentDelegationResponseSheet(props: {
         {Platform.OS === "android" ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={gt("Close agent response")}
+            accessibilityLabel={gt`Close agent response`}
             onPress={props.onClose}
             className="absolute inset-0"
           />
@@ -115,7 +115,7 @@ export function AgentDelegationResponseSheet(props: {
             </View>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={gt("Close agent response")}
+              accessibilityLabel={gt`Close agent response`}
               onPress={props.onClose}
               className="p-3"
             >
@@ -154,10 +154,10 @@ export function AgentDelegationResponseSheet(props: {
             ) : (
               <Text className="text-foreground-muted">
                 {result.isPending
-                  ? gt("Loading response…")
+                  ? gt`Loading response…`
                   : isAgentDelegationActive(status)
-                    ? gt("The agent has received this task. Its response will appear here.")
-                    : gt("No response is available for this task.")}
+                    ? gt`The agent has received this task. Its response will appear here.`
+                    : gt`No response is available for this task.`}
               </Text>
             )}
           </ScrollView>
@@ -189,9 +189,7 @@ export function DelegatedAgentWork(props: {
           <Pressable
             key={delegation.activityId}
             accessibilityRole="button"
-            accessibilityLabel={gt("View {name}'s delegated response", {
-              name: delegation.agentName,
-            })}
+            accessibilityLabel={gt`View ${{ name: delegation.agentName }}'s delegated response`}
             className={single ? "min-w-0 flex-1" : undefined}
             onPress={() => setSelected(delegation)}
           >

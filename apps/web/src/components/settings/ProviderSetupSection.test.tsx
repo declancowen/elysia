@@ -117,6 +117,7 @@ function renderSetup(
   const view = setupRenderer.render({
     environmentId,
     environmentLabel: "Remote Google device",
+    displayName: "Elysia CLI",
     instanceId,
     provider: options.provider ?? provider,
     binaryPath: options.binaryPath,
@@ -312,12 +313,15 @@ describe("Antigravity setup", () => {
     click(view, "Sign in");
 
     expect(setup.startAuth).toHaveBeenCalledTimes(1);
-    expect(setup.startAuth).toHaveBeenCalledWith({ environmentId, input: { instanceId } });
+    expect(setup.startAuth).toHaveBeenCalledWith({
+      environmentId,
+      input: { instanceId, callbackMode: "client" },
+    });
     completeStart({ _tag: "Success", value: undefined });
     await flushPromises();
   });
 
-  it("shows a repeated runtime status message only once", () => {
+  it("shows one phase status without rendering raw installer output", () => {
     setup.installation = {
       ...setup.installation!,
       operationId: "install-1",
@@ -327,11 +331,14 @@ describe("Antigravity setup", () => {
 
     const view = renderSetup();
     expect(
+      countElements(view, (element) => element.props.children === "Checking Elysia CLI."),
+    ).toBe(1);
+    expect(
       countElements(
         view,
         (element) => element.props.children === "Checking the downloaded runtime.",
       ),
-    ).toBe(1);
+    ).toBe(0);
   });
 
   it("removes an owned damaged runtime only after confirmation", async () => {

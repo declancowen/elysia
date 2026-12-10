@@ -12,6 +12,8 @@ import {
 } from "@elysiatools/contracts";
 import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
+
+import { isWildcardHost } from "@elysiatools/shared/hostClassification";
 import { normalizePreviewUrl } from "@elysiatools/shared/preview";
 import {
   previewStateAtom,
@@ -82,14 +84,14 @@ function visitLookupKey(normalized: string, environmentHostname?: string | null)
   const parsed = new URL(normalized);
   const host = normalizeHostname(parsed.hostname);
   const environmentHost = environmentHostname && normalizeHostname(environmentHostname);
-  if (isLocalLoopbackHost(host) || host === "0.0.0.0" || host === environmentHost)
+  if (isLocalLoopbackHost(host) || isWildcardHost(host) || host === environmentHost)
     parsed.hostname = "localhost";
   return parsed.href;
 }
 
 function isStableLocalUrl(normalized: string): boolean {
   const host = normalizeHostname(new URL(normalized).hostname);
-  return isLocalLoopbackHost(host) || host === "0.0.0.0";
+  return isLocalLoopbackHost(host) || isWildcardHost(host);
 }
 
 export function upsertHistoryEntry(

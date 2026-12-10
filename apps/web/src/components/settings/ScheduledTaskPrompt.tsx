@@ -65,7 +65,7 @@ export function ScheduledTaskPrompt({
             avatar: candidate.agentProfile!.avatar,
             isGroup: Boolean(candidate.agentProfile?.group),
             label: candidate.title,
-            description: candidate.agentProfile?.group ? gt("Channel") : gt("Agent"),
+            description: candidate.agentProfile?.group ? gt`Channel` : gt`Agent`,
           }))
       : [];
   const activeItem = items.find((item) => item.id === highlighted) ?? items[0];
@@ -107,10 +107,8 @@ export function ScheduledTaskPrompt({
           contextRecords={EMPTY_COMPOSER_CONTEXT_RECORDS}
           skills={[]}
           disabled={disabled}
-          placeholder={gt(
-            "What should the agent do each time this runs? Type @ to mention an agent or channel.",
-          )}
-          ariaLabel={gt("Scheduled task prompt")}
+          placeholder={gt`What should the agent do each time this runs? Type @ to mention an agent or channel.`}
+          ariaLabel={gt`Scheduled task prompt`}
           suggestionListId={listId}
           activeSuggestionId={
             !disabled && activeItem ? composerSuggestionOptionId(listId, activeItem.id) : undefined
@@ -156,7 +154,7 @@ export function ScheduledTaskPrompt({
           resolvedTheme={resolvedTheme}
           isLoading={false}
           triggerKind="path"
-          emptyStateText={gt("No matching agents or channels.")}
+          emptyStateText={gt`No matching agents or channels.`}
           activeItemId={activeItem?.id ?? null}
           onHighlightedItemChange={setHighlighted}
           onSelect={selectItem}

@@ -1,9 +1,11 @@
+import type { EnvironmentId } from "@elysiatools/contracts";
+import type { EnvironmentMachineKind } from "@elysiatools/contracts";
+import { groupIconFallbacks } from "@elysiatools/client-runtime/state/project-grouping";
+import { projectSearchPathTerm } from "@elysiatools/shared/paletteSearch";
 import { MessageCircleIcon } from "~/icons";
-import { type EnvironmentId, type EnvironmentMachineKind } from "@elysiatools/contracts";
 import { T, useGT } from "gt-react";
 import { m, type MessageResolver } from "../i18n/messages";
-import { type SidebarProjectSnapshot } from "../sidebarProjectGrouping";
-import { type Project } from "../types";
+import type { SidebarProjectSnapshot } from "../sidebarProjectGrouping";
 import {
   buildCommandPaletteProjectMetadata,
   buildProjectActionItems,
@@ -30,8 +32,19 @@ interface ProjectItemsInput {
   readonly pin?: (project: CommandPaletteProject) => CommandPaletteItemPin | null;
 }
 
-function projectFaviconIcon(project: Project) {
-  return <ProjectFavicon project={project} className={ITEM_ICON_CLASS} />;
+/** A grouped project shows a nested checkout's icon when its own has none, as the sidebar does. */
+function projectFaviconIcon(input: ProjectItemsInput) {
+  return (project: CommandPaletteProject) => (
+    <ProjectFavicon
+      project={project}
+      fallbackProjects={groupIconFallbacks(
+        input.projectGroupByTargetKey.get(`${project.environmentId}:${project.id}`)
+          ?.memberProjects ?? [],
+        project,
+      )}
+      className={ITEM_ICON_CLASS}
+    />
+  );
 }
 
 /** Projects as root search results; a grouped project matches on every member. */
@@ -73,7 +86,7 @@ export function buildProjectSearchItems(input: ProjectItemsInput, resolve: Messa
       input.isScratch?.(project) ? (
         <MessageCircleIcon className={ITEM_ICON_CLASS} />
       ) : (
-        projectFaviconIcon(project)
+        projectFaviconIcon(input)(project)
       ),
     runProject: input.runProject,
     ...(input.pin ? { pin: input.pin } : {}),
@@ -91,7 +104,10 @@ export function buildNewThreadInProjectItems(
       const group = input.projectGroupByTargetKey.get(`${project.environmentId}:${project.id}`);
       const location = input.locationByEnvironmentId.get(project.environmentId);
       return [
-        ...(group?.memberProjects.flatMap((member) => [member.title, member.workspaceRoot]) ?? []),
+        ...(group?.memberProjects.flatMap((member) => {
+          const pathTerm = projectSearchPathTerm(member.workspaceRoot);
+          return pathTerm ? [member.title, pathTerm] : [member.title];
+        }) ?? []),
         ...(location ? [location.label] : []),
       ];
     },
@@ -102,7 +118,7 @@ export function buildNewThreadInProjectItems(
         current={input.currentProjectKey === `${project.environmentId}:${project.id}`}
       />
     ),
-    icon: projectFaviconIcon,
+    icon: projectFaviconIcon(input),
     runProject: input.runProject,
     ...(input.pin ? { pin: input.pin } : {}),
   });
@@ -116,7 +132,7 @@ function ProjectLocationDescription(props: {
   const gt = useGT();
   const location: CommandPaletteProjectLocation = props.location ?? {
     kind: "remote",
-    label: gt("Remote", { $context: "machine location" }),
+    label: gt({ context: "machine location" })`Remote`,
     machine: "server",
   };
   return (

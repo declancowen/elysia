@@ -325,7 +325,9 @@ export const ElysiaDriver: ProviderDriver<ClaudeSettings, ElysiaDriverEnv> = {
       const nativeModels = Object.keys(metadata);
       const models =
         nativeModels.length > 0
-          ? nativeModels
+          ? settings._tag === "Some"
+            ? settings.value.allowed_models.filter((model) => nativeModels.includes(model))
+            : nativeModels
           : settings._tag === "Some"
             ? settings.value.allowed_models
             : ELYSIA_MODELS;

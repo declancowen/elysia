@@ -1,5 +1,6 @@
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { createElement } from "react";
+import { createLocalApi } from "./localApi";
 import { expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { act, render } from "../test/render";
@@ -9,7 +10,6 @@ import {
   isContextMenuOpen,
   showContextMenuFallback,
 } from "./contextMenuFallback";
-import { createLocalApi } from "./localApi";
 
 const items = [
   { id: "heading", label: "Thread actions", header: true },

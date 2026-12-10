@@ -45,17 +45,13 @@ export function ClearAgentChatButton({
     setPending(true);
     await settlePromise(async () => {
       const confirmed = await api.dialogs.confirm(
-        gt(
-          "Reset {value} {name}?\n\nThis removes the {valueValue}''s conversation and saved memory and starts it over. This cannot be undone.{valueValueValue}",
-          {
-            value: target.channel ? "channel" : "agent",
-            name: target.name,
-            valueValue: target.channel ? "channel" : "agent",
-            valueValueValue: target.channel
-              ? " Member agents keep their separate chats and memories."
-              : "",
-          },
-        ),
+        gt`Reset ${{ value: target.channel ? "channel" : "agent" }} ${{ name: target.name }}?
+
+This removes the ${{ valueValue: target.channel ? "channel" : "agent" }}''s conversation and saved memory and starts it over. This cannot be undone.${{
+          valueValueValue: target.channel
+            ? " Member agents keep their separate chats and memories."
+            : "",
+        }}`,
         { variant: "destructive" },
       );
       if (!confirmed) return;
@@ -92,8 +88,8 @@ export function ClearAgentChatButton({
           const error = squashAtomCommandFailure(result);
           toastManager.add({
             type: "error",
-            title: gt("Could not reset {value}", { value: target.channel ? "channel" : "agent" }),
-            description: error instanceof Error ? error.message : gt("Try again."),
+            title: gt`Could not reset ${{ value: target.channel ? "channel" : "agent" }}`,
+            description: error instanceof Error ? error.message : gt`Try again.`,
           });
         }
       })
@@ -111,7 +107,7 @@ export function ClearAgentChatButton({
       onClick={() => void clear()}
     >
       <Trash2Icon className="size-4" />
-      {iconOnly ? null : pending ? gt("Resetting…") : label}
+      {iconOnly ? null : pending ? gt`Resetting…` : label}
     </Button>
   );
   return iconOnly ? (

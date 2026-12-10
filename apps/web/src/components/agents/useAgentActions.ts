@@ -31,7 +31,7 @@ export function useAgentActions({ project, thread, busy }: AgentRosterEntry) {
         toastManager.add({
           type: "error",
           title,
-          description: cause instanceof Error ? cause.message : gt("Try again."),
+          description: cause instanceof Error ? cause.message : gt`Try again.`,
         });
         return false;
       })

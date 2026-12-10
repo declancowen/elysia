@@ -1,30 +1,33 @@
 import "../testUtils/upstreamForkPolicy.ts";
+import { OrchestratorMcpFailure } from "@elysiatools/contracts";
+import * as Duration from "effect/Duration";
+import * as TestClock from "effect/testing/TestClock";
 import * as DocumentText from "../provider/DocumentText.ts";
 import { NodeHttpServer } from "@effect/platform-node";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   EnvironmentId,
+  managedPolicyDeniedMessage,
   type OrchestrationV2Run,
   type OrchestrationV2ThreadShell,
   type SourceControlCloneRepositoryInput,
   ProjectId,
-  OrchestratorMcpFailure,
   ProviderInstanceId,
   RunId,
   ThreadId,
 } from "@elysiatools/contracts";
 import { expect, it } from "@effect/vitest";
 import * as Context from "effect/Context";
-import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as HandoffTestkit from "./handoff/ThreadHandoff.testkit.ts";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
-import * as TestClock from "effect/testing/TestClock";
+import * as SqlClient from "effect/sql/SqlClient";
 import { McpSchema, McpServer } from "effect/ai";
 
+import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
 import type { ProjectionTimelinePageOptions } from "../orchestration-v2/ProjectionStore.ts";
 import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
@@ -45,6 +48,9 @@ import * as McpHttpServer from "../mcp/McpHttpServer.ts";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import { liveThreadShell } from "../mcp/McpToolAccess.testkit.ts";
 import * as PeerForwarding from "./PeerForwarding.ts";
+import * as PeerMcpClient from "./PeerMcpClient.ts";
+import * as Tool from "effect/ai/Tool";
+import * as Schema from "effect/Schema";
 import * as PeerLinks from "./PeerLinks.ts";
 import * as PeerLinkRequests from "./PeerLinkRequests.ts";
 import * as ThreadImportService from "../orchestration-v2/ThreadImportService.ts";
@@ -269,7 +275,7 @@ const serveBox = (seen: Ref.Ref<Seen>, linkSession: Ref.Ref<string>) =>
       Layer.provide(Layer.mock(ScheduledTaskService.ScheduledTaskService)({})),
       Layer.provide(Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({})),
       Layer.provide(Layer.mock(SecretRequests.SecretRequests)({})),
-      Layer.provide(ServerSettings.layerTest()),
+      Layer.provide(ServerSettings.layerTest({ linkedEnvironmentsEnabled: true })),
       Layer.provide(Layer.mock(PeerForwarding.PeerForwarding)({})),
       Layer.provide(Layer.mock(RemoteDelegation.RemoteDelegation)({})),
       Layer.provide(
@@ -358,7 +364,7 @@ const makeLaptop = Effect.gen(function* () {
         Layer.mock(ProjectService.ProjectService)({}),
         Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({}),
         Layer.mock(SecretRequests.SecretRequests)({}),
-        ServerSettings.layerTest(),
+        ServerSettings.layerTest({ linkedEnvironmentsEnabled: true }),
         // No thread here delegated to the box, so a send there is no follow-up.
         Layer.mock(RemoteDelegation.RemoteDelegation)({
           followUp: (_scope, _environmentId, _request, sent) => Effect.succeed(sent),
@@ -494,6 +500,74 @@ it.effect("an agent here works on a linked environment's threads within its own 
         `thread.stop ${boxThread}`,
         `delegated-tasks.stop ${boxThread}`,
       ]);
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("a policy lock stops existing links from reading threads or probing peers", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const seen = yield* Ref.make<Seen>(nothingSeen);
+      const linkSession = yield* Ref.make("");
+      const b = yield* serveBox(seen, linkSession);
+      const linking = yield* Layer.build(layerLinkingEnvironment(laptop));
+      yield* linkTo(Context.get(linking, PeerLinks.PeerLinks), b);
+      yield* Ref.set(linkSession, (yield* b.linkedSessions)[0]!.sessionId);
+
+      const readThread = Effect.gen(function* () {
+        const forwarding = yield* PeerForwarding.PeerForwarding;
+        return yield* forwarding.readThread(
+          {
+            environmentId: laptop.environmentId,
+            requestNamespace: "client:test",
+            thread: undefined,
+            client: { sessionId: "test", label: "Test", access: "full-access" },
+            capabilities: new Set(["orchestration"]),
+            issuedAt: 1,
+          },
+          box.environmentId,
+          { threadId: boxThread },
+        );
+      }).pipe(
+        Effect.provide(
+          PeerForwarding.layer.pipe(
+            Layer.provide(Layer.mock(ThreadManagement.ThreadManagementService)({})),
+          ),
+        ),
+      );
+      yield* Context.get(linking, ServerSettings.ServerSettingsService).updateSettings({
+        linkedEnvironmentsEnabled: false,
+      });
+      yield* readThread.pipe(Effect.provideContext(linking));
+
+      const policy = {
+        organization: "Example Corp",
+        lockedSettings: ["linkedEnvironmentsEnabled"],
+      };
+      const locked = yield* Layer.build(
+        layerLinkingEnvironment(
+          laptop,
+          Layer.succeed(
+            ServerSecretStore.ServerSecretStore,
+            Context.get(linking, ServerSecretStore.ServerSecretStore),
+          ),
+          Layer.succeed(SqlClient.SqlClient, Context.get(linking, SqlClient.SqlClient)),
+          ServerSettings.layerTest({ linkedEnvironmentsEnabled: false }, policy),
+        ),
+      );
+      yield* Ref.set(b.probes, 0);
+      yield* Ref.set(b.bearers, []);
+      const read = yield* readThread.pipe(Effect.provideContext(locked), Effect.result);
+      const links = yield* Context.get(locked, PeerLinks.PeerLinks).list;
+      const message = managedPolicyDeniedMessage(policy.organization, "linked environments");
+      expect.soft(read).toMatchObject({ _tag: "Failure", failure: { message } });
+      expect
+        .soft(links)
+        .toMatchObject([
+          { environmentId: box.environmentId, status: "unreachable", lastError: message },
+        ]);
+      expect.soft(yield* Ref.get(b.probes)).toBe(0);
+      expect(yield* Ref.get(b.bearers)).toHaveLength(0);
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
@@ -811,48 +885,76 @@ const beforePositionRefusal = refusedRead(
   `Invalid parameters for tool 'elysia_thread_read': Unknown argument "beforePosition". Accepted arguments: limit, view.`,
 );
 
-it("recognizes only a validation refusal of beforePosition", () => {
-  const cases: Array<[OrchestratorMcpFailure, boolean]> = [
-    [beforePositionRefusal, true],
-    [
-      refusedRead(
-        `Invalid parameters for tool 'elysia_thread_read': Unknown arguments "runLimit", "beforePosition". Accepted arguments: limit.`,
-      ),
-      true,
-    ],
-    [
-      refusedRead(`Invalid parameters for tool 'elysia_thread_read': Unknown argument "limit".`),
-      false,
-    ],
-    // A thread id can carry the same words; only the refusal's code and prefix count.
-    [
-      new OrchestratorMcpFailure({
-        code: "thread_not_found",
-        message: `Thread Unknown argument "beforePosition". Accepted arguments: x. is no longer available.`,
-      }),
-      false,
-    ],
-  ];
-  for (const [failure, expected] of cases) {
-    expect(PeerForwarding.refusesBeforePosition(failure)).toBe(expected);
-  }
-});
-
-it.effect("retries a newest-page read without its cursor when the peer refuses the cursor", () =>
+it.effect("retries a newest read only when the peer refuses beforePosition", () =>
   Effect.gen(function* () {
-    const sent: Array<unknown> = [];
-    const olderPeer = (args: unknown): Effect.Effect<string, OrchestratorMcpFailure> => {
-      sent.push(args);
-      return "beforePosition" in (args as object)
-        ? Effect.fail(beforePositionRefusal)
-        : Effect.succeed("forward page");
+    const cases: Array<[OrchestratorMcpFailure, boolean]> = [
+      [beforePositionRefusal, true],
+      [
+        refusedRead(
+          `Invalid parameters for tool 'elysia_thread_read': Unknown arguments "runLimit", "beforePosition". Accepted arguments: limit.`,
+        ),
+        true,
+      ],
+      [
+        refusedRead(`Invalid parameters for tool 'elysia_thread_read': Unknown argument "limit".`),
+        false,
+      ],
+      // A thread id can carry the same words; only the refusal's code and prefix count.
+      [
+        new OrchestratorMcpFailure({
+          code: "thread_not_found",
+          message: `Thread Unknown argument "beforePosition". Accepted arguments: x. is no longer available.`,
+        }),
+        false,
+      ],
+    ];
+    const tool = Tool.make("elysia_thread_read", {
+      parameters: Schema.Struct({
+        threadId: Schema.String,
+        beforePosition: Schema.optional(Schema.Number),
+      }),
+      success: Schema.String,
+      failure: OrchestratorMcpFailure,
+    });
+    const scope: McpInvocationContext.McpInvocationScope = {
+      environmentId: laptop.environmentId,
+      requestNamespace: "read-cursor-regression",
+      thread: undefined,
+      client: { sessionId: "test", label: "test", access: "read-only" },
+      capabilities: new Set(["orchestration"]),
+      issuedAt: 1,
     };
-    const params = { threadId: "thread:box-auto", limit: 35 };
-    const newest = { ...params, beforePosition: Number.MAX_SAFE_INTEGER };
-
-    const page = yield* PeerForwarding.readNewestOrRetry(olderPeer, newest, params);
-
-    expect(page).toBe("forward page");
-    expect(sent).toEqual([newest, params]);
+    for (const [failure, expected] of cases) {
+      const calls: Array<Record<string, unknown>> = [];
+      const program = Effect.gen(function* () {
+        const forwarding = yield* PeerForwarding.PeerForwarding;
+        const read = forwarding.call(scope, tool, box.environmentId, { threadId: boxThread });
+        if (expected) expect(yield* read).toBe("newest");
+        else expect(yield* read.pipe(Effect.flip)).toBe(failure);
+        expect(calls).toEqual([
+          { threadId: boxThread, beforePosition: Number.MAX_SAFE_INTEGER },
+          ...(expected ? [{ threadId: boxThread }] : []),
+        ]);
+      });
+      yield* program.pipe(
+        Effect.provide(
+          PeerForwarding.layer.pipe(
+            Layer.provide(
+              Layer.mergeAll(
+                NodeCrypto.layer,
+                Layer.mock(ThreadManagement.ThreadManagementService)({}),
+                Layer.mock(PeerLinks.PeerLinks)({ enabled: Effect.succeed(true) }),
+                Layer.mock(PeerMcpClient.PeerMcpClient)({
+                  call: (input) => {
+                    calls.push(input.arguments);
+                    return calls.length === 1 ? Effect.fail(failure) : Effect.succeed("newest");
+                  },
+                }),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
   }),
 );

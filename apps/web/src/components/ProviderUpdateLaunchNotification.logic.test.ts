@@ -13,7 +13,6 @@ import {
   isProviderUpdateCandidate,
   collectProviderUpdateCandidates,
   isProviderSettingsUpdateCandidate,
-  hasOneClickUpdateProviderCandidate,
   canOneClickUpdateProviderCandidate,
   providerUpdateNotificationKey,
   getProviderUpdateInitialToastView,
@@ -84,12 +83,132 @@ function updateCandidate(input: Parameters<typeof provider>[0]): ProviderUpdateC
 }
 
 describe("provider update launch notification logic", () => {
+  it("offers one-click updates for a managed runtime that has no update command", () => {
+    const candidate = updateCandidate({
+      driver: driver("antigravity"),
+      latestVersion: "1.5.18",
+      updateCommand: null,
+    });
+    const manual = updateCandidate({
+      driver: driver("antigravity"),
+      latestVersion: "1.5.18",
+      canUpdate: false,
+      updateCommand: null,
+    });
+
+    expect(canOneClickUpdateProviderCandidate(candidate, [candidate])).toBe(true);
+    expect(canOneClickUpdateProviderCandidate(manual, [manual])).toBe(false);
+    expect(isProviderSettingsUpdateCandidate(candidate)).toBe(true);
+    expect(isProviderSettingsUpdateCandidate(manual)).toBe(false);
+  });
+
+  it("shows a newer success before falling back to an older failure", () => {
+    const providers = [
+      provider({
+        driver: driver("claudeAgent"),
+        updateState: {
+          status: "failed",
+          startedAt: checkedAt,
+          finishedAt: checkedAt,
+          message: "Update command exited with code 1.",
+          output: null,
+        },
+      }),
+      provider({
+        driver: driver("codex"),
+        version: "1.2.0",
+        latestVersion: "1.2.0",
+        advisoryStatus: "current",
+        updateState: {
+          status: "succeeded",
+          startedAt: laterCheckedAt,
+          finishedAt: laterCheckedAt,
+          message: "Provider updated.",
+          output: null,
+        },
+      }),
+    ] satisfies ReadonlyArray<ServerProvider>;
+
+    const successView = getProviderUpdateSidebarPillView(providers, {
+      visibleAfterIso: sessionStartedAt,
+    });
+    expect(successView).toMatchObject({
+      key: "succeeded:codex:2026-04-23T10:01:00.000Z:Provider updated.",
+      tone: "success",
+      title: "Codex updated: v1.2.0",
+    });
+
+    const failureView = getProviderUpdateSidebarPillView(providers, {
+      visibleAfterIso: sessionStartedAt,
+      dismissedKeys: new Set(["succeeded:codex:2026-04-23T10:01:00.000Z:Provider updated."]),
+    });
+    expect(failureView).toMatchObject({
+      key: "failed:claudeAgent:2026-04-23T10:00:00.000Z:Update command exited with code 1.",
+      tone: "error",
+      title: "Elysia CLI v1.1.0 update failed",
+    });
+  });
+
+  it("does not count an already dismissed success again when another provider updates", () => {
+    const claudeUpdated = provider({
+      driver: driver("claudeAgent"),
+      version: "1.1.0",
+      latestVersion: "1.1.0",
+      advisoryStatus: "current",
+      updateState: {
+        status: "succeeded",
+        startedAt: checkedAt,
+        finishedAt: checkedAt,
+        message: "Provider updated.",
+        output: null,
+      },
+    });
+    const claudeView = getProviderUpdateSidebarPillView([claudeUpdated], {
+      visibleAfterIso: sessionStartedAt,
+    });
+    expect(claudeView).toMatchObject({ title: "Elysia CLI updated: v1.1.0" });
+
+    const bothUpdated = [
+      claudeUpdated,
+      provider({
+        driver: driver("codex"),
+        version: "1.2.0",
+        latestVersion: "1.2.0",
+        advisoryStatus: "current",
+        updateState: {
+          status: "succeeded",
+          startedAt: laterCheckedAt,
+          finishedAt: laterCheckedAt,
+          message: "Provider updated.",
+          output: null,
+        },
+      }),
+    ];
+    const codexView = getProviderUpdateSidebarPillView(bothUpdated, {
+      visibleAfterIso: sessionStartedAt,
+      dismissedKeys: new Set(claudeView?.dismissKeys),
+    });
+    expect(codexView).toMatchObject({ tone: "success", title: "Codex updated: v1.2.0" });
+
+    const groupedView = getProviderUpdateSidebarPillView(bothUpdated, {
+      visibleAfterIso: sessionStartedAt,
+    });
+    expect(groupedView).toMatchObject({ title: "2 providers updated" });
+    expect(
+      getProviderUpdateSidebarPillView(bothUpdated, {
+        visibleAfterIso: sessionStartedAt,
+        dismissedKeys: new Set(groupedView?.dismissKeys),
+      }),
+    ).toBeNull();
+  });
+
   it("distinguishes native Elysia and Claude runtime update targets", () => {
     expect(providerUpdateTargetName({ driver: driver("claudeAgent") })).toBe("Elysia CLI");
     expect(
       providerUpdateTargetName({ driver: driver("claudeAgent"), updateTarget: "runtime" }),
     ).toBe("Claude CLI");
   });
+
   it("only offers the Elysia driver under the production fork policy", () => {
     forkPolicy.elysia = true;
     try {
@@ -166,7 +285,7 @@ describe("provider update launch notification logic", () => {
     });
 
     expect(
-      hasOneClickUpdateProviderCandidate(candidate, [
+      canOneClickUpdateProviderCandidate(candidate, [
         candidate,
         provider({
           driver: driver("claudeAgent"),
@@ -195,7 +314,7 @@ describe("provider update launch notification logic", () => {
     ).toBe(true);
   });
 
-  it("keeps the inline update action available while a provider update is already running", () => {
+  it("keeps provider settings available while an update is already running", () => {
     const candidate = updateCandidate({
       driver: driver("codex"),
       updateState: {
@@ -207,7 +326,7 @@ describe("provider update launch notification logic", () => {
       },
     });
 
-    expect(hasOneClickUpdateProviderCandidate(candidate, [candidate])).toBe(true);
+    expect(isProviderSettingsUpdateCandidate(candidate)).toBe(true);
     expect(canOneClickUpdateProviderCandidate(candidate, [candidate])).toBe(false);
   });
 
@@ -691,106 +810,6 @@ describe("provider update launch notification logic", () => {
         ],
         { visibleAfterIso: "2026-04-23T10:00:01.000Z" },
       ),
-    ).toBeNull();
-  });
-
-  it("shows a newer success before falling back to an older failure", () => {
-    const providers = [
-      provider({
-        driver: driver("claudeAgent"),
-        updateState: {
-          status: "failed",
-          startedAt: checkedAt,
-          finishedAt: checkedAt,
-          message: "Update command exited with code 1.",
-          output: null,
-        },
-      }),
-      provider({
-        driver: driver("codex"),
-        version: "1.2.0",
-        latestVersion: "1.2.0",
-        advisoryStatus: "current",
-        updateState: {
-          status: "succeeded",
-          startedAt: laterCheckedAt,
-          finishedAt: laterCheckedAt,
-          message: "Provider updated.",
-          output: null,
-        },
-      }),
-    ] satisfies ReadonlyArray<ServerProvider>;
-
-    const successView = getProviderUpdateSidebarPillView(providers, {
-      visibleAfterIso: sessionStartedAt,
-    });
-    expect(successView).toMatchObject({
-      key: "succeeded:codex:2026-04-23T10:01:00.000Z:Provider updated.",
-      tone: "success",
-      title: "Codex updated: v1.2.0",
-    });
-
-    const failureView = getProviderUpdateSidebarPillView(providers, {
-      visibleAfterIso: sessionStartedAt,
-      dismissedKeys: new Set(["succeeded:codex:2026-04-23T10:01:00.000Z:Provider updated."]),
-    });
-    expect(failureView).toMatchObject({
-      key: "failed:claudeAgent:2026-04-23T10:00:00.000Z:Update command exited with code 1.",
-      tone: "error",
-      title: "Elysia CLI v1.1.0 update failed",
-    });
-  });
-
-  it("does not count an already dismissed success again when another provider updates", () => {
-    const claudeUpdated = provider({
-      driver: driver("claudeAgent"),
-      version: "1.1.0",
-      latestVersion: "1.1.0",
-      advisoryStatus: "current",
-      updateState: {
-        status: "succeeded",
-        startedAt: checkedAt,
-        finishedAt: checkedAt,
-        message: "Provider updated.",
-        output: null,
-      },
-    });
-    const claudeView = getProviderUpdateSidebarPillView([claudeUpdated], {
-      visibleAfterIso: sessionStartedAt,
-    });
-    expect(claudeView).toMatchObject({ title: "Elysia CLI updated: v1.1.0" });
-
-    const bothUpdated = [
-      claudeUpdated,
-      provider({
-        driver: driver("codex"),
-        version: "1.2.0",
-        latestVersion: "1.2.0",
-        advisoryStatus: "current",
-        updateState: {
-          status: "succeeded",
-          startedAt: laterCheckedAt,
-          finishedAt: laterCheckedAt,
-          message: "Provider updated.",
-          output: null,
-        },
-      }),
-    ];
-    const codexView = getProviderUpdateSidebarPillView(bothUpdated, {
-      visibleAfterIso: sessionStartedAt,
-      dismissedKeys: new Set(claudeView?.dismissKeys),
-    });
-    expect(codexView).toMatchObject({ tone: "success", title: "Codex updated: v1.2.0" });
-
-    const groupedView = getProviderUpdateSidebarPillView(bothUpdated, {
-      visibleAfterIso: sessionStartedAt,
-    });
-    expect(groupedView).toMatchObject({ title: "2 providers updated" });
-    expect(
-      getProviderUpdateSidebarPillView(bothUpdated, {
-        visibleAfterIso: sessionStartedAt,
-        dismissedKeys: new Set(groupedView?.dismissKeys),
-      }),
     ).toBeNull();
   });
 });

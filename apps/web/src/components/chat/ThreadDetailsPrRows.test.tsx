@@ -71,6 +71,7 @@ async function render(links: ReadonlyArray<ThreadPullRequestLink>, current: Thre
     renderer = create(
       englishUi(
         <ThreadDetailsPrRows
+          projectId={null}
           threadRef={{
             environmentId: EnvironmentId.make("environment"),
             threadId: ThreadId.make("thread"),

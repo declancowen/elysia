@@ -19,7 +19,7 @@ vi.mock("../SidebarStageBackdrop", () => ({ useSidebarStageBackdropVariant: () =
 it("implements an agent plan in its existing conversation and keeps the new-thread menu for regular projects", async () => {
   const container = document.createElement("div");
   document.body.append(container);
-  await using root = await renderUi(null, { i18n: true, container: container, router: false });
+  await using root = await renderUi(null, { container: container, router: false });
   const implement = vi.fn();
   const implementInNewThread = vi.fn();
   const render = (allowImplementPlanInNewThread: boolean) =>

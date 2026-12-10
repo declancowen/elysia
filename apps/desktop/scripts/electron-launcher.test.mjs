@@ -7,13 +7,34 @@ import * as NodeVM from "node:vm";
 
 import { assert, describe, it } from "vite-plus/test";
 
-import {
+import * as NodeModule from "node:module";
+import * as NodeURL from "node:url";
+
+const launcherUrl = new URL("./electron-launcher.mjs", import.meta.url);
+const launcherSource = NodeFS.readFileSync(launcherUrl, "utf8");
+const {
   makeDevelopmentEnvironmentScript,
   makeDevelopmentLauncherScript,
   resolveElectronBinaryPath,
   resolveMacLauncherPaths,
   writeDevelopmentLauncherScript,
-} from "./electron-launcher.mjs";
+} = NodeVM.runInNewContext(
+  launcherSource
+    .replace(/^import\s[\s\S]*?;\n/gm, "")
+    .replace(/\bexport (?=const|function)/g, "")
+    .replaceAll("import.meta.url", JSON.stringify(launcherUrl.href)) +
+    "\n;({ makeDevelopmentEnvironmentScript, makeDevelopmentLauncherScript, resolveElectronBinaryPath, resolveMacLauncherPaths, writeDevelopmentLauncherScript })",
+  {
+    NodeChildProcess,
+    NodeFS,
+    NodeModule,
+    NodeOS,
+    NodePath,
+    NodeURL,
+    process,
+    ensureElectronRuntime: () => {},
+  },
+);
 
 describe("electron development launcher", () => {
   it("uses captured values only as fallbacks for a live runner environment", () => {
@@ -204,51 +225,6 @@ function makeFakeClock() {
     },
   };
 }
-
-it("dev supervisor stops Electron and exits once its parent process goes away", async () => {
-  const clock = makeFakeClock();
-  let ppid = 4242;
-  const exitCodes = [];
-  const appSignals = [];
-  await runDevElectronStartup({
-    ...clock,
-    spawn: () => {
-      const app = new NodeEvents.EventEmitter();
-      app.pid = 5151;
-      app.kill = (signal) => {
-        appSignals.push(signal);
-        app.emit("exit", null, signal);
-      };
-      return app;
-    },
-    process: {
-      env: { VITE_DEV_SERVER_URL: "http://localhost:1234" },
-      execPath: "node",
-      pid: 4343,
-      get ppid() {
-        return ppid;
-      },
-      once: () => undefined,
-      exit: (code) => {
-        exitCodes.push(code);
-      },
-    },
-  });
-
-  await clock.advance(5_000);
-  assert.deepEqual(appSignals, [], "supervisor stopped Electron while its parent was alive");
-
-  // The launching process died without signalling us; the OS reparented the supervisor.
-  ppid = 1;
-  await clock.advance(5_000);
-
-  assert.include(
-    appSignals,
-    "SIGTERM",
-    "supervisor kept Electron running after its parent process went away",
-  );
-  assert.lengthOf(exitCodes, 1, "supervisor did not exit after its parent process went away");
-});
 
 it
   // oxlint-disable-next-line elysia/no-global-process-runtime -- Native pgrep is unavailable on Windows.

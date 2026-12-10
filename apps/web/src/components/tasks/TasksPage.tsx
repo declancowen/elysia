@@ -298,7 +298,7 @@ export function TasksPage() {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Could not copy"),
+          title: gt`Could not copy`,
           description: error.message,
         }),
       ),
@@ -365,7 +365,7 @@ export function TasksPage() {
     messages,
   );
   const parentOptions = [
-    { value: "none", label: gt("No Parent") },
+    { value: "none", label: gt`No Parent` },
     ...(tasksQuery.data?.tasks ?? [])
       .filter((task) => task.id !== selectedId && !task.parentTaskId)
       .map((task) => ({ value: task.id, label: task.title })),
@@ -381,11 +381,11 @@ export function TasksPage() {
         : []),
     ]);
   const projectOptions = [
-    { value: "none", label: gt("No Project") },
+    { value: "none", label: gt`No Project` },
     ...projects.map((project) => ({ value: project.id, label: project.title })),
   ];
   const agentOptions = [
-    { value: "none", label: gt("No agent or channel") },
+    { value: "none", label: gt`No agent or channel` },
     ...agents.map((project) => ({
       value: project.id,
       label: (
@@ -428,7 +428,7 @@ export function TasksPage() {
     if (
       !environment ||
       !(await ensureLocalApi().dialogs.confirm(
-        gt("Permanently delete “{title}”? This cannot be undone.", { title: task.title }),
+        gt`Permanently delete “${{ title: task.title }}”? This cannot be undone.`,
         { variant: "destructive" },
       ))
     )
@@ -454,17 +454,17 @@ export function TasksPage() {
     const selectedTasks = selectedId ? [task] : taskRows.filter((row) => ids.has(row.id));
     const action = await showContextMenuFallback(
       [
-        { id: "open", label: gt("Open task"), icon: "workspace-task" },
-        { id: "open-new-tab", label: gt("Open in new tab"), icon: "open-new-tab" },
-        { id: "copy-id", label: gt("Copy ID"), icon: "hash", separatorBefore: true },
-        { id: "copy-reference", label: gt("Copy reference"), icon: "link" },
+        { id: "open", label: gt`Open task`, icon: "workspace-task" },
+        { id: "open-new-tab", label: gt`Open in new tab`, icon: "open-new-tab" },
+        { id: "copy-id", label: gt`Copy ID`, icon: "hash", separatorBefore: true },
+        { id: "copy-reference", label: gt`Copy reference`, icon: "link" },
         {
           id: "assignee",
-          label: gt("Change assigned"),
+          label: gt`Change assigned`,
           icon: "workspace-assigned",
           separatorBefore: true,
           children: [
-            { id: "assignee:none", label: gt("No agent or channel"), icon: "workspace-assigned" },
+            { id: "assignee:none", label: gt`No agent or channel`, icon: "workspace-assigned" },
             ...agents.map((agent) => ({
               id: `assignee:${agent.id}`,
               label: agent.title,
@@ -476,7 +476,7 @@ export function TasksPage() {
         },
         {
           id: "project",
-          label: gt("Change project"),
+          label: gt`Change project`,
           icon: "workspace-project",
           children: projectOptions.map((project) => ({
             id: `project:${project.value}`,
@@ -486,7 +486,7 @@ export function TasksPage() {
         },
         {
           id: "status",
-          label: gt("Change status"),
+          label: gt`Change status`,
           icon: "task-todo",
           children: Object.entries(TASK_STATUS_LABELS).map(([status, label]) => ({
             id: `status:${status}`,
@@ -495,11 +495,11 @@ export function TasksPage() {
           })),
         },
         ...(selectedTasks.length === 1 && !task.parentTaskId
-          ? [{ id: "add-subtask", label: gt("Add subtask"), icon: "plus", separatorBefore: true }]
+          ? [{ id: "add-subtask", label: gt`Add subtask`, icon: "plus", separatorBefore: true }]
           : []),
         {
           id: "delete",
-          label: gt("Delete ({length})", { length: selectedTasks.length }),
+          label: gt`Delete (${{ length: selectedTasks.length }})`,
           separatorBefore: true,
           destructive: true,
           icon: "workspace-delete",
@@ -537,9 +537,7 @@ export function TasksPage() {
     if (
       action === "delete" &&
       !(await ensureLocalApi().dialogs.confirm(
-        gt("Permanently delete {length} selected tasks? This cannot be undone.", {
-          length: selectedTasks.length,
-        }),
+        gt`Permanently delete ${{ length: selectedTasks.length }} selected tasks? This cannot be undone.`,
         { variant: "destructive" },
       ))
     )
@@ -583,13 +581,13 @@ export function TasksPage() {
         view={view}
         header={false}
         cardSize={cardSize}
-        label={gt("Tasks")}
+        label={gt`Tasks`}
         columns={[
-          { id: "title", label: gt("Title") },
-          { id: "agent", label: gt("Assigned agent") },
-          { id: "agentStatus", label: gt("Agent status") },
+          { id: "title", label: gt`Title` },
+          { id: "agent", label: gt`Assigned agent` },
+          { id: "agentStatus", label: gt`Agent status` },
           ...propertyColumns,
-          { id: "actions", label: gt("Actions") },
+          { id: "actions", label: gt`Actions` },
         ]}
       >
         {displayRows(rows).map(({ task, depth }) => {
@@ -608,7 +606,7 @@ export function TasksPage() {
           );
           const selectionControl = (
             <Checkbox
-              aria-label={gt("Select {title}", { title: task.title })}
+              aria-label={gt`Select ${{ title: task.title }}`}
               checked={selection.has(task.id)}
               disabled={bulkPending}
               onCheckedChange={(checked) =>
@@ -665,7 +663,7 @@ export function TasksPage() {
               ) : null}
               {view === "card" ? (
                 <WorkspaceItemLink
-                  aria-label={gt("Open {title}", { title: task.title })}
+                  aria-label={gt`Open ${{ title: task.title }}`}
                   onOpen={(newTab) => openTask(task, newTab)}
                   className="h-40 shrink-0 overflow-hidden bg-muted/20 p-5 pr-20 text-left text-sm text-muted-foreground"
                 >
@@ -733,14 +731,14 @@ export function TasksPage() {
                         {task.assigneeProjectId ? (
                           <span className="min-w-0 truncate text-sm">
                             {agentOptions.find((option) => option.value === task.assigneeProjectId)
-                              ?.label ?? gt("Unavailable agent")}
+                              ?.label ?? gt`Unavailable agent`}
                           </span>
                         ) : null}
                       </CollectionTableCell>
                       <CollectionTableCell view={view}>
                         {task.assigneeProjectId ? (
                           <CollectionPropertyPill
-                            label={gt("Change agent status for {title}", { title: task.title })}
+                            label={gt`Change agent status for ${{ title: task.title }}`}
                             value={task.status}
                             options={statusOptions}
                             disabled={bulkPending}
@@ -767,10 +765,10 @@ export function TasksPage() {
                     >
                       <span className="min-w-0 truncate text-sm">
                         {agentOptions.find((option) => option.value === task.assigneeProjectId)
-                          ?.label ?? gt("Unavailable agent")}
+                          ?.label ?? gt`Unavailable agent`}
                       </span>
                       <CollectionPropertyPill
-                        label={gt("Change agent status for {title}", { title: task.title })}
+                        label={gt`Change agent status for ${{ title: task.title }}`}
                         value={task.status}
                         options={statusOptions}
                         disabled={bulkPending}
@@ -806,10 +804,7 @@ export function TasksPage() {
                             </Badge>
                           ) : (
                             <CollectionPropertyPill
-                              label={gt("Change {kind} for {title}", {
-                                kind: kind,
-                                title: task.title,
-                              })}
+                              label={gt`Change ${{ kind: kind }} for ${{ title: task.title }}`}
                               value={
                                 kind === "status"
                                   ? task.status
@@ -822,7 +817,7 @@ export function TasksPage() {
                                   : kind === "project"
                                     ? projectOptions
                                     : [
-                                        { value: "none", label: gt("No Parent") },
+                                        { value: "none", label: gt`No Parent` },
                                         ...parents
                                           .filter((parent) => parent.id !== task.id)
                                           .map((parent) => ({
@@ -872,7 +867,7 @@ export function TasksPage() {
                   <ContextMenuButton
                     variant="ghost-muted"
                     size="icon-xs"
-                    aria-label={gt("Options for {title}", { title: task.title })}
+                    aria-label={gt`Options for ${{ title: task.title }}`}
                     disabled={bulkPending}
                     onOpen={(position) => showSelectionMenu(task, position).catch(report)}
                   >
@@ -916,8 +911,8 @@ export function TasksPage() {
     const showGroupMenu = async (position: { x: number; y: number }) => {
       const action = await showContextMenuFallback(
         [
-          { id: "earlier", label: gt("Move earlier"), icon: "arrow-up" },
-          { id: "later", label: gt("Move later"), icon: "arrow-down" },
+          { id: "earlier", label: gt`Move earlier`, icon: "arrow-up" },
+          { id: "later", label: gt`Move later`, icon: "arrow-down" },
         ],
         position,
       );
@@ -969,7 +964,7 @@ export function TasksPage() {
           <ContextMenuButton
             variant="ghost-muted"
             size="icon-xs"
-            aria-label={gt("Options for {label}", { label: group.label })}
+            aria-label={gt`Options for ${{ label: group.label }}`}
             onOpen={(position) => showGroupMenu(position).catch(report)}
           >
             <MoreHorizontalIcon className="size-4" />
@@ -1004,7 +999,7 @@ export function TasksPage() {
                   kind: "task",
                   environmentId: environment.environmentId,
                   id: null,
-                  title: gt("Tasks"),
+                  title: gt`Tasks`,
                 }
             : null
         }
@@ -1016,14 +1011,14 @@ export function TasksPage() {
             <Button
               variant="ghost-muted"
               size="sm"
-              aria-label={gt("Back to tasks")}
+              aria-label={gt`Back to tasks`}
               onClick={() => void navigate({ to: "/tasks", search: {} })}
             >
               <ArrowLeftIcon />
               <T>Tasks</T>
             </Button>
           ) : (
-            gt("Tasks")
+            gt`Tasks`
           )
         }
         actions={
@@ -1033,7 +1028,7 @@ export function TasksPage() {
                 ref={panelAnchor}
                 variant="ghost-muted"
                 size="icon-sm"
-                aria-label={gt("Task details")}
+                aria-label={gt`Task details`}
                 aria-expanded={panelOpen}
                 onClick={() => {
                   sideChat.close();
@@ -1045,7 +1040,7 @@ export function TasksPage() {
             ) : null}
             <Button
               variant="outline"
-              aria-label={gt("Create task")}
+              aria-label={gt`Create task`}
               disabled={!environment || environment.connection.phase !== "connected"}
               onClick={() => {
                 setCreatingParent(null);
@@ -1105,8 +1100,8 @@ export function TasksPage() {
             ) : (
               <p className="text-sm text-muted-foreground">
                 {selectedQuery.isPending || !tasksQuery.data
-                  ? gt("Loading task…")
-                  : gt("This task is unavailable.")}
+                  ? gt`Loading task…`
+                  : gt`This task is unavailable.`}
               </p>
             )
           ) : (
@@ -1114,8 +1109,8 @@ export function TasksPage() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="w-56 max-w-full">
                   <Input
-                    aria-label={gt("Search tasks")}
-                    placeholder={gt("Search tasks")}
+                    aria-label={gt`Search tasks`}
+                    placeholder={gt`Search tasks`}
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
                   />
@@ -1140,7 +1135,7 @@ export function TasksPage() {
                         <label className="flex flex-col gap-2 text-xs text-foreground/70">
                           <T>Group by</T>
                           <TaskSelect
-                            label={gt("Group by")}
+                            label={gt`Group by`}
                             value={grouping}
                             options={groupingOptions}
                             onChange={(value) => {
@@ -1152,7 +1147,7 @@ export function TasksPage() {
                         <label className="flex flex-col gap-2 text-xs text-foreground/70">
                           <T>Subgroup by</T>
                           <TaskSelect
-                            label={gt("Subgroup by")}
+                            label={gt`Subgroup by`}
                             value={subGrouping}
                             options={groupingOptions.filter(
                               (item) => item.value !== grouping || item.value === "none",
@@ -1166,12 +1161,12 @@ export function TasksPage() {
                   <TaskSelect
                     compact
                     icon={<ArrowUpDownIcon />}
-                    label={gt("Sort tasks")}
+                    label={gt`Sort tasks`}
                     value={sort}
                     options={[
-                      { value: "updated", label: gt("Updated") },
-                      { value: "created", label: gt("Created") },
-                      { value: "title", label: gt("Title") },
+                      { value: "updated", label: gt`Updated` },
+                      { value: "created", label: gt`Created` },
+                      { value: "title", label: gt`Title` },
                     ]}
                     onChange={(value) => setSort(value as TaskSort)}
                   />
@@ -1189,18 +1184,18 @@ export function TasksPage() {
                         <label className="flex flex-col gap-2 text-xs text-foreground/70">
                           <T>Status</T>
                           <TaskSelect
-                            label={gt("Status filter")}
+                            label={gt`Status filter`}
                             value={statusFilter}
-                            options={[{ value: "", label: gt("All statuses") }, ...statusOptions]}
+                            options={[{ value: "", label: gt`All statuses` }, ...statusOptions]}
                             onChange={setStatusFilter}
                           />
                         </label>
                         <label className="flex flex-col gap-2 text-xs text-foreground/70">
                           <T>Project</T>
                           <TaskSelect
-                            label={gt("Project filter")}
+                            label={gt`Project filter`}
                             value={projectFilter}
-                            options={[{ value: "", label: gt("All projects") }, ...projectOptions]}
+                            options={[{ value: "", label: gt`All projects` }, ...projectOptions]}
                             onChange={setProjectFilter}
                           />
                         </label>
@@ -1213,7 +1208,7 @@ export function TasksPage() {
                         <Button
                           variant="outline"
                           size="icon-sm"
-                          aria-label={gt("Task view settings")}
+                          aria-label={gt`Task view settings`}
                         />
                       }
                     >
@@ -1281,14 +1276,14 @@ export function TasksPage() {
                     ref={cardLayoutRef}
                     view={view}
                     columns={[
-                      { id: "title", label: gt("Title") },
-                      { id: "agent", label: gt("Assigned agent") },
-                      { id: "agentStatus", label: gt("Agent status") },
+                      { id: "title", label: gt`Title` },
+                      { id: "agent", label: gt`Assigned agent` },
+                      { id: "agentStatus", label: gt`Agent status` },
                       ...TASK_PROPERTIES.filter(
                         (p) =>
                           properties.includes(p.id) && p.id !== grouping && p.id !== subGrouping,
                       ),
-                      { id: "actions", label: gt("Actions") },
+                      { id: "actions", label: gt`Actions` },
                     ]}
                   >
                     {orderGroups(groups, groupOrder).map((group) => renderGroup(group))}
@@ -1312,12 +1307,12 @@ export function TasksPage() {
                   </EmptyMedia>
                   <EmptyHeader>
                     <EmptyTitle>
-                      {tasksQuery.data.tasks.length ? gt("No matching tasks") : gt("No tasks")}
+                      {tasksQuery.data.tasks.length ? gt`No matching tasks` : gt`No tasks`}
                     </EmptyTitle>
                     <EmptyDescription>
                       {tasksQuery.data.tasks.length
-                        ? gt("Try a different search or widen your filters.")
-                        : gt("Tasks from every project in this workspace appear here.")}
+                        ? gt`Try a different search or widen your filters.`
+                        : gt`Tasks from every project in this workspace appear here.`}
                     </EmptyDescription>
                   </EmptyHeader>
                 </Empty>
@@ -1370,7 +1365,7 @@ function TaskProperties({
       <label className="flex flex-col gap-2 text-sm">
         <T>Status</T>
         <TaskSelect
-          label={gt("Task status")}
+          label={gt`Task status`}
           value={value.status ?? "todo"}
           options={statusOptions}
           onChange={(status) => onChange({ status: status as WorkTaskStatus })}
@@ -1379,7 +1374,7 @@ function TaskProperties({
       <label className="flex flex-col gap-2 text-sm">
         <T>Project</T>
         <TaskSelect
-          label={gt("Task project")}
+          label={gt`Task project`}
           value={value.projectId ?? "none"}
           options={projectOptions}
           onChange={(id) => onChange({ projectId: id === "none" ? null : (id as ProjectId) })}
@@ -1389,7 +1384,7 @@ function TaskProperties({
         <label className="flex flex-col gap-2 text-sm">
           <T>Agent or channel</T>
           <TaskSelect
-            label={gt("Assigned agent or channel")}
+            label={gt`Assigned agent or channel`}
             value={value.assigneeProjectId ?? "none"}
             options={agentOptions}
             onChange={(id) =>
@@ -1403,7 +1398,7 @@ function TaskProperties({
       <label className="flex flex-col gap-2 text-sm">
         <T>Parent task</T>
         <TaskSelect
-          label={gt("Parent task")}
+          label={gt`Parent task`}
           value={value.parentTaskId ?? "none"}
           options={parentOptions}
           onChange={(id) =>
@@ -1513,9 +1508,7 @@ function TaskEditor({
       (draft.current.description !== old.description && task.description !== old.description)
     ) {
       setError(
-        gt(
-          "This task has newer edits. Your draft is preserved. Reload the latest version to continue.",
-        ),
+        gt`This task has newer edits. Your draft is preserved. Reload the latest version to continue.`,
       );
       setConflicted(true);
       return;
@@ -1542,7 +1535,7 @@ function TaskEditor({
     if (current.title === baseline.title && current.description === baseline.description)
       return true;
     if (!current.title.trim()) {
-      setError(gt("A task title is required."));
+      setError(gt`A task title is required.`);
       return false;
     }
     submitting.current = onSave({
@@ -1564,7 +1557,7 @@ function TaskEditor({
         setError(
           error instanceof Error
             ? error.message
-            : gt("Could not save task. Your draft is preserved."),
+            : gt`Could not save task. Your draft is preserved.`,
         );
         return false;
       });
@@ -1615,7 +1608,7 @@ function TaskEditor({
       <div className="min-w-0 flex-1">
         <div className="mx-auto flex w-full max-w-4xl flex-col gap-5">
           <input
-            aria-label={gt("Task title")}
+            aria-label={gt`Task title`}
             maxLength={200}
             value={title}
             onChange={(event) => {
@@ -1631,7 +1624,7 @@ function TaskEditor({
               {task.startedThreadId ? (
                 <button
                   type="button"
-                  aria-label={gt("Agent task response")}
+                  aria-label={gt`Agent task response`}
                   aria-expanded={responseOpen}
                   onClick={() => setResponseOpen(!responseOpen)}
                   className="flex w-fit items-center gap-2 rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
@@ -1659,7 +1652,7 @@ function TaskEditor({
             </div>
           ) : null}
           <WorkspaceRichTextEditor
-            label={gt("Task")}
+            label={gt`Task`}
             value={taskEditorContent(description)}
             onChange={(content) => {
               draft.current = { ...draft.current, description: content };
@@ -1669,7 +1662,7 @@ function TaskEditor({
           />
           {!task.parentTaskId ? (
             <section
-              aria-label={gt("Subtasks")}
+              aria-label={gt`Subtasks`}
               className="mt-3 overflow-hidden rounded-lg border border-border bg-card/20"
             >
               <div className="relative flex h-12 items-center gap-3 px-4">
@@ -1689,13 +1682,13 @@ function TaskEditor({
                 <span className="text-xs text-muted-foreground">
                   {subtasks.length
                     ? `${completedSubtasks}/${subtasks.length} completed`
-                    : gt("None yet")}
+                    : gt`None yet`}
                 </span>
                 <div className="ml-auto">
                   <Button
                     variant="ghost-muted"
                     size="icon-xs"
-                    aria-label={gt("Add subtask")}
+                    aria-label={gt`Add subtask`}
                     onClick={onAddSubtask}
                   >
                     <PlusIcon />
@@ -1737,7 +1730,7 @@ function TaskEditor({
                         <ContextMenuButton
                           variant="ghost-muted"
                           size="icon-xs"
-                          aria-label={gt("Options for {title}", { title: subtask.title })}
+                          aria-label={gt`Options for ${{ title: subtask.title }}`}
                           onOpen={(position) => onSubtaskMenu(subtask, position)}
                         >
                           <MoreHorizontalIcon className="size-4" />
@@ -1762,7 +1755,7 @@ function TaskEditor({
                   onClick={() => {
                     void ensureLocalApi()
                       .dialogs.confirm(
-                        gt("Reload the latest task? This replaces your preserved local draft."),
+                        gt`Reload the latest task? This replaces your preserved local draft.`,
                         { variant: "destructive" },
                       )
                       .then((confirmed) => {
@@ -1796,7 +1789,7 @@ function TaskEditor({
         </div>
       </div>
       <WorkspaceDetailsPanel
-        label={gt("Task details")}
+        label={gt`Task details`}
         open={panelOpen}
         onOpenChange={onPanelChange}
         anchor={panelAnchor}
@@ -1902,8 +1895,8 @@ function TaskCreateDialog({
               <T>New task</T>
             </p>
             <input
-              aria-label={gt("New task title")}
-              placeholder={gt("Task title")}
+              aria-label={gt`New task title`}
+              placeholder={gt`Task title`}
               autoFocus
               required
               maxLength={200}
@@ -1912,14 +1905,14 @@ function TaskCreateDialog({
               className="w-full bg-transparent text-xl font-medium text-foreground outline-none placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
             />
             <WorkspaceRichTextEditor
-              label={gt("New task")}
+              label={gt`New task`}
               value={draft.description ?? ""}
               onChange={(description) => setDraft((draft) => ({ ...draft, description }))}
             />
             <div className="flex flex-wrap items-center gap-2">
               <TaskSelect
                 compact
-                label={gt("Task status")}
+                label={gt`Task status`}
                 value={draft.status ?? "todo"}
                 options={statusOptions}
                 onChange={(status) => setDraft({ ...draft, status: status as WorkTaskStatus })}
@@ -1927,7 +1920,7 @@ function TaskCreateDialog({
               <TaskSelect
                 compact
                 icon={<FolderClosedIcon />}
-                label={gt("Task project")}
+                label={gt`Task project`}
                 value={draft.projectId ?? "none"}
                 options={projectOptions}
                 onChange={(id) =>
@@ -1940,7 +1933,7 @@ function TaskCreateDialog({
               {agentOptions.length > 1 ? (
                 <TaskSelect
                   compact
-                  label={gt("Assigned agent or channel")}
+                  label={gt`Assigned agent or channel`}
                   value={draft.assigneeProjectId ?? "none"}
                   options={agentOptions}
                   onChange={(id) =>
@@ -1953,7 +1946,7 @@ function TaskCreateDialog({
               ) : null}
               <TaskSelect
                 compact
-                label={gt("Parent task")}
+                label={gt`Parent task`}
                 value={draft.parentTaskId ?? "none"}
                 options={parentOptions}
                 onChange={(id) =>
@@ -1975,7 +1968,7 @@ function TaskCreateDialog({
               <T>Cancel</T>
             </Button>
             <Button variant="outline" type="submit" disabled={saving || !draft.title?.trim()}>
-              {saving ? gt("Creating…") : gt("Create task")}
+              {saving ? gt`Creating…` : gt`Create task`}
             </Button>
           </DialogFooter>
         </form>

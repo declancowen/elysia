@@ -4,6 +4,14 @@ import type { MarkdownExtensions } from "~/markdown/wordsHast";
 import { resolvePathLinkTarget } from "@elysiatools/shared/fileLinks";
 import { maskMarkdownFrontmatter } from "@elysiatools/shared/markdownFrontmatter";
 
+/** The folder a Markdown file's relative links and images resolve from. */
+export function fileMarkdownBaseDir(cwd: string, relativePath: string): string {
+  const lastSeparator = Math.max(relativePath.lastIndexOf("/"), relativePath.lastIndexOf("\\"));
+  return lastSeparator >= 0
+    ? resolvePathLinkTarget(relativePath.slice(0, lastSeparator + 1), cwd)
+    : cwd;
+}
+
 export function FileMarkdownPreview(props: {
   readonly cwd: string;
   readonly relativePath: string;
@@ -16,14 +24,7 @@ export function FileMarkdownPreview(props: {
     | ((input: { readonly markerOffset: number; readonly checked: boolean }) => void)
     | undefined;
 }) {
-  const lastSeparator = Math.max(
-    props.relativePath.lastIndexOf("/"),
-    props.relativePath.lastIndexOf("\\"),
-  );
-  const imageBaseDir =
-    lastSeparator >= 0
-      ? resolvePathLinkTarget(props.relativePath.slice(0, lastSeparator + 1), props.cwd)
-      : props.cwd;
+  const imageBaseDir = fileMarkdownBaseDir(props.cwd, props.relativePath);
 
   return (
     <ChatMarkdown

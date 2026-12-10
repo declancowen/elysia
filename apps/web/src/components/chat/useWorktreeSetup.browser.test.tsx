@@ -27,7 +27,7 @@ it("renders ordinary threads when the route reference is rebuilt on each render"
       activityRun: null,
       localPreparing: false,
       sendQueuesBehindSetup: false,
-      followUpSent: false,
+      userMessages: [],
     });
     return <p>{setup.blocksSend ? "Preparing" : "Ready"}</p>;
   }

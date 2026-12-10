@@ -1,5 +1,5 @@
 import { m, type MessageResolver } from "../../i18n/messages";
-import { msg } from "gt-react-native";
+import { msg, plural, part } from "gt-react-native";
 import type { AgentGetDelegationResult } from "@elysiatools/contracts";
 import type { EnvironmentThreadShell } from "@elysiatools/client-runtime/state/shell";
 import { isAgentDelegationActive } from "@elysiatools/shared/agentMentions";
@@ -61,9 +61,7 @@ export function delegatedAgentsStatusLabel(
   const working = statuses.filter(isAgentDelegationActive).length;
   if (working)
     return resolve(
-      msg("{count, plural, one {{count} agent} other {{count} agents}} working", {
-        count: working,
-      }),
+      msg`${plural({ count: working }, { one: part`${{ count: working }} agent`, other: part`${{ count: working }} agents` })} working`,
     );
   const state = statuses.includes("error")
     ? "error"
@@ -73,10 +71,7 @@ export function delegatedAgentsStatusLabel(
         ? "interrupted"
         : "completed";
   return resolve(
-    msg("{count} agents · {state}", {
-      count: statuses.length,
-      state: delegatedAgentStatusLabel(state, resolve),
-    }),
+    msg`${{ count: statuses.length }} agents · ${{ state: delegatedAgentStatusLabel(state, resolve) }}`,
   );
 }
 

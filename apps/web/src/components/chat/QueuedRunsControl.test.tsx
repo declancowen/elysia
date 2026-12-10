@@ -56,6 +56,7 @@ vi.mock("./TimelineUserMessageRow", () => ({
 // Queue actions do not depend on portal/focus behavior; keep that browser-only
 // tooltip leaf out of this Node renderer while retaining its real button child.
 vi.mock("../ui/tooltip", () => ({
+  useTooltipHoldPositionOnExit: () => false,
   Tooltip: ({ children }: { children?: ReactNode }) => children,
   TooltipTrigger: ({
     children,

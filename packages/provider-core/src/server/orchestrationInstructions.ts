@@ -84,6 +84,7 @@ export interface ElysiaAcpInstructionState {
   readonly interactionMode: ProviderInteractionMode;
   readonly hasElysiaMcp: boolean;
   readonly hasDeviceTools: boolean;
+  readonly hasBrowserTools: boolean;
   readonly toolExposure?: McpToolExposureMode | undefined;
 }
 
@@ -102,6 +103,7 @@ export function elysiaAcpPromptWithInstructions(input: {
     input.previousState?.interactionMode === input.state.interactionMode &&
     input.previousState.hasElysiaMcp === input.state.hasElysiaMcp &&
     input.previousState.hasDeviceTools === input.state.hasDeviceTools &&
+    input.previousState.hasBrowserTools === input.state.hasBrowserTools &&
     input.previousState.toolExposure === input.state.toolExposure
   ) {
     return input.prompt;
@@ -112,7 +114,7 @@ export function elysiaAcpPromptWithInstructions(input: {
       : ELYSIA_ACP_DEFAULT_MODE_INSTRUCTIONS,
     ...(input.state.hasElysiaMcp
       ? [
-          ELYSIA_BROWSER_TOOL_INSTRUCTIONS.trim(),
+          ...(input.state.hasBrowserTools ? [ELYSIA_BROWSER_TOOL_INSTRUCTIONS.trim()] : []),
           ...(input.state.hasDeviceTools ? [ELYSIA_DEVICE_TOOL_INSTRUCTIONS] : []),
           ELYSIA_ORCHESTRATION_INSTRUCTIONS.trim(),
           ...(input.state.toolExposure === "deferred-proxy"
@@ -125,10 +127,10 @@ export function elysiaAcpPromptWithInstructions(input: {
   return `<elysia_instructions>\n${instructions.join("\n\n")}\n</elysia_instructions>\n\n<user_request>\n${input.prompt}\n</user_request>`;
 }
 
-const orchestrationInstructions = (hasDeviceTools: boolean) =>
-  hasDeviceTools
-    ? `${ELYSIA_ORCHESTRATION_INSTRUCTIONS}\n${ELYSIA_DEVICE_TOOL_INSTRUCTIONS}\n`
-    : ELYSIA_ORCHESTRATION_INSTRUCTIONS;
+const orchestrationInstructions = (hasDeviceTools: boolean, hasBrowserTools: boolean) =>
+  ELYSIA_ORCHESTRATION_INSTRUCTIONS +
+  (hasBrowserTools ? `\n${ELYSIA_BROWSER_TOOL_INSTRUCTIONS.trim()}\n` : "") +
+  (hasDeviceTools ? `\n${ELYSIA_DEVICE_TOOL_INSTRUCTIONS}\n` : "");
 
 function prependElysiaOrchestrationInstructions(prompt: string, instructions: string): string {
   return `<elysia_orchestration_instructions>${instructions.trim()}</elysia_orchestration_instructions>\n\n<user_request>\n${prompt}\n</user_request>`;
@@ -139,19 +141,26 @@ export function elysiaOrchestrationPrompt(input: {
   readonly prompt: string;
   readonly hasElysiaMcp: boolean;
   readonly hasDeviceTools: boolean;
+  readonly hasBrowserTools: boolean;
   readonly orchestrationDelivered: boolean;
   readonly deviceInstructionsDelivered: boolean;
+  readonly browserInstructionsDelivered: boolean;
   /** Guidance for this provider's own tools, sent until `providerInstructionsDelivered`. */
   readonly providerInstructions?: string;
   readonly providerInstructionsDelivered?: boolean;
 }): string {
   if (!input.hasElysiaMcp) return input.prompt;
   const instructions = [
-    !input.orchestrationDelivered
-      ? orchestrationInstructions(input.hasDeviceTools)
-      : input.hasDeviceTools && !input.deviceInstructionsDelivered
-        ? ELYSIA_DEVICE_TOOL_INSTRUCTIONS
-        : undefined,
+    ...(input.orchestrationDelivered
+      ? [
+          input.hasBrowserTools && !input.browserInstructionsDelivered
+            ? ELYSIA_BROWSER_TOOL_INSTRUCTIONS
+            : undefined,
+          input.hasDeviceTools && !input.deviceInstructionsDelivered
+            ? ELYSIA_DEVICE_TOOL_INSTRUCTIONS
+            : undefined,
+        ]
+      : [orchestrationInstructions(input.hasDeviceTools, input.hasBrowserTools)]),
     input.providerInstructionsDelivered === true ? undefined : input.providerInstructions,
   ].flatMap((part) => (part === undefined ? [] : [part.trim()]));
   return instructions.length === 0
@@ -162,6 +171,7 @@ export function elysiaOrchestrationPrompt(input: {
 export function elysiaOrchestrationSystemPrompt(
   hasElysiaMcp: boolean,
   hasDeviceTools: boolean,
+  hasBrowserTools: boolean,
 ): string | undefined {
-  return hasElysiaMcp ? orchestrationInstructions(hasDeviceTools) : undefined;
+  return hasElysiaMcp ? orchestrationInstructions(hasDeviceTools, hasBrowserTools) : undefined;
 }

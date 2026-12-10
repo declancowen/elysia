@@ -1,7 +1,10 @@
-import { hostEnvironmentIdAtom } from "../../state/primaryEnvironment";
+import { textDirection } from "~/textDirection";
 import { useAtomValue } from "@effect/atom-react";
-import { scopeProjectRef, scopeThreadRef } from "@elysiatools/client-runtime/environment";
-import { isScratchProject } from "@elysiatools/client-runtime/state/projects";
+import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
+import { resolveProjectDisplayTitle } from "@elysiatools/client-runtime/state/project-grouping";
+import { selectProjectGroupingSettings } from "@elysiatools/client-runtime/state/project-grouping";
+import { hostEnvironmentIdAtom } from "../../state/primaryEnvironment";
+import { scopeProjectRef } from "@elysiatools/client-runtime/environment";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -28,21 +31,21 @@ import {
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from "react";
-import { type DraftId } from "~/composerDraftStore";
+import { flushSync } from "react-dom";
+import type { DraftId } from "~/composerDraftStore";
 import { useElysiaProjectFileScripts } from "~/hooks/useElysiaProjectFileScripts";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
-import { useCodeWorkspace } from "~/hooks/useSettings";
+import { useClientSettings, useCodeWorkspace } from "~/hooks/useSettings";
 import { isTrailingDoubleClick } from "../Sidebar.logic";
 
 import { toastManager } from "../ui/toast";
 import { useThreadActionMenu } from "~/hooks/useThreadActionMenu";
 import { cn } from "~/lib/utils";
 import { readLocalApi } from "~/localApi";
-import { textDirection } from "~/textDirection";
+import { useProjects } from "../../state/entities";
 import { showContextMenuFallback } from "../../contextMenuFallback";
 import { useRemoteOpenState } from "../../remoteOpen";
 import { usePrimaryEnvironmentId } from "../../state/environments";
-import { serverEnvironment } from "../../state/server";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { threadEnvironment } from "../../state/threads";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
@@ -160,11 +163,15 @@ export const ChatHeader = memo(function ChatHeader({
     widePanels,
     overview?.onDockedChange,
   );
-  const serverConfig = useAtomValue(serverEnvironment.configValueAtom(activeThreadEnvironmentId));
-  const projectless =
-    !!activeProject && isScratchProject(activeProject, serverConfig?.scratchWorkspaceRoot);
   const primaryEnvironmentId = usePrimaryEnvironmentId();
-  const activeProjectName = projectless ? "Chats" : activeProject?.title;
+  const projectless = activeProject?.isScratch === true;
+  const projects = useProjects();
+  const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
+  const activeProjectName = activeProject
+    ? activeProject.isScratch
+      ? gt`Chats`
+      : resolveProjectDisplayTitle(activeProject, projects, projectGroupingSettings)
+    : undefined;
   const activeProjectCwd = activeProject?.workspaceRoot ?? null;
   const fileScripts = useElysiaProjectFileScripts(
     activeThreadEnvironmentId,
@@ -211,6 +218,7 @@ export const ChatHeader = memo(function ChatHeader({
       : null;
 
   const renameCommittedRef = useRef(false);
+  const titleButtonRef = useRef<HTMLButtonElement>(null);
   const startRename = () => {
     if (
       !isServerThread ||
@@ -224,6 +232,10 @@ export const ChatHeader = memo(function ChatHeader({
       title: activeThreadTitle,
     });
   };
+  const closeRename = () => {
+    flushSync(() => setRenaming(null));
+    titleButtonRef.current?.focus({ preventScroll: true });
+  };
   const commitRename = (title: string) => {
     setRenaming(null);
     if (!readEnvironmentScope(activeThreadEnvironmentId, AuthOrchestrationOperateScope)) return;
@@ -232,7 +244,7 @@ export const ChatHeader = memo(function ChatHeader({
       originalTitle: renaming?.title ?? activeThreadTitle,
     });
     if (resolution.action === "reject-empty") {
-      toastManager.add({ type: "warning", title: gt("Thread title cannot be empty") });
+      toastManager.add({ type: "warning", title: gt`Thread title cannot be empty` });
       return;
     }
     if (resolution.action === "noop") return;
@@ -244,8 +256,8 @@ export const ChatHeader = memo(function ChatHeader({
         const error = squashAtomCommandFailure(result);
         toastManager.add({
           type: "error",
-          title: gt("Failed to rename thread"),
-          description: error instanceof Error ? error.message : gt("An error occurred."),
+          title: gt`Failed to rename thread`,
+          description: error instanceof Error ? error.message : gt`An error occurred.`,
         });
       }
     });
@@ -257,7 +269,6 @@ export const ChatHeader = memo(function ChatHeader({
     onStartRename: startRename,
     canShareWithGuest,
   });
-  const titleButtonRef = useRef<HTMLButtonElement | null>(null);
   const titleMenuTimerRef = useRef<number | null>(null);
   const cancelPendingTitleMenu = () => {
     if (titleMenuTimerRef.current === null) return;
@@ -334,7 +345,7 @@ export const ChatHeader = memo(function ChatHeader({
         [
           {
             id: "project-settings",
-            label: projectless ? gt("Chat settings") : gt("Project settings"),
+            label: projectless ? gt`Chat settings` : gt`Project settings`,
             icon: "settings",
           },
         ],
@@ -352,12 +363,14 @@ export const ChatHeader = memo(function ChatHeader({
   const handleRenameKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     if (event.key === "Enter") {
+      event.preventDefault();
       renameCommittedRef.current = true;
       commitRename(event.currentTarget.value);
+      closeRename();
     } else if (event.key === "Escape") {
       event.preventDefault();
       renameCommittedRef.current = true;
-      setRenaming(null);
+      closeRename();
     }
   };
   const codeWorkspace = useCodeWorkspace();
@@ -456,7 +469,7 @@ export const ChatHeader = memo(function ChatHeader({
           <ConversationTabs />
         ) : (
           <WorkspaceBreadcrumb
-            ariaLabel={gt("Thread breadcrumb")}
+            ariaLabel={gt`Thread breadcrumb`}
             className={cn(
               "flex-1 overflow-clip [overflow-clip-margin:2px]",
               mainColumnHidden && "hidden",
@@ -470,9 +483,7 @@ export const ChatHeader = memo(function ChatHeader({
                       render={
                         <button
                           type="button"
-                          aria-label={gt("Open parent thread: {title}", {
-                            title: parentThreadLink.title,
-                          })}
+                          aria-label={gt`Open parent thread: ${{ title: parentThreadLink.title }}`}
                           onClick={() => onOpenThread(parentThreadLink.threadId)}
                           className="inline-flex min-w-0 max-w-full cursor-pointer items-center rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                         />
@@ -517,7 +528,7 @@ export const ChatHeader = memo(function ChatHeader({
                   <input
                     autoFocus
                     dir="auto"
-                    aria-label={gt("Thread title")}
+                    aria-label={gt`Thread title`}
                     className="min-w-0 flex-1 rounded-sm bg-transparent text-sm font-medium text-foreground outline-none ring-1 ring-ring/50 focus:ring-ring"
                     defaultValue={renamingTitle}
                     onBlur={(event) => {
@@ -541,9 +552,7 @@ export const ChatHeader = memo(function ChatHeader({
                         <button
                           ref={titleButtonRef}
                           type="button"
-                          aria-label={gt("Thread actions for {activeThreadTitle}", {
-                            activeThreadTitle: activeThreadTitle,
-                          })}
+                          aria-label={gt`Thread actions for ${{ activeThreadTitle: activeThreadTitle }}`}
                           aria-haspopup="menu"
                           onClick={openMenuFromTitle}
                           onDoubleClick={canOperateThread ? handleTitleDoubleClick : undefined}

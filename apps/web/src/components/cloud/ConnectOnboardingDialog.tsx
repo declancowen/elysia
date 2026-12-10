@@ -39,7 +39,10 @@ import {
   type ElysiaConnectAccountPageUrl,
   useElysiaConnectAccountPage,
 } from "../clerk/ElysiaConnectAccountPages";
-import { CloudEnvironmentConnectRows } from "./CloudEnvironmentConnectList";
+import {
+  CloudEnvironmentConnectRows,
+  RemoteEnvironmentRowsSkeleton,
+} from "./CloudEnvironmentConnectList";
 import { TunnelLimitAlert } from "./TunnelUsage";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
@@ -224,10 +227,10 @@ function ConfiguredConnectOnboardingDialog() {
     if (!ok) return;
     toastManager.add({
       type: "success",
-      title: gt("Connections enabled"),
+      title: gt`Connections enabled`,
       description: exposeEnvironment
-        ? gt("This environment is available to your other devices through Connections.")
-        : gt("This environment publishes agent activity to your mobile clients."),
+        ? gt`This environment is available to your other devices through Connections.`
+        : gt`This environment publishes agent activity to your mobile clients.`,
     });
     setStep("devices");
   };
@@ -250,7 +253,7 @@ function ConfiguredConnectOnboardingDialog() {
     >
       <WizardPopup>
         <WizardHeader
-          title={gt("Set up Connections")}
+          title={gt`Set up Connections`}
           description={
             <T>
               Mesh your devices together. Publish this environment and connect the rest, all in one
@@ -316,7 +319,7 @@ function ConfiguredConnectOnboardingDialog() {
                 disabled={isApplying || !canManageRelay || linkStateData === null}
                 onClick={() => void applyPublishSelection()}
               >
-                {isApplying ? gt("Enabling…") : gt("Continue")}
+                {isApplying ? gt`Enabling…` : gt`Continue`}
               </Button>
             </>
           ) : (
@@ -368,29 +371,23 @@ function PublishStep({
     <div className="space-y-3">
       <div className="rounded-lg border">
         <OnboardingToggleRow
-          title={gt("Publish this environment")}
-          description={gt(
-            "Make this environment available to your other devices through Connections.",
-          )}
+          title={gt`Publish this environment`}
+          description={gt`Make this environment available to your other devices through Connections.`}
           checked={exposeEnvironment}
           disabled={disabled}
           onCheckedChange={onExposeEnvironmentChange}
         />
         <OnboardingToggleRow
-          title={gt("Publish agent activity")}
-          description={gt(
-            "Send activity from this environment to your mobile clients for push notifications and Live Activities.",
-          )}
+          title={gt`Publish agent activity`}
+          description={gt`Send activity from this environment to your mobile clients for push notifications and Live Activities.`}
           checked={publishAgentActivity}
           disabled={disabled}
           onCheckedChange={onPublishAgentActivityChange}
         />
         {requireDeviceApproval !== null ? (
           <OnboardingToggleRow
-            title={gt("Require approval for new devices")}
-            description={gt(
-              "Devices that sign in to your Connections account wait until someone already connected here approves them.",
-            )}
+            title={gt`Require approval for new devices`}
+            description={gt`Devices that sign in to your Connections account wait until someone already connected here approves them.`}
             checked={requireDeviceApproval}
             disabled={disabled || requireDeviceApprovalLocked}
             onCheckedChange={onRequireDeviceApprovalChange}
@@ -455,6 +452,7 @@ function DevicesStep() {
   const savedEnvironments = environments.filter(
     (environment) => environment.entry.target._tag !== "PrimaryConnectionTarget",
   );
+  const [discoveryReady, setDiscoveryReady] = useState(false);
 
   return (
     <div className="overflow-hidden rounded-lg border">
@@ -462,13 +460,20 @@ function DevicesStep() {
         primaryEnvironmentId={primaryEnvironment?.environmentId ?? null}
         savedEnvironments={savedEnvironments}
         showSavedEnvironments
+        refreshWhileEmpty
+        onDiscoveryReady={() => setDiscoveryReady(true)}
         empty={
-          <p className="px-4 py-6 text-center text-sm text-muted-foreground">
-            <T>
-              No other environments are published to your account yet. Publish one from another
-              device and it will show up here.
-            </T>
-          </p>
+          // Polling skips the skeleton, but "none published" is false until the first list returns.
+          discoveryReady ? (
+            <p className="px-4 py-6 text-center text-sm text-muted-foreground">
+              <T>
+                No other environments are published to your account yet. Publish one from another
+                device and it will show up here.
+              </T>
+            </p>
+          ) : (
+            <RemoteEnvironmentRowsSkeleton />
+          )
         }
       />
     </div>

@@ -6,7 +6,7 @@ export function SettingsLegalRouteScreen() {
   const gt = useGT();
   return (
     <SettingsLegalDocumentRouteScreen
-      documentName={gt("Privacy and diagnostics")}
+      documentName={gt`Privacy and diagnostics`}
       documentUrl={LEGAL_URL}
     />
   );

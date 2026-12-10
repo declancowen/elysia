@@ -128,7 +128,7 @@ it("shows only archived agent profiles in the selected environment scope", async
       id: ProjectId.make("ordinary"),
     },
   );
-  await using screen = await renderDom(view(), { i18n: true, router: false });
+  await using screen = await renderDom(view(), { router: false });
   expect(screen.container.textContent).toContain("Archived agents");
   expect(restoreButton("Alex")).not.toBeNull();
   expect(restoreButton("Bob")).toBeNull();
@@ -152,7 +152,7 @@ it("restores the profile once while pending and preserves the conversation, memo
         };
       }),
   );
-  await using screen = await renderDom(view(), { i18n: true, router: false });
+  await using screen = await renderDom(view(), { router: false });
   await act(async () => {
     restoreButton()!.click();
     restoreButton()!.click();
@@ -173,7 +173,7 @@ it("restores the profile once while pending and preserves the conversation, memo
 
 it("keeps the agent archived after a failed restore and allows retry", async () => {
   state.restore.mockResolvedValueOnce(AsyncResult.failure(Cause.fail(new Error("Disconnected"))));
-  await using screen = await renderDom(view(), { i18n: true, router: false });
+  await using screen = await renderDom(view(), { router: false });
   await act(async () => restoreButton()!.click());
   expect(screen.container.querySelector('[role="alert"]')?.textContent).toBe("Disconnected");
   expect(state.projects[0]!.agentProfile?.archived).toBe(true);
@@ -186,7 +186,7 @@ it("keeps the agent archived after a failed restore and allows retry", async () 
 
 it("keeps disconnected agents visible and waits for reconnection before restoring", async () => {
   state.connected = false;
-  await using screen = await renderDom(view(), { i18n: true, router: false });
+  await using screen = await renderDom(view(), { router: false });
   expect(restoreButton()!.disabled).toBe(true);
   expect(screen.container.textContent).toContain("Reconnect this environment");
   await act(async () => restoreButton()!.click());

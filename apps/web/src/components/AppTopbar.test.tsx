@@ -41,7 +41,7 @@ it("publishes the committed topbar host and clears it when the topbar unmounts",
   }));
   const container = document.createElement("div");
   document.body.append(container);
-  await using root = await renderUi(null, { i18n: true, container: container, router: false });
+  await using root = await renderUi(null, { container: container, router: false });
   const render = (mounted: boolean) => (
     <SidebarProvider>
       {mounted ? <AppTopbar sidebarControl={null} /> : null}
@@ -76,7 +76,7 @@ it("moves through real browser history while preserving the sidebar toggle", asy
   window.history.pushState({}, "", "/settings");
   const container = document.createElement("div");
   document.body.append(container);
-  await using root = await renderUi(null, { i18n: true, container: container, router: false });
+  await using root = await renderUi(null, { container: container, router: false });
   const button = (label: string) =>
     container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
   try {

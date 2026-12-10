@@ -31,6 +31,14 @@ export function useHasSecretProvidersEnvironment() {
   );
 }
 
+/** Any environment with the Labs MCP gateway on; gates the Tools page, nav and search. */
+function useHasMcpGatewayEnvironment() {
+  const { environments } = useEnvironments();
+  return environments.some(
+    (environment) => environment.serverConfig?.settings.mcpGatewayEnabled === true,
+  );
+}
+
 export function useAvailableSettingsSearchItems(_scopeSearch: SettingsScopeSearch = {}) {
   const codeWorkspace = useCodeWorkspace();
   const { environments } = useEnvironments();
@@ -64,6 +72,7 @@ export function useAvailableSettingsSearchItems(_scopeSearch: SettingsScopeSearc
         environment.serverConfig.managedPolicy?.limits?.providers?.allowedDrivers === undefined,
     ) === true;
   const hasSecretProvidersEnvironment = useHasSecretProvidersEnvironment();
+  const hasMcpGatewayEnvironment = useHasMcpGatewayEnvironment();
   const hasThreadAutoSettlement =
     getThreadAutoSettlementSearchAvailability(environments).eligibleEnvironmentIds.length > 0;
   const primaryEnvironmentId = usePrimaryEnvironmentId();
@@ -99,6 +108,7 @@ export function useAvailableSettingsSearchItems(_scopeSearch: SettingsScopeSearc
     hasTextGeneratorsEnvironment,
     hasPrimaryEnvironment: primaryEnvironmentId !== null,
     hasSecretProvidersEnvironment,
+    hasMcpGatewayEnvironment,
   }).filter(
     (item) =>
       isSettingsPathVisibleInWorkspace(item.to, codeWorkspace) &&

@@ -45,7 +45,7 @@ export function AgentRoster(props: {
           <Pressable
             key={scopedProjectKey(project.environmentId, project.id)}
             accessibilityRole="button"
-            accessibilityLabel={gt("Open {title}", { title: project.title })}
+            accessibilityLabel={gt`Open ${{ title: project.title }}`}
             accessibilityState={{ selected, disabled: conversation === null }}
             disabled={conversation === null}
             onPress={() => {

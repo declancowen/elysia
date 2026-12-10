@@ -1,3 +1,27 @@
+import { type EnvironmentId } from "@elysiatools/contracts";
+import { type ModelSelection } from "@elysiatools/contracts";
+import { type PreviewAnnotationPayload } from "@elysiatools/contracts";
+import { type ResponseContextRecord } from "@elysiatools/contracts";
+import { type ScopedThreadRef } from "@elysiatools/contracts";
+import { type ThreadContextRecord } from "@elysiatools/contracts";
+import { type ThreadId } from "@elysiatools/contracts";
+import { ATTACHMENT_ONLY_BOOTSTRAP_PROMPT } from "@elysiatools/shared/composerContextReferences";
+import { threadContextsOutsideEnvironment } from "@elysiatools/shared/composerContextReferences";
+import { collectInlineContextIds } from "../../lib/composerContextReferences";
+import { ensureInlineContextReferences } from "../../lib/composerContextReferences";
+import { formatInlineContextReference } from "../../lib/composerContextReferences";
+import { useAtomCommand } from "../../state/use-atom-command";
+import { isSkillReloadCommand } from "@elysiatools/client-runtime/providerSkills";
+import * as Equal from "effect/Equal";
+import { thrownErrorMessage } from "@elysiatools/client-runtime/errors";
+import { m } from "~/i18n/messages";
+import { isClearComposerCommand } from "@elysiatools/shared/composerTrigger";
+import { parseSideChatCommand } from "@elysiatools/shared/composerTrigger";
+import { readWorktreeBaseBranch } from "../../worktreeRepositoryChoiceStore";
+import { armFreshSession } from "./freshSessionArms";
+import { disarmFreshSession } from "./freshSessionArms";
+import { readFreshSessionArm } from "./freshSessionArms";
+import { isUsageLimitsCommand } from "@elysiatools/shared/usageLimits";
 import { useGT, msg } from "gt-react";
 import { resolvePlanFollowUpSubmission } from "../../proposedPlan";
 import { type LatestProposedPlanState } from "../../session-logic";
@@ -30,58 +54,28 @@ import {
   CommandId,
   ComposerContextId,
   AuthOrchestrationOperateScope,
+  type ComposerContextRecord,
   DEFAULT_MODEL,
   ProviderInteractionMode,
   RuntimeMode,
   SINGLE_PROVIDER_UI,
 } from "@elysiatools/contracts";
-import type {
-  MessageId,
-  ProjectId,
-  EnvironmentId,
-  ModelSelection,
-  PreviewAnnotationPayload,
-  ResponseContextRecord,
-  ScopedThreadRef,
-  ThreadContextRecord,
-  ThreadId,
-} from "@elysiatools/contracts";
-
+import { wasBootstrapThreadDeleted } from "@elysiatools/client-runtime/errors";
+import { wasLaunchThreadIdTaken } from "@elysiatools/client-runtime/errors";
+import type { MessageId } from "@elysiatools/contracts";
+import type { ProjectId } from "@elysiatools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import * as Cause from "effect/Cause";
-
-import {
-  agentGroupResponder,
-  agentHandoffTargets,
-  mentionedAgentProjectIds,
-} from "@elysiatools/shared/agentMentions";
-import { channelReplyTarget, withChannelReply } from "@elysiatools/shared/channelReplies";
-import {
-  formatComposerContextReference,
-  ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
-  threadContextsOutsideEnvironment,
-} from "@elysiatools/shared/composerContextReferences";
-import {
-  removeInlineContextReference,
-  collectInlineContextIds,
-  ensureInlineContextReferences,
-  formatInlineContextReference,
-} from "../../lib/composerContextReferences";
+import { agentGroupResponder } from "@elysiatools/shared/agentMentions";
+import { agentHandoffTargets } from "@elysiatools/shared/agentMentions";
+import { mentionedAgentProjectIds } from "@elysiatools/shared/agentMentions";
+import { channelReplyTarget } from "@elysiatools/shared/channelReplies";
+import { withChannelReply } from "@elysiatools/shared/channelReplies";
+import { formatComposerContextReference } from "@elysiatools/shared/composerContextReferences";
+import { removeInlineContextReference } from "../../lib/composerContextReferences";
 import { useProjects } from "../../state/entities";
 import { projectEnvironment } from "../../state/projects";
-import { useAtomCommand } from "../../state/use-atom-command";
-import { isSkillReloadCommand } from "@elysiatools/client-runtime/providerSkills";
-
-import { randomUUID, newMessageId, newThreadId } from "~/lib/utils";
-import * as Equal from "effect/Equal";
-
-import { thrownErrorMessage, wasBootstrapThreadDeleted } from "@elysiatools/client-runtime/errors";
-import { m } from "~/i18n/messages";
-import { isClearComposerCommand, parseSideChatCommand } from "@elysiatools/shared/composerTrigger";
-import { readWorktreeBaseBranch } from "../../worktreeRepositoryChoiceStore";
-import { armFreshSession, disarmFreshSession, readFreshSessionArm } from "./freshSessionArms";
-import { isUsageLimitsCommand } from "@elysiatools/shared/usageLimits";
-
+import { randomUUID } from "~/lib/utils";
 import {
   declinePendingApprovals,
   sendApprovalFeedback,
@@ -110,6 +104,13 @@ import { type ChatMessage, type SessionPhase } from "../../types";
 import { recordPromptSent } from "../GitHubStarPrompt";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
+import { rememberCopiedComposerAttachments } from "~/lib/copiedComposerAttachments";
+import {
+  COMPOSER_CONTEXT_CLIPBOARD_MIME,
+  encodeComposerContextFragment,
+} from "@elysiatools/shared/composerContextClipboard";
+import { newMessageId, newThreadId } from "~/lib/utils";
+import { planAdvanceToNextThread } from "../../advanceToNextThread";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
 import { readPendingWorkspaceDefault } from "../../lib/draftWorkspaceDefaults";
 import { buildThreadRouteParams } from "../../threadRoutes";
@@ -132,7 +133,9 @@ import {
 } from "../../composerDraftStore";
 import { type TerminalContextDraft } from "../../lib/terminalContext";
 import {
+  asKnownContextRecord,
   buildMessageContext,
+  copyableAttachmentContextRecord,
   previewAnnotationContextReference,
   responseContextReference,
 } from "../../lib/composerContextRecords";
@@ -185,16 +188,17 @@ import {
   type EnvironmentProject,
   type EnvironmentThreadShell,
 } from "@elysiatools/client-runtime/state/shell";
-import { type ProviderInstanceEntry } from "../../providerInstances";
-import { type ComposerHandleRef } from "../../composerHandleContext";
-import { type useLogicalProjectEnvironments } from "../../hooks/useLogicalProjectEnvironments";
-import { type useDraftEnvironmentRouting } from "./useDraftEnvironmentRouting";
-import { type useLocalDispatchState } from "./useLocalDispatchState";
-import { type usePendingThreadRequests } from "./usePendingThreadRequests";
-import { type useQueuedRunEdit } from "./useQueuedRunEdit";
-import { type useTimelineFollow } from "./useTimelineFollow";
-import { type useUsageLimitsPanel } from "./useUsageLimitsPanel";
-import { type useWorktreeSetup } from "./useWorktreeSetup";
+import type { ProviderInstanceEntry } from "../../providerInstances";
+import { draftSendGroup } from "../../lib/draftThreadGroup";
+import type { ComposerHandleRef } from "../../composerHandleContext";
+import type { useLogicalProjectEnvironments } from "../../hooks/useLogicalProjectEnvironments";
+import type { useDraftEnvironmentRouting } from "./useDraftEnvironmentRouting";
+import type { useLocalDispatchState } from "./useLocalDispatchState";
+import type { usePendingThreadRequests } from "./usePendingThreadRequests";
+import type { useQueuedRunEdit } from "./useQueuedRunEdit";
+import type { useTimelineFollow } from "./useTimelineFollow";
+import type { useUsageLimitsPanel } from "./useUsageLimitsPanel";
+import type { useWorktreeSetup } from "./useWorktreeSetup";
 
 const ENVIRONMENT_UNAVAILABLE_SEND_TOAST_TRAIL_SIZE = 3;
 
@@ -240,6 +244,7 @@ type UsageLimitsPanel = ReturnType<typeof useUsageLimitsPanel>;
 type TimelineFollow = ReturnType<typeof useTimelineFollow>;
 
 interface ComposerSendInput {
+  readonly workspaceMissing?: boolean;
   readonly environmentId: EnvironmentId;
   readonly workspaceContext?:
     | {
@@ -586,6 +591,9 @@ export function useComposerSend(input: ComposerSendInput) {
     if (
       !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope) ||
       !activeThread ||
+      // Saving a queued edit is fine; steering or restarting with it starts a turn.
+      (input.workspaceMissing &&
+        (!queuedRunEdit.isEditing || dispatchMode === "steer" || dispatchMode === "restart")) ||
       isRevertingCheckpoint ||
       !clientSettingsHydrated ||
       threadDetailLoading ||
@@ -700,16 +708,10 @@ export function useComposerSend(input: ComposerSendInput) {
           description:
             owner === null
               ? m(
-                  msg(
-                    "This machine's agent can't read \"{title}\". Remove it, or switch back to its machine to send.",
-                    { title: strandedThread.title },
-                  ),
+                  msg`This machine's agent can't read "${{ title: strandedThread.title }}". Remove it, or switch back to its machine to send.`,
                 )
               : m(
-                  msg(
-                    "This machine's agent can't read \"{title}\". Remove it, or switch back to {owner} to send.",
-                    { title: strandedThread.title, owner },
-                  ),
+                  msg`This machine's agent can't read "${{ title: strandedThread.title }}". Remove it, or switch back to ${{ owner }} to send.`,
                 ),
         }),
       );
@@ -944,13 +946,13 @@ export function useComposerSend(input: ComposerSendInput) {
       setThreadError(
         activeThread.id,
         group
-          ? gt("Choose an agent who belongs to this channel.")
-          : gt("Send work to one channel and its members at a time."),
+          ? gt`Choose an agent who belongs to this channel.`
+          : gt`Send work to one channel and its members at a time.`,
       );
       return;
     }
     if (agentTargets.length > 0 && promptForSend.length > 64_000) {
-      setThreadError(activeThread.id, gt("Agent task prompts must be 64,000 characters or fewer."));
+      setThreadError(activeThread.id, gt`Agent task prompts must be 64,000 characters or fewer.`);
       return;
     }
     if (
@@ -960,8 +962,8 @@ export function useComposerSend(input: ComposerSendInput) {
       setThreadError(
         activeThread.id,
         !isServerThread
-          ? gt("Start this chat before delegating a task to an agent.")
-          : gt("Send agent tasks separately from queued edits or multiple models."),
+          ? gt`Start this chat before delegating a task to an agent.`
+          : gt`Send agent tasks separately from queued edits or multiple models.`,
       );
       return;
     }
@@ -1264,11 +1266,13 @@ export function useComposerSend(input: ComposerSendInput) {
       sendInFlightRef.current = true;
       const status = await refreshLocalStatus({
         environmentId,
-        input: { cwd: activeProject.workspaceRoot },
+        input: { cwd: activeProject.workspaceRoot, omitResult: false },
       }).finally(() => {
         sendInFlightRef.current = false;
       });
-      if (status._tag === "Success" && !status.value.isRepo) projectIsGitRepo = false;
+      if (status._tag === "Success" && !("omitted" in status.value) && !status.value.isRepo) {
+        projectIsGitRepo = false;
+      }
       if (
         composerDraftContentChanged(
           draftBeforeStatus,
@@ -1752,7 +1756,7 @@ export function useComposerSend(input: ComposerSendInput) {
             threadIdForSend,
             error instanceof Error
               ? error.message
-              : gt("The agent could not accept this task. Your draft has been kept."),
+              : gt`The agent could not accept this task. Your draft has been kept.`,
           );
         })
         .finally(() => {
@@ -1878,6 +1882,12 @@ export function useComposerSend(input: ComposerSendInput) {
       failure = turnAttachmentsResult;
     }
 
+    // Snapshot the next thread now; starting a turn can move this thread in the list.
+    const advanceToNextThread =
+      submissionIntent === "next" && !isLocalDraftThread
+        ? (planAdvanceToNextThread(scopeThreadRef(environmentId, threadIdForSend)) ??
+          handleNewThreadInActiveProject)
+        : null;
     if (failure === null && compactBeforeSend) {
       const compactResult = await startThreadTurn({
         environmentId,
@@ -1908,6 +1918,7 @@ export function useComposerSend(input: ComposerSendInput) {
     let backgroundDraftOpened = false;
     let turnStartSucceeded = false;
     if (failure === null && turnAttachmentsResult._tag === "Success") {
+      const sendGroup = draftSendGroup(draftThread?.group, environmentId);
       const bootstrap =
         isLocalDraftThread || baseBranchForWorktree
           ? {
@@ -1922,9 +1933,15 @@ export function useComposerSend(input: ComposerSendInput) {
                       branch: activeThreadBranch,
                       worktreePath: activeThread.worktreePath,
                       createdAt: activeThread.createdAt,
+                      ...(sendGroup ? { group: sendGroup } : {}),
                     },
                   }
-                : {}),
+                : {
+                    existingThread: {
+                      projectId: activeProject.id,
+                      title: activeThread.title,
+                    },
+                  }),
               ...(baseBranchForWorktree
                 ? {
                     prepareWorktree: {
@@ -2009,7 +2026,7 @@ export function useComposerSend(input: ComposerSendInput) {
           } catch (error) {
             setThreadError(
               threadIdForSend,
-              error instanceof Error ? error.message : gt("Could not link this chat."),
+              error instanceof Error ? error.message : gt`Could not link this chat.`,
             );
           }
         }
@@ -2052,7 +2069,7 @@ export function useComposerSend(input: ComposerSendInput) {
               title: m(msg("Started in background")),
               timeout: 5_000,
               actionProps: {
-                children: m(msg("Open", { $context: "verb, opens the background thread" })),
+                children: m(msg({ context: "verb, opens the background thread" })`Open`),
                 onClick: () => {
                   void navigate({
                     to: "/$environmentId/$threadId",
@@ -2062,11 +2079,9 @@ export function useComposerSend(input: ComposerSendInput) {
               },
             });
           }
-        } else if (
-          submissionIntent === "background" &&
-          currentRouteThreadKeyRef.current === routeThreadKey
-        ) {
-          handleNewThreadInActiveProject();
+        } else if (currentRouteThreadKeyRef.current === routeThreadKey) {
+          if (submissionIntent === "background") handleNewThreadInActiveProject();
+          else advanceToNextThread?.();
         }
         if (!SINGLE_PROVIDER_UI) void recordPromptSent(environmentId);
       }
@@ -2074,10 +2089,11 @@ export function useComposerSend(input: ComposerSendInput) {
 
     if (failure !== null) {
       if (isLocalDraftThread && draftId && draftThread) {
+        const failureError = squashAtomCommandFailure(failure);
         restoreFailedDraftThread(
           draftId,
           draftThread,
-          wasBootstrapThreadDeleted(squashAtomCommandFailure(failure))
+          wasBootstrapThreadDeleted(failureError) || wasLaunchThreadIdTaken(failureError)
             ? newThreadId()
             : threadIdForSend,
         );
@@ -2096,8 +2112,56 @@ export function useComposerSend(input: ComposerSendInput) {
         )
       ) {
         // A draft typed meanwhile keeps the composer, so the failed text stays reachable here.
-        const failedText = sendSnapshot.draftText;
-        const hasText = failedText.trim().length > 0;
+        const hasText = sendSnapshot.draftText.trim().length > 0;
+        // Its attachments copy as context records, so pasting the message brings them back.
+        const inlineContextIds = new Set(collectInlineContextIds(sendSnapshot.draftText));
+        const failedRecords: ComposerContextRecord[] = [];
+        const screenshotContextIds = new Set<string>();
+        for (const candidate of outgoingMessageContext?.records ?? []) {
+          const record = asKnownContextRecord(candidate);
+          if (record?.kind === "image" || record?.kind === "file") continue;
+          if (!inlineContextIds.has(candidate.contextId)) continue;
+          failedRecords.push(candidate);
+          if (record?.kind === "preview-annotation" && record.screenshotContextId) {
+            screenshotContextIds.add(record.screenshotContextId);
+          }
+        }
+        const failedFiles = new Map<string, File>();
+        const standaloneReferences: string[] = [];
+        for (const attachment of composerAttachmentsSnapshot) {
+          const record = copyableAttachmentContextRecord(
+            attachment,
+            readAttachmentUpload(attachment.id),
+          );
+          if (!record) continue;
+          failedRecords.push(record);
+          if (attachment.file) failedFiles.set(record.attachmentId, attachment.file);
+          if (
+            !inlineContextIds.has(record.contextId) &&
+            !screenshotContextIds.has(record.contextId)
+          ) {
+            standaloneReferences.push(
+              formatInlineContextReference({
+                kind: record.kind,
+                contextId: record.contextId,
+                label: record.label,
+              }),
+            );
+          }
+        }
+        // Attachments sent beside the text get a chip, so the copy carries every one of them.
+        const failedText =
+          standaloneReferences.length === 0
+            ? sendSnapshot.draftText
+            : `${sendSnapshot.draftText}\n${standaloneReferences.join(" ")}`;
+        const failedFragment =
+          failedRecords.length === 0
+            ? null
+            : encodeComposerContextFragment({
+                version: 1,
+                source: { environmentId, threadId: threadIdForSend },
+                records: failedRecords,
+              });
         // An image-only message has nothing to copy, but its failure still needs a notice.
         toastManager.add(
           stackedThreadToast({
@@ -2116,13 +2180,34 @@ export function useComposerSend(input: ComposerSendInput) {
                   actionProps: {
                     children: m(msg("Copy message")),
                     onClick: () => {
-                      void writeTextToClipboard(failedText, {
-                        target: "failed message",
-                        unavailableMessage: msg(
-                          "Clipboard API is unavailable while copying failed message.",
-                        ),
-                        failureMessage: msg("Failed to copy failed message to the clipboard."),
-                      }).catch(() => undefined);
+                      if (failedFragment) {
+                        rememberCopiedComposerAttachments(environmentId, failedFiles);
+                      }
+                      // Text alone would paste chips with no attachment behind them.
+                      void writeTextToClipboard(
+                        failedText,
+                        {
+                          target: "failed message",
+                          unavailableMessage: msg(
+                            "Clipboard API is unavailable while copying failed message.",
+                          ),
+                          failureMessage: msg("Failed to copy failed message to the clipboard."),
+                        },
+                        failedFragment
+                          ? { [COMPOSER_CONTEXT_CLIPBOARD_MIME]: failedFragment }
+                          : undefined,
+                        { requireHtml: failedFragment !== null },
+                      ).catch((error: unknown) => {
+                        toastManager.add(
+                          stackedThreadToast({
+                            type: "error",
+                            title:
+                              error instanceof Error
+                                ? error.message
+                                : m(msg("Failed to copy failed message to the clipboard.")),
+                          }),
+                        );
+                      });
                     },
                   },
                 }

@@ -74,9 +74,7 @@ export function SecretProviderDialog({
       <DialogPopup className="max-w-md">
         <DialogHeader>
           <DialogTitle>
-            {existing
-              ? gt("Edit {label}", { label: existing.config.label })
-              : gt("Add a 1Password provider")}
+            {existing ? gt`Edit ${{ label: existing.config.label }}` : gt`Add a 1Password provider`}
           </DialogTitle>
           <DialogDescription>
             <T>
@@ -100,7 +98,7 @@ export function SecretProviderDialog({
               </Label>
               <Input
                 id="secret-provider-name"
-                placeholder={gt("Personal")}
+                placeholder={gt`Personal`}
                 value={draft.name}
                 onChange={(event) => update({ name: event.target.value })}
                 maxLength={64}
@@ -163,7 +161,7 @@ export function SecretProviderDialog({
             form="secret-provider-form"
             disabled={submitted && Result.isFailure(result)}
           >
-            {existing ? gt("Save changes") : gt("Add provider")}
+            {existing ? gt`Save changes` : gt`Add provider`}
           </Button>
         </DialogFooter>
       </DialogPopup>

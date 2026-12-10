@@ -1,14 +1,16 @@
-import { sourceControlClients } from "@elysiatools/client-runtime/source-control-clients";
-import { ArrowLeftIcon, ExternalLinkIcon } from "~/icons";
-import { type ScopedThreadRef } from "@elysiatools/contracts";
+import type { ScopedThreadRef } from "@elysiatools/contracts";
 import { contextMenuSourceOf } from "../../contextMenuSource";
-import { T, useGT } from "gt-react";
-import { type MouseEvent as ReactMouseEvent } from "react";
+import { sourceControlClients } from "@elysiatools/client-runtime/source-control-clients";
+import { T, useGT, select } from "gt-react";
+import { ArrowLeftIcon, ExternalLinkIcon } from "~/icons";
+import type { MouseEvent as ReactMouseEvent } from "react";
+
 import { useOpenLink } from "~/browser/useOpenLink";
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { openOnHostLabel, showPullRequestLinkContextMenu } from "./pullRequestLinkContextMenu";
+
 import { changeRequestTermKind } from "./changeRequestTerm";
 
 interface CrumbsPullRequest {
@@ -44,7 +46,7 @@ function BackButton({ onBack, focusable }: { onBack: () => void; focusable: bool
           {...(focusable ? {} : { tabIndex: -1 })}
           onClick={onBack}
           className="-ml-1.5"
-          aria-label={gt("Back to this thread's pull requests")}
+          aria-label={gt`Back to this thread's pull requests`}
         >
           <ArrowLeftIcon aria-hidden className="size-3.5" />
         </Button>
@@ -88,13 +90,16 @@ function NumberLink({
             "inline-flex shrink-0 cursor-pointer items-center gap-0.5 font-medium underline-offset-2 hover:underline",
             toneClassName,
           )}
-          aria-label={gt(
-            "Open {term, select, mr {merge request} cr {change request} other {pull request}} #{number} on host",
+          aria-label={gt`Open ${select(
             {
               term: changeRequestTermKind(sourceControlClients.get(detail.provider).changeRequest),
-              number: detail.number,
             },
-          )}
+            {
+              mr: "merge request",
+              cr: "change request",
+              other: "pull request",
+            },
+          )} #${{ number: detail.number }} on host`}
         >
           #{detail.number}
           <ExternalLinkIcon aria-hidden className="size-2.5" />
@@ -169,7 +174,7 @@ export function PullRequestDetailCrumbs({
               }
               label={
                 repositoryUrl
-                  ? gt("Open {repository} repository", { repository: detail.repository })
+                  ? gt`Open ${{ repository: detail.repository }} repository`
                   : detail.repository
               }
             />

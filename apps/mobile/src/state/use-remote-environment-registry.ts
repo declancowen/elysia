@@ -3,54 +3,62 @@ import { errorDisplayMessage } from "@elysiatools/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
 import { Discovery } from "@elysiatools/client-runtime/relay";
-import type { EnvironmentId } from "@elysiatools/contracts";
+import { type EnvironmentId } from "@elysiatools/contracts";
 import * as Cause from "effect/Cause";
-import { msg } from "gt-react-native";
+import { msg, type Msg } from "gt-react-native";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { runAtomCommand } from "@elysiatools/client-runtime/state/runtime";
-
 import { hasCloudPublicConfig } from "../features/cloud/publicConfig";
 import { m } from "../i18n/messages";
 import { useConnectionController } from "../features/connection/useConnectionController";
 import { useRetryEnvironment } from "../features/connection/useRetryEnvironment";
 import { environmentPresentations } from "./presentation";
 import { useWorkspaceConnectionState, useWorkspaceEnvironments } from "./workspace";
-import type { SavedRemoteConnection } from "../lib/connection";
+import { type SavedRemoteConnection } from "../lib/connection";
 import { appAtomRegistry } from "./atom-registry";
-import type { ConnectedEnvironmentSummary, EnvironmentRuntimeState } from "./remote-runtime-types";
+import {
+  type ConnectedEnvironmentSummary,
+  type EnvironmentRuntimeState,
+} from "./remote-runtime-types";
 import { environmentSession } from "./session";
 import { environmentCatalog } from "../connection/catalog";
-import { createRemoteEnvironmentProjectionAtoms } from "./remote-environment-projections";
+import {
+  createRemoteEnvironmentProjectionAtoms,
+  createSavedEnvironmentLabelsAtom,
+} from "./remote-environment-projections";
 import { serverEnvironment } from "./server";
 import { relayEnvironmentDiscovery } from "./relay";
 import { connectPairingUrl as connectPairingUrlCommand } from "../connection/onboarding";
-
-const RELAY_REMOVAL_ACCOUNT_NOTE: Record<Discovery.RelayEnvironmentRegistration, string> = {
-  registered: msg(
-    "It stays on your {connect} account and keeps its host space. Deregister it under {account} → {connect} to free it.",
-    { connect: "Connections", account: "Elysia Account" },
-  ),
-  unregistered: msg("It's no longer on your {connect} account.", { connect: "Connections" }),
-  unknown: msg(
-    "This doesn't change your {connect} account. To deregister it there, use {account} → {connect}.",
-    { connect: "Connections", account: "Elysia Account" },
-  ),
+const RELAY_REMOVAL_ACCOUNT_NOTE: Record<Discovery.RelayEnvironmentRegistration, string | Msg> = {
+  registered: msg`It stays on your ${{
+    connect: "Connections",
+  }} account and keeps its host space. Deregister it under ${{
+    account: "Elysia Account",
+  }} → ${{
+    connect: "Connections",
+  }} to free it.`,
+  unregistered: msg`It's no longer on your ${{
+    connect: "Connections",
+  }} account.`,
+  unknown: msg`This doesn't change your ${{
+    connect: "Connections",
+  }} account. To deregister it there, use ${{
+    account: "Elysia Account",
+  }} → ${{
+    connect: "Connections",
+  }}.`,
 };
-
 const connectionPairingUrlAtom = Atom.make("").pipe(
   Atom.keepAlive,
   Atom.withLabel("mobile:connection-pairing-url"),
 );
-
 const pendingConnectionErrorAtom = Atom.make<string | null>(null).pipe(
   Atom.keepAlive,
   Atom.withLabel("mobile:pending-connection-error"),
 );
-
 export function setPendingConnectionError(message: string | null): void {
   appAtomRegistry.set(pendingConnectionErrorAtom, message);
 }
-
 export interface PairingOutcome {
   readonly ok: boolean;
   /** Shown beside the pairing form; null when the failure got its own dialog. */
@@ -65,12 +73,24 @@ export async function pairEnvironment(
   const result = await runAtomCommand(
     appAtomRegistry,
     connectPairingUrlCommand,
-    { pairingUrl, ...(expectedEnvironmentId === undefined ? {} : { expectedEnvironmentId }) },
-    { reportFailure: false },
+    {
+      pairingUrl,
+      ...(expectedEnvironmentId === undefined
+        ? {}
+        : {
+            expectedEnvironmentId,
+          }),
+    },
+    {
+      reportFailure: false,
+    },
   );
   if (AsyncResult.isSuccess(result)) {
     appAtomRegistry.set(connectionPairingUrlAtom, "");
-    return { ok: true, error: null };
+    return {
+      ok: true,
+      error: null,
+    };
   }
   const error = Cause.squash(result.cause);
   const message = errorDisplayMessage(error, m) ?? m(msg("Failed to pair with the environment."));
@@ -81,17 +101,21 @@ export async function pairEnvironment(
     error.reason === "unsupported"
   ) {
     Dialog.alert(m(msg("Client not supported")), message);
-    return { ok: false, error: null };
+    return {
+      ok: false,
+      error: null,
+    };
   }
-  return { ok: false, error: message };
+  return {
+    ok: false,
+    error: message,
+  };
 }
-
 const remoteEnvironmentProjections = createRemoteEnvironmentProjectionAtoms({
   presentationAtom: environmentPresentations.presentationAtom,
   preparedConnectionAtom: environmentSession.preparedConnectionValueAtom,
   serverConfigAtom: serverEnvironment.configValueAtom,
 });
-
 export const environmentConnectedAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.make(
     (get) =>
@@ -99,15 +123,18 @@ export const environmentConnectedAtom = Atom.family((environmentId: EnvironmentI
       "connected",
   ).pipe(Atom.withLabel(`mobile:environment-connected:${environmentId}`)),
 );
-
 const EMPTY_SAVED_CONNECTION_ATOM = Atom.make<SavedRemoteConnection | null>(null).pipe(
   Atom.withLabel("mobile:saved-connection:empty"),
 );
-
 const EMPTY_RUNTIME_STATE_ATOM = Atom.make<EnvironmentRuntimeState | null>(null).pipe(
   Atom.withLabel("mobile:environment-runtime-state:empty"),
 );
-
+export const savedEnvironmentLabelsAtom = createSavedEnvironmentLabelsAtom(
+  environmentCatalog.catalogValueAtom,
+);
+export function useSavedEnvironmentLabels(): ReadonlyMap<EnvironmentId, string> {
+  return useAtomValue(savedEnvironmentLabelsAtom);
+}
 export const savedConnectionsByIdAtom = Atom.make((get) => {
   const catalog = get(environmentCatalog.catalogValueAtom);
   return Object.fromEntries(
@@ -117,17 +144,14 @@ export const savedConnectionsByIdAtom = Atom.make((get) => {
     }),
   ) as Record<EnvironmentId, SavedRemoteConnection>;
 }).pipe(Atom.withLabel("mobile:saved-connections-by-id"));
-
 export function useSavedRemoteConnections() {
   const catalog = useAtomValue(environmentCatalog.catalogValueAtom);
   const savedConnectionsById = useAtomValue(savedConnectionsByIdAtom);
-
   return {
     isLoadingSavedConnection: !catalog.isReady,
     savedConnectionsById,
   };
 }
-
 export function useSavedRemoteConnection(
   environmentId: EnvironmentId | null,
 ): SavedRemoteConnection | null {
@@ -137,7 +161,6 @@ export function useSavedRemoteConnection(
       : remoteEnvironmentProjections.savedConnectionAtom(environmentId),
   );
 }
-
 export function useRemoteEnvironmentRuntime(
   environmentId: EnvironmentId | null,
 ): EnvironmentRuntimeState | null {
@@ -147,41 +170,38 @@ export function useRemoteEnvironmentRuntime(
       : remoteEnvironmentProjections.runtimeStateAtom(environmentId),
   );
 }
-
 export function useRemoteConnectionStatus() {
   const state = useWorkspaceConnectionState();
   const connectedEnvironments: ReadonlyArray<ConnectedEnvironmentSummary> =
     useWorkspaceEnvironments();
   const pendingConnectionError = useAtomValue(pendingConnectionErrorAtom);
-
   return {
     connectedEnvironments,
     connectionState: state.connectionState,
     connectionError: pendingConnectionError ?? state.connectionError,
   };
 }
-
 export function useRemoteConnections() {
   const controller = useConnectionController();
   const navigation = useNavigation();
   const connectionPairingUrl = useAtomValue(connectionPairingUrlAtom);
   const { connectedEnvironments, connectionError, connectionState } = useRemoteConnectionStatus();
-
   const onChangeConnectionPairingUrl = (pairingUrl: string) => {
     appAtomRegistry.set(connectionPairingUrlAtom, pairingUrl);
   };
-
   const onConnectPress = (pairingUrl?: string, expectedEnvironmentId?: EnvironmentId) =>
     pairEnvironment(pairingUrl ?? connectionPairingUrl, expectedEnvironmentId);
-
   const onReconnectEnvironment = useRetryEnvironment();
   const onSetEnvironmentEnabled = (environmentId: EnvironmentId, enabled: boolean) =>
     controller.setEnvironmentEnabled(environmentId, enabled);
+  const onSetEnvironmentPinned = (environmentId: EnvironmentId, pinned: boolean) =>
+    controller.setEnvironmentPinned(environmentId, pinned);
   const onUpdateEnvironment = (
     environmentId: EnvironmentId,
-    updates: { readonly label: string; readonly displayUrl: string },
+    updates: {
+      readonly displayUrl: string;
+    },
   ) => controller.updateEnvironment(environmentId, updates);
-
   const onRemoveEnvironmentPress = (environmentId: EnvironmentId) => {
     const environment = connectedEnvironments.find(
       (candidate) => candidate.environmentId === environmentId,
@@ -202,16 +222,23 @@ export function useRemoteConnections() {
         environmentId,
       );
       const openAccount = {
-        text: m(msg("Open {account}", { account: "Elysia Account" })),
+        text: m(
+          msg`Open ${{
+            account: "Elysia Account",
+          }}`,
+        ),
         onPress: () => navigation.navigate("SettingsAuth"),
       };
-      const cancel = { text: m(msg("Cancel")), style: "cancel" } as const;
+      const cancel = {
+        text: m(msg("Cancel")),
+        style: "cancel",
+      } as const;
       Dialog.alert(
         m(msg("Remove from this device?")),
         `${m(
-          msg("Forget {name} and its cached threads on this device.", {
+          msg`Forget ${{
             name: environment.environmentLabel,
-          }),
+          }} and its cached threads on this device.`,
         )}\n\n${m(RELAY_REMOVAL_ACCOUNT_NOTE[registration])}`,
         registration === "unregistered" || !hasCloudPublicConfig()
           ? [cancel, remove]
@@ -222,15 +249,19 @@ export function useRemoteConnections() {
     Dialog.alert(
       m(msg("Remove from this device?")),
       m(
-        msg(
-          "Forget {name} and its cached threads on this device. Switch it off instead to keep it saved.",
-          { name: environment.environmentLabel },
-        ),
+        msg`Forget ${{
+          name: environment.environmentLabel,
+        }} and its cached threads on this device. Switch it off instead to keep it saved.`,
       ),
-      [{ text: m(msg("Cancel")), style: "cancel" }, remove],
+      [
+        {
+          text: m(msg("Cancel")),
+          style: "cancel",
+        },
+        remove,
+      ],
     );
   };
-
   return {
     connectionPairingUrl,
     connectionState,
@@ -241,6 +272,7 @@ export function useRemoteConnections() {
     onConnectPress,
     onReconnectEnvironment,
     onSetEnvironmentEnabled,
+    onSetEnvironmentPinned,
     onUpdateEnvironment,
     onRemoveEnvironmentPress,
   };

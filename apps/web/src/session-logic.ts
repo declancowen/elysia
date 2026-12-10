@@ -1,17 +1,16 @@
-import type {
-  ThreadStructure,
-  ThreadStructureRuntime,
-  ThreadRunSummary,
-  ThreadRuntimeSummary,
-} from "@elysiatools/client-runtime/state/shell";
+import type { ThreadRunSummary } from "@elysiatools/client-runtime/state/shell";
+import type { ThreadRuntimeSummary } from "@elysiatools/client-runtime/state/shell";
+import type { ThreadStructure } from "@elysiatools/client-runtime/state/shell";
+import type { ThreadStructureRuntime } from "@elysiatools/client-runtime/state/shell";
 import { msg } from "gt-react";
+import { plural } from "gt-react";
+import { part } from "gt-react";
 import { resolveThreadWorkingStartedAt } from "@elysiatools/client-runtime/state/models";
 import { EventId } from "@elysiatools/contracts";
 import type {
   PlanId,
   AssetResource,
   OrchestrationV2Checkpoint,
-  OrchestrationV2ThreadProjection,
   OrchestrationV2ExecutionNode,
   OrchestrationV2PlanArtifact,
   OrchestrationV2ProjectedTurnItem,
@@ -44,10 +43,9 @@ import {
 } from "@elysiatools/client-runtime/work-log/presentation";
 import type { ThreadCheckpointSummary } from "@elysiatools/client-runtime/state/thread-checkpoints";
 import type { ThreadHistoryGapSeam } from "@elysiatools/client-runtime/state/threads";
-import { repositoryCheckpointScopeIds } from "@elysiatools/client-runtime/state/thread-repositories";
-import {
-  type ThreadPendingApproval,
-  type ThreadPendingUserInput,
+import type {
+  ThreadPendingApproval,
+  ThreadPendingUserInput,
 } from "@elysiatools/client-runtime/state/thread-requests";
 import { threadRuntimeHasInterruptibleRun } from "@elysiatools/client-runtime/state/thread-execution";
 import {
@@ -68,10 +66,8 @@ import * as Equal from "effect/Equal";
 import { shallow } from "zustand/vanilla/shallow";
 
 export { formatDuration } from "@elysiatools/shared/orchestrationTimingCopy";
-export {
-  workEntryDisplayIndicatesToolFailure,
-  workEntryIndicatesToolFailure,
-} from "@elysiatools/client-runtime/work-log/presentation";
+export { workEntryDisplayIndicatesToolFailure } from "@elysiatools/client-runtime/work-log/presentation";
+
 export type WorkLogToolLifecycleStatus =
   | "idle"
   | "inProgress"
@@ -387,25 +383,6 @@ export function hasActionableProposedPlan(plan: LatestProposedPlanState | null):
 }
 export type TaskListPlan = Extract<OrchestrationV2PlanArtifact, { readonly kind: "todo_list" }>;
 
-// Snapshots do not load plans in run order, so the run ordinal decides which list is newest.
-export function findLatestTaskList(projection: ThreadStructure | null): TaskListPlan | null {
-  if (projection === null) return null;
-  const runOrdinals = new Map<RunId | null, number>(
-    projection.runs.map((run) => [run.id, run.ordinal]),
-  );
-  let latest: TaskListPlan | null = null;
-  for (const plan of projection.plans) {
-    if (plan.kind !== "todo_list" || plan.status === "superseded") continue;
-    if (
-      latest === null ||
-      (runOrdinals.get(plan.runId) ?? -1) >= (runOrdinals.get(latest.runId) ?? -1)
-    ) {
-      latest = plan;
-    }
-  }
-  return latest === null || latest.steps.length === 0 ? null : latest;
-}
-
 const STANDALONE_V2_ITEM_TYPES = new Set<OrchestrationV2ProjectedTurnItem["item"]["type"]>([
   "fork",
   "handoff",
@@ -471,7 +448,8 @@ function projectedWorkEntryTone(item: OrchestrationV2TurnItem): WorkLogEntry["to
       return "info";
   }
 }
-export function providerErrorPresentation(
+
+function providerErrorPresentation(
   item: Extract<OrchestrationV2TurnItem, { readonly type: "error" }>,
   resolve: MessageResolver = m,
 ): { readonly label: string; readonly detail: string } {
@@ -491,37 +469,44 @@ export function providerErrorPresentation(
   const counts = { progress, attempt: item.retry.attempt };
   const label =
     item.status === "running"
-      ? resolve(msg("Retrying provider ({progress})", { progress }))
+      ? resolve(msg`Retrying provider (${{ progress }})`)
       : item.status === "completed"
         ? resolve(
-            msg(
-              "{attempt, plural, one {Provider recovered ({progress} retries)} other {Provider recovered ({progress} retries)}}",
-            ),
-            counts,
+            msg`${plural(
+              { attempt: counts.attempt },
+              {
+                one: part`Provider recovered (${{ progress: counts.progress }} retries)`,
+                other: part`Provider recovered (${{ progress: counts.progress }} retries)`,
+              },
+            )}`,
           )
         : item.status === "failed"
           ? item.failure.class === "usage_limit"
             ? resolve(
-                msg(
-                  "{attempt, plural, one {Usage limit reached after {progress} retries} other {Usage limit reached after {progress} retries}}",
-                ),
-                counts,
+                msg`${plural(
+                  { attempt: counts.attempt },
+                  {
+                    one: part`Usage limit reached after ${{ progress: counts.progress }} retries`,
+                    other: part`Usage limit reached after ${{ progress: counts.progress }} retries`,
+                  },
+                )}`,
               )
             : resolve(
-                msg(
-                  "{attempt, plural, one {Provider error after {progress} retries} other {Provider error after {progress} retries}}",
-                ),
-                counts,
+                msg`${plural(
+                  { attempt: counts.attempt },
+                  {
+                    one: part`Provider error after ${{ progress: counts.progress }} retries`,
+                    other: part`Provider error after ${{ progress: counts.progress }} retries`,
+                  },
+                )}`,
               )
-          : resolve(msg("Provider retry stopped ({progress})", { progress }));
+          : resolve(msg`Provider retry stopped (${{ progress }})`);
   const retryDelay =
     item.status === "running" && item.retry.retryDelayMs !== null && item.retry.retryDelayMs > 0
       ? item.retry.retryDelayMs < 1_000
-        ? ` ${resolve(msg("Retrying in {delay}ms.", { delay: item.retry.retryDelayMs }))}`
+        ? ` ${resolve(msg`Retrying in ${{ delay: item.retry.retryDelayMs }}ms.`)}`
         : ` ${resolve(
-            msg("Retrying in {delay}s.", {
-              delay: (item.retry.retryDelayMs / 1_000).toFixed(1).replace(/\.0$/u, ""),
-            }),
+            msg`Retrying in ${{ delay: (item.retry.retryDelayMs / 1_000).toFixed(1).replace(/\.0$/u, "") }}s.`,
           )}`
       : "";
   return {
@@ -567,7 +552,7 @@ function projectedWorkEntry(
     case "reasoning":
       return {
         ...common,
-        label: title ?? resolve(msg("Thinking", { $context: "status of an agent reasoning" })),
+        label: title ?? resolve(msg({ context: "status of an agent reasoning" })`Thinking`),
         ...(item.text ? { detail: item.text } : {}),
       };
     case "command_execution":
@@ -576,7 +561,7 @@ function projectedWorkEntry(
         label: title ?? resolve(msg("Ran command")),
         command: item.input,
         rawCommand: item.input,
-        toolTitle: title ?? resolve(msg("Command", { $context: "noun, a shell command tool" })),
+        toolTitle: title ?? resolve(msg({ context: "noun, a shell command tool" })`Command`),
         toolData: item,
       };
     case "file_change": {
@@ -586,14 +571,19 @@ function projectedWorkEntry(
           title ??
           (item.changes !== undefined && item.changes.length > 1
             ? resolve(
-                msg("{count, plural, one {Changed {count} file} other {Changed {count} files}}"),
-                { count: item.changes.length },
+                msg`${plural(
+                  { count: item.changes.length },
+                  {
+                    one: part`Changed ${{ count: item.changes.length }} file`,
+                    other: part`Changed ${{ count: item.changes.length }} files`,
+                  },
+                )}`,
               )
-            : resolve(msg("Changed {fileName}", { fileName: item.fileName }))),
+            : resolve(msg`Changed ${{ fileName: item.fileName }}`)),
         changedFiles: item.changes?.length
           ? item.changes.map((change) => change.path)
           : [item.fileName],
-        toolTitle: title ?? resolve(msg("File change", { $context: "noun, a tool title" })),
+        toolTitle: title ?? resolve(msg({ context: "noun, a tool title" })`File change`),
         toolData: item,
       };
     }
@@ -602,7 +592,7 @@ function projectedWorkEntry(
         ...common,
         label: title ?? formatSearchToolLabel(item, resolve) ?? resolve(msg("Searched files")),
         ...(item.pattern ? { detail: item.pattern } : {}),
-        toolTitle: title ?? resolve(msg("File search", { $context: "noun, a tool title" })),
+        toolTitle: title ?? resolve(msg({ context: "noun, a tool title" })`File search`),
         toolData: item,
       };
     case "web_search":
@@ -610,7 +600,7 @@ function projectedWorkEntry(
         ...common,
         label: title ?? resolve(msg("Searched the web")),
         ...(item.patterns?.length ? { detail: item.patterns.join(", ") } : {}),
-        toolTitle: title ?? resolve(msg("Web search", { $context: "noun, a tool title" })),
+        toolTitle: title ?? resolve(msg({ context: "noun, a tool title" })`Web search`),
         toolData: item,
       };
     case "checkpoint":
@@ -675,10 +665,9 @@ function projectedWorkEntry(
             : classified === "search"
               ? (formatSearchToolLabel({ input: item.input }, resolve) ??
                 item.toolName ??
-                resolve(msg("Tool call", { $context: "noun" })))
-              : (item.toolName ?? resolve(msg("Tool call", { $context: "noun" })))),
-        toolTitle:
-          title ?? item.toolName ?? resolve(msg("Tool", { $context: "noun, a tool title" })),
+                resolve(msg({ context: "noun" })`Tool call`))
+              : (item.toolName ?? resolve(msg({ context: "noun" })`Tool call`))),
+        toolTitle: title ?? item.toolName ?? resolve(msg({ context: "noun, a tool title" })`Tool`),
         toolData: { input: item.input, output: item.output },
       };
     }
@@ -691,12 +680,10 @@ function projectedWorkEntry(
       return {
         ...common,
         label: current
-          ? resolve(msg("Tasks {done}/{total} · {current}"), {
-              done,
-              total: item.steps.length,
-              current: current.text,
-            })
-          : resolve(msg("Tasks {done}/{total}"), { done, total: item.steps.length }),
+          ? resolve(
+              msg`Tasks ${{ done }}/${{ total: item.steps.length }} · ${{ current: current.text }}`,
+            )
+          : resolve(msg`Tasks ${{ done }}/${{ total: item.steps.length }}`),
       };
     }
     case "approval_request":
@@ -1337,15 +1324,16 @@ export function deriveRevertTurnCountByUserMessageId(input: {
   readonly checkpoints: ReadonlyArray<ThreadCheckpointSummary>;
   readonly historyGaps?: ReadonlyArray<ThreadHistoryGapSeam> | undefined;
   readonly threadStartCheckpointAvailable: boolean;
-  readonly availableRevertTurnCounts?: ReadonlySet<number> | undefined;
+  readonly availableRevertTurnCounts?: ReadonlyMap<RunId | null, number> | undefined;
   readonly unsettledRunId?: RunId | null;
 }): Map<ChatMessage["id"], number> {
-  const turnCountByRunId = new Map<RunId, number>();
-  for (const checkpoint of input.checkpoints) {
-    if (isRewindableCheckpoint(checkpoint)) {
-      turnCountByRunId.set(checkpoint.runId, checkpoint.checkpointTurnCount);
-    }
-  }
+  const turnCountByRunId =
+    input.availableRevertTurnCounts ??
+    new Map(
+      input.checkpoints
+        .filter(isRewindableCheckpoint)
+        .map((checkpoint) => [checkpoint.runId, checkpoint.checkpointTurnCount]),
+    );
   const targetByRunId = new Map<RunId, number | undefined>();
   const byUserMessageId = new Map<ChatMessage["id"], number>();
   const historyGaps = input.historyGaps ?? [];
@@ -1378,7 +1366,9 @@ export function deriveRevertTurnCountByUserMessageId(input: {
       targetByRunId.set(
         runId,
         previousRunId === null
-          ? nextGap === 0 && input.threadStartCheckpointAvailable
+          ? nextGap === 0 &&
+            input.threadStartCheckpointAvailable &&
+            (input.availableRevertTurnCounts?.has(null) ?? true)
             ? 0
             : undefined
           : turnCountByRunId.get(previousRunId),
@@ -1390,11 +1380,7 @@ export function deriveRevertTurnCountByUserMessageId(input: {
     if (message.role !== "user" || message.runId === input.unsettledRunId) continue;
     if (message.inputIntent !== "turn_start" && message.inputIntent !== "queued_turn") continue;
     const target = targetByRunId.get(runId);
-    if (
-      target !== undefined &&
-      (input.availableRevertTurnCounts === undefined || input.availableRevertTurnCounts.has(target))
-    )
-      byUserMessageId.set(message.id, target);
+    if (target !== undefined) byUserMessageId.set(message.id, target);
   }
   return byUserMessageId;
 }
@@ -1405,25 +1391,6 @@ function isRewindableCheckpoint(checkpoint: Pick<OrchestrationV2Checkpoint, "sta
   return checkpoint.status !== "stale";
 }
 
-export function findRevertCheckpoint(
-  projection:
-    | Pick<OrchestrationV2ThreadProjection, "checkpoints" | "checkpointScopes">
-    | null
-    | undefined,
-  turnCount: number,
-): OrchestrationV2Checkpoint | undefined {
-  if (projection == null) return undefined;
-  // A tracked repository's baseline also sits at ordinal zero; it is never a rewind target.
-  const repositoryScopeIds = repositoryCheckpointScopeIds(projection.checkpointScopes);
-  return projection.checkpoints.findLast(
-    (checkpoint) =>
-      !repositoryScopeIds.has(checkpoint.scopeId) &&
-      isRewindableCheckpoint(checkpoint) &&
-      (turnCount === 0
-        ? checkpoint.ordinalWithinScope === 0 && checkpoint.appRunOrdinal === null
-        : checkpoint.appRunOrdinal === turnCount),
-  );
-}
 export function derivePhase(runtime: ThreadStructureRuntime | null): SessionPhase {
   if (runtime === null) return "disconnected";
   if (

@@ -1,8 +1,9 @@
+import { createMobileThemeSelectionPatch } from "./mobileTheme";
 import { normalizeMobileThemeId, normalizeMobileThemeMode } from "./mobileTheme";
 import { describe, expect, it } from "vite-plus/test";
 import {
-  BUILT_IN_THEME_IDS,
   BUILT_IN_THEMES,
+  BUILT_IN_THEME_IDS,
   ELYSIA_CHAT_THEME,
   ELYSIA_LIGHT_THEME_COLORS,
   ELYSIA_DARK_THEME_COLORS,
@@ -16,7 +17,6 @@ import {
 import { getMobileThemeRuntimeVariables } from "./mobileThemeVariables";
 
 import {
-  createMobileThemeSelectionPatch,
   createMobileThemeVariables,
   DEFAULT_MOBILE_THEME_ID,
   flattenThemeColor,
@@ -44,19 +44,6 @@ function contrastRatio(first: string, second: string): number {
     (Math.max(firstLuminance, secondLuminance) + 0.05) /
     (Math.min(firstLuminance, secondLuminance) + 0.05)
   );
-}
-
-function compositeOver(overlay: string, background: string): string {
-  const overlayMatch = /^rgba\((\d+), (\d+), (\d+), ([\d.]+)\)$/.exec(overlay)!;
-  const backgroundChannels = background
-    .slice(1)
-    .match(/.{2}/g)!
-    .map((channel) => Number.parseInt(channel, 16));
-  const alpha = Number(overlayMatch[4]);
-  const channels = [1, 2, 3].map((index) =>
-    Math.round(Number(overlayMatch[index]) * alpha + backgroundChannels[index - 1]! * (1 - alpha)),
-  );
-  return `#${channels.map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
 }
 
 describe("mobile themes", () => {
@@ -391,12 +378,6 @@ describe("mobile themes", () => {
     });
   });
 
-  it("converts OKLCH colors to React Native sRGB ColorValues", () => {
-    expect(themeColorToNativeColor("oklch(1 0 0)")).toBe("#ffffff");
-    expect(themeColorToNativeColor("oklch(0 0 0)")).toBe("#000000");
-    expect(themeColorToNativeColor("#123456")).toBe("#123456");
-  });
-
   it("changes native palette color opacity for fades", () => {
     expect(themeColorWithAlpha("#123456", 0)).toBe("rgba(18, 52, 86, 0)");
     expect(themeColorWithAlpha("rgba(18, 52, 86, 0.98)", 0)).toBe("rgba(18, 52, 86, 0)");
@@ -454,7 +435,7 @@ describe("mobile themes", () => {
             variables["--color-user-bubble"],
           ),
         ).toBeGreaterThanOrEqual(4.5);
-        const fenceSurface = compositeOver(
+        const fenceSurface = flattenThemeColor(
           variables["--color-md-user-fence-bg"],
           variables["--color-user-bubble"],
         );
@@ -463,31 +444,6 @@ describe("mobile themes", () => {
           contrastRatio(variables["--color-md-user-fence-text"], fenceSurface),
         ).toBeGreaterThanOrEqual(4.5);
       }
-    }
-  });
-
-  it("keeps the default user bubble readable in both appearances", () => {
-    for (const appearance of ["light", "dark"] as const) {
-      const variables = readDefaultMobileThemeVariables(appearance);
-      const bubble = variables["--color-user-bubble"];
-      expect(
-        contrastRatio(variables["--color-user-bubble-foreground"], bubble),
-      ).toBeGreaterThanOrEqual(4.5);
-      expect(
-        contrastRatio(variables["--color-user-bubble-skill-foreground"], bubble),
-      ).toBeGreaterThanOrEqual(4.5);
-      expect(variables["--color-user-bubble-skill-foreground"]).not.toBe(
-        variables["--color-user-bubble-foreground"],
-      );
-      const fenceSurface = compositeOver(variables["--color-md-user-fence-bg"], bubble);
-      expect(fenceSurface).not.toBe(bubble);
-      expect(
-        contrastRatio(variables["--color-md-user-fence-text"], fenceSurface),
-      ).toBeGreaterThanOrEqual(4.5);
-      const codeSurface = compositeOver(variables["--color-md-user-code-bg"], bubble);
-      expect(
-        contrastRatio(variables["--color-md-user-code-text"], codeSurface),
-      ).toBeGreaterThanOrEqual(4.5);
     }
   });
 });

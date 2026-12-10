@@ -1,9 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useAuth } from "@clerk/react";
 import { findErrorTraceId, thrownErrorMessage } from "@elysiatools/client-runtime/errors";
-import { EnvironmentId, AuthRelayReadScope, AuthRelayWriteScope } from "@elysiatools/contracts";
+import { AuthRelayReadScope, AuthRelayWriteScope, EnvironmentId } from "@elysiatools/contracts";
 import { ManagedRelay } from "@elysiatools/client-runtime/relay";
-
 import {
   isAtomCommandInterrupted,
   settlePromise,
@@ -33,13 +32,11 @@ import {
 import { readCachedCloudLinkState, useCloudLinkState } from "./cloudLinkState";
 import { resolveRelayClerkTokenOptions } from "./publicConfig";
 import { cloudChangeReplacesLink, isManagedTunnelActive } from "./elysiaConnectState";
-
 export interface CloudLinkDesiredState {
   readonly managedTunnel: boolean;
   readonly publish: boolean;
   readonly holdWebhooksWhileOffline?: boolean;
 }
-
 const isManagedRelayRequestFailedError = Schema.is(ManagedRelay.ManagedRelayRequestFailedError);
 const isManagedRelayClientError = Schema.is(ManagedRelay.ManagedRelayClientError);
 
@@ -52,7 +49,6 @@ function tunnelLimitFromLinkFailure(cause: unknown): number | null {
     ? relayCause.relayError.maxTunnels
     : null;
 }
-
 export function useCloudLinkController(environmentId: EnvironmentId | null) {
   const { getToken, isSignedIn } = useAuth();
   const refreshRelayEnvironments = useAtomCommand(relayEnvironmentDiscovery.refresh, {
@@ -74,13 +70,24 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
     : undefined;
   const [operationError, setOperationError] = useState<string | null>(null);
   const [tunnelLimit, setTunnelLimit] = useState<number | null>(null);
-
   const reportUpdateFailure = (cause: unknown, reason?: string) => {
     const message = thrownErrorMessage(cause, m) ?? m(msg("Could not update Connections access."));
     const traceId = findErrorTraceId(cause);
-    console.error("[t3-connect] Could not update Connections", { message, traceId, cause });
+    console.error("[elysia-connections] Could not update Connections", {
+      message,
+      traceId,
+      cause,
+    });
     setOperationError(
-      traceId ? m(msg("{message} Trace ID: {traceId}", { message, traceId })) : message,
+      traceId
+        ? m(
+            msg`${{
+              message,
+            }} Trace ID: ${{
+              traceId,
+            }}`,
+          )
+        : message,
     );
     toastManager.add(
       stackedThreadToast({
@@ -96,11 +103,12 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
               actionVariant: "outline",
             }
           : {}),
-        data: { hideCopyButton: true },
+        data: {
+          hideCopyButton: true,
+        },
       }),
     );
   };
-
   const linkData = cloudLinkState.data;
   const linkRevoked = linkData?.linkRevoked ?? false;
   const managedTunnelActive = linkData ? isManagedTunnelActive(linkData, relayProviderKind) : false;
@@ -114,7 +122,6 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
     !canConfigureRelay &&
     linkData !== null &&
     cloudChangeReplacesLink(linkData, relayProviderKind, desired);
-
   const reconcileCloudState = async (desired: CloudLinkDesiredState): Promise<boolean> => {
     setOperationError(null);
     setTunnelLimit(null);
@@ -231,7 +238,9 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
         publishAgentActivity: desired.publish,
         ...(desired.holdWebhooksWhileOffline === undefined
           ? {}
-          : { holdWebhooksWhileOffline: desired.holdWebhooksWhileOffline }),
+          : {
+              holdWebhooksWhileOffline: desired.holdWebhooksWhileOffline,
+            }),
       });
       if (prefResult._tag === "Failure") {
         if (!isAtomCommandInterrupted(prefResult)) {
@@ -241,7 +250,6 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
         return false;
       }
     }
-
     cloudLinkState.refresh();
     const refreshResult = await refreshRelayEnvironments();
     if (refreshResult._tag === "Failure" && !isAtomCommandInterrupted(refreshResult)) {
@@ -250,7 +258,6 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
     }
     return true;
   };
-
   return {
     isSignedIn,
     linkState: cloudLinkState,

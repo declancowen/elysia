@@ -1,7 +1,9 @@
 import { type EnvironmentId } from "@elysiatools/contracts";
 import { formatAttachmentSize } from "@elysiatools/client-runtime/state/attachments";
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { useMessages } from "gt-react";
 import { useFileMetadata } from "../../hooks/useFileMetadata";
+import { TooltipPath } from "../ui/tooltip";
 import { PierreEntryIcon } from "./PierreEntryIcon";
 
 export function WorkspaceEntryIcon(props: {
@@ -29,12 +31,13 @@ export function WorkspaceEntryTooltip(props: {
 }) {
   const metadata = useFileMetadata(props.environmentId, props.path, props.cwd);
   const messages = useMessages();
+  const locale = useFormattingLocale();
   return (
     <>
-      {props.label ?? props.path}
+      <TooltipPath>{props.label ?? props.path}</TooltipPath>
       {metadata?.byteLength === undefined
         ? null
-        : ` · ${formatAttachmentSize(metadata.byteLength, messages)}`}
+        : ` · ${formatAttachmentSize(metadata.byteLength, messages, locale)}`}
     </>
   );
 }

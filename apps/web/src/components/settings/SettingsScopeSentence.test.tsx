@@ -131,7 +131,7 @@ afterEach(async () => {
 });
 
 it("offers an agent avatar and name, selects its existing project scope and opens its profile", async () => {
-  await using screen = await renderDom(view(), { i18n: true, router: false });
+  await using screen = await renderDom(view(), { router: false });
   await click(named("button", "Settings scope: App defaults"));
   expect(document.body.textContent).not.toContain("Archived agent");
   const option = named("menuitemradio", "Alex");
@@ -164,7 +164,7 @@ it("offers an agent avatar and name, selects its existing project scope and open
 it("keeps an agent's scheduled tasks visible on direct scoped navigation without reopening its profile", async () => {
   state.search = { project: derivePhysicalProjectKey(agent), machine: environmentId };
   state.pathname = "/settings/scheduled-tasks";
-  await using _screen = await renderDom(view(), { i18n: true, router: false });
+  await using _screen = await renderDom(view(), { router: false });
   expect(named("button", "Settings scope: Alex")).toBeDefined();
   expect(document.querySelector('[data-slot="popover-popup"]')).toBeNull();
   await click(named("button", "Manage Alex"));

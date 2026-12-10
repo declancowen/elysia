@@ -91,8 +91,8 @@ export function AgentDetailsPopover({
             size="icon-sm"
             variant="ghost"
             data-agent-details-trigger
-            aria-label={gt("Manage {title}", { title: current.project.title })}
-            title={gt("Agents")}
+            aria-label={gt`Manage ${{ title: current.project.title }}`}
+            title={gt`Agents`}
           />
         }
       >
@@ -136,9 +136,7 @@ export function AgentDetailsPopover({
               }}
             >
               <ArchiveX />
-              {current.project.agentProfile?.group
-                ? gt("Archived channels")
-                : gt("Archived agents")}
+              {current.project.agentProfile?.group ? gt`Archived channels` : gt`Archived agents`}
             </Button>
           </div>
         </div>
@@ -219,7 +217,7 @@ function AgentDetails({ agent, onClose }: { agent: AgentRosterEntry; onClose: ()
       ) : null}
       <div className="space-y-1">
         <p className="text-xs text-muted-foreground">
-          {profile.group ? gt("Channel description") : gt("Instructions")}
+          {profile.group ? gt`Channel description` : gt`Instructions`}
         </p>
         <p className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words text-sm">
           {profile.instructions}
@@ -236,7 +234,7 @@ function AgentDetails({ agent, onClose }: { agent: AgentRosterEntry; onClose: ()
           }}
         >
           <Edit03Icon />
-          {profile.group ? gt("Edit channel") : gt("Edit agent")}
+          {profile.group ? gt`Edit channel` : gt`Edit agent`}
         </Button>
         <Button
           size="sm"
@@ -249,7 +247,7 @@ function AgentDetails({ agent, onClose }: { agent: AgentRosterEntry; onClose: ()
           }}
         >
           <ArchiveIcon />
-          {pending ? gt("Archiving…") : profile.group ? gt("Archive channel") : gt("Archive agent")}
+          {pending ? gt`Archiving…` : profile.group ? gt`Archive channel` : gt`Archive agent`}
         </Button>
       </div>
       <div className="flex items-center gap-2">

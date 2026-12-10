@@ -22,7 +22,7 @@ export function buildProjectsPageRows(
   const query = search.trim().toLocaleLowerCase();
   const ranks = new Map(manualThreadOrder.map((key, index) => [key, index]));
   const threadsByProject = new Map<string, ThreadShell[]>();
-  for (const thread of filterSidebarV2VisibleThreads(threads, null, delegatedUnderParent)) {
+  for (const thread of filterSidebarV2VisibleThreads(threads, { delegatedUnderParent })) {
     const key = scopedProjectKey({
       environmentId: thread.environmentId,
       projectId: thread.projectId,

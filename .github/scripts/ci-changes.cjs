@@ -29,9 +29,22 @@ const EXTRA_OWNERS = [
   [/^apps\/desktop\/gnome-extension\//, ["@elysiatools/scripts"]],
   [/^native\/browser-secret\//, ["@elysiatools/desktop"]],
   [/^native\/kde-snap-shot\//, ["@elysiatools/desktop"]],
-  [/^native\/libghostty-vt\//, ["@elysiatools/web"]],
+  [/^native\/libghostty-vt\//, ["@elysiatools/web", "@elysiatools/mobile-nitro"]],
   // apps/server/src/cloud/ConnectReachability.test.ts checks the guide's headings.
   [/^docs\/user\/elysia-connect-troubleshooting\.md$/, ["@elysiatools/server"]],
+  // apps/mobile-nitro imports/bundles/symlinks shared catalogs, assets, browser streams, and native sources from apps/mobile.
+  [/^apps\/mobile\/gt\.config\.json$/, ["@elysiatools/mobile-nitro"]],
+  [/^apps\/mobile\/src\/i18n\/translations\//, ["@elysiatools/mobile-nitro"]],
+  [/^apps\/mobile\/assets\//, ["@elysiatools/mobile-nitro"]],
+  [
+    /^apps\/mobile\/src\/features\/(browser\/preview-stream|devices\/device-stream)\.browser\.ts$/,
+    ["@elysiatools/mobile-nitro"],
+  ],
+  [/^apps\/mobile\/modules\/(t3-highlights|t3-terminal)\//, ["@elysiatools/mobile-nitro"]],
+  [
+    /^apps\/mobile\/modules\/t3-preview-tunnel\/ios\/T3SocksListener\.swift$/,
+    ["@elysiatools/mobile-nitro"],
+  ],
 ];
 const RUST = /^native\/(resource-monitor|kde-snap-shot|hyprland-snap-shot)\//;
 

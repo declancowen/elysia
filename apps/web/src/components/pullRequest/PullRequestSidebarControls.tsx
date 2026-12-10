@@ -31,7 +31,7 @@ export function PullRequestRefreshControl({
           <Button
             size={SINGLE_PROVIDER_UI && compact ? "icon-xs" : compact ? "icon-sm" : "icon"}
             variant={SINGLE_PROVIDER_UI || compact ? "ghost" : "outline"}
-            aria-label={gt("Refresh pull requests")}
+            aria-label={gt`Refresh pull requests`}
             onClick={onRefresh}
             disabled={refreshing}
           >

@@ -65,6 +65,7 @@ function Questions({ initialIndex = 0 }: { initialIndex?: number }) {
               value,
             ),
           }));
+          return true;
         }}
         onDismiss={() => {}}
       />

@@ -1,3 +1,11 @@
+import MonitorSmartphoneIconAsset from "@hugeicons/core-free-icons/MonitorSmartphoneIcon";
+import PanelsTopLeftIconAsset from "@hugeicons/core-free-icons/PanelsTopLeftIcon";
+import FolderXIconAsset from "@hugeicons/core-free-icons/FolderXIcon";
+import MoveUpRightIconAsset from "@hugeicons/core-free-icons/MoveUpRightIcon";
+import VolumeXIconAsset from "@hugeicons/core-free-icons/VolumeXIcon";
+import Volume2IconAsset from "@hugeicons/core-free-icons/VolumeHighIcon";
+import UngroupIconAsset from "@hugeicons/core-free-icons/UngroupIcon";
+import ChartNoAxesColumnIconAsset from "@hugeicons/core-free-icons/ChartNoAxesColumnIcon";
 import SquareDashedIconAsset from "@hugeicons/core-free-icons/SquareDashedIcon";
 import ShuffleIconAsset from "@hugeicons/core-free-icons/ShuffleIcon";
 import FolderSearchIconAsset from "@hugeicons/core-free-icons/FolderSearchIcon";
@@ -16,7 +24,6 @@ import HashIconAsset from "@hugeicons/core-free-icons/HashIcon";
 import HourglassIconAsset from "@hugeicons/core-free-icons/HourglassIcon";
 import LanguagesIconAsset from "@hugeicons/core-free-icons/LanguagesIcon";
 import Link2OffIconAsset from "@hugeicons/core-free-icons/Unlink02Icon";
-import UnlinkIconAsset from "@hugeicons/core-free-icons/Unlink02Icon";
 import Unlink02IconAsset from "@hugeicons/core-free-icons/Unlink02Icon";
 import Unlink2Asset from "@hugeicons/core-free-icons/Unlink02Icon";
 import ListTreeIconAsset from "@hugeicons/core-free-icons/ListTreeIcon";
@@ -795,7 +802,6 @@ export const UnfoldVerticalIcon = /* @__PURE__ */ createIcon(
   UnfoldVerticalIconAsset,
   "unfold-vertical",
 );
-export const UnlinkIcon = /* @__PURE__ */ createIcon(UnlinkIconAsset, "unlink");
 export const UserIcon = /* @__PURE__ */ createIcon(UserIconAsset, "user");
 export const ArrowUpRight = ArrowUpRightIcon;
 export const Play = PlayIcon;
@@ -811,3 +817,28 @@ export const FolderSearchIcon = /* @__PURE__ */ createIcon(FolderSearchIconAsset
 export const ShuffleIcon = /* @__PURE__ */ createIcon(ShuffleIconAsset, "shuffle");
 
 export const SquareDashedIcon = /* @__PURE__ */ createIcon(SquareDashedIconAsset, "squaredashed");
+
+export const ChartNoAxesColumnIcon = /* @__PURE__ */ createIcon(
+  ChartNoAxesColumnIconAsset,
+  "chart-no-axes-column",
+);
+
+export const UngroupIcon = /* @__PURE__ */ createIcon(UngroupIconAsset, "ungroup");
+
+export const Volume2Icon = /* @__PURE__ */ createIcon(Volume2IconAsset, "volume2");
+
+export const VolumeXIcon = /* @__PURE__ */ createIcon(VolumeXIconAsset, "volume-x");
+
+export const MoveUpRightIcon = /* @__PURE__ */ createIcon(MoveUpRightIconAsset, "move-up-right");
+
+export const FolderXIcon = /* @__PURE__ */ createIcon(FolderXIconAsset, "folder-x");
+
+export const PanelsTopLeftIcon = /* @__PURE__ */ createIcon(
+  PanelsTopLeftIconAsset,
+  "panels-top-left",
+);
+
+export const MonitorSmartphoneIcon = /* @__PURE__ */ createIcon(
+  MonitorSmartphoneIconAsset,
+  "monitor-smartphone",
+);

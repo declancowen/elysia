@@ -1,39 +1,34 @@
-import type { ArchivedSnapshotEntry } from "@elysiatools/client-runtime/state/threads";
+import { type ArchivedSnapshotEntry } from "@elysiatools/client-runtime/state/threads";
 import {
-  scopeProject,
-  scopeThreadShell,
   type EnvironmentProject,
   type EnvironmentThreadShell,
+  scopeProject,
+  scopeThreadShell,
 } from "@elysiatools/client-runtime/state/shell";
 import { threadSearchSubject } from "@elysiatools/client-runtime/state/thread-search";
-import type { EnvironmentId } from "@elysiatools/contracts";
+import { type EnvironmentId } from "@elysiatools/contracts";
 import {
   foldSearchQuery,
+  projectSearchPathTerm,
   rankSearchItems,
   scoreThreadSearch,
 } from "@elysiatools/shared/paletteSearch";
 import * as Arr from "effect/Array";
 import * as Order from "effect/Order";
-
 import { scopedProjectKey } from "../../lib/scopedEntities";
-
 export type ArchivedThreadSortOrder = "newest" | "oldest";
-
 export interface ArchivedThreadGroup {
   readonly key: string;
   readonly project: EnvironmentProject;
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;
 }
-
 function archiveTimestamp(thread: EnvironmentThreadShell): number {
   const timestamp = Date.parse(thread.archivedAt ?? thread.updatedAt);
   return Number.isNaN(timestamp) ? 0 : timestamp;
 }
-
 function matchesQuery(value: string | null, query: string): boolean {
   return value?.toLocaleLowerCase().includes(query) ?? false;
 }
-
 export function buildArchivedThreadGroups(input: {
   readonly snapshots: ReadonlyArray<ArchivedSnapshotEntry>;
   readonly environmentLabels: Readonly<Record<string, string>>;
@@ -44,12 +39,10 @@ export function buildArchivedThreadGroups(input: {
   const query = input.searchQuery.trim().toLocaleLowerCase();
   const foldedQuery = foldSearchQuery(input.searchQuery);
   const groups: ArchivedThreadGroup[] = [];
-
   for (const entry of input.snapshots) {
     if (input.environmentId !== null && input.environmentId !== entry.environmentId) {
       continue;
     }
-
     const environmentLabel = input.environmentLabels[entry.environmentId] ?? null;
     const threadsByProjectId = new Map<string, EnvironmentThreadShell[]>();
     for (const thread of entry.snapshot.threads) {
@@ -60,7 +53,6 @@ export function buildArchivedThreadGroups(input: {
       threads.push(scopeThreadShell(entry.environmentId, thread));
       threadsByProjectId.set(thread.projectId, threads);
     }
-
     for (const rawProject of entry.snapshot.projects) {
       if (rawProject.agentProfile != null) continue;
       const project = scopeProject(entry.environmentId, rawProject);
@@ -68,7 +60,7 @@ export function buildArchivedThreadGroups(input: {
       const groupMatches =
         query.length === 0 ||
         matchesQuery(project.title, query) ||
-        matchesQuery(project.workspaceRoot, query) ||
+        matchesQuery(projectSearchPathTerm(project.workspaceRoot), query) ||
         matchesQuery(environmentLabel, query);
       // Threads match as in every other thread search; the list keeps its own order.
       const matchingThreads = groupMatches
@@ -79,11 +71,9 @@ export function buildArchivedThreadGroups(input: {
               picks: false,
             }),
           ).map(({ item }) => item);
-
       if (matchingThreads.length === 0) {
         continue;
       }
-
       const timestampOrder = input.sortOrder === "newest" ? Order.flip(Order.Number) : Order.Number;
       groups.push({
         key: scopedProjectKey(project.environmentId, project.id),
@@ -91,7 +81,11 @@ export function buildArchivedThreadGroups(input: {
         threads: Arr.sort(
           matchingThreads,
           Order.mapInput(
-            Order.Struct({ timestamp: timestampOrder, title: Order.String, id: Order.String }),
+            Order.Struct({
+              timestamp: timestampOrder,
+              title: Order.String,
+              id: Order.String,
+            }),
             (thread: EnvironmentThreadShell) => ({
               timestamp: archiveTimestamp(thread),
               title: thread.title,
@@ -102,12 +96,15 @@ export function buildArchivedThreadGroups(input: {
       });
     }
   }
-
   const timestampOrder = input.sortOrder === "newest" ? Order.flip(Order.Number) : Order.Number;
   return Arr.sort(
     groups,
     Order.mapInput(
-      Order.Struct({ timestamp: timestampOrder, title: Order.String, key: Order.String }),
+      Order.Struct({
+        timestamp: timestampOrder,
+        title: Order.String,
+        key: Order.String,
+      }),
       (group: ArchivedThreadGroup) => ({
         timestamp: group.threads[0] ? archiveTimestamp(group.threads[0]) : 0,
         title: group.project.title,

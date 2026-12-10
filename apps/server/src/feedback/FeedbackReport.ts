@@ -126,11 +126,11 @@ export class FeedbackStorageError extends Schema.TaggedError<FeedbackStorageErro
   }
 }
 
-/** The MCP client label `elysia feedback` signs in with, so its reports count as `cli`. */
+/** The MCP client label `t3 feedback` signs in with, so its reports count as `cli`. */
 export const FEEDBACK_CLI_CLIENT_LABEL = "elysia feedback cli";
 
-/** Listed `elysia` command paths a report may name. A CLI test keeps this in step with binCli. */
-export const ELYSIA_CLI_COMMANDS: ReadonlyArray<string> = [
+/** Listed `t3` command paths a report may name. */
+const ELYSIA_CLI_COMMANDS: ReadonlyArray<string> = [
   "elysia",
   "elysia help",
   "elysia serve",
@@ -150,6 +150,7 @@ export const ELYSIA_CLI_COMMANDS: ReadonlyArray<string> = [
   "elysia auth session list",
   "elysia auth session revoke",
   "elysia environment",
+  "elysia environment name",
   "elysia environment link",
   "elysia environment list",
   "elysia environment unlink",
@@ -209,15 +210,15 @@ export const ELYSIA_CLI_COMMANDS: ReadonlyArray<string> = [
   "elysia connect login",
   "elysia connect logout",
   "elysia connect publish",
+  "elysia connect request",
+  "elysia connect request status",
+  "elysia connect request cancel",
   "elysia connect status",
   "elysia connect unlink",
 ];
 
 export type FeedbackInput = typeof FeedbackInput.Type;
 export type FeedbackReport = typeof FeedbackReport.Type;
-
-export const FEEDBACK_SUBJECT_MESSAGE =
-  "Set subject to the exact Elysia tool name, the Elysia command, or `general`.";
 
 // The shared resolver knows the presented tools; the prefix covers the rest, such as these.
 // Codex also registers `elysia-direct` for Elysia tools it keeps out of Code Mode.
@@ -234,9 +235,13 @@ export const resolveElysiaToolName = (name: string, toolNames: ReadonlyArray<str
     .toSorted((a, b) => b.length - a.length)[0];
 };
 
-/** The stored subject, or undefined when the value names no Elysia tool, `elysia` command, or `general`. */
+/**
+ * The stored subject: a T3 tool, a `t3` command, or `general` for anything else. An agent names
+ * what it had trouble with, such as a bundled CLI; refusing that loses the report, and storing it
+ * would send its free text.
+ */
 export const resolveFeedbackSubject = (value: string, toolNames: ReadonlyArray<string>) => {
   const subject = value.trim();
-  if (subject === "general" || ELYSIA_CLI_COMMANDS.includes(subject)) return subject;
-  return resolveElysiaToolName(subject, toolNames);
+  if (ELYSIA_CLI_COMMANDS.includes(subject)) return subject;
+  return resolveElysiaToolName(subject, toolNames) ?? "general";
 };

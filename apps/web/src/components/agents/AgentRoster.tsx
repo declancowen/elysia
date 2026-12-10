@@ -43,12 +43,12 @@ export function AgentRoster({ inset = true }: { inset?: boolean }) {
 
   return (
     <section
-      aria-label={gt("Agents")}
+      aria-label={gt`Agents`}
       data-sidebar="group"
       className={cn("flex flex-col py-2", inset && "px-2")}
     >
       <SidebarSectionHeader
-        label={gt("Agents")}
+        label={gt`Agents`}
         expanded={expanded}
         onToggle={() => setExpanded(!expanded)}
       >
@@ -165,10 +165,10 @@ function AgentRow(agent: AgentRosterEntry) {
           {busy ? (
             <span className="text-xs text-sidebar-muted-foreground">
               {status === "working"
-                ? gt("Working")
+                ? gt`Working`
                 : status === "waiting"
-                  ? gt("Monitoring")
-                  : gt("Needs input")}
+                  ? gt`Monitoring`
+                  : gt`Needs input`}
             </span>
           ) : null}
         </button>
@@ -179,7 +179,7 @@ function AgentRow(agent: AgentRosterEntry) {
                 <button
                   type="button"
                   disabled={pending || busy}
-                  aria-label={gt("Archive {title}", { title: project.title })}
+                  aria-label={gt`Archive ${{ title: project.title }}`}
                   className={cn(
                     "inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-default disabled:opacity-60",
                     !selected &&
@@ -194,7 +194,7 @@ function AgentRow(agent: AgentRosterEntry) {
               <ArchiveIcon className="size-3.5" />
             </TooltipTrigger>
             <TooltipPopup side="top">
-              {profile.group ? gt("Archive channel") : gt("Archive agent")}
+              {profile.group ? gt`Archive channel` : gt`Archive agent`}
             </TooltipPopup>
           </Tooltip>
           <MenuTrigger
@@ -203,7 +203,7 @@ function AgentRow(agent: AgentRosterEntry) {
                 type="button"
                 className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-60"
                 disabled={pending}
-                aria-label={gt("Actions for {title}", { title: project.title })}
+                aria-label={gt`Actions for ${{ title: project.title }}`}
               />
             }
           >
@@ -241,7 +241,7 @@ function AgentRow(agent: AgentRosterEntry) {
               }}
             >
               <PinIcon />
-              {thread?.pinnedAt ? gt("Unpin") : gt("Pin")} {profile.group ? "channel" : "agent"}
+              {thread?.pinnedAt ? gt`Unpin` : gt`Pin`} {profile.group ? "channel" : "agent"}
             </MenuItem>
             <MenuSeparator />
             <MenuItem
@@ -251,7 +251,7 @@ function AgentRow(agent: AgentRosterEntry) {
               }}
             >
               <Edit03Icon />
-              {profile.group ? gt("Edit channel") : gt("Edit agent")}
+              {profile.group ? gt`Edit channel` : gt`Edit agent`}
             </MenuItem>
             <MenuItem
               disabled={busy}
@@ -260,7 +260,7 @@ function AgentRow(agent: AgentRosterEntry) {
               }}
             >
               <ArchiveIcon />
-              {profile.group ? gt("Archive channel") : gt("Archive agent")}
+              {profile.group ? gt`Archive channel` : gt`Archive agent`}
             </MenuItem>
           </MenuPopup>
         </div>

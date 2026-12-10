@@ -9,6 +9,8 @@ vi.mock("@elysiatools/contracts", async (importOriginal) => ({
   UPSTREAM_ANALYTICS_ENABLED: true,
 }));
 
+import { page } from "vite-plus/test/browser";
+
 const { state, updateSettings, checkOtlpEndpoint, checkOtlpEndpointCommand } = vi.hoisted(() => ({
   state: {
     observability: {} as typeof DEFAULT_SERVER_SETTINGS.observability,
@@ -64,6 +66,19 @@ vi.mock(import("./useScopedSettings"), async (original) => ({
   ...(await original()),
   useScopedSettings: ((select: (settings: typeof state) => unknown) => select(state)) as never,
 }));
+
+import { StatBlock } from "./DiagnosticsSettings";
+
+it("names diagnostics stat details buttons in the selected language", async () => {
+  await using _screen = await render(
+    <StatBlock label="Arbeitsspeicher" value="1 GB" tooltip="Gesamter Arbeitsspeicher" />,
+    { locale: "de" },
+  );
+
+  await expect
+    .element(page.getByRole("button", { name: /Arbeitsspeicher/ }))
+    .toHaveAccessibleName("Details zu Arbeitsspeicher");
+});
 
 function setup() {
   updateSettings.mockClear();

@@ -231,7 +231,7 @@ function PageDetail({
     try {
       if (
         !(await ensureLocalApi().dialogs.confirm(
-          gt("Leave this page and discard the unsaved draft?"),
+          gt`Leave this page and discard the unsaved draft?`,
           {
             variant: "destructive",
           },
@@ -242,7 +242,7 @@ function PageDetail({
       await navigate({ to: "/pages" });
     } catch {
       leaving.current = false;
-      setError(gt("Could not return to Pages. Your draft is still here."));
+      setError(gt`Could not return to Pages. Your draft is still here.`);
     }
   };
   return (
@@ -276,21 +276,21 @@ function PageDetail({
           <div className="flex shrink-0 items-center gap-2">
             <span role="status" className="text-xs text-muted-foreground">
               {pending
-                ? gt("Saving…")
+                ? gt`Saving…`
                 : error || (newer && dirty)
-                  ? gt("Not saved")
+                  ? gt`Not saved`
                   : dirty
-                    ? gt("Waiting to save…")
+                    ? gt`Waiting to save…`
                     : saved
-                      ? gt("Saved")
+                      ? gt`Saved`
                       : ""}
             </span>
             <Menu>
               <MenuTrigger
                 render={<Button variant="ghost-muted" size="sm" />}
-                aria-label={gt("Page canvas width")}
+                aria-label={gt`Page canvas width`}
               >
-                {width === "surface" ? gt("Full width") : gt("Centered")}
+                {width === "surface" ? gt`Full width` : gt`Centered`}
               </MenuTrigger>
               <MenuPopup align="end">
                 <MenuRadioGroup
@@ -316,7 +316,7 @@ function PageDetail({
             <Button
               variant="ghost-muted"
               size="icon"
-              aria-label={gt("Page details")}
+              aria-label={gt`Page details`}
               aria-expanded={panelOpen}
               ref={detailsAnchor}
               onClick={() => {
@@ -334,7 +334,7 @@ function PageDetail({
         <div className="min-w-0 flex-1">
           {!validId || ((query.error || removed) && !draft) ? (
             <p role="alert" className="p-6 text-sm text-destructive">
-              {query.error ?? gt("Page not found.")}
+              {query.error ?? gt`Page not found.`}
             </p>
           ) : !draft ? (
             <p role="status" className="p-6 text-sm text-muted-foreground">
@@ -346,8 +346,8 @@ function PageDetail({
                 <div className="space-y-2 text-sm">
                   <p role="alert" className="text-destructive">
                     {dirty
-                      ? gt("This page was deleted. Your unsaved draft is still visible here.")
-                      : gt("This page was deleted.")}
+                      ? gt`This page was deleted. Your unsaved draft is still visible here.`
+                      : gt`This page was deleted.`}
                   </p>
                   {dirty ? (
                     <div className="flex flex-wrap gap-2">
@@ -360,7 +360,7 @@ function PageDetail({
                           copyToClipboard(`${heading.outerHTML}\n${draft.content}`, undefined);
                         }}
                       >
-                        {isCopied ? gt("Copied") : gt("Copy draft as HTML")}
+                        {isCopied ? gt`Copied` : gt`Copy draft as HTML`}
                       </Button>
                       <Button size="sm" variant="outline" onClick={() => void leaveDeletedPage()}>
                         <T>Leave page</T>
@@ -402,8 +402,8 @@ function PageDetail({
                 <input
                   type="text"
                   className="w-full min-w-0 rounded-sm bg-transparent text-3xl font-medium text-foreground outline-none placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-                  aria-label={gt("Page title")}
-                  placeholder={gt("Page title")}
+                  aria-label={gt`Page title`}
+                  placeholder={gt`Page title`}
                   maxLength={200}
                   disabled={removed}
                   value={draft.title}
@@ -431,7 +431,7 @@ function PageDetail({
           )}
         </div>
         <WorkspaceDetailsPanel
-          label={gt("Page details")}
+          label={gt`Page details`}
           open={panelOpen}
           onOpenChange={setPanelOpen}
           anchor={detailsAnchor}
@@ -467,7 +467,7 @@ function PageDetail({
                   <SelectTrigger aria-labelledby="page-project-label">
                     <SelectValue>
                       {projects.find((project) => project.id === draft.projectId)?.title ??
-                        gt("No Project")}
+                        gt`No Project`}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectPopup alignItemWithTrigger={false}>
@@ -538,7 +538,7 @@ function PageDetail({
                 void remove();
               }}
             >
-              {pending ? gt("Deleting…") : gt("Delete page")}
+              {pending ? gt`Deleting…` : gt`Delete page`}
             </Button>
           </AlertDialogFooter>
         </AlertDialogPopup>

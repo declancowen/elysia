@@ -3,6 +3,7 @@ export const SINGLE_PROVIDER_UI = true;
 export const APP_NAME = "Elysia";
 export const APP_DATA_DIRECTORY = ".elysia";
 export const CONNECTIONS_ENABLED = false;
+export const NITRO_MOBILE_ENABLED = false;
 export const EXTERNAL_USAGE_SOURCES_ENABLED = false;
 // Also blocks diagnostic exports and mobile crash dispatch, regardless of saved settings.
 export const UPSTREAM_ANALYTICS_ENABLED = false;

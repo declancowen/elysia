@@ -1,10 +1,10 @@
 import { scopeProjectRef } from "@elysiatools/client-runtime/environment";
 import { EnvironmentId, ProjectId, type ScopedThreadRef } from "@elysiatools/contracts";
 import {
+  pullRequestReferenceHostTarget,
   readPullRequestDetailSnapshot,
   resolvePullRequestReferenceHost,
 } from "../components/pullRequest/pullRequestDetail.logic";
-import { projectChangeRequestUrl } from "@elysiatools/client-runtime/change-request-links";
 import { selectActiveRightPanelSurface, useRightPanelStore } from "../rightPanelStore";
 import { useProject } from "../state/entities";
 import { pullRequestEnvironment } from "../state/pullRequests";
@@ -68,7 +68,7 @@ export function useOpenPanelPullRequestUrl(threadRef: ScopedThreadRef | null) {
       : null;
   const fallbackUrl = reference
     ? (requestedReference?.url ??
-      projectChangeRequestUrl(project?.repositoryIdentity, reference.repository, reference.number))
+      pullRequestReferenceHostTarget(reference, project?.repositoryIdentity).url)
     : undefined;
   const detail = useEnvironmentQuery(
     reference && environmentId

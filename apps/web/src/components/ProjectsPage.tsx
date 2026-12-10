@@ -109,7 +109,7 @@ export function ProjectsPage() {
 
   const newChat = (project: SidebarProjectSnapshot) => {
     void handleNewThread(scopeProjectRef(project.environmentId, project.id)).catch(
-      (error: unknown) => reportProjectActionFailure(gt("Could not create chat"), error),
+      (error: unknown) => reportProjectActionFailure(gt`Could not create chat`, error),
     );
   };
   const openProject = (project: SidebarProjectSnapshot, newTab = false) => {
@@ -128,16 +128,13 @@ export function ProjectsPage() {
     await settlePromise(async () => {
       const result = await (thread.pinnedAt == null ? pinThread(ref) : unpinThread(ref));
       if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-        reportProjectActionFailure(
-          gt("Could not update chat pin"),
-          squashAtomCommandFailure(result),
-        );
+        reportProjectActionFailure(gt`Could not update chat pin`, squashAtomCommandFailure(result));
       }
     })
       .then((result) => {
         if (result._tag === "Failure")
           reportProjectActionFailure(
-            gt("Could not update chat pin"),
+            gt`Could not update chat pin`,
             squashAtomCommandFailure(result),
           );
       })
@@ -151,14 +148,14 @@ export function ProjectsPage() {
     try {
       const action = await showContextMenuFallback(
         [
-          { id: "open-tab", label: gt("Open in new tab"), icon: "open-new-tab" },
+          { id: "open-tab", label: gt`Open in new tab`, icon: "open-new-tab" },
           {
             id: "new-chat",
-            label: gt("New chat"),
+            label: gt`New chat`,
             icon: "message-square-plus",
             separatorBefore: true,
           },
-          { id: "settings", label: gt("Project settings"), icon: "settings" },
+          { id: "settings", label: gt`Project settings`, icon: "settings" },
         ],
         position,
       );
@@ -166,18 +163,18 @@ export function ProjectsPage() {
       if (action === "new-chat") newChat(project);
       if (action === "settings") openProject(project);
     } catch (error) {
-      reportProjectActionFailure(gt("Could not open project actions"), error);
+      reportProjectActionFailure(gt`Could not open project actions`, error);
     }
   };
 
   return (
     <SidebarInset variant="standalone" className="min-h-0 overflow-hidden">
       <WorkspaceSurfaceHeader
-        title={gt("Projects")}
+        title={gt`Projects`}
         actions={
           <Button
             variant="outline"
-            aria-label={gt("Create project")}
+            aria-label={gt`Create project`}
             onClick={() => openCommandPalette({ open: "add-project" })}
           >
             <PlusIcon />
@@ -196,8 +193,8 @@ export function ProjectsPage() {
                   </InputGroupAddon>
                   <InputGroupInput
                     type="search"
-                    placeholder={gt("Search projects")}
-                    aria-label={gt("Search projects")}
+                    placeholder={gt`Search projects`}
+                    aria-label={gt`Search projects`}
                     value={search}
                     onValueChange={setSearch}
                   />
@@ -230,12 +227,12 @@ export function ProjectsPage() {
                 </EmptyMedia>
                 <EmptyHeader>
                   <EmptyTitle>
-                    {search.trim() ? gt("No matching projects") : gt("No projects")}
+                    {search.trim() ? gt`No matching projects` : gt`No projects`}
                   </EmptyTitle>
                   <EmptyDescription>
                     {search.trim()
-                      ? gt("Try a different search to find your projects.")
-                      : gt("Add a project to organize your conversations.")}
+                      ? gt`Try a different search to find your projects.`
+                      : gt`Add a project to organize your conversations.`}
                   </EmptyDescription>
                 </EmptyHeader>
               </Empty>
@@ -289,9 +286,7 @@ export function ProjectsPage() {
                         <ContextMenuButton
                           variant="ghost"
                           size="icon-sm"
-                          aria-label={gt("Actions for {displayName}", {
-                            displayName: project.displayName,
-                          })}
+                          aria-label={gt`Actions for ${{ displayName: project.displayName }}`}
                           onOpen={(position) => projectContextMenu(project, position)}
                         >
                           <MoreHorizontalIcon />
@@ -299,9 +294,7 @@ export function ProjectsPage() {
                         <Button
                           variant="ghost"
                           size="icon-sm"
-                          aria-label={gt("New chat in {displayName}", {
-                            displayName: project.displayName,
-                          })}
+                          aria-label={gt`New chat in ${{ displayName: project.displayName }}`}
                           onClick={() => newChat(project)}
                         >
                           <Edit03Icon />
@@ -408,7 +401,7 @@ function ProjectThreadLink({ thread, projectCwd }: { thread: ThreadShell; projec
     if (!readEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope)) return;
     const title = renamingTitle.trim();
     if (!title) {
-      toastManager.add({ type: "warning", title: gt("Thread title cannot be empty") });
+      toastManager.add({ type: "warning", title: gt`Thread title cannot be empty` });
       return;
     }
     if (title === thread.title) return;
@@ -417,7 +410,7 @@ function ProjectThreadLink({ thread, projectCwd }: { thread: ThreadShell; projec
       input: { threadId: thread.id, title },
     }).then((result) => {
       if (result._tag === "Failure" && !isAtomCommandInterrupted(result))
-        reportProjectActionFailure(gt("Could not rename chat"), squashAtomCommandFailure(result));
+        reportProjectActionFailure(gt`Could not rename chat`, squashAtomCommandFailure(result));
     });
   };
   const { openMenu } = useThreadActionMenu({
@@ -441,7 +434,7 @@ function ProjectThreadLink({ thread, projectCwd }: { thread: ThreadShell; projec
         <Input
           autoFocus
           value={renamingTitle}
-          aria-label={gt("Chat title")}
+          aria-label={gt`Chat title`}
           onChange={(event) => setRenamingTitle(event.target.value)}
           onBlur={commitRename}
           onKeyDown={(event) => {
@@ -476,7 +469,7 @@ function ProjectThreadLink({ thread, projectCwd }: { thread: ThreadShell; projec
       <ContextMenuButton
         variant="ghost"
         size="icon-sm"
-        aria-label={gt("Actions for {title}", { title: thread.title })}
+        aria-label={gt`Actions for ${{ title: thread.title }}`}
         onOpen={openMenu}
       >
         <MoreHorizontalIcon />

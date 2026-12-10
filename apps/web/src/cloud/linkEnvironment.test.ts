@@ -1,3 +1,4 @@
+import { unlinkEnvironmentFromCloud } from "./linkEnvironment";
 import {
   type DesktopBridge,
   EnvironmentId,
@@ -24,7 +25,8 @@ import {
 import { type RpcSession, layerRemoteHttpClient } from "@elysiatools/client-runtime/rpc";
 import { ManagedRelay } from "@elysiatools/client-runtime/relay";
 import { __resetDesktopPrimaryAuthForTests } from "../environments/primary/desktopAuth";
-import { readCloudLinkState, unlinkEnvironmentFromCloud } from "./linkEnvironment";
+
+import { readCloudLinkState } from "./linkEnvironment";
 
 const TARGET = {
   environmentId: "environment-1",

@@ -64,30 +64,28 @@ export function ElysiaCompressionSection({
   }
 
   return (
-    <SettingsSection title={gt("Compression")}>
+    <SettingsSection title={gt`Compression`}>
       <SettingsRow
-        title={gt("Context compression")}
+        title={gt`Context compression`}
         status={status}
         description={
           <span role={failed ? "alert" : "status"}>
             {message ??
               (status === "On"
-                ? gt("Elysia routes requests through the local compression proxy.")
+                ? gt`Elysia routes requests through the local compression proxy.`
                 : required
-                  ? gt(
-                      "Compression is required by the Elysia CLI. Repair the local proxy to restore it.",
-                    )
-                  : gt("Elysia sends requests directly to the gateway."))}
+                  ? gt`Compression is required by the Elysia CLI. Repair the local proxy to restore it.`
+                  : gt`Elysia sends requests directly to the gateway.`)}
           </span>
         }
         control={
           required ? (
             <Button disabled={disabled || pending || active || !methodId} onClick={change}>
-              {pending || active ? gt("Repairing…") : gt("Repair")}
+              {pending || active ? gt`Repairing…` : gt`Repair`}
             </Button>
           ) : (
             <Switch
-              aria-label={gt("Context compression")}
+              aria-label={gt`Context compression`}
               aria-busy={pending || active}
               checked={enabled}
               disabled={disabled || pending || active || !methodId}

@@ -75,11 +75,11 @@ export function SettingsScopeNotice({
           const { primary, secondary } = environment
             ? settingsScopeEnvironmentLabels(environment, environments)
             : {
-                primary: member.environmentLabel ?? gt("Environment"),
+                primary: member.environmentLabel ?? gt`Environment`,
                 secondary: member.environmentId,
               };
           return {
-            label: SINGLE_PROVIDER_UI ? gt("Elysia") : primary,
+            label: SINGLE_PROVIDER_UI ? gt`Elysia` : primary,
             secondary: [secondary, member.workspaceRoot].filter(Boolean).join(" · "),
             icon: environmentIcon(environment),
             search: {
@@ -93,7 +93,7 @@ export function SettingsScopeNotice({
         ? projectGroups.map((group) => ({
             label: group.displayName,
             secondary: [
-              ...(group.archived ? [gt("Archived", { $context: "project state" })] : []),
+              ...(group.archived ? [gt({ context: "project state" })`Archived`] : []),
               ...(projectGroups.some(
                 (other) =>
                   other.projectKey !== group.projectKey && other.displayName === group.displayName,
@@ -115,7 +115,7 @@ export function SettingsScopeNotice({
               .map((entry) => {
                 const { primary, secondary } = settingsScopeEnvironmentLabels(entry, environments);
                 return {
-                  label: SINGLE_PROVIDER_UI ? gt("Elysia") : primary,
+                  label: SINGLE_PROVIDER_UI ? gt`Elysia` : primary,
                   secondary: secondary || settingsScopeEnvironmentAddress(entry),
                   icon: environmentIcon(entry),
                   search: { machine: entry.environmentId },
@@ -123,7 +123,7 @@ export function SettingsScopeNotice({
               })
           : [
               {
-                label: SINGLE_PROVIDER_UI ? gt("Open app settings") : gt("Open all environments"),
+                label: SINGLE_PROVIDER_UI ? gt`Open app settings` : gt`Open all environments`,
                 icon: <LayersIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />,
                 search: {},
               },

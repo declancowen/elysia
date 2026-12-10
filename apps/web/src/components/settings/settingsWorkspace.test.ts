@@ -1,10 +1,26 @@
 import { describe, expect, it } from "vite-plus/test";
-import { SETTINGS_SEARCH_ITEMS, searchSettings } from "./settingsSearch";
+import { filterAvailableSettingsSearchItems, searchSettings } from "./settingsSearch";
 import {
   isSettingsCommandVisibleInWorkspace,
   isSettingsPathVisibleInWorkspace,
   isSettingsTargetVisibleInWorkspace,
 } from "./settingsWorkspace";
+const SETTINGS_SEARCH_ITEMS = filterAvailableSettingsSearchItems({
+  hasCloudPublicConfig: true,
+  hasEnvironment: true,
+  hasProviderSettingsEnvironment: true,
+  canManageLocalBackend: true,
+  isWslSettingsRowVisible: true,
+  hasThreadAutoSettlement: true,
+  hasPrimaryEnvironment: true,
+  managedTunnelActive: true,
+  hasPeerLinkHost: true,
+  hasFastWorktreeCheckoutEnvironment: true,
+  hasAgentFeedbackEnvironment: true,
+  hasTextGeneratorsEnvironment: true,
+  hasSecretProvidersEnvironment: true,
+  hasMcpGatewayEnvironment: true,
+});
 
 describe("workspace settings visibility", () => {
   const itemsFor = (code: boolean) =>

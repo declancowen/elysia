@@ -60,8 +60,8 @@ export function TaskAgentResponse({
       {!responses.length ? (
         <p className="text-sm text-muted-foreground">
           {history.loading || !source
-            ? gt("Loading response…")
-            : gt("No response available for this task yet.")}
+            ? gt`Loading response…`
+            : gt`No response available for this task yet.`}
         </p>
       ) : null}
       {responses.length ? (

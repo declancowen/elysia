@@ -1,4 +1,5 @@
-import { T, useGT } from "gt-react";
+import { resolveFilterOptions } from "./pullRequestListOptions";
+import { T, useGT, useMessages } from "gt-react";
 import { useDebouncedValue } from "~/state/queries";
 import { parsePullRequestQuery } from "@elysiatools/client-runtime/pull-request-query";
 import { useState } from "react";
@@ -41,6 +42,7 @@ import { PullRequestSidebarGroup } from "./PullRequestSidebarGroup";
 
 export function PullRequestsHoverSidebar() {
   const gt = useGT();
+  const messages = useMessages();
   const { environments } = useEnvironments();
   const navigate = useNavigate();
   const navigateTab = useConversationTabNavigation();
@@ -95,7 +97,7 @@ export function PullRequestsHoverSidebar() {
   const hosts = query.data?.providers ?? [];
   const hostActionsOf = pullRequestHostActions(hosts);
   const hostOptions = [
-    { value: "", label: gt("All"), Icon: Plug2Icon },
+    { value: "", label: gt`All`, Icon: Plug2Icon },
     ...hosts.map((entry) => ({
       value: entry.host,
       label: pullRequestHostLabel(hosts, entry),
@@ -103,7 +105,7 @@ export function PullRequestsHoverSidebar() {
     })),
   ];
   const serverOptions = [
-    { value: "", label: gt("All servers"), Icon: LayersIcon },
+    { value: "", label: gt`All servers`, Icon: LayersIcon },
     ...environments.map((environment) => ({
       value: environment.environmentId,
       label: environment.label,
@@ -136,9 +138,9 @@ export function PullRequestsHoverSidebar() {
         </h2>
         <div className="flex shrink-0 items-center gap-1">
           <CompactFilterMenu
-            label={gt("Sort pull requests")}
+            label={gt`Sort pull requests`}
             triggerIcon={<ArrowDownUpIcon aria-hidden className="size-4" />}
-            triggerLabel={gt("Sort")}
+            triggerLabel={gt`Sort`}
             iconOnly
             outlined
             value={preferences.sort ?? "ready"}
@@ -162,10 +164,10 @@ export function PullRequestsHoverSidebar() {
                 },
               }))}
             state={preferences.state}
-            stateOptions={STATE_TABS}
+            stateOptions={resolveFilterOptions(STATE_TABS, messages)}
             onState={(state) => update({ state })}
             involvement={preferences.involvement}
-            involvementOptions={INVOLVEMENT_TABS}
+            involvementOptions={resolveFilterOptions(INVOLVEMENT_TABS, messages)}
             onInvolvement={(involvement) => update({ involvement })}
             filters={filters}
             onFilters={(next) =>
@@ -194,10 +196,10 @@ export function PullRequestsHoverSidebar() {
             }
           />
           <CompactFilterMenu
-            label={gt("Filter by provider")}
+            label={gt`Filter by provider`}
             outlined
             iconOnly
-            triggerLabel={gt("All")}
+            triggerLabel={gt`All`}
             value={preferences.host ?? ""}
             options={hostOptions}
             onChange={(host) => update({ host: host || undefined })}
@@ -211,8 +213,8 @@ export function PullRequestsHoverSidebar() {
       </div>
       <div className="shrink-0 px-3 pt-2 pb-4">
         <PullRequestSearchInput
-          label={gt("Search pull requests")}
-          placeholder={gt("Search pull requests")}
+          label={gt`Search pull requests`}
+          placeholder={gt`Search pull requests`}
           value={preferences.q ?? ""}
           busy={query.isPending}
           onChange={(q) => update({ q: q || undefined })}
@@ -240,7 +242,7 @@ export function PullRequestsHoverSidebar() {
           {!groups.length ? (
             <p role="status" className="px-2.5 py-2 text-sm text-muted-foreground">
               {(typeof query.error === "string" ? query.error : query.error?.message) ??
-                (query.isPending ? gt("Loading pull requests…") : gt("No pull requests."))}
+                (query.isPending ? gt`Loading pull requests…` : gt`No pull requests.`)}
             </p>
           ) : null}
         </div>

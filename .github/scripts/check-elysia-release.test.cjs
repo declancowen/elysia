@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
+const { runInNewContext } = require("node:vm");
 const {
   existsSync,
   readFileSync,
@@ -56,6 +57,28 @@ test("web release guards use the app compiler and the matching test project", ()
     }
   }
   assert.ok(checked > 0);
+});
+
+test("builds the resource monitor with the host-appropriate Rust compiler", () => {
+  const source = readFileSync(resolve(__dirname, "../workflows/release-desktop.yml"), "utf8");
+  const step = source
+    .split(/(?=^      - (?:name|uses):)/m)
+    .find((block) => block.startsWith("      - name: Build resource monitor\n"));
+  assert.ok(step);
+  const expression = /run: cargo \$\{\{ (.+?) \}\}/.exec(step)?.[1];
+  assert.ok(expression);
+  for (const [os, platform, expected] of [
+    ["Windows", "win", "build"],
+    ["Linux", "win", "xwin build"],
+    ["Linux", "linux", "build"],
+    ["macOS", "mac", "build"],
+  ]) {
+    assert.equal(
+      runInNewContext(expression, { runner: { os }, inputs: { platform } }),
+      expected,
+      `${os} host for ${platform}`,
+    );
+  }
 });
 
 test("retains the immutable web asset manifest across the release artifact handoff", (t) => {

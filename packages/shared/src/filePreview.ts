@@ -116,7 +116,7 @@ export function filePreviewKind(
     mime.startsWith("text/") ||
     (extension === ".tsx" && mime === "application/x-tiled-tsx") ||
     // Windows labels .csv files as Excel sheets when Excel is installed.
-    (extension === ".csv" && mime === "application/vnd.ms-excel") ||
+    (/^\.(csv|tsv)$/.test(extension) && mime === "application/vnd.ms-excel") ||
     /^(application\/(json|.*\+json|xml|.*\+xml|javascript|x-javascript|yaml|x-yaml|toml|sql|typescript|x-shellscript|x-ruby|x-php|x-perl|x-awk|x-csh|x-fishscript|x-powershell|x-bat|vnd\.dart))$/.test(
       mime,
     )
@@ -139,6 +139,7 @@ export function officePreviewFormat(file: {
   readonly mimeType?: string;
 }): OfficePreviewFormat | null {
   const mime = file.mimeType?.split(";", 1)[0]?.trim().toLowerCase() ?? "";
+  if (mime === "application/vnd.ms-excel" && /\.(csv|tsv)$/i.test(file.name)) return null;
   for (const [extension, type] of Object.entries(LEGACY_OFFICE_MIME_TYPES)) {
     if (
       mime === type ||

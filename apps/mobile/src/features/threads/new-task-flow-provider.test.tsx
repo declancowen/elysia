@@ -19,6 +19,12 @@ import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vite-plus/test";
 import type { ComposerDraft } from "../../state/use-composer-drafts";
 
+vi.mock("../../../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
+  ...(await original<typeof import("../../../../../packages/contracts/src/forkPolicy.ts")>()),
+  SINGLE_PROVIDER_UI: false,
+  isEnabledProviderDriver: () => true,
+}));
+
 const mocks = vi.hoisted(() => ({
   restoreModelOptions: vi.fn((value: unknown) => value),
   projects: vi.fn(),

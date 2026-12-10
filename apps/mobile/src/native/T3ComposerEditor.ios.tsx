@@ -17,7 +17,7 @@ import {
   type Ref,
 } from "react";
 import type { NativeSyntheticEvent, StyleProp, ViewProps, ViewStyle } from "react-native";
-import { StyleSheet } from "react-native";
+import { StyleSheet, useWindowDimensions } from "react-native";
 
 import {
   composerChipSizeSuffix,
@@ -32,7 +32,7 @@ import { contextChipIconUri, modelChipIcon, modelChipIconUri } from "../lib/cont
 import { useUniwindTheme } from "../lib/useUniwindTheme";
 import { createNativeComposerTheme } from "../lib/nativeComposerTheme";
 import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
-import { useComposerTextRole } from "../features/settings/appearance/useScaledTextRole";
+import { resolveComposerTextRole, resolveScaledTextRole } from "../lib/appearancePreferences";
 import {
   acknowledgeComposerNativeEvent,
   assumeComposerControlledState,
@@ -184,9 +184,15 @@ export function ComposerEditor({
     });
     setConfirmedTokens({ value: props.value, tokens });
   }
-  const bodyText = useComposerTextRole();
+  const { appearance, fontFamilies } = useAppearancePreferences();
+  const { fontScale } = useWindowDimensions();
+  const bodyText = resolveComposerTextRole(
+    resolveScaledTextRole("body", appearance.baseFontSize),
+    fontScale,
+    "ios",
+  );
   const theme = useUniwindTheme();
-  const fontFamily = useAppearancePreferences().fontFamilies.regular;
+  const fontFamily = fontFamilies.regular;
 
   const skillLabels = useMemo(() => composerSkillLabels(skills), [skills]);
   const { modelsBySource, modelTokens } = useComposerModelTokens(props.value, models);

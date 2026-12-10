@@ -176,7 +176,7 @@ it.each([
 
     const fixButton = screen.getByRole("button", { name: "Fix" });
     await userEvent.click(fixButton);
-    const toast = screen.getByRole("dialog", { name: "Preparing the pull request checkout..." });
+    const toast = page.getByRole("dialog", { name: "Preparing the pull request checkout..." });
     await expect.element(toast).toBeVisible();
     await vi.waitFor(() => {
       expect(state.prepareThread).toHaveBeenCalledTimes(1);

@@ -102,7 +102,10 @@ function emit(value: string, resetGeneration = native.resetGeneration) {
 vi.mock("expo", () => ({ requireNativeView: () => NativeView }));
 // Vite resolves the platform-neutral module; the race lives in the iOS editor.
 vi.mock("../native/T3ComposerEditor", () => import("../native/T3ComposerEditor.ios"));
-vi.mock("react-native", () => ({ StyleSheet: { flatten: (style: unknown) => style } }));
+vi.mock("react-native", () => ({
+  StyleSheet: { flatten: (style: unknown) => style },
+  useWindowDimensions: () => ({ fontScale: 1 }),
+}));
 vi.mock("expo-file-system", () => ({
   Directory: class {
     create() {}
@@ -136,10 +139,10 @@ vi.mock("../lib/useUniwindTheme", () => ({
 vi.mock("../lib/nativeComposerTheme", () => ({ createNativeComposerTheme: () => ({}) }));
 vi.mock("../lib/contextChipIconSource", () => ({ contextChipIconUri: () => "" }));
 vi.mock("../features/settings/appearance/AppearancePreferencesProvider", () => ({
-  useAppearancePreferences: () => ({ fontFamilies: { regular: "System" } }),
-}));
-vi.mock("../features/settings/appearance/useScaledTextRole", () => ({
-  useComposerTextRole: () => ({ fontSize: 16, lineHeight: 22 }),
+  useAppearancePreferences: () => ({
+    appearance: { baseFontSize: 16 },
+    fontFamilies: { regular: "System" },
+  }),
 }));
 vi.mock("../lib/uuid", () => ({ uuidv4: () => "uuid", randomHex: () => "0000" }));
 vi.mock("../state/assets", () => ({ assetEnvironment: {} }));

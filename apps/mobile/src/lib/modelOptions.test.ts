@@ -755,11 +755,3 @@ describe("synchronized mobile model visibility", () => {
     });
   });
 });
-
-// Exercise retained upstream provider behavior; Elysia's runtime policy stays native-only.
-vi.mock("../../../../packages/contracts/src/forkPolicy.ts", async (importOriginal) => ({
-  ...(await importOriginal<
-    Pick<typeof import("@elysiatools/contracts"), "isEnabledProviderDriver">
-  >()),
-  isEnabledProviderDriver: () => true,
-}));

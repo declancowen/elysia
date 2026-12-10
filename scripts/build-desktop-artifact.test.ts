@@ -1438,20 +1438,38 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
   it.effect("rejects a Windows payload that regresses above the file-count budget", () =>
     Effect.scoped(
       Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
         const fixture = yield* makeWindowsPayloadFixture({ copyUnpackedNatives: true });
-        const error = yield* validateWindowsPackagedPayload({
+        const cache = path.join(fixture.packagedAppDir, "resources/server-compile-cache");
+        yield* fs.makeDirectory(cache, { recursive: true });
+        for (let i = 0; i < 62; i++) {
+          yield* fs.writeFileString(
+            path.join(fixture.packagedAppDir, `runtime-${i}.bin`),
+            "runtime",
+          );
+        }
+        for (let i = 0; i < 75; i++) {
+          yield* fs.writeFileString(path.join(cache, `${i}.cache`), "bytecode");
+        }
+        const options = {
           stageDistDir: fixture.stageDistDir,
           appExecutableName: fixture.appExecutableName,
-          targetArch: "x64",
+          targetArch: "x64" as const,
           appVersion: WINDOWS_PAYLOAD_FIXTURE_VERSION,
-          fileLimit: 2,
-        }).pipe(Effect.flip);
-
+        };
+        const result = yield* validateWindowsPackagedPayload(options);
+        assert.equal(result.fileCount, 142);
+        for (let i = result.fileCount; i <= WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT; i++) {
+          yield* fs.writeFileString(path.join(cache, `extra-${i}.cache`), "bytecode");
+        }
+        const error = yield* validateWindowsPackagedPayload(options).pipe(Effect.flip);
         assert.instanceOf(error, WindowsPackagedPayloadValidationError);
         assert.equal(error.reason, "file-limit-exceeded");
-        assert.isAbove(error.fileCount ?? 0, 2);
+        assert.equal(error.fileCount, WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT + 1);
+        assert.equal(error.fileLimit, WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT);
       }),
-    ),
+    ).pipe(Effect.provideService(HostProcess.Platform, "linux")),
   );
 
   it.effect("rejects a sidecar whose extracted server bundle cannot resolve", () =>

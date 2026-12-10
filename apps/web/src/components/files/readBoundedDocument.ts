@@ -22,5 +22,7 @@ export async function readBoundedDocument(
   if (!response.ok || !response.body) throw new PreviewError({ code: "document-unavailable" });
   if (limit === Infinity) return response.arrayBuffer();
   const bytes = await readFilePreviewBytes(response, signal, limit);
+  if (bytes.length > limit)
+    throw new PreviewError({ code: "document-too-large", sizeBytes: bytes.length });
   return bytes.buffer;
 }

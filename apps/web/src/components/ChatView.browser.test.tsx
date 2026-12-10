@@ -30,6 +30,7 @@ import { fakeTimers } from "../../test/render";
 vi.mock("../../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
   ...(await original<typeof import("@elysiatools/contracts")>()),
   SINGLE_PROVIDER_UI: false,
+  CONNECTIONS_ENABLED: true,
   isEnabledProviderDriver: () => true,
 }));
 import { createMemoryHistory } from "@tanstack/react-router";
@@ -1636,7 +1637,7 @@ it("selecting a side-chat tab focuses that side chat's composer", async () => {
   await expect.element(mainEditor).toHaveTextContent("main draft");
 });
 
-it("a subagent tab shows its read-only bar under no header of its own", async () => {
+it("a subagent tab retains its Elysia pane title and read-only controls", async () => {
   const parent = threadWithHistory("subagent-parent", 1);
   const subagent = {
     ...threadWithHistory("subagent-child", 1),
@@ -1660,8 +1661,7 @@ it("a subagent tab shows its read-only bar under no header of its own", async ()
     router: false,
   });
   const pane = screen.getByTestId("side-thread-pane");
-  // No header of its own: the tab names it, and only a side chat has actions to put in one.
-  await expect.element(pane.getByRole("heading", { name: subagent.title })).not.toBeInTheDocument();
+  await expect.element(pane.getByRole("heading", { name: subagent.title })).toBeVisible();
   await expect.element(pane.getByText("Runs on its own")).toBeVisible();
   await expect.element(pane.getByRole("button", { name: "Add to chat" })).not.toBeInTheDocument();
   await expect
@@ -1763,7 +1763,7 @@ it("a new thread on a branch with changes opens them from thread details", async
     router: false,
   });
   await page.getByRole("button", { name: "Thread overview", exact: true }).click();
-  const changesRow = page.getByRole("button", { name: /^Changes\s*vs main\s*\+150/ });
+  const changesRow = page.getByRole("button", { name: /^Changes.*150 additions, 97 deletions/ });
   // The row already shows the branch's totals, so it has to open them.
   await expect.element(changesRow).toBeEnabled();
 

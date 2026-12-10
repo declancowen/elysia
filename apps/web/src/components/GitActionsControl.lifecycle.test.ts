@@ -170,6 +170,7 @@ vi.mock("~/components/ui/popover", () => ({
 }));
 vi.mock("~/components/ui/tooltip", () => ({
   useTooltipScrollTracker: () => null,
+  useTooltipHoldPositionOnExit: () => false,
   Tooltip: "Tooltip",
   TooltipPopup: "TooltipPopup",
   TooltipTrigger: ({ render, children }: { render?: ReactElement; children?: ReactNode }) =>

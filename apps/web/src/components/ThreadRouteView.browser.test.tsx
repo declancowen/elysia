@@ -58,7 +58,9 @@ it.each(["/usage", "/settings/general", "/settings/scheduled-tasks"] as const)(
       kind: "server" as const,
       threadRef: scopeThreadRef(EnvironmentId.make("environment"), ThreadId.make("thread")),
     };
-    await using screen = await render(<ThreadRouteView target={target} />, { router: false });
+    await using screen = await render(<ThreadRouteView target={target} />, {
+      router: "/environment/thread",
+    });
     const input = screen.container.querySelector<HTMLInputElement>("input")!;
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(

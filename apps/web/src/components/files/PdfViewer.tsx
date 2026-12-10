@@ -454,10 +454,19 @@ export default function PdfViewer(props: {
     setScrolled({ top: node.scrollTop, width, pdf });
     saveView(node);
   });
-  // oxlint-disable-next-line elysia/no-unreasoned-state-sync -- Restore the saved PDF scroll position after the loaded document's page layout commits.
+  const restoredDocument = useRef<PDFDocumentProxy | null>(null);
+  // oxlint-disable-next-line elysia/no-unreasoned-state-sync -- Restore once the loaded document's toolbar and measured viewport agree, before clamping its scroll position.
   useLayoutEffect(() => {
-    if (pdf) restoreView();
-  }, [pdf]);
+    if (
+      !pdf ||
+      restoredDocument.current === pdf ||
+      viewport.height <= 0 ||
+      viewport.height !== scroll.current?.clientHeight
+    )
+      return;
+    restoredDocument.current = pdf;
+    restoreView();
+  }, [pdf, viewport.height]);
   const showPage = (index: number) => {
     scroll.current?.scrollTo({ top: pdfPageScrollTop(offsets, index) });
   };

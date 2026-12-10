@@ -24,6 +24,7 @@ const { listBrowserImportSources } = vi.hoisted(() => ({
 
 vi.mock("../ui/tooltip", () => ({
   useTooltipScrollTracker: () => null,
+  useTooltipHoldPositionOnExit: () => false,
   Tooltip: ({ children }: { children: ReactNode }) => children,
   TooltipTrigger: ({ render, children }: { render: ReactNode; children: ReactNode }) => (
     <>

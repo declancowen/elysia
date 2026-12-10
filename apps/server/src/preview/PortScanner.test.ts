@@ -672,8 +672,8 @@ effectIt.effect.each(
                 processOutput(
                   input.command === "lsof"
                     ? `p4242\ncnode\nn127.0.0.1:${appPort}\np6000\ncchrome\nn127.0.0.1:${devToolsPort}\n`
-                    : `  4242 1 node server.js ${psEnvironment}\n` +
-                        `  6000 1 /opt/google/chrome/chrome --remote-debugging-port=0 about:blank ${psEnvironment}\n`,
+                    : `  4242 1 4242 node server.js ${psEnvironment}\n` +
+                        `  6000 1 6000 /opt/google/chrome/chrome --remote-debugging-port=0 about:blank ${psEnvironment}\n`,
                 ),
               ),
           }),

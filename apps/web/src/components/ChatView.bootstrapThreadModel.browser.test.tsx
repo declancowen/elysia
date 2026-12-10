@@ -1,3 +1,4 @@
+import "../../test/upstreamForkPolicy";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { DEFAULT_CLIENT_SETTINGS } from "@elysiatools/contracts/settings";
 import type * as Context from "effect/Context";

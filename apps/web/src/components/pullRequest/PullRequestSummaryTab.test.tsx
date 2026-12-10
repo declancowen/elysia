@@ -47,6 +47,7 @@ vi.mock("../ui/tooltip", () => ({
   TooltipTrigger: ({ children }: { children: ReactNode }) => children,
   TooltipPopup: () => null,
   useTooltipScrollTracker: () => null,
+  useTooltipHoldPositionOnExit: () => false,
 }));
 
 const detail: PullRequestDetailView = {
@@ -185,6 +186,7 @@ it("keeps an unsaved description when collapsed and reopened", async () => {
   await act(() => {
     renderer = create(createElement(GTProvider, { locale: "en", translations: {} }, render()));
   });
+  if (!heading("Description").props["aria-expanded"]) await click("Description");
   await act(() => renderer.root.findByProps({ "aria-label": "Edit description" }).props.onClick());
   await act(() =>
     renderer.root.findByType("textarea").props.onChange({

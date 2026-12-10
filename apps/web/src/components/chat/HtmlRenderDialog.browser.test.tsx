@@ -138,7 +138,7 @@ it("offers only full screen and opens with the inline URL while keeping the inli
   await click("Open full screen");
   expect(refresh).not.toHaveBeenCalled();
   expect(document.querySelector('[role="dialog"] iframe')?.getAttribute("src")).toContain(
-    "https://environment.test/original.html#",
+    "https://environment.test/original.html?t3-fullscreen=#elysia-theme=",
   );
   expect(inlineFrame.src).toBe(originalSrc);
   await click("Close");
@@ -160,7 +160,7 @@ it("opens full screen with a fresh URL when the inline one is near expiry", asyn
   await click("Open full screen");
   expect(refresh).toHaveBeenCalledOnce();
   expect(document.querySelector('[role="dialog"] iframe')?.getAttribute("src")).toContain(
-    "https://environment.test/renewed.html#",
+    "https://environment.test/renewed.html?t3-fullscreen=#elysia-theme=",
   );
 });
 

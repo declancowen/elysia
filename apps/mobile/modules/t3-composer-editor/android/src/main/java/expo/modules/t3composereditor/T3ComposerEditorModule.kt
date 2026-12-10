@@ -47,9 +47,9 @@ internal object T3ComposerClipboard {
     return if (selected.isEmpty()) {
       null
     } else {
-    payload.put("records", JSONArray(selected))
-    val serialized = payload.toString()
-    val encoded = java.net.URLEncoder.encode(serialized, "UTF-8").replace("+", "%20")
+      payload.put("records", JSONArray(selected))
+      val serialized = payload.toString()
+      val encoded = java.net.URLEncoder.encode(serialized, "UTF-8").replace("+", "%20")
       serialized to encoded
     }
   }
@@ -57,7 +57,7 @@ internal object T3ComposerClipboard {
   private fun htmlWithFragment(existingHtml: String?, text: String, encoded: String): String =
     when {
       existingHtml.isNullOrEmpty() -> {
-    val escaped = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        val escaped = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         "<pre data-t3-context-fragment=\"$encoded\">$escaped</pre>"
       }
       hasContextFragmentAttribute(existingHtml) -> existingHtml
@@ -67,8 +67,8 @@ internal object T3ComposerClipboard {
           existingHtml.replaceRange(
             match.range,
             "${match.value} data-t3-context-fragment=\"$encoded\""
-        )
-      } else {
+          )
+        } else {
           "<div data-t3-context-fragment=\"$encoded\">$existingHtml</div>"
         }
       }
@@ -86,13 +86,13 @@ internal object T3ComposerClipboard {
     val (serialized, encoded) = filtered
     copiedContext = text to serialized
     clipboard.setPrimaryClip(
-        ClipData.newHtmlText(
-          "Elysia",
-          text,
+      ClipData.newHtmlText(
+        "Elysia",
+        text,
         htmlWithFragment(null, text, encoded)
       )
-        )
-      }
+    )
+  }
 
   @Synchronized
   fun attach(context: Context, text: String, fragment: String, expectedText: String? = null) {

@@ -1,3 +1,4 @@
+import "../../../test/upstreamForkPolicy";
 import { RegistryContext } from "@effect/atom-react";
 import {
   DEFAULT_UNIFIED_SETTINGS,
@@ -98,8 +99,8 @@ vi.mock(import("../../state/use-atom-command"), async (original) => ({
 }));
 vi.mock(import("../../state/query"), async (original) => ({
   ...(await original()),
-  useEnvironmentQuery: ((query: { label?: string }) => ({
-    data: query.label === "provider-auth-state" ? state.authState : null,
+  useEnvironmentQuery: ((query: { label?: string } | null) => ({
+    data: query?.label === "provider-auth-state" ? state.authState : null,
     error: null,
     isPending: false,
     refresh: vi.fn(),
@@ -329,7 +330,7 @@ describe("EnvironmentProviderSettings routing", () => {
     await userEvent.click(refreshButton());
     expect(state.refresh).toHaveBeenCalledWith({
       environmentId,
-      input: { refreshModels: true },
+      input: { refreshModels: true, callbackMode: "client" },
     });
 
     const detail = page.elementLocator(_screen.container.querySelector("[data-provider-detail]")!);

@@ -13,6 +13,18 @@ import { DiffFileTree } from "./DiffFileTree";
 const captured = vi.hoisted(() => ({
   model: null as unknown,
 }));
+vi.mock("@pierre/trees/react", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@pierre/trees/react")>();
+  return {
+    ...original,
+    useFileTree: (...args: Parameters<typeof original.useFileTree>) => {
+      const result = original.useFileTree(...args);
+      captured.model = result.model;
+      return result;
+    },
+  };
+});
+
 const entries: DiffFileTreeEntry[] = [
   {
     path: "01-tall.ts",

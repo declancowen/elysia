@@ -1,3 +1,4 @@
+import "../../../test/upstreamForkPolicy";
 import { RegistryContext } from "@effect/atom-react";
 import {
   AuthOrchestrationOperateScope,

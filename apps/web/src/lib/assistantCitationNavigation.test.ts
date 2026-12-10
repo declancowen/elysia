@@ -41,7 +41,7 @@ function createCitationRouter(initialEntry = "/environment-one/thread-one") {
   const root = createRootRoute();
   const thread = createRoute({ getParentRoute: () => root, path: "/$environmentId/$threadId" });
   return createRouter({
-    isServer: false,
+    isServer: true,
     origin: "http://localhost",
     routeTree: root.addChildren([thread]),
     history: createMemoryHistory({ initialEntries: [initialEntry] }),

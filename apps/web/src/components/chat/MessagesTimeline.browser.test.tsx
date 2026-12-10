@@ -2224,11 +2224,22 @@ describe("MessagesTimeline messages", () => {
     const query = "   Step one";
     const indexed = searchableMessageSegments({ role: "user", text: source, streaming: false });
     const ranges = collectThreadFindRanges(screen.container, query);
-    expect(ranges.map(({ rowId, range }) => [rowId, range.toString()])).toEqual([
-      [user?.closest("[data-timeline-row-id]")?.getAttribute("data-timeline-row-id"), query],
-    ]);
+    expect(ranges.map(({ rowId }) => rowId)).toEqual(
+      [user, assistant].map((row) =>
+        row?.closest("[data-timeline-row-id]")?.getAttribute("data-timeline-row-id"),
+      ),
+    );
+    expect(ranges.map(({ range }) => range.toString().trim())).toEqual(["Step one", "Step one"]);
+    const assistantIndexed = searchableMessageSegments({
+      role: "assistant",
+      text: source,
+      streaming: false,
+    });
     expect(
-      indexed?.reduce((count, segment) => count + countThreadSearchOccurrences(segment, query), 0),
+      [...(indexed ?? []), ...(assistantIndexed ?? [])].reduce(
+        (count, segment) => count + countThreadSearchOccurrences(segment, query),
+        0,
+      ),
     ).toBe(ranges.length);
   });
 

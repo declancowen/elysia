@@ -1,3 +1,4 @@
+import "~/index.css";
 import { render } from "../../../test/render";
 import { PullRequestTimelineTab } from "./PullRequestTimelineTab";
 import {

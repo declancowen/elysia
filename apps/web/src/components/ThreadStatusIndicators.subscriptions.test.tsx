@@ -90,6 +90,7 @@ vi.mock("./ui/tooltip", async () => {
     },
     TooltipPopup: () => null,
     useTooltipScrollTracker: () => null,
+    useTooltipHoldPositionOnExit: () => false,
   };
 });
 

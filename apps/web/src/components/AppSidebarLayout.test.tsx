@@ -27,6 +27,8 @@ vi.mock("@tanstack/react-router", () => ({
     },
     navigate: vi.fn(),
   }),
+  useMatches: ({ select }: { select: (matches: Array<{ pathname: string }>) => unknown }) =>
+    select([{ pathname: state.pathname }]),
   useCanGoBack: () => false,
   useParams: () => ({}),
   useLocation: (options?: {
@@ -64,6 +66,7 @@ vi.mock("../panelAnimations", async (importOriginal) => ({
   usePanelNavigationSuppression: () => false,
   PanelAnimationSuppressionProvider: ({ children }: { children: ReactNode }) => children,
 }));
+vi.mock("./BackgroundThreadAnnouncer", () => ({ BackgroundThreadAnnouncer: () => null }));
 vi.mock("./LegacySidebar", () => ({ default: () => <p>Project navigation</p> }));
 vi.mock("./sidebar/SidebarHoverContents", () => ({
   CollectionSidebar: ({ kind }: { kind: "pages" | "tasks" }) => <p>{kind} navigation</p>,

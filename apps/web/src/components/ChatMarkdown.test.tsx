@@ -420,7 +420,10 @@ describe("ChatMarkdown streaming", () => {
           instance.type === "button" && instance.props["data-markdown-details-summary"] === "",
       );
       await act(async () => {
-        detailsButton.props.onClick({ nativeEvent: new Event("click") });
+        detailsButton.props.onClick({
+          nativeEvent: new Event("click"),
+          currentTarget: { ownerDocument: { activeElement: null } },
+        });
       });
       const details = mounted.root.findByProps({ "data-markdown-details": "" });
       expect(details.props["data-markdown-details-open"]).toBe("true");

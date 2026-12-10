@@ -4347,7 +4347,7 @@ describe("AcpAdapterV2", () => {
       environment: {},
       acceptsUnadvertisedHttpMcp: undefined,
       includeUnbridgedHttp: true,
-      sent: ["t3-code", "local", "notes"],
+      sent: ["elysia", "local", "notes"],
       noticed: 2,
     },
     {
@@ -4355,7 +4355,7 @@ describe("AcpAdapterV2", () => {
       environment: {},
       acceptsUnadvertisedHttpMcp: undefined,
       includeUnbridgedHttp: false,
-      sent: ["t3-code", "local", "notes"],
+      sent: ["elysia", "local", "notes"],
       noticed: 0,
     },
     {
@@ -4363,7 +4363,7 @@ describe("AcpAdapterV2", () => {
       environment: { T3_ACP_MCP_HTTP: "1" },
       acceptsUnadvertisedHttpMcp: undefined,
       includeUnbridgedHttp: true,
-      sent: ["t3-code", "linear", "local", "sentry", "notes"],
+      sent: ["elysia", "linear", "local", "sentry", "notes"],
       noticed: 0,
     },
     {
@@ -4371,7 +4371,7 @@ describe("AcpAdapterV2", () => {
       environment: {},
       acceptsUnadvertisedHttpMcp: true,
       includeUnbridgedHttp: true,
-      sent: ["t3-code", "linear", "local", "sentry", "notes"],
+      sent: ["elysia", "linear", "local", "sentry", "notes"],
       noticed: 0,
     },
   ] as const)(
@@ -4503,7 +4503,7 @@ describe("AcpAdapterV2", () => {
           Array.from({ length: noticed }, () => ({
             message:
               "MCP servers skipped: linear, sentry\n\n" +
-              "This agent does not accept MCP servers that connect over HTTP, so T3 Code left them out of this session. " +
+              "This agent does not accept MCP servers that connect over HTTP, so Elysia left them out of this session. " +
               "Local command servers and signed-in servers routed through the Labs MCP gateway still work.",
             level: "warning",
           })),

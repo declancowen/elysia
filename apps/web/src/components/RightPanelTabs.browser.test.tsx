@@ -233,6 +233,13 @@ it("drags a Shift-clicked range and closes it from a selected tab's menu", async
   const linkedItems: RightPanelSurface = { id: "pull-requests", kind: "pull-requests" };
   const onMoveSurfaces = vi.fn();
   const onCloseSelectedSurfaces = vi.fn();
+  showContextMenu.mockImplementation(showContextMenuFallback);
+  using _menu = {
+    [Symbol.dispose]() {
+      dismissContextMenu();
+      showContextMenu.mockReset();
+    },
+  };
   await using screen = await render(
     <RightPanelTabs
       {...(panel(DIFF_SURFACE).props as RightPanelTabsProps)}

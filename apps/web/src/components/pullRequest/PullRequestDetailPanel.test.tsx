@@ -72,7 +72,7 @@ vi.mock("~/state/pullRequests", async (importOriginal) => ({
 vi.mock("~/state/vcs", () => ({ vcsEnvironment: { listRefs: () => null } }));
 vi.mock("~/state/query", () => ({
   useEnvironmentQuery: (query: string) => ({
-    data: query === "detail" ? detail : null,
+    data: query === "detail" ? detail : query === "activity" ? detail : null,
     isPending: false,
     isSuccess: true,
     error: null,
@@ -95,6 +95,7 @@ vi.mock("../ui/tooltip", () => ({
   TooltipTrigger: Trigger,
   TooltipPopup: () => null,
   useTooltipScrollTracker: () => null,
+  useTooltipHoldPositionOnExit: () => false,
 }));
 vi.mock("../ui/menu", () => ({
   Menu: Wrapper,

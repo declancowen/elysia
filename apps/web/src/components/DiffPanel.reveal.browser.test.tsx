@@ -35,7 +35,7 @@ vi.mock("../state/vcs", () => ({ vcsEnvironment: { status: () => null, listRefs:
 vi.mock("../state/review", () => ({
   reviewEnvironment: {
     diffPreview: () => previewAtom,
-    branchCommits: () => Atom.make(AsyncResult.success({ commits: [], truncated: false })),
+    branchCommits: () => branchCommitsAtom,
     diffFileContents: {},
     diffFilePatch: ({ input }: { input: { request: { file: { path: string } } } }) =>
       patchAtoms(input.request.file.path),
@@ -61,7 +61,7 @@ vi.mock("../state/queries", () => ({
   useTurnItemDetail: () => ({ data: null, error: null, isPending: false }),
   useCheckpointDiff: () => {
     const diff = useAtomValue(checkpointAtom);
-    return { data: diff === null ? null : { diff }, isPending: diff === null, error: null };
+    return { data: checkpointData(diff), isPending: diff === null, error: null };
   },
 }));
 
@@ -98,7 +98,10 @@ const source: ReviewDiffPreviewSource = {
     deletions: 1,
   })),
 };
+const checkpointData = (diff: string | null) => (diff === null ? null : checkpointResults(diff));
+const checkpointResults = Atom.family((diff: string) => ({ diff }));
 const configAtom = Atom.make(null);
+const branchCommitsAtom = Atom.make(AsyncResult.success({ commits: [], truncated: false }));
 const collapsedAtom = Atom.make(true);
 const checkpointAtom = Atom.make<string | null>(null);
 const previewAtom = Atom.make(

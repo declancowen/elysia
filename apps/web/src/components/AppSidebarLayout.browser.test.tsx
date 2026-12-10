@@ -1,3 +1,4 @@
+import "../../test/upstreamForkPolicy";
 import { page, userEvent } from "vite-plus/test/browser";
 import { describe, expect, it, vi } from "vite-plus/test";
 
@@ -52,7 +53,7 @@ describe("sidebar toggle shortcut", () => {
     try {
       await using screen = await render(
         <AppSidebarLayout>
-          <div className="fixed bottom-0 left-0 w-64">
+          <div className="fixed bottom-0 left-[var(--app-navigation-rail-width)] w-64">
             <SidebarFooter>
               <SidebarMenu className="flex-row items-center">
                 <SidebarMenuItem>

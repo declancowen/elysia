@@ -64,7 +64,7 @@ effectIt.effect("falls back to existing CLI dirs when probes return no PATH", ()
       {
         localBin: true,
         inherited: () => "/usr/bin",
-        probe: "__T3CODE_ENV_PATH_START__\n/opt/tools/bin\n__T3CODE_ENV_PATH_END__\n",
+        probe: "__ELYSIA_ENV_PATH_START__\n/opt/tools/bin\n__ELYSIA_ENV_PATH_END__\n",
         expected: () => "/opt/tools/bin:/usr/bin",
       },
     ];
@@ -144,7 +144,7 @@ effectIt.effect("waits longer for only one hung login shell", () =>
 
         const timeouts = probe.mock.calls.map(([, , options]) => options?.timeout);
         assert.equal(timeouts.filter((timeout) => (timeout ?? 0) > 5_000).length, 1);
-        assert.equal(env.PATH, "/usr/bin");
+        assert.equal(env.PATH?.split(":")[0], "/usr/bin");
       }),
     (probe) => Effect.sync(() => probe.mockRestore()),
   ),

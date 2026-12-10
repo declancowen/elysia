@@ -25,7 +25,7 @@ describe("toastManager", () => {
 
     await using _screen = await render(<ToastProvider>{null}</ToastProvider>);
 
-    const anchoredViewport = document.querySelector("[data-slot=toast-viewport-anchored]");
+    const anchoredViewport = document.querySelector("[data-slot=toast-viewport]");
     expect(anchoredViewport).not.toBeNull();
     await expect
       .element(page.elementLocator(anchoredViewport!))

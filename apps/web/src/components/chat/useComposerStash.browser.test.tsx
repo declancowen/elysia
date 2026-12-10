@@ -389,7 +389,7 @@ it("stashes a side chat's prompt when Mod+S is pressed inside its pane", async (
     <BackgroundThreadContext value>
       <div role="dialog" data-slot="sheet-popup" data-open="">
         <div data-side-chat-pane="stash-side-thread">
-          <textarea aria-label="Side chat composer" />
+          <textarea data-testid="composer-editor" aria-label="Side chat composer" />
           <Harness input={input} />
         </div>
       </div>

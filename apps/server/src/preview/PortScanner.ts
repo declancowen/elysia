@@ -380,6 +380,7 @@ const lsofProcessIds = (raw: string): ReadonlyArray<number> => {
 };
 
 const AGENT_THREAD_ASSIGNMENT = new RegExp(`(?:^|\\s)${AGENT_THREAD_ENV}=(\\S+)`);
+const LEGACY_AGENT_THREAD_ASSIGNMENT = new RegExp(`(?:^|\\s)${LEGACY_AGENT_THREAD_ENV}=(\\S+)`);
 
 /** A browser an agent's tool drives listens only for DevTools, which is not a page to preview. */
 const DEVTOOLS_PORT_ARGUMENT = /(?:^|[\s\0])--remote-debugging-port=/;
@@ -447,7 +448,9 @@ const parsePsEnvironmentRows = (raw: string): ReadonlyMap<number, PsEnvironmentR
   for (const line of raw.split("\n")) {
     const match = /^\s*(\d+)\s+(\d+)\s+(\d+)\s(.*)$/.exec(line);
     if (!match) continue;
-    const value = AGENT_THREAD_ASSIGNMENT.exec(match[4]!)?.[1];
+    const value =
+      AGENT_THREAD_ASSIGNMENT.exec(match[4]!)?.[1] ??
+      LEGACY_AGENT_THREAD_ASSIGNMENT.exec(match[4]!)?.[1];
     rows.set(Number(match[1]), {
       parent: Number(match[2]),
       group: Number(match[3]),

@@ -84,6 +84,7 @@ vi.mock(import("../ui/tooltip"), async () => {
   const { cloneElement } = await import("react");
   return {
     useTooltipScrollTracker: () => null,
+    useTooltipHoldPositionOnExit: () => false,
     TooltipScrollDismissArea: (({ children }: { children: ReactNode }) => children) as never,
     TooltipProvider: (({ children }: { children: ReactNode }) => children) as never,
     Tooltip: (({ children }: { children: ReactNode }) => children) as never,

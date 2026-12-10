@@ -146,6 +146,8 @@ describe("citation comment source disappearance", () => {
     await removeSource();
     onSave.mockClear();
     await clickButton("Cancel");
+    expect(renderer.root.findByType("textarea").props.value).toBe("discard this draft");
+    await clickButton("Discard");
     expect(onSave).not.toHaveBeenCalled();
     expect(renderer.root.findAllByType("textarea")).toHaveLength(0);
   });

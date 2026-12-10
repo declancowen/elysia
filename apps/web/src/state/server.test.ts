@@ -321,7 +321,7 @@ describe("web server config subscription options", () => {
     });
   });
 
-  it("subscribes to environmentThemes only for the primary target unless desktop local env is disabled", () => {
+  it("subscribes to environmentThemes only for the primary target even when the shell requests a remote-only mode", () => {
     const primaryTarget = new PrimaryConnectionTarget({
       environmentId: PRIMARY,
       label: "Local",
@@ -347,8 +347,8 @@ describe("web server config subscription options", () => {
     });
     try {
       expect(shouldSubscribeEnvironmentThemes(primaryTarget)).toBe(true);
-      expect(shouldSubscribeEnvironmentThemes(bearerTarget)).toBe(true);
-      expect(shouldSubscribeEnvironmentThemes(relayTarget)).toBe(true);
+      expect(shouldSubscribeEnvironmentThemes(bearerTarget)).toBe(false);
+      expect(shouldSubscribeEnvironmentThemes(relayTarget)).toBe(false);
     } finally {
       vi.unstubAllGlobals();
     }

@@ -1,3 +1,4 @@
+import "../../../test/upstreamForkPolicy";
 import { RegistryContext } from "@effect/atom-react";
 import { EnvironmentId, ProviderInstanceId, USAGE_CONTRACT_VERSION } from "@elysiatools/contracts";
 import { mergeUsage } from "@elysiatools/shared/usageMerge";

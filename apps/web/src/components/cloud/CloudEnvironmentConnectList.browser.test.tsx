@@ -1,3 +1,4 @@
+import "../../../test/upstreamForkPolicy";
 import { RelayConnectionTarget } from "@elysiatools/client-runtime/connection";
 import { act, fakeTimers, render as renderUi } from "../../../test/render";
 import { type Discovery } from "@elysiatools/client-runtime/relay";

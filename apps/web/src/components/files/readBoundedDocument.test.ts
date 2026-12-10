@@ -43,13 +43,15 @@ it("rejects an oversized declared body without consuming it", async () => {
   vi.stubGlobal(
     "fetch",
     vi.fn(async () => ({
+      ok: true,
+      status: 200,
       headers: new Headers({ "content-length": "5" }),
       body: { cancel: async () => cancel(), getReader },
     })),
   );
   await expect(
     readBoundedDocument("document", new AbortController().signal, 4),
-  ).rejects.toMatchObject({ _tag: "PreviewError", code: "document-unavailable-or-too-large" });
+  ).rejects.toMatchObject({ _tag: "PreviewError", code: "document-too-large" });
   expect(getReader).not.toHaveBeenCalled();
   expect(cancel).toHaveBeenCalledOnce();
 });

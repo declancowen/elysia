@@ -126,6 +126,7 @@ vi.mock("~/composerDraftStore", () => ({
   useComposerDraftStore: {
     getState: () => ({
       getDraftThreadByProjectRef: () => null,
+      draftThreadsByThreadKey: {},
       clearProjectDraftThreadId: state.clearDraft,
     }),
   },
@@ -161,6 +162,7 @@ vi.mock("../ui/menu", () => ({
     cloneElement(render, {}, children),
 }));
 vi.mock("../ui/tooltip", () => ({
+  TooltipPath: "span",
   Tooltip: "div",
   TooltipPopup: "span",
   TooltipTrigger: ({ render }: { render: ReactNode }) => render,

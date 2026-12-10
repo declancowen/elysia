@@ -233,6 +233,9 @@ it("jumps to the first hit while still counting and keeps later manual navigatio
       </div>,
     );
     await expect.element(screen.getByText("1 / 4 pages")).toBeVisible();
+    const region = screen.getByRole("region", { name: "Searched PDF" }).element();
+    region.focus();
+    await userEvent.keyboard("{ControlOrMeta>}f{/ControlOrMeta}");
     await screen.getByRole("searchbox", { name: "Find in PDF" }).fill("needle");
     await expect.element(screen.getByText("2 / 4 pages")).toBeVisible();
     await expect.element(screen.getByRole("status")).toHaveTextContent("Searching…");
@@ -385,6 +388,9 @@ it("Escape in Find in PDF clears it without closing the panel sheet", async () =
         <PdfViewer src={url} title="Planning PDF" />
       </RightPanelSheet>,
     );
+    await expect.element(page.getByText("1 / 2 pages")).toBeVisible();
+    page.getByRole("region", { name: "Planning PDF" }).element().focus();
+    await userEvent.keyboard("{ControlOrMeta>}f{/ControlOrMeta}");
     const find = page.getByRole("searchbox", { name: "Find in PDF" });
     await find.fill("quarterly");
     for (const composition of [

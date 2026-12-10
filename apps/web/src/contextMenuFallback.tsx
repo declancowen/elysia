@@ -377,7 +377,7 @@ export function showContextMenuFallback<T extends string>(
               if (!event.nativeEvent.isComposing && (event.key === "Enter" || event.key === " "))
                 canSelect = true;
             }}
-            anchor={{ getBoundingClientRect: () => new DOMRect(position.x, position.y, 0, 0) }}
+            anchor={{ getBoundingClientRect: () => new DOMRect(position.x, position.y, 1, 1) }}
           >
             <ContextMenuItems
               items={items}

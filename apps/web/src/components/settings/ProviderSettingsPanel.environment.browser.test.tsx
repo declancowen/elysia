@@ -329,7 +329,7 @@ describe("EnvironmentProviderSettings routing", () => {
     await userEvent.click(refreshButton());
     expect(state.refresh).toHaveBeenCalledWith({
       environmentId,
-      input: { refreshModels: true, callbackMode: "client" },
+      input: { refreshModels: true, reloadSecrets: true },
     });
 
     const detail = page.elementLocator(_screen.container.querySelector("[data-provider-detail]")!);

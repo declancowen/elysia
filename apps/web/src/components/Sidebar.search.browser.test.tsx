@@ -91,6 +91,8 @@ it("keeps the search query and results after opening a result", async () => {
   await search.click();
   await userEvent.keyboard("{Escape}");
   await expect.element(recent).not.toBeInTheDocument();
+  await expect.element(search).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Search threads", exact: true }));
 
   const storageKey = "t3code:thread-search-history:v1";
   localStorage.setItem(
@@ -123,6 +125,8 @@ it("keeps the search query and results after opening a result", async () => {
   await vi.waitFor(() => {
     expect(router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/${second.id}`);
   });
+  await expect.element(search).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Search threads", exact: true }));
   await userEvent.fill(search, "session only");
   await userEvent.keyboard("{Escape}");
   await expect.element(search).toHaveValue("");

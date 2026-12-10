@@ -9,6 +9,8 @@ import { type ComponentProps } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import "~/index.css";
+import { DEFAULT_CLIENT_SETTINGS } from "@elysiatools/contracts/settings";
+import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { PopoverCreateHandle } from "../ui/popover";
 import { ThreadDetailsPanel } from "./ThreadDetailsPanel";
 import { ThreadDetailsPrRows } from "./ThreadDetailsPrRows";
@@ -40,6 +42,9 @@ vi.mock(import("~/state/entities"), async (importOriginal) => ({
   useQuietThreadShell: (() => ({
     environmentId: "environment",
     projectId: "project",
+    id: "thread",
+    branch: "main",
+    pullRequests: manyLinks,
     worktreePath: null,
   })) as never,
   useProject: (() => ({ workspaceRoot: "/tmp/project" })) as never,
@@ -92,7 +97,6 @@ vi.mock(import("../BranchToolbarBranchSelector"), () => ({
       status={null}
       project={null}
       label="#1"
-
       onOpen={vi.fn()}
     />
   ),
@@ -139,6 +143,7 @@ const other = link(3, "unrelated", "main", "2026-01-01T00:00:05.000Z");
 let root: Screen;
 let container: HTMLElement;
 async function setup() {
+  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, threadDetailsItems: { branch: true } });
   const resources = new AsyncDisposableStack();
   resources.defer(async () => {
     vi.unstubAllGlobals();

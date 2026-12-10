@@ -278,7 +278,7 @@ describe("cloud onboarding discovery", () => {
     }
     await render(<Setup />);
     expect(discovery.register).not.toHaveBeenCalled();
-    expect(onSelectionChange).toHaveBeenCalledWith(newMachineId, false);
+    expect(onSelectionChange).not.toHaveBeenCalled();
     expect(checked()).toBe(false);
     expect(checkbox().hasAttribute("data-disabled")).toBe(true);
     expect(text()).toContain("Client not supported");
@@ -292,13 +292,15 @@ describe("cloud onboarding discovery", () => {
       }),
     );
     expect(discovery.register).not.toHaveBeenCalled();
-    expect(checked()).toBe(false);
+    expect(checked()).toBe(true);
     expect(checkbox().hasAttribute("data-disabled")).toBe(false);
+    await toggle();
+    expect(checked()).toBe(false);
     await toggle();
     expect(discovery.register).toHaveBeenCalledTimes(1);
   });
 
-  it("connects and selects discovered computers by default without overwriting deselection", async () => {
+  it("connects a discovered computer when selected without overwriting deselection", async () => {
     await using fixture = await setup();
     const { render, publish, checked, toggle } = fixture;
 
@@ -325,6 +327,9 @@ describe("cloud onboarding discovery", () => {
     }
     await render(<Setup />);
 
+    expect(discovery.register).not.toHaveBeenCalled();
+    expect(checked()).toBe(false);
+    await toggle();
     expect(discovery.register).toHaveBeenCalledTimes(1);
     expect(checked()).toBe(true);
     await toggle();

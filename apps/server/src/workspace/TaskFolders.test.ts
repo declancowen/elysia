@@ -341,7 +341,7 @@ it.live("adopts the checkouts a project's own layout command makes, and runs its
         JSON.stringify({
           worktreeLayout: {
             // A plain project's folder is no worktree, even when the command leaves a `.git` there.
-            create: `mkdir -p "$T3_WORKTREE_PROJECT_PATH/cache" && git init -q "$T3_WORKTREE_PROJECT_PATH" && printf %s "$T3_WORKTREE_REPOSITORIES" > "$T3_WORKTREE_PROJECT_PATH/chosen" && git -C "$T3_PROJECT_ROOT/${apiName}" worktree add -q -b "$T3_WORKTREE_BRANCH" "$T3_WORKTREE_PROJECT_PATH/${apiName}" "$T3_WORKTREE_BASE"`,
+            create: `mkdir -p "$ELYSIA_WORKTREE_PROJECT_PATH/cache" && git init -q "$ELYSIA_WORKTREE_PROJECT_PATH" && printf %s "$ELYSIA_WORKTREE_REPOSITORIES" > "$ELYSIA_WORKTREE_PROJECT_PATH/chosen" && git -C "$ELYSIA_PROJECT_ROOT/${apiName}" worktree add -q -b "$ELYSIA_WORKTREE_BRANCH" "$ELYSIA_WORKTREE_PROJECT_PATH/${apiName}" "$ELYSIA_WORKTREE_BASE"`,
             // Cleanup never deletes files that exist only here, so the teardown clears its own.
             remove:
               'touch "$ELYSIA_PROJECT_ROOT/torn-down" && rm -rf "$ELYSIA_WORKTREE_PROJECT_PATH/cache" "$ELYSIA_WORKTREE_PROJECT_PATH/chosen" "$ELYSIA_WORKTREE_PROJECT_PATH/.git"',
@@ -410,7 +410,7 @@ it.live("adopts and restores symlinked layout worktrees with relative Git paths"
         path.join(project, "layout.cjs"),
         `const { execFileSync } = require("node:child_process");
 const { rmdirSync, symlinkSync } = require("node:fs");
-const { T3_WORKTREE_PROJECT_PATH: folder, T3_WORKTREE_BRANCH: branch } = process.env;
+const { ELYSIA_WORKTREE_PROJECT_PATH: folder, ELYSIA_WORKTREE_BRANCH: branch } = process.env;
 const checkout = ${JSON.stringify(checkout)};
 execFileSync("git", ["worktree", "add", "-q", checkout, branch]);
 rmdirSync(folder);
@@ -459,8 +459,8 @@ it.live("keeps a checkout that gained work while its folder's remove command wai
         path.join(shop, "elysia.json"),
         JSON.stringify({
           worktreeLayout: {
-            create: `mkdir -p "$T3_WORKTREE_PROJECT_PATH" && git -C "$T3_PROJECT_ROOT/api" worktree add -q -b "$T3_WORKTREE_BRANCH" "$T3_WORKTREE_PROJECT_PATH/api"`,
-            remove: `echo "$T3_WORKTREE_ROOT" >> "${ran}"; rm -f "$T3_WORKTREE_PROJECT_PATH/api/draft.txt"`,
+            create: `mkdir -p "$ELYSIA_WORKTREE_PROJECT_PATH" && git -C "$ELYSIA_PROJECT_ROOT/api" worktree add -q -b "$ELYSIA_WORKTREE_BRANCH" "$ELYSIA_WORKTREE_PROJECT_PATH/api"`,
+            remove: `echo "$ELYSIA_WORKTREE_ROOT" >> "${ran}"; rm -f "$ELYSIA_WORKTREE_PROJECT_PATH/api/draft.txt"`,
           },
         }),
       );
@@ -529,7 +529,7 @@ it.live("leaves a project's layout commands out for a request that may not run t
         path.join(shop, "elysia.json"),
         JSON.stringify({
           worktreeLayout: {
-            create: `echo create >> "${ran}" && mkdir -p "$T3_WORKTREE_PROJECT_PATH" && git -C "$T3_PROJECT_ROOT/api" worktree add -q -b "$T3_WORKTREE_BRANCH" "$T3_WORKTREE_PROJECT_PATH/api"`,
+            create: `echo create >> "${ran}" && mkdir -p "$ELYSIA_WORKTREE_PROJECT_PATH" && git -C "$ELYSIA_PROJECT_ROOT/api" worktree add -q -b "$ELYSIA_WORKTREE_BRANCH" "$ELYSIA_WORKTREE_PROJECT_PATH/api"`,
             remove: `echo remove >> "${ran}"`,
           },
         }),
@@ -1105,7 +1105,7 @@ const layoutProject = Effect.gen(function* () {
       JSON.stringify({
         worktreeLayout: {
           // Restore runs it again, when the branch is already there.
-          create: `touch "${path.join(tmp, create)}" && (git worktree add -q "$T3_WORKTREE_PROJECT_PATH" "$T3_WORKTREE_BRANCH" 2>/dev/null || git worktree add -q -b "$T3_WORKTREE_BRANCH" "$T3_WORKTREE_PROJECT_PATH")`,
+          create: `touch "${path.join(tmp, create)}" && (git worktree add -q "$ELYSIA_WORKTREE_PROJECT_PATH" "$ELYSIA_WORKTREE_BRANCH" 2>/dev/null || git worktree add -q -b "$ELYSIA_WORKTREE_BRANCH" "$ELYSIA_WORKTREE_PROJECT_PATH")`,
           remove: `touch "${path.join(tmp, remove)}"`,
         },
       }),

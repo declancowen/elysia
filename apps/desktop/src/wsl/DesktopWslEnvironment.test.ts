@@ -95,6 +95,10 @@ describe("WSL runtime cache", () => {
   ] as const)("sanitizes cache ids in the %s script", (_, buildScript) => {
     const runtimeId = "1.2.3/x64; touch /tmp/nope";
     const script = buildScript(runtimeId);
+    const probe = buildWslRuntimeProbeScript();
+    expect(probe).toContain("elysiaHome:");
+    expect(probe).toContain("ELYSIA_HOME");
+    expect(probe).not.toContain("T3CODE_HOME");
     expect(script).toContain("/1.2.3_x64__touch__tmp_nope");
     expect(script).not.toContain(runtimeId);
     expect(script).toContain('runtime_parent="$HOME/.elysia/wsl-runtime"');
@@ -102,6 +106,7 @@ describe("WSL runtime cache", () => {
     if (script.includes("runtime_entry_runs()")) {
       expect(script).toContain('[ -x "$1/elysia" ]');
       expect(script).not.toContain('"$1/t3"');
+      expect(script).toContain('sha256sum "$1/elysia"');
     }
   });
 });

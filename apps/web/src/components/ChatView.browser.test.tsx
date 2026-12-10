@@ -1203,9 +1203,11 @@ it("a delegated thread names its source by the environment's current name", asyn
   });
 
   await expect.element(page.getByText("Subagent of")).toBeVisible();
-  await expect
-    .element(page.getByRole("button", { name: "Open parent thread", exact: true }))
-    .toHaveTextContent("Parent on Render scenarios");
+  await vi.waitFor(() =>
+    expect(
+      document.querySelector('button[aria-label="Open parent thread"]')?.textContent,
+    ).toContain("Parent on Render scenarios"),
+  );
 });
 
 it("a machine chip stashed in one thread restores with its machine in another", async () => {

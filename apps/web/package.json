@@ -70,7 +70,7 @@
     "culori": "^4.0.2",
     "diff": "9.0.0",
     "docx-preview": "0.4.1",
-    "dompurify": "^3.4.17",
+    "dompurify": "^3.5.0",
     "effect": "catalog:",
     "entities": "8.1.0",
     "fast-xml-parser": "5.12.0",

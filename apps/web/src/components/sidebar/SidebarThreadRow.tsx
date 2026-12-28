@@ -116,6 +116,7 @@ import { formatRelativeTime, parseTimestampDate } from "../../timestampFormat";
 import { type SidebarThreadSummary } from "../../types";
 import { type EnvironmentProject } from "@elysiatools/client-runtime/state/shell";
 import { cn } from "~/lib/utils";
+import { SidebarTreeConnector, SIDEBAR_TREE_ROW_CLASS_NAME } from "./SidebarTreeConnector";
 import { textDirection } from "~/textDirection";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import {
@@ -679,6 +680,7 @@ function TopStatusIcon(props: { icon: keyof typeof TOP_STATUS_ICONS; className: 
 }
 
 type SidebarThreadRowProps = {
+  projectTree?: { first: boolean; last: boolean } | undefined;
   thread: SidebarThreadSummary;
   // "folder" is a one-line row inside a boring sidebar project folder;
   // "folder-multiline" adds the card's top and bottom line items under it.
@@ -1811,8 +1813,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           // A dragged row sits at the depth the drop gives it.
           (props.dragInGroup ?? outline) && "ps-5",
           outline && "relative",
+          props.projectTree && SIDEBAR_TREE_ROW_CLASS_NAME,
         )}
       >
+        {props.projectTree && !sortable?.isDragging ? (
+          <SidebarTreeConnector {...props.projectTree} />
+        ) : null}
         {outline && props.dragInGroup !== false ? (
           // One opacity group: the rail and the branch share pixels where they meet, and two
           // translucent lines add up there. It ends at the row surface.
@@ -1858,7 +1864,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                   ? "flex flex-col justify-center px-2.5 py-1.5"
                   : "flex h-9 items-center gap-2.5 px-2.5",
                 // Lines titles up with the folder name, past its chevron and icon.
-                outline ? "ps-3" : inFolder && "ps-9",
+                outline ? "ps-3" : inFolder && !props.projectTree && "ps-9",
               )}
               onClick={handleClick}
               onPointerEnter={intentPrefetch.onPointerEnter}

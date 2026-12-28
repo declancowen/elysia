@@ -556,6 +556,7 @@ export function AppSidebarLayout({
     "--workspace-sidebar-width": "var(--sidebar-width)",
     "--workspace-mobile-header-inset": "calc(var(--workspace-controls-left) + 2.5rem)",
     "--app-navigation-rail-width": `${APP_NAVIGATION_RAIL_WIDTH}px`,
+    "--sidebar-left-offset": SINGLE_PROVIDER_UI ? "var(--app-navigation-rail-width)" : "0px",
     "--panel-animation-duration": `${panelAnimationDurationMs}ms`,
     ...windowControlsInsetStyle,
   } as CSSProperties;
@@ -609,7 +610,7 @@ export function AppSidebarLayout({
                 <Sidebar
                   className={
                     SINGLE_PROVIDER_UI
-                      ? "md:top-[calc(var(--workspace-topbar-height)+0.5rem)] md:left-[var(--app-navigation-rail-width)] md:h-[calc(100dvh-var(--workspace-topbar-height)-1rem)] md:group-data-[collapsible=offcanvas]:left-[calc(var(--app-navigation-rail-width)-var(--sidebar-width))]"
+                      ? "md:top-[calc(var(--workspace-topbar-height)+0.5rem)] md:h-[calc(100dvh-var(--workspace-topbar-height)-1rem)]"
                       : undefined
                   }
                   {...sidebarArea}

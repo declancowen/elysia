@@ -1,7 +1,7 @@
 import type { EnvironmentThreadShell } from "@elysiatools/client-runtime/state/models";
 import { scopedThreadKey, scopeThreadRef } from "@elysiatools/client-runtime/environment";
 import { groupIconFallbacks } from "@elysiatools/client-runtime/state/project-grouping";
-import type { ContextMenuSource } from "@elysiatools/contracts";
+import { SINGLE_PROVIDER_UI, type ContextMenuSource } from "@elysiatools/contracts";
 import { ChevronDownIcon, PlusIcon } from "~/icons";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { memo } from "react";
@@ -74,7 +74,10 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
   return (
     <li
       data-testid="sidebar-project-folder"
-      className="group/project-folder relative mt-2 list-none first:mt-0"
+      className={cn(
+        "group/project-folder relative mt-2 list-none first:mt-0",
+        SINGLE_PROVIDER_UI && !collapsed && "pb-0.5",
+      )}
     >
       <button
         type="button"

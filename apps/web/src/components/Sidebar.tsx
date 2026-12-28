@@ -4187,7 +4187,8 @@ export default function Sidebar({
                   // controls.
                   role="presentation"
                   className={cn(
-                    "relative flex flex-col gap-px",
+                    "relative flex flex-col",
+                    SINGLE_PROVIDER_UI && projectFolders !== null ? "gap-0" : "gap-px",
                     sidebarListItems.length > 0 && "flex-1",
                     actionSweep !== null && "**:pointer-events-none",
                     // Projected rows (two boundary labels, two hints) extend the scroll range; a range that
@@ -4206,6 +4207,7 @@ export default function Sidebar({
                       section: SidebarSection,
                       // The tree row of the project folder this row sits in.
                       folderRow?: string,
+                      projectTree?: { first: boolean; last: boolean },
                     ) => {
                       const threadKey = scopedThreadKey(
                         scopeThreadRef(thread.environmentId, thread.id),
@@ -4234,6 +4236,7 @@ export default function Sidebar({
                           }
                           thread={thread}
                           variant={rowVariant}
+                          projectTree={projectTree}
                           showsModelName={outline?.differences.model}
                           lastInGroup={outline?.members.at(-1) === thread}
                           followsGroupDrag={outline !== undefined && outline === draggedOutline}
@@ -4455,8 +4458,20 @@ export default function Sidebar({
                               onContextMenu={handleProjectFolderContextMenu}
                             />,
                           );
-                          for (const thread of folder.threads) {
-                            items.push(renderThreadRow(thread, "active", folderRow));
+                          for (const [index, thread] of folder.threads.entries()) {
+                            items.push(
+                              renderThreadRow(
+                                thread,
+                                "active",
+                                folderRow,
+                                SINGLE_PROVIDER_UI && !folder.collapsed
+                                  ? {
+                                      first: index === 0,
+                                      last: index === folder.threads.length - 1,
+                                    }
+                                  : undefined,
+                              ),
+                            );
                           }
                           if (showMore || folder.canShowLess) {
                             items.push(

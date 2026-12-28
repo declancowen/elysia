@@ -228,6 +228,7 @@ import {
 } from "./sidebar/SidebarChrome";
 import { SidebarOrderedList, SidebarOrderedRow } from "./sidebar/SidebarOrderedList";
 import { SidebarSectionHeader, useSidebarSectionExpansion } from "./sidebar/SidebarSectionHeader";
+import { SidebarTreeConnector, SIDEBAR_TREE_ROW_CLASS_NAME } from "./sidebar/SidebarTreeConnector";
 import { type SidebarRouteReveal, useActiveRowReveal } from "./sidebar/routeReveal";
 import { buildThreadPinMenuItems } from "./threadActionMenu.logic";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "./ui/alert";
@@ -357,6 +358,7 @@ function buildThreadJumpLabelMap(input: {
   return mapping.size > 0 ? mapping : EMPTY_THREAD_JUMP_LABELS;
 }
 interface SidebarThreadRowProps {
+  tree?: { first: boolean; last: boolean } | undefined;
   thread: SidebarThreadSummary;
   indented: boolean;
   orderedProjectThreadKeys: readonly string[];
@@ -736,284 +738,289 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
       onMouseLeave={handleMouseLeave}
       onBlurCapture={handleBlurCapture}
     >
-      {/* A thread row is the legacy sidebar's own control (a focusable div that hosts nested
+      <div className={props.tree ? SIDEBAR_TREE_ROW_CLASS_NAME : undefined}>
+        {props.tree ? <SidebarTreeConnector {...props.tree} /> : null}
+        {/* A thread row is the legacy sidebar's own control (a focusable div that hosts nested
           links and buttons), not a SidebarMenuSubButton, so it owns its look here. */}
-      <div
-        ref={isActive ? (node) => revealActiveRow(node, threadKey) : undefined}
-        role="button"
-        tabIndex={0}
-        data-active={isActive}
-        data-slot="sidebar-menu-sub-button"
-        data-sidebar="menu-sub-button"
-        data-size="sm"
-        {...(props.sortable ? sortable.attributes : {})}
-        {...(props.sortable ? sortable.listeners : {})}
-        data-testid={`thread-row-${thread.id}`}
-        className={cn(
-          "relative isolate flex h-8 w-full min-w-0 cursor-pointer select-none items-center gap-2 overflow-hidden rounded-md px-2.5 text-left text-xs outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring group-data-[collapsible=icon]:hidden [&>span:last-child]:truncate [&>svg:not([class*='size-'])]:size-4 [&>svg]:shrink-0 [&>svg]:text-sidebar-foreground",
-          props.indented && "pl-8.5",
-          isActive
-            ? "bg-sidebar-row-active font-medium text-sidebar-foreground hover:bg-sidebar-row-active"
-            : isSelected
-              ? "bg-sidebar-row-selected text-sidebar-foreground hover:bg-sidebar-row-active"
-              : "text-sidebar-foreground hover:bg-sidebar-row-hover",
-          isFileDragOver && "ring-1 ring-inset ring-primary/70",
-        )}
-        onClick={conversationClick.onClick}
-        onDoubleClick={conversationClick.onDoubleClick}
-        onKeyDown={(event) => {
-          if (props.sortable && event.key === " ") {
-            sortable.listeners?.onKeyDown?.(event);
-            return;
-          }
-          if (sortable.isDragging) {
-            sortable.listeners?.onKeyDown?.(event);
-            return;
-          }
-          handleRowKeyDown(event);
-        }}
-        onContextMenu={handleRowContextMenu}
-      >
-        <div className="flex min-w-0 flex-1 items-center gap-1.5 text-left">
-          {codeWorkspace && prStatus && pr && (
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <a
-                    href={prStatus.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={prStatus.tooltip}
-                    className={`inline-flex items-center justify-center ${prStatus.colorClass} cursor-pointer rounded-sm outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring`}
-                    onPointerDown={(event) => event.stopPropagation()}
-                    onClick={handlePrClick}
-                  >
-                    <ChangeRequestStatusIcon
-                      state={pr.state}
-                      isDraft={pr.isDraft}
-                      className="size-3"
-                    />
-                  </a>
-                }
-              />
-              <TooltipPopup side="top">
-                <PrStatusTooltipContent status={prStatus} />
-              </TooltipPopup>
-            </Tooltip>
+        <div
+          ref={isActive ? (node) => revealActiveRow(node, threadKey) : undefined}
+          role="button"
+          tabIndex={0}
+          data-active={isActive}
+          data-slot="sidebar-menu-sub-button"
+          data-sidebar="menu-sub-button"
+          data-size="sm"
+          {...(props.sortable ? sortable.attributes : {})}
+          {...(props.sortable ? sortable.listeners : {})}
+          data-testid={`thread-row-${thread.id}`}
+          className={cn(
+            "relative isolate flex h-8 w-full min-w-0 cursor-pointer select-none items-center gap-2 overflow-hidden rounded-md px-2.5 text-left text-xs outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring group-data-[collapsible=icon]:hidden [&>span:last-child]:truncate [&>svg:not([class*='size-'])]:size-4 [&>svg]:shrink-0 [&>svg]:text-sidebar-foreground",
+            props.indented && !props.tree && "pl-8.5",
+            isActive
+              ? "bg-sidebar-row-active font-medium text-sidebar-foreground hover:bg-sidebar-row-active"
+              : isSelected
+                ? "bg-sidebar-row-selected text-sidebar-foreground hover:bg-sidebar-row-active"
+                : "text-sidebar-foreground hover:bg-sidebar-row-hover",
+            isFileDragOver && "ring-1 ring-inset ring-primary/70",
           )}
-          {codeWorkspace && !pr && currentLinkedPr ? (
-            <a
-              href={currentLinkedPr.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              onPointerDown={(event) => event.stopPropagation()}
-              onClick={handlePrClick}
-              className="text-muted-foreground"
-              aria-label={gt`PR #${{ number: currentLinkedPr.number }}, status pending`}
-            >
-              <PullRequestGlyph.pullRequest className="size-3" />
-            </a>
-          ) : null}
-          {threadStatus && <ThreadStatusLabel status={threadStatus} />}
-          {canOperateThread && renamingThreadKey === threadKey ? (
-            <input
-              ref={handleRenameInputRef}
-              className="min-w-0 flex-1 truncate rounded border border-ring bg-transparent px-0.5 text-sm outline-none"
-              value={renamingTitle}
-              onChange={handleRenameInputChange}
-              onKeyDown={handleRenameInputKeyDown}
-              onBlur={handleRenameInputBlur}
-              onClick={handleRenameInputClick}
-              onDoubleClick={handleRenameInputClick}
-            />
-          ) : (
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <span
-                    className="min-w-0 flex-1 truncate text-sm"
-                    data-testid={`thread-title-${thread.id}`}
-                  >
-                    {thread.title}
-                  </span>
-                }
-              />
-              <TooltipPopup side="top">{thread.title}</TooltipPopup>
-            </Tooltip>
-          )}
-        </div>
-        <div className="ml-auto flex shrink-0 items-center gap-1.5">
-          {canOperatePreview && discoveredPorts.length > 0 && (
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <button
-                    type="button"
-                    aria-label={gt`Open localhost:${{ port: discoveredPorts[0]?.port ?? "" }}`}
-                    className="inline-flex cursor-pointer items-center justify-center text-success-foreground outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
-                    onClick={handleOpenDiscoveredPort}
-                  />
-                }
+          onClick={conversationClick.onClick}
+          onDoubleClick={conversationClick.onDoubleClick}
+          onKeyDown={(event) => {
+            if (props.sortable && event.key === " ") {
+              sortable.listeners?.onKeyDown?.(event);
+              return;
+            }
+            if (sortable.isDragging) {
+              sortable.listeners?.onKeyDown?.(event);
+              return;
+            }
+            handleRowKeyDown(event);
+          }}
+          onContextMenu={handleRowContextMenu}
+        >
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 text-left">
+            {codeWorkspace && prStatus && pr && (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <a
+                      href={prStatus.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={prStatus.tooltip}
+                      className={`inline-flex items-center justify-center ${prStatus.colorClass} cursor-pointer rounded-sm outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring`}
+                      onPointerDown={(event) => event.stopPropagation()}
+                      onClick={handlePrClick}
+                    >
+                      <ChangeRequestStatusIcon
+                        state={pr.state}
+                        isDraft={pr.isDraft}
+                        className="size-3"
+                      />
+                    </a>
+                  }
+                />
+                <TooltipPopup side="top">
+                  <PrStatusTooltipContent status={prStatus} />
+                </TooltipPopup>
+              </Tooltip>
+            )}
+            {codeWorkspace && !pr && currentLinkedPr ? (
+              <a
+                href={currentLinkedPr.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={handlePrClick}
+                className="text-muted-foreground"
+                aria-label={gt`PR #${{ number: currentLinkedPr.number }}, status pending`}
               >
-                <Globe2Icon className="size-3" />
-              </TooltipTrigger>
-              <TooltipPopup side="top">
-                {discoveredPorts.length > 1
-                  ? gt`Open localhost:${{ port: discoveredPorts[0]?.port ?? "" }} (+${{ count: discoveredPorts.length - 1 }})`
-                  : gt`Open localhost:${{ port: discoveredPorts[0]?.port ?? "" }}`}
-              </TooltipPopup>
-            </Tooltip>
-          )}
-          {codeWorkspace && props.indented ? <ThreadWorktreeIndicator thread={thread} /> : null}
-          {codeWorkspace ? (
-            <ThreadTerminalStatusButton
-              threadRef={threadRef}
-              terminalIds={runningTerminalIds}
-              onThreadActivate={navigateToThread}
-            />
-          ) : null}
-          <div
-            className={`flex min-w-12 justify-end ${isRemoteThread ? "max-sm:min-w-24" : "max-sm:min-w-20"}`}
-          >
-            {!isConfirmingArchive &&
-              !isThreadRunning &&
-              readEnvironment(thread.environmentId)?.serverConfig?.environment.capabilities
-                .threadPinning === true && (
-                <div className="pointer-events-none absolute top-1/2 right-6.5 -translate-y-1/2 opacity-0 transition-opacity duration-150 max-sm:pointer-events-auto max-sm:opacity-100 group-hover/menu-sub-item:pointer-events-auto group-hover/menu-sub-item:opacity-100 group-focus-within/menu-sub-item:pointer-events-auto group-focus-within/menu-sub-item:opacity-100">
+                <PullRequestGlyph.pullRequest className="size-3" />
+              </a>
+            ) : null}
+            {threadStatus && <ThreadStatusLabel status={threadStatus} />}
+            {canOperateThread && renamingThreadKey === threadKey ? (
+              <input
+                ref={handleRenameInputRef}
+                className="min-w-0 flex-1 truncate rounded border border-ring bg-transparent px-0.5 text-sm outline-none"
+                value={renamingTitle}
+                onChange={handleRenameInputChange}
+                onKeyDown={handleRenameInputKeyDown}
+                onBlur={handleRenameInputBlur}
+                onClick={handleRenameInputClick}
+                onDoubleClick={handleRenameInputClick}
+              />
+            ) : (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <span
+                      className="min-w-0 flex-1 truncate text-sm"
+                      data-testid={`thread-title-${thread.id}`}
+                    >
+                      {thread.title}
+                    </span>
+                  }
+                />
+                <TooltipPopup side="top">{thread.title}</TooltipPopup>
+              </Tooltip>
+            )}
+          </div>
+          <div className="ml-auto flex shrink-0 items-center gap-1.5">
+            {canOperatePreview && discoveredPorts.length > 0 && (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <button
+                      type="button"
+                      aria-label={gt`Open localhost:${{ port: discoveredPorts[0]?.port ?? "" }}`}
+                      className="inline-flex cursor-pointer items-center justify-center text-success-foreground outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+                      onClick={handleOpenDiscoveredPort}
+                    />
+                  }
+                >
+                  <Globe2Icon className="size-3" />
+                </TooltipTrigger>
+                <TooltipPopup side="top">
+                  {discoveredPorts.length > 1
+                    ? gt`Open localhost:${{ port: discoveredPorts[0]?.port ?? "" }} (+${{ count: discoveredPorts.length - 1 }})`
+                    : gt`Open localhost:${{ port: discoveredPorts[0]?.port ?? "" }}`}
+                </TooltipPopup>
+              </Tooltip>
+            )}
+            {codeWorkspace && props.indented ? <ThreadWorktreeIndicator thread={thread} /> : null}
+            {codeWorkspace ? (
+              <ThreadTerminalStatusButton
+                threadRef={threadRef}
+                terminalIds={runningTerminalIds}
+                onThreadActivate={navigateToThread}
+              />
+            ) : null}
+            <div
+              className={`flex min-w-12 justify-end ${isRemoteThread ? "max-sm:min-w-24" : "max-sm:min-w-20"}`}
+            >
+              {!isConfirmingArchive &&
+                !isThreadRunning &&
+                readEnvironment(thread.environmentId)?.serverConfig?.environment.capabilities
+                  .threadPinning === true && (
+                  <div className="pointer-events-none absolute top-1/2 right-6.5 -translate-y-1/2 opacity-0 transition-opacity duration-150 max-sm:pointer-events-auto max-sm:opacity-100 group-hover/menu-sub-item:pointer-events-auto group-hover/menu-sub-item:opacity-100 group-focus-within/menu-sub-item:pointer-events-auto group-focus-within/menu-sub-item:opacity-100">
+                    <Tooltip>
+                      <TooltipTrigger
+                        render={
+                          <button
+                            type="button"
+                            data-thread-selection-safe
+                            aria-label={
+                              thread.pinnedAt != null
+                                ? gt`Unpin ${{ title: thread.title }}`
+                                : gt`Pin ${{ title: thread.title }}`
+                            }
+                            className={SIDEBAR_ICON_ACTION_BUTTON_CLASS}
+                            onPointerDown={stopPropagationOnPointerDown}
+                            onKeyDown={(event) => event.stopPropagation()}
+                            onClick={(event) => {
+                              event.preventDefault();
+                              event.stopPropagation();
+                              void toggleThreadPin(threadRef);
+                            }}
+                          />
+                        }
+                      >
+                        {thread.pinnedAt != null ? (
+                          <PinOffIcon aria-hidden className="size-3.5" />
+                        ) : (
+                          <PinIcon aria-hidden className="size-3.5" />
+                        )}
+                      </TooltipTrigger>
+                      <TooltipPopup side="top">
+                        {thread.pinnedAt != null
+                          ? gt({ context: "verb, unpins a thread" })`Unpin`
+                          : gt({ context: "verb, pins a thread" })`Pin`}
+                      </TooltipPopup>
+                    </Tooltip>
+                  </div>
+                )}
+              {isConfirmingArchive ? (
+                <button
+                  ref={handleConfirmArchiveRef}
+                  type="button"
+                  data-thread-selection-safe
+                  data-testid={`thread-archive-confirm-${thread.id}`}
+                  aria-label={gt`Confirm archive ${{ title: thread.title }}`}
+                  className="absolute top-1/2 right-1 inline-flex h-5 -translate-y-1/2 cursor-pointer items-center rounded-md bg-destructive/12 px-2 text-3xs font-medium text-destructive transition-colors hover:bg-destructive/18 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-destructive/40"
+                  onPointerDown={stopPropagationOnPointerDown}
+                  onClick={handleConfirmArchiveClick}
+                >
+                  <T>Confirm</T>
+                </button>
+              ) : canOperateThread && !isThreadRunning ? (
+                appSettingsConfirmThreadArchive ? (
+                  <div className="pointer-events-none absolute top-1/2 right-0.5 -translate-y-1/2 opacity-0 transition-opacity duration-150 max-sm:pointer-events-auto max-sm:opacity-100 group-hover/menu-sub-item:pointer-events-auto group-hover/menu-sub-item:opacity-100 group-focus-within/menu-sub-item:pointer-events-auto group-focus-within/menu-sub-item:opacity-100">
+                    <button
+                      type="button"
+                      data-thread-selection-safe
+                      data-testid={`thread-archive-${thread.id}`}
+                      aria-label={gt`Archive ${{ title: thread.title }}`}
+                      className={SIDEBAR_ICON_ACTION_BUTTON_CLASS}
+                      onPointerDown={stopPropagationOnPointerDown}
+                      onClick={handleStartArchiveConfirmation}
+                    >
+                      <ArchiveIcon className="size-3.5" />
+                    </button>
+                  </div>
+                ) : (
                   <Tooltip>
                     <TooltipTrigger
                       render={
-                        <button
-                          type="button"
-                          data-thread-selection-safe
-                          aria-label={
-                            thread.pinnedAt != null
-                              ? gt`Unpin ${{ title: thread.title }}`
-                              : gt`Pin ${{ title: thread.title }}`
-                          }
-                          className={SIDEBAR_ICON_ACTION_BUTTON_CLASS}
-                          onPointerDown={stopPropagationOnPointerDown}
-                          onKeyDown={(event) => event.stopPropagation()}
-                          onClick={(event) => {
-                            event.preventDefault();
-                            event.stopPropagation();
-                            void toggleThreadPin(threadRef);
-                          }}
-                        />
+                        <div className="pointer-events-none absolute top-1/2 right-0.5 -translate-y-1/2 opacity-0 transition-opacity duration-150 max-sm:pointer-events-auto max-sm:opacity-100 group-hover/menu-sub-item:pointer-events-auto group-hover/menu-sub-item:opacity-100 group-focus-within/menu-sub-item:pointer-events-auto group-focus-within/menu-sub-item:opacity-100">
+                          <button
+                            type="button"
+                            data-thread-selection-safe
+                            data-testid={`thread-archive-${thread.id}`}
+                            aria-label={gt`Archive ${{ title: thread.title }}`}
+                            className={SIDEBAR_ICON_ACTION_BUTTON_CLASS}
+                            onPointerDown={stopPropagationOnPointerDown}
+                            onClick={handleArchiveImmediateClick}
+                          >
+                            <ArchiveIcon className="size-3.5" />
+                          </button>
+                        </div>
                       }
-                    >
-                      {thread.pinnedAt != null ? (
-                        <PinOffIcon aria-hidden className="size-3.5" />
-                      ) : (
-                        <PinIcon aria-hidden className="size-3.5" />
-                      )}
-                    </TooltipTrigger>
+                    />
                     <TooltipPopup side="top">
-                      {thread.pinnedAt != null
-                        ? gt({ context: "verb, unpins a thread" })`Unpin`
-                        : gt({ context: "verb, pins a thread" })`Pin`}
+                      <T>Archive</T>
                     </TooltipPopup>
                   </Tooltip>
-                </div>
-              )}
-            {isConfirmingArchive ? (
-              <button
-                ref={handleConfirmArchiveRef}
-                type="button"
-                data-thread-selection-safe
-                data-testid={`thread-archive-confirm-${thread.id}`}
-                aria-label={gt`Confirm archive ${{ title: thread.title }}`}
-                className="absolute top-1/2 right-1 inline-flex h-5 -translate-y-1/2 cursor-pointer items-center rounded-md bg-destructive/12 px-2 text-3xs font-medium text-destructive transition-colors hover:bg-destructive/18 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-destructive/40"
-                onPointerDown={stopPropagationOnPointerDown}
-                onClick={handleConfirmArchiveClick}
-              >
-                <T>Confirm</T>
-              </button>
-            ) : canOperateThread && !isThreadRunning ? (
-              appSettingsConfirmThreadArchive ? (
-                <div className="pointer-events-none absolute top-1/2 right-0.5 -translate-y-1/2 opacity-0 transition-opacity duration-150 max-sm:pointer-events-auto max-sm:opacity-100 group-hover/menu-sub-item:pointer-events-auto group-hover/menu-sub-item:opacity-100 group-focus-within/menu-sub-item:pointer-events-auto group-focus-within/menu-sub-item:opacity-100">
-                  <button
-                    type="button"
-                    data-thread-selection-safe
-                    data-testid={`thread-archive-${thread.id}`}
-                    aria-label={gt`Archive ${{ title: thread.title }}`}
-                    className={SIDEBAR_ICON_ACTION_BUTTON_CLASS}
-                    onPointerDown={stopPropagationOnPointerDown}
-                    onClick={handleStartArchiveConfirmation}
-                  >
-                    <ArchiveIcon className="size-3.5" />
-                  </button>
-                </div>
-              ) : (
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <div className="pointer-events-none absolute top-1/2 right-0.5 -translate-y-1/2 opacity-0 transition-opacity duration-150 max-sm:pointer-events-auto max-sm:opacity-100 group-hover/menu-sub-item:pointer-events-auto group-hover/menu-sub-item:opacity-100 group-focus-within/menu-sub-item:pointer-events-auto group-focus-within/menu-sub-item:opacity-100">
-                        <button
-                          type="button"
-                          data-thread-selection-safe
-                          data-testid={`thread-archive-${thread.id}`}
-                          aria-label={gt`Archive ${{ title: thread.title }}`}
-                          className={SIDEBAR_ICON_ACTION_BUTTON_CLASS}
-                          onPointerDown={stopPropagationOnPointerDown}
-                          onClick={handleArchiveImmediateClick}
-                        >
-                          <ArchiveIcon className="size-3.5" />
-                        </button>
-                      </div>
-                    }
-                  />
-                  <TooltipPopup side="top">
-                    <T>Archive</T>
-                  </TooltipPopup>
-                </Tooltip>
-              )
-            ) : null}
-            <span className={threadMetaClassName}>
-              <span className="inline-flex items-center gap-1">
-                {isRemoteThread && !isDesktopLocalThread && (
-                  <Tooltip>
-                    <TooltipTrigger
-                      render={
-                        <span
-                          aria-label={threadEnvironmentLabel ?? gt`Remote`}
-                          className="inline-flex items-center justify-center"
+                )
+              ) : null}
+              <span className={threadMetaClassName}>
+                <span className="inline-flex items-center gap-1">
+                  {isRemoteThread && !isDesktopLocalThread && (
+                    <Tooltip>
+                      <TooltipTrigger
+                        render={
+                          <span
+                            aria-label={threadEnvironmentLabel ?? gt`Remote`}
+                            className="inline-flex items-center justify-center"
+                          />
+                        }
+                      >
+                        <EnvironmentMachineIcon
+                          kind={remoteMachine}
+                          className="size-3 text-muted-foreground/40"
                         />
-                      }
+                      </TooltipTrigger>
+                      <TooltipPopup side="top">{threadEnvironmentLabel}</TooltipPopup>
+                    </Tooltip>
+                  )}
+                  {jumpLabel ? (
+                    <Tooltip>
+                      <TooltipTrigger
+                        render={
+                          <span
+                            aria-label={jumpLabel}
+                            className="inline-flex h-5 items-center rounded-full border border-border/80 bg-background/90 px-1.5 font-mono text-3xs font-medium tracking-tight text-foreground shadow-sm"
+                          />
+                        }
+                      >
+                        {jumpLabel}
+                      </TooltipTrigger>
+                      <TooltipPopup side="top">{jumpLabel}</TooltipPopup>
+                    </Tooltip>
+                  ) : (
+                    <span
+                      className={`text-3xs tabular-nums ${isHighlighted ? "text-foreground" : "text-secondary-label"}`}
                     >
-                      <EnvironmentMachineIcon
-                        kind={remoteMachine}
-                        className="size-3 text-muted-foreground/40"
+                      <RelativeTime
+                        timestamp={
+                          thread.latestUserMessageAt ?? thread.updatedAt ?? thread.createdAt
+                        }
                       />
-                    </TooltipTrigger>
-                    <TooltipPopup side="top">{threadEnvironmentLabel}</TooltipPopup>
-                  </Tooltip>
-                )}
-                {jumpLabel ? (
-                  <Tooltip>
-                    <TooltipTrigger
-                      render={
-                        <span
-                          aria-label={jumpLabel}
-                          className="inline-flex h-5 items-center rounded-full border border-border/80 bg-background/90 px-1.5 font-mono text-3xs font-medium tracking-tight text-foreground shadow-sm"
-                        />
-                      }
-                    >
-                      {jumpLabel}
-                    </TooltipTrigger>
-                    <TooltipPopup side="top">{jumpLabel}</TooltipPopup>
-                  </Tooltip>
-                ) : (
-                  <span
-                    className={`text-3xs tabular-nums ${isHighlighted ? "text-foreground" : "text-secondary-label"}`}
-                  >
-                    <RelativeTime
-                      timestamp={thread.latestUserMessageAt ?? thread.updatedAt ?? thread.createdAt}
-                    />
-                  </span>
-                )}
+                    </span>
+                  )}
+                </span>
               </span>
-            </span>
+            </div>
           </div>
         </div>
       </div>
@@ -1021,6 +1028,7 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
   );
 });
 interface SidebarProjectThreadListProps {
+  connected: boolean;
   projectKey: string;
   projectExpanded: boolean;
   indented: boolean;
@@ -1122,8 +1130,16 @@ const SidebarProjectThreadList = memo(function SidebarProjectThreadList(
   const showMoreButtonRender = <button type="button" />;
   const showLessButtonRender = <button type="button" />;
   return (
-    <div className={cn(indented && shouldShowThreadPanel && "mt-1")}>
-      <SidebarMenu ref={attachThreadListAutoAnimateRef}>
+    <div
+      className={cn(
+        indented && shouldShowThreadPanel && "mt-1",
+        props.connected && (indented ? "mt-[2px]" : "-mt-[2px]"),
+      )}
+    >
+      <SidebarMenu
+        ref={attachThreadListAutoAnimateRef}
+        spacing={props.connected ? "flush" : "default"}
+      >
         {shouldShowThreadPanel && showEmptyThreadState ? (
           <SidebarMenuSubItem className="w-full" data-thread-selection-safe>
             <div
@@ -1151,7 +1167,7 @@ const SidebarProjectThreadList = memo(function SidebarProjectThreadList(
                 }));
             }}
           >
-            {renderedThreads.map((thread) => {
+            {renderedThreads.map((thread, index) => {
               const threadKey = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
               return (
                 <SidebarThreadRow
@@ -1159,6 +1175,11 @@ const SidebarProjectThreadList = memo(function SidebarProjectThreadList(
                   sortable={SINGLE_PROVIDER_UI}
                   thread={thread}
                   indented={indented}
+                  tree={
+                    props.connected
+                      ? { first: index === 0, last: index === renderedThreads.length - 1 }
+                      : undefined
+                  }
                   orderedProjectThreadKeys={orderedProjectThreadKeys}
                   isActive={activeRouteThreadKey === threadKey}
                   openPullRequestsInRightPanel={openPullRequestsInRightPanel}
@@ -2667,6 +2688,7 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
       <SidebarProjectThreadList
         projectKey={project.projectKey}
         projectExpanded={projectExpanded}
+        connected={SINGLE_PROVIDER_UI && !pinnedOnly}
         indented={!hideProjectHeader}
         hasOverflowingThreads={!hideProjectHeader && hasOverflowingThreads}
         hiddenThreadStatus={hiddenThreadStatus}

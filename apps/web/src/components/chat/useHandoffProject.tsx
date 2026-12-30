@@ -1,15 +1,13 @@
-import type {
-  EnvironmentId,
-  ProjectId,
-  ScopedThreadRef,
-  ThreadHandoffProjectChoice,
-} from "@elysiatools/contracts";
+import type { EnvironmentId, ProjectId } from "@elysiatools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@elysiatools/contracts/environment";
+import type { ThreadHandoffProjectChoice } from "@elysiatools/contracts/rpc";
+import { projectsWithRepository } from "@elysiatools/shared/repositoryProjects";
 import { useGT } from "gt-react";
 import { useState } from "react";
 
 import { useAddProjectTargets } from "~/hooks/useAddProjectTargets";
 import { useLogicalProjectEnvironments } from "~/hooks/useLogicalProjectEnvironments";
-import { useProject, useProjects, useThreadShell } from "~/state/entities";
+import { useProject, useProjects, useThreadWorkspace } from "~/state/entities";
 import { openAddProjectToMachine } from "../AddProjectToMachineDialog";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 
@@ -21,9 +19,9 @@ export function useHandoffProject(
   projectChoices?: ReadonlyArray<ThreadHandoffProjectChoice>,
 ) {
   const gt = useGT();
-  const thread = useThreadShell(threadRef);
+  const workspace = useThreadWorkspace(threadRef);
   const source = useProject(
-    thread ? { environmentId: threadRef.environmentId, projectId: thread.projectId } : null,
+    workspace ? { environmentId: threadRef.environmentId, projectId: workspace.projectId } : null,
   );
   const projects = useProjects();
   const cloneTargets = useAddProjectTargets(source, useLogicalProjectEnvironments(source, false));
@@ -38,11 +36,8 @@ export function useHandoffProject(
           ...synced.filter((project) => !projectChoices.some(({ id }) => id === project.id)),
         ]
       : synced;
-  const key = source?.repositoryIdentity?.canonicalKey;
-  const matches =
-    key && !projectChoices
-      ? synced.filter((project) => project.repositoryIdentity?.canonicalKey === key)
-      : [];
+  const identity = source?.repositoryIdentity;
+  const matches = identity && !projectChoices ? projectsWithRepository(synced, identity) : [];
   const project =
     candidates.find(
       (candidate) => picked?.environmentId === targetId && picked?.projectId === candidate.id,

@@ -1,11 +1,10 @@
-import { settlePromise } from "@elysiatools/client-runtime/state/runtime";
-import { type DesktopSshPasswordPromptRequest } from "@elysiatools/contracts";
 import { thrownErrorMessage } from "@elysiatools/client-runtime/errors";
+import { settlePromise } from "@elysiatools/client-runtime/state/runtime";
+import { type DesktopSshPasswordPromptRequest } from "@elysiatools/contracts/ipc";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Cause from "effect/Cause";
-import { msg, T, useGT, Var } from "gt-react";
+import { T, Var, msg, type M, useGT, useMessages } from "gt-react";
 import { useId, useRef, useState, useSyncExternalStore } from "react";
-import { m } from "../../i18n/messages";
 import { useDeadlinePassed } from "../../hooks/useDeadline";
 import { useNowSecond } from "../../hooks/useNowSecond";
 import { Button } from "../ui/button";
@@ -28,7 +27,7 @@ function formatRemainingSeconds(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
-function getPromptErrorMessage(error: unknown): string {
+function getPromptErrorMessage(error: unknown, m: M): string {
   const message = thrownErrorMessage(error, m) ?? m(msg("SSH verification prompt failed."));
   return message.includes("expired") || message.includes("no longer pending")
     ? m(msg("This SSH verification prompt expired. Try connecting again."))
@@ -91,6 +90,7 @@ function ActiveSshPasswordPrompt({
 }: {
   readonly request: DesktopSshPasswordPromptRequest;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const [password, setPassword] = useState("");
   const [isResponding, setIsResponding] = useState(false);
@@ -134,7 +134,7 @@ function ActiveSshPasswordPrompt({
     if (AsyncResult.isSuccess(result) || nextPassword === null) {
       removeSshPasswordPrompt(requestId);
     } else {
-      setResponseError(getPromptErrorMessage(Cause.squash(result.cause)));
+      setResponseError(getPromptErrorMessage(Cause.squash(result.cause), m));
     }
     isRespondingRef.current = false;
     setIsResponding(false);

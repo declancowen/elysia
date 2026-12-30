@@ -1,4 +1,4 @@
-import { missingWorkspaceMessage } from "@elysiatools/contracts";
+import { missingWorkspaceMessage } from "@elysiatools/contracts/orchestrationV2";
 import * as Schema from "effect/Schema";
 
 export class ProviderInstanceNotFoundError extends Schema.TaggedError<ProviderInstanceNotFoundError>()(

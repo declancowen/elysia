@@ -8,13 +8,12 @@ import {
   issueTrackerSummary,
 } from "@elysiatools/client-runtime/state/issue-trackers";
 import { squashAtomCommandFailure } from "@elysiatools/client-runtime/state/runtime";
+import type { EnvironmentId, ProjectId } from "@elysiatools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   IssueTrackerConnection,
   IssueTrackerConnectionList,
-  ProjectId,
-} from "@elysiatools/contracts";
-import { AsyncResult } from "effect/reactivity";
+} from "@elysiatools/contracts/issue";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useNavigation } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";

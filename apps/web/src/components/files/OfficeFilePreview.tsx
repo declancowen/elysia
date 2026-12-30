@@ -1,21 +1,15 @@
-import type { OfficePreviewKind } from "@elysiatools/shared/filePreview";
-import { lazy } from "react";
-import { Suspense } from "react";
-import { useState } from "react";
-import { FileSurfaceLoading } from "./fileSurfaceChrome";
-import { T } from "gt-react";
-import { useGT } from "gt-react";
-import { useMessages } from "gt-react";
-import { msg } from "gt-react";
+import {
+  OFFICE_PREVIEW_MAX_BYTES,
+  type OfficePreviewFormat,
+  type OfficePreviewKind,
+} from "@elysiatools/shared/filePreview";
+import { useEffect, useState } from "react";
+import { lazyPanel } from "~/lib/lazyPanel";
+import { FileSurfaceFailure, FileSurfaceLoading, FileSurfaceNotice } from "./fileSurfaceChrome";
+import { T, msg, useGT, useMessages } from "gt-react";
 import { readFilePreviewBytes } from "@elysiatools/client-runtime/file-preview";
-import { OFFICE_PREVIEW_MAX_BYTES } from "@elysiatools/shared/filePreview";
-import type { OfficePreviewFormat } from "@elysiatools/shared/filePreview";
-import { useEffect } from "react";
 import { Button } from "~/components/ui/button";
-import { FileSurfaceFailure } from "./fileSurfaceChrome";
-import { FileSurfaceNotice } from "./fileSurfaceChrome";
 import { loadOfficePreview } from "./officePreview";
-
 // Only the parent runs the trusted renderer. Document scripts, forms, frames and
 // network requests are blocked inside the same-origin, script-disabled frame.
 const FRAME = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:; form-action 'none'; base-uri 'none'"><style>body{margin:0;background:#e5e7eb;color:#111;font:14px system-ui}#content{padding:16px}table{border-collapse:collapse;background:white}td,th{border:1px solid #ddd;padding:6px 10px;white-space:pre-wrap;min-width:64px}.slide{margin-bottom:16px}.docx-wrapper{padding:0!important}</style></head><body><div id="styles"></div><main id="content"></main></body></html>`;
@@ -144,24 +138,26 @@ export default function LegacyOfficeFilePreview(props: {
     </div>
   );
 }
-const OfficeViewer = lazy(() => import("./OfficeViewer"));
+const OfficeViewer = lazyPanel(() => import("./OfficeViewer"), <FileSurfaceLoading />);
+const OpenXmlOfficeViewer = lazyPanel(
+  () => import("./OpenXmlOfficeViewer"),
+  <FileSurfaceLoading />,
+);
 export function OfficeFilePreview(props: {
   readonly src: string;
   readonly name: string;
   readonly kind: OfficePreviewKind;
   readonly sizeBytes?: number;
   readonly isLocalFile?: boolean;
+  readonly onLoad?: () => void;
 }) {
   const [loadAnyway, setLoadAnyway] = useState(false);
   const allowLargeFile = props.isLocalFile === true || loadAnyway;
-  return (
-    <Suspense fallback={<FileSurfaceLoading />}>
-      <OfficeViewer
-        key={JSON.stringify([props.src, props.kind, props.sizeBytes, allowLargeFile])}
-        {...props}
-        allowLargeFile={allowLargeFile}
-        onLoadAnyway={() => setLoadAnyway(true)}
-      />
-    </Suspense>
+  const key = JSON.stringify([props.src, props.kind, props.sizeBytes, allowLargeFile]);
+  const source = { ...props, allowLargeFile, onLoadAnyway: () => setLoadAnyway(true) };
+  return props.kind === "docx" || props.kind === "xlsx" || props.kind === "pptx" ? (
+    <OpenXmlOfficeViewer key={key} {...source} kind={props.kind} />
+  ) : (
+    <OfficeViewer key={key} {...source} kind={props.kind} />
   );
 }

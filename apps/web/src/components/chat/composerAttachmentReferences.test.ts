@@ -1,5 +1,5 @@
 import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
-import { EnvironmentId, ThreadId } from "@elysiatools/contracts";
+import { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   composerTargetKey,
@@ -7,7 +7,7 @@ import {
   useComposerDraftStore,
 } from "../../composerDraftStore";
 import { imageContextReference } from "../../lib/composerContextRecords";
-import { ensureInlineContextReferences } from "../../lib/composerContextReferences";
+import { ensureInlineContextReferences } from "@elysiatools/client-runtime/composer-editor/inline-context-references";
 import { insertAttachmentReferencesForDraft } from "./composerAttachmentReferences";
 
 afterEach(() => {

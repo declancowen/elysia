@@ -3,7 +3,7 @@ import {
   deriveWorkflowGroups,
   projectedSubagentsToRuntime,
 } from "@elysiatools/client-runtime/state/subagentRuntime";
-import { type OrchestrationV2SubagentWorkflow } from "@elysiatools/contracts";
+import type { OrchestrationV2SubagentWorkflow } from "@elysiatools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 
 import { resolveSubagentRowPresentation, workflowRail } from "./threadAgentsPresentation";

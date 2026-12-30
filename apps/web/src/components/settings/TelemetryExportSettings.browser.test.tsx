@@ -1,15 +1,16 @@
 import { render } from "../../../test/render";
-import { DEFAULT_SERVER_SETTINGS, type ServerObservability } from "@elysiatools/contracts";
+import { type ServerObservability } from "@elysiatools/contracts/server";
+import { DEFAULT_SERVER_SETTINGS } from "@elysiatools/contracts/settings";
+import { setLocale } from "gt-react";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
+import { StatBlock } from "./DiagnosticsSettings";
 import { TelemetryExportSettings } from "./TelemetryExportSettings";
 
-vi.mock("@elysiatools/contracts", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@elysiatools/contracts")>()),
+vi.mock("@elysiatools/contracts/forkPolicy", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts/forkPolicy")>()),
   UPSTREAM_ANALYTICS_ENABLED: true,
 }));
-
-import { page } from "vite-plus/test/browser";
 
 const { state, updateSettings, checkOtlpEndpoint, checkOtlpEndpointCommand } = vi.hoisted(() => ({
   state: {
@@ -67,17 +68,18 @@ vi.mock(import("./useScopedSettings"), async (original) => ({
   useScopedSettings: ((select: (settings: typeof state) => unknown) => select(state)) as never,
 }));
 
-import { StatBlock } from "./DiagnosticsSettings";
-
 it("names diagnostics stat details buttons in the selected language", async () => {
   await using _screen = await render(
     <StatBlock label="Arbeitsspeicher" value="1 GB" tooltip="Gesamter Arbeitsspeicher" />,
     { locale: "de" },
   );
 
-  await expect
-    .element(page.getByRole("button", { name: /Arbeitsspeicher/ }))
-    .toHaveAccessibleName("Details zu Arbeitsspeicher");
+  const details = page.getByRole("button", { name: /Arbeitsspeicher/ });
+  await expect.element(details).toHaveAccessibleName("Details zu Arbeitsspeicher");
+  const button = details.element();
+  await setLocale("en");
+  await expect.element(details).toHaveAccessibleName("Arbeitsspeicher details");
+  expect(details.element()).toBe(button);
 });
 
 function setup() {

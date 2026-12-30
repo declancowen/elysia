@@ -1,21 +1,23 @@
 import { T, useGT, useMessages, msg, plural } from "gt-react";
 import { WebhookEndpointField } from "./ScheduledTaskWebhook";
 import { DEFAULT_WEBHOOK_PROMPT } from "@elysiatools/client-runtime/scheduled-task-webhook";
+import { AuthOrchestrationOperateScope } from "@elysiatools/contracts/auth";
 import {
-  AuthOrchestrationOperateScope,
   MAX_WEBHOOK_DELIVERY_AGE_MINUTES,
+  type ScheduledTaskThreadMode,
+  type ScheduledTask,
+  type ScheduledTaskUpsertInput,
+  MIN_SCHEDULED_TASK_INTERVAL_MS,
+} from "@elysiatools/contracts/scheduledTask";
+import {
   type EnvironmentId,
   type ProjectId,
   type ThreadId,
-  type ScheduledTaskThreadMode,
-  type ScheduledTask,
   type ScheduledTaskId,
-  type ScheduledTaskUpsertInput,
-  MIN_SCHEDULED_TASK_INTERVAL_MS,
-  CONNECTIONS_ENABLED,
-  ProviderInstanceId,
-  resolveEnvironmentMachineKind,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/baseSchemas";
+import { CONNECTIONS_ENABLED } from "@elysiatools/contracts/forkPolicy";
+import { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import { resolveEnvironmentMachineKind } from "@elysiatools/contracts/server";
 import { readEnvironmentScope } from "../../state/session";
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
@@ -107,6 +109,8 @@ const EMPTY_DRAFT: DraftState = {
   title: "",
   prompt: "",
   enabled: true,
+  sendMode: "queue",
+  gateScript: "",
   scheduleMode: "fixed",
   runAt: "",
   savedRunAt: "",

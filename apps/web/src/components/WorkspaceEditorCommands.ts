@@ -1,7 +1,8 @@
-import { m, type MessageResolver } from "~/i18n/messages";
-import { msg } from "gt-react";
-import { type Editor } from "@tiptap/core";
-import { type EditorState } from "@tiptap/pm/state";
+import type { MessageResolver } from "~/i18n/messages";
+import { mSource, msg } from "gt-react";
+
+import type { Editor } from "@tiptap/core";
+import type { EditorState } from "@tiptap/pm/state";
 
 export const PAGE_BLOCK_COMMANDS = [
   { id: "paragraph", label: msg("Paragraph"), keywords: "text normal" },
@@ -28,7 +29,7 @@ export type PageBlockCommand =
   | (typeof PAGE_TABLE_COMMANDS)[number];
 
 /** Like Linear, slash insert applies only at the beginning of a text block. */
-export function pageSlashMatch(state: EditorState, resolve: MessageResolver = m) {
+export function pageSlashMatch(state: EditorState, resolve: MessageResolver = mSource) {
   const { $from, empty, from } = state.selection;
   if (!empty || !$from.parent.isTextblock || $from.parent.type.name === "codeBlock") return null;
   const before = $from.parent.textBetween(0, $from.parentOffset, "\n", "\ufffc");

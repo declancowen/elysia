@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from "vite-plus/test";
-import { EnvironmentId, ProviderInstanceId } from "@elysiatools/contracts";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
 import { completeOnboarding as complete } from "./firstRun";
 
 const mocks = vi.hoisted(() => ({
@@ -16,8 +17,8 @@ const mocks = vi.hoisted(() => ({
   persist: vi.fn(),
   createAgent: vi.fn(),
 }));
-vi.mock("@elysiatools/contracts", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@elysiatools/contracts")>()),
+vi.mock("@elysiatools/contracts/forkPolicy", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts/forkPolicy")>()),
   get CONNECTIONS_ENABLED() {
     return mocks.connectionsEnabled;
   },
@@ -67,6 +68,8 @@ beforeEach(() => {
   mocks.projects = [];
   mocks.clientSettings.onboardingCompletedAt = null;
   mocks.hydrate.mockResolvedValue(undefined);
+  mocks.persist.mockReset();
+  mocks.createAgent.mockReset();
   mocks.persist.mockImplementation(
     (update: (current: typeof mocks.clientSettings) => typeof mocks.clientSettings) => {
       mocks.clientSettings = update(mocks.clientSettings);
@@ -108,16 +111,18 @@ it("creates the starter with native defaults before saving completion", async ()
 
 it("shares concurrent gate and wizard creation and keeps it across a completion-save retry", async () => {
   let resolveCreation!: (value: unknown) => void;
-  mocks.createAgent.mockReturnValue(
-    new Promise((resolve) => {
+  const creationStarted = Promise.withResolvers<void>();
+  mocks.createAgent.mockImplementation(() => {
+    creationStarted.resolve();
+    return new Promise((resolve) => {
       resolveCreation = resolve;
-    }),
-  );
+    });
+  });
   mocks.persist.mockRejectedValueOnce(new Error("storage unavailable"));
   const first = complete();
   const second = complete();
   const outcomes = Promise.allSettled([first, second]);
-  await Promise.resolve();
+  await creationStarted.promise;
   expect(mocks.createAgent).toHaveBeenCalledOnce();
   resolveCreation({ _tag: "Success", value: { projectId: "agent", threadId: "thread" } });
   await outcomes;

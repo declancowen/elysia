@@ -1,32 +1,33 @@
+import { canUpdateProvider } from "@elysiatools/client-runtime/provider-update";
 import { describe, expect, it, vi } from "vite-plus/test";
+import { ProviderDriverKind, ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import { type ServerProvider } from "@elysiatools/contracts/server";
 import {
-  EnvironmentId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
-} from "@elysiatools/contracts";
-import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+  canOneClickUpdateProviderCandidate,
+  isProviderUpdateCandidate,
+  isProviderSettingsUpdateCandidate,
+  type ProviderUpdateCandidate,
+} from "@elysiatools/client-runtime/provider-update-all";
 import {
   canOfferProviderUpdate,
-  providerUpdateTargetName,
-  isProviderUpdateCandidate,
   collectProviderUpdateCandidates,
-  isProviderSettingsUpdateCandidate,
-  canOneClickUpdateProviderCandidate,
-  providerUpdateNotificationKey,
+  getProviderUpdateCompletionToastView,
   getProviderUpdateInitialToastView,
   getProviderUpdateProgressToastView,
   getProviderUpdateRunToastView,
-  getProviderUpdateCompletionToastView,
   getProviderUpdateSidebarPillView,
   matchesProviderUpdateCheck,
-  type ProviderUpdateCandidate,
+  providerUpdateNotificationKey,
+  providerUpdateTargetName,
+  reuseProviderUpdateCandidates,
 } from "./ProviderUpdateLaunchNotification.logic";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import * as Cause from "effect/Cause";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 const forkPolicy = vi.hoisted(() => ({ elysia: false }));
-vi.mock("@elysiatools/contracts", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@elysiatools/contracts")>()),
+vi.mock("@elysiatools/contracts/forkPolicy", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@elysiatools/contracts/forkPolicy")>()),
   isEnabledProviderDriver: (kind: string) => !forkPolicy.elysia || kind === "claudeAgent",
 }));
 
@@ -83,6 +84,32 @@ function updateCandidate(input: Parameters<typeof provider>[0]): ProviderUpdateC
 }
 
 describe("provider update launch notification logic", () => {
+  it("keeps update targets across check-time refreshes until the chosen instance changes", () => {
+    const a = provider({ driver: driver("codex"), instanceId: instanceId("codex-a") });
+    const b = provider({ driver: driver("codex"), instanceId: instanceId("codex-b") });
+    const at = (id: string, time: string): ServerProvider => ({
+      ...(id === "codex-a" ? a : b),
+      checkedAt: time,
+    });
+    const first = reuseProviderUpdateCandidates(null, [
+      at("codex-a", laterCheckedAt),
+      at("codex-b", checkedAt),
+    ]);
+    expect(first.map((candidate) => candidate.instanceId)).toEqual(["codex-a"]);
+
+    const refreshedA = reuseProviderUpdateCandidates(first, [
+      at("codex-a", "2026-04-23T10:01:30.000Z"),
+      at("codex-b", checkedAt),
+    ]);
+    expect(refreshedA).toBe(first);
+
+    const refreshedB = reuseProviderUpdateCandidates(refreshedA, [
+      at("codex-a", "2026-04-23T10:01:30.000Z"),
+      at("codex-b", "2026-04-23T10:02:00.000Z"),
+    ]);
+    expect(refreshedB.map((candidate) => candidate.instanceId)).toEqual(["codex-b"]);
+  });
+
   it("offers one-click updates for a managed runtime that has no update command", () => {
     const candidate = updateCandidate({
       driver: driver("antigravity"),
@@ -98,8 +125,8 @@ describe("provider update launch notification logic", () => {
 
     expect(canOneClickUpdateProviderCandidate(candidate, [candidate])).toBe(true);
     expect(canOneClickUpdateProviderCandidate(manual, [manual])).toBe(false);
-    expect(isProviderSettingsUpdateCandidate(candidate)).toBe(true);
-    expect(isProviderSettingsUpdateCandidate(manual)).toBe(false);
+    expect(canUpdateProvider(candidate)).toBe(true);
+    expect(canUpdateProvider(manual)).toBe(false);
   });
 
   it("shows a newer success before falling back to an older failure", () => {
@@ -829,7 +856,7 @@ it("does not offer incompatible latest versions and restores suggestions after p
     };
     const expected = latestVersionStatus === "supported" || latestVersionStatus === "unknown";
     expect(isProviderUpdateCandidate(snapshot)).toBe(expected);
-    expect(isProviderSettingsUpdateCandidate(snapshot)).toBe(expected);
+    expect(canUpdateProvider(snapshot)).toBe(expected);
   }
 });
 

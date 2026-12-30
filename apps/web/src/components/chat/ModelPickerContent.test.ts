@@ -1,4 +1,5 @@
-import { ANTIGRAVITY_DEFAULT_MODEL, ProviderDriverKind } from "@elysiatools/contracts";
+import { ANTIGRAVITY_DEFAULT_MODEL } from "@elysiatools/contracts/model";
+import { ProviderDriverKind } from "@elysiatools/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 import { resolveModelPickerSelectedModel } from "./ModelPickerContent";
 

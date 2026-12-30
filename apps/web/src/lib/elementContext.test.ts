@@ -1,5 +1,6 @@
-import { type PickedElementPayload } from "@elysiatools/contracts";
+import type { PickedElementPayload } from "@elysiatools/contracts/ipc";
 import { describe, expect, it } from "vite-plus/test";
+
 import { normalizeElementContextSelection } from "./elementContext";
 
 function makePayload(overrides?: Partial<PickedElementPayload>): PickedElementPayload {

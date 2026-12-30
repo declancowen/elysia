@@ -1,4 +1,4 @@
-import type { AgentProfile } from "@elysiatools/contracts";
+import type { AgentProfile } from "@elysiatools/contracts/agents";
 
 // Static body and face geometry adapted from Akeru Bot (MIT).
 // See legal/licenses/MIT-Akeru.txt. Both clients draw the same local characters.

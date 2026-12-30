@@ -3,10 +3,12 @@ import {
   COMPOSER_CONTEXT_PAGE_URL_MAX_CHARS,
   COMPOSER_CONTEXT_SHORT_STRING_MAX_CHARS,
   COMPOSER_CONTEXT_TAG_NAME_MAX_CHARS,
-  type PickedElementPayload,
-  type PickedElementStackFrame,
-  type PreviewAnnotationPayload,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/composerContext";
+import type {
+  PickedElementPayload,
+  PickedElementStackFrame,
+  PreviewAnnotationPayload,
+} from "@elysiatools/contracts/ipc";
 import { splitsSurrogatePair } from "@elysiatools/shared/assistantCitations";
 
 const ELEMENT_CONTEXT_HTML_PREVIEW_LIMIT = 4000;

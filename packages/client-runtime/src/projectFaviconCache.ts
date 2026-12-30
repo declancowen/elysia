@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@elysiatools/contracts";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import { mediaMimeType } from "@elysiatools/shared/mediaPreview";
 import {
   getProjectFaviconCacheKey,

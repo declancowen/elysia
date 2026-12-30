@@ -1,4 +1,5 @@
-import { ProviderDriverKind, type ServerProvider } from "@elysiatools/contracts";
+import { ProviderDriverKind } from "@elysiatools/contracts/providerInstance";
+import type { ServerProvider } from "@elysiatools/contracts/server";
 import { compareSemverVersions } from "@elysiatools/shared/semver";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

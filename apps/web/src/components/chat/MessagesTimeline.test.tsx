@@ -12,7 +12,7 @@ import {
   RuntimeRequestId,
   ThreadId,
   TurnItemId,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/baseSchemas";
 import {
   createRef,
   useLayoutEffect,
@@ -27,7 +27,7 @@ import { shouldUseRestingComposerLayout } from "../composerFooterLayout";
 import { useComposerFocusState } from "./useComposerFocusState";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { MessagesTimeline } from "./MessagesTimeline";
-import { m } from "../../i18n/messages";
+import { mSource as m } from "gt-react";
 import { type LegendListRef } from "@legendapp/list/react";
 import { makeStreamingTimelineFixture } from "../../test-fixtures";
 import {
@@ -323,6 +323,7 @@ function stubDomGlobals() {
     },
     cancelAnimationFrame: () => {},
     desktopBridge: undefined,
+    location: { origin: "http://localhost" },
   });
   vi.stubGlobal("document", {
     documentElement: {
@@ -1053,7 +1054,9 @@ describe("MessagesTimeline", () => {
         routeThreadKey: props.routeThreadKey,
         activeThreadKey: props.routeThreadKey,
         isServerThread: false,
-        serverProjection: null,
+        detailLoaded: false,
+        conversationRows: [],
+        workRows: [],
         threadStatus: "live",
         activeActivityRun: null,
         activeRunningTurnId: null,
@@ -2386,7 +2389,7 @@ describe("MessagesTimeline", () => {
       ] as const
     ).flatMap((scenario) => [1, 2].map((count) => ({ ...scenario, count }))),
   )(
-    "shows $count $status subagents with '$preview', grouping only multiple agents",
+    "shows $count $status subagents with '$preview' in the work log",
     async ({ status, progress, result, preview, count }) => {
       activityTestState.expandedRuns = true;
       activityTestState.subagentTooltips = true;
@@ -2441,21 +2444,10 @@ describe("MessagesTimeline", () => {
             />,
           );
         });
-        const groupLabel = `${count} subagents`;
-        const group = () =>
-          renderer!.root.findAll(
-            (node) => node.type === "button" && node.props["aria-label"] === groupLabel,
-          )[0]!;
         const child = () =>
           renderer!.root.findAll(
             (node) => node.type === "button" && node.props["aria-label"] === "Open Package audit",
           );
-        if (count > 1) {
-          expect(child()).toHaveLength(0);
-          await act(() => group().props.onClick({ nativeEvent: new Event("click") }));
-        } else {
-          expect(group()).toBeUndefined();
-        }
         expect(child()).toHaveLength(count);
         const content = renderer!.root
           .findAll((node) => typeof node.type === "string")
@@ -2467,10 +2459,6 @@ describe("MessagesTimeline", () => {
         if (progress && progress !== preview) expect(content).not.toContain(progress);
         await act(() => child()[0]!.props.onClick(new MouseEvent("click", { button: 0 })));
         expect(onOpenThread).toHaveBeenCalledWith("thread-subagent-1", undefined, "primary");
-        if (count > 1) {
-          await act(() => group().props.onClick({ nativeEvent: new Event("click") }));
-          expect(child()).toHaveLength(0);
-        }
       } finally {
         await act(() => renderer?.unmount());
         vi.stubGlobal("HTMLElement", undefined);

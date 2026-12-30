@@ -1,15 +1,14 @@
 import * as Dialog from "../components/ui/Dialog";
 import { errorDisplayMessage } from "@elysiatools/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
-import { useNavigation } from "@react-navigation/native";
 import { Discovery } from "@elysiatools/client-runtime/relay";
-import { type EnvironmentId } from "@elysiatools/contracts";
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
-import { msg, type Msg } from "gt-react-native";
-import { AsyncResult, Atom } from "effect/reactivity";
+import { getMessages, msg, type M, type Msg, useMessages } from "gt-react-native";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { runAtomCommand } from "@elysiatools/client-runtime/state/runtime";
 import { hasCloudPublicConfig } from "../features/cloud/publicConfig";
-import { m } from "../i18n/messages";
 import { useConnectionController } from "../features/connection/useConnectionController";
 import { useRetryEnvironment } from "../features/connection/useRetryEnvironment";
 import { environmentPresentations } from "./presentation";
@@ -29,22 +28,17 @@ import {
 import { serverEnvironment } from "./server";
 import { relayEnvironmentDiscovery } from "./relay";
 import { connectPairingUrl as connectPairingUrlCommand } from "../connection/onboarding";
+import { openAccount as openAccountSheet } from "../features/layout/account-presentation";
 const RELAY_REMOVAL_ACCOUNT_NOTE: Record<Discovery.RelayEnvironmentRegistration, string | Msg> = {
   registered: msg`It stays on your ${{
     connect: "Connections",
-  }} account and keeps its host space. Deregister it under ${{
-    account: "Elysia Account",
-  }} → ${{
+  }} account and keeps its host space. Deregister it under ${{ account: "Elysia Account" }} → ${{
     connect: "Connections",
   }} to free it.`,
-  unregistered: msg`It's no longer on your ${{
-    connect: "Connections",
-  }} account.`,
+  unregistered: msg`It's no longer on your ${{ connect: "Connections" }} account.`,
   unknown: msg`This doesn't change your ${{
     connect: "Connections",
-  }} account. To deregister it there, use ${{
-    account: "Elysia Account",
-  }} → ${{
+  }} account. To deregister it there, use ${{ account: "Elysia Account" }} → ${{
     connect: "Connections",
   }}.`,
 };
@@ -52,11 +46,17 @@ const connectionPairingUrlAtom = Atom.make("").pipe(
   Atom.keepAlive,
   Atom.withLabel("mobile:connection-pairing-url"),
 );
-const pendingConnectionErrorAtom = Atom.make<string | null>(null).pipe(
+type PendingConnectionError =
+  | string
+  | {
+      readonly resolve: (m: M) => string;
+    }
+  | null;
+const pendingConnectionErrorAtom = Atom.make<PendingConnectionError>(null).pipe(
   Atom.keepAlive,
   Atom.withLabel("mobile:pending-connection-error"),
 );
-export function setPendingConnectionError(message: string | null): void {
+export function setPendingConnectionError(message: PendingConnectionError): void {
   appAtomRegistry.set(pendingConnectionErrorAtom, message);
 }
 export interface PairingOutcome {
@@ -64,33 +64,21 @@ export interface PairingOutcome {
   /** Shown beside the pairing form; null when the failure got its own dialog. */
   readonly error: string | null;
 }
-
 /** Pairs with the environment behind a pairing link and saves it. */
 export async function pairEnvironment(
   pairingUrl: string,
   expectedEnvironmentId?: EnvironmentId,
 ): Promise<PairingOutcome> {
+  const m = await getMessages();
   const result = await runAtomCommand(
     appAtomRegistry,
     connectPairingUrlCommand,
-    {
-      pairingUrl,
-      ...(expectedEnvironmentId === undefined
-        ? {}
-        : {
-            expectedEnvironmentId,
-          }),
-    },
-    {
-      reportFailure: false,
-    },
+    { pairingUrl, ...(expectedEnvironmentId === undefined ? {} : { expectedEnvironmentId }) },
+    { reportFailure: false },
   );
   if (AsyncResult.isSuccess(result)) {
     appAtomRegistry.set(connectionPairingUrlAtom, "");
-    return {
-      ok: true,
-      error: null,
-    };
+    return { ok: true, error: null };
   }
   const error = Cause.squash(result.cause);
   const message = errorDisplayMessage(error, m) ?? m(msg("Failed to pair with the environment."));
@@ -101,15 +89,9 @@ export async function pairEnvironment(
     error.reason === "unsupported"
   ) {
     Dialog.alert(m(msg("Client not supported")), message);
-    return {
-      ok: false,
-      error: null,
-    };
+    return { ok: false, error: null };
   }
-  return {
-    ok: false,
-    error: message,
-  };
+  return { ok: false, error: message };
 }
 const remoteEnvironmentProjections = createRemoteEnvironmentProjectionAtoms({
   presentationAtom: environmentPresentations.presentationAtom,
@@ -174,7 +156,9 @@ export function useRemoteConnectionStatus() {
   const state = useWorkspaceConnectionState();
   const connectedEnvironments: ReadonlyArray<ConnectedEnvironmentSummary> =
     useWorkspaceEnvironments();
-  const pendingConnectionError = useAtomValue(pendingConnectionErrorAtom);
+  const pending = useAtomValue(pendingConnectionErrorAtom);
+  const m = useMessages();
+  const pendingConnectionError = typeof pending === "string" ? pending : pending?.resolve(m);
   return {
     connectedEnvironments,
     connectionState: state.connectionState,
@@ -182,8 +166,8 @@ export function useRemoteConnectionStatus() {
   };
 }
 export function useRemoteConnections() {
+  const m = useMessages();
   const controller = useConnectionController();
-  const navigation = useNavigation();
   const connectionPairingUrl = useAtomValue(connectionPairingUrlAtom);
   const { connectedEnvironments, connectionError, connectionState } = useRemoteConnectionStatus();
   const onChangeConnectionPairingUrl = (pairingUrl: string) => {
@@ -222,17 +206,10 @@ export function useRemoteConnections() {
         environmentId,
       );
       const openAccount = {
-        text: m(
-          msg`Open ${{
-            account: "Elysia Account",
-          }}`,
-        ),
-        onPress: () => navigation.navigate("SettingsAuth"),
+        text: m(msg`Open ${{ account: "Elysia Account" }}`),
+        onPress: openAccountSheet,
       };
-      const cancel = {
-        text: m(msg("Cancel")),
-        style: "cancel",
-      } as const;
+      const cancel = { text: m(msg("Cancel")), style: "cancel" } as const;
       Dialog.alert(
         m(msg("Remove from this device?")),
         `${m(
@@ -253,13 +230,7 @@ export function useRemoteConnections() {
           name: environment.environmentLabel,
         }} and its cached threads on this device. Switch it off instead to keep it saved.`,
       ),
-      [
-        {
-          text: m(msg("Cancel")),
-          style: "cancel",
-        },
-        remove,
-      ],
+      [{ text: m(msg("Cancel")), style: "cancel" }, remove],
     );
   };
   return {

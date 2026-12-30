@@ -1,15 +1,14 @@
 import { scopedThreadKey } from "@elysiatools/client-runtime/environment";
-import {
-  ChatFileAttachment,
-  INCOGNITO_BROWSER_PROFILE_ID,
-  PreviewSessionSnapshot,
-  ScopedThreadRef,
-} from "@elysiatools/contracts";
+import { INCOGNITO_BROWSER_PROFILE_ID } from "@elysiatools/contracts/browserProfile";
+import { ChatFileAttachment } from "@elysiatools/contracts/chatAttachment";
+import { ScopedThreadRef } from "@elysiatools/contracts/environment";
+import { PreviewSessionSnapshot } from "@elysiatools/contracts/preview";
 import * as Schema from "effect/Schema";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+
 import { decodeLinkedThreadSurface } from "./linkedThreadSurface";
-import { resolveStorage } from "./lib/storage";
+import { createMemoryStorage, resolveStorage } from "./lib/storage";
 import { randomUUID } from "./lib/utils";
 import { decodeThreadSurface, type RightPanelSurface } from "./rightPanelStore";
 
@@ -161,9 +160,13 @@ export const useClosedViewStore = create<ClosedViewStoreState>()(
     }),
     {
       name: "elysia:closed-views:v2",
-      storage: createJSONStorage(() =>
-        resolveStorage(typeof window !== "undefined" ? window.localStorage : undefined),
-      ),
+      storage: createJSONStorage(() => {
+        try {
+          return resolveStorage(typeof window !== "undefined" ? window.localStorage : undefined);
+        } catch {
+          return createMemoryStorage();
+        }
+      }),
       version: 3,
       migrate: (persisted) => {
         const entries = (persisted as Partial<Pick<ClosedViewStoreState, "entries">> | null)

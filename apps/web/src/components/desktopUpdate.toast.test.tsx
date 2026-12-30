@@ -1,3 +1,4 @@
+import { mSource } from "gt-react";
 import { beforeEach, expect, it, vi } from "vite-plus/test";
 import {
   showDesktopUpdateDownloadedToast,
@@ -8,7 +9,7 @@ vi.mock("./ui/toast", () => ({ toastManager: { add: state.add } }));
 
 beforeEach(() => state.add.mockClear());
 it("shows a simple update-ready message at the bottom right", () => {
-  showDesktopUpdateDownloadedToast();
+  showDesktopUpdateDownloadedToast(mSource);
   expect(state.add).toHaveBeenCalledExactlyOnceWith({
     type: "success",
     title: "Update ready",

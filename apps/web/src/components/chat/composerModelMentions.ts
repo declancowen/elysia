@@ -1,7 +1,8 @@
 import { rankComposerModelMentions } from "@elysiatools/client-runtime/composer-model-mentions";
-import { type ProviderInstanceId } from "@elysiatools/contracts";
+import type { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+
 import { isProviderInstancePickerReady, type ProviderInstanceEntry } from "../../providerInstances";
-import { type ComposerCommandItem } from "./ComposerCommandMenu";
+import type { ComposerCommandItem } from "./ComposerCommandMenu";
 import { getDisplayModelName, type ModelEsque } from "./providerIconUtils";
 
 type ComposerModelItem = Extract<ComposerCommandItem, { type: "model" }>;
@@ -23,11 +24,12 @@ export function matchComposerModelItems(input: {
 
   return rankComposerModelMentions(candidates, input.query, ({ entry, option }) => ({
     name: option.name,
+    slug: option.slug,
     ...(option.shortName ? { shortName: option.shortName } : {}),
     ...(option.subProvider ? { subProvider: option.subProvider } : {}),
     driverKind: entry.driverKind,
     providerDisplayName: entry.displayName,
-  })).map(({ entry, option }) => ({
+  })).map(({ candidate: { entry, option }, searchText }) => ({
     id: `model:${entry.instanceId}:${option.slug}`,
     type: "model",
     instanceId: entry.instanceId,
@@ -38,5 +40,6 @@ export function matchComposerModelItems(input: {
     acpRegistryIconUrl: entry.acpRegistryIconUrl,
     label: getDisplayModelName(option),
     description: option.subProvider ?? entry.displayName,
+    modelSearchText: searchText,
   }));
 }

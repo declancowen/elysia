@@ -1,6 +1,8 @@
-import { m, type MessageResolver } from "~/i18n/messages";
-import { msg } from "gt-react";
-import { type ModelSelection, type ProviderInstanceId } from "@elysiatools/contracts";
+import type { MessageResolver } from "~/i18n/messages";
+import { mSource, msg } from "gt-react";
+
+import type { ModelSelection } from "@elysiatools/contracts/modelSelection";
+import type { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
 import { COMPACTION_SUGGESTION_MIN_TOKENS } from "@elysiatools/shared/claudeCompaction";
 
 import { getDisplayModelName, type ModelEsque } from "./providerIconUtils";
@@ -51,7 +53,7 @@ export function resolveContextWindowModelDisplayName(
 export function formatContextWindowCompactionMessage(
   modelDisplayName: string | null | undefined,
   autoCompactThreshold?: number | null,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (typeof autoCompactThreshold === "number" && autoCompactThreshold > 0) {
     return resolve(

@@ -9,10 +9,9 @@ import {
   NonNegativeInt,
   TrimmedNonEmptyString,
   trimAsciiWhitespace,
-  type SourceControlRepositoryVisibility,
-  type VcsError,
-  type VcsProcessExitFailureKind,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/baseSchemas";
+import type { SourceControlRepositoryVisibility } from "@elysiatools/contracts/sourceControl";
+import type { VcsError, VcsProcessExitFailureKind } from "@elysiatools/contracts/vcs";
 
 import * as SourceControlHost from "@elysiatools/source-control-core/server/SourceControlHost";
 import * as HostProcess from "@elysiatools/shared/HostProcess";
@@ -338,7 +337,7 @@ function normalizeDefaultBranch(value: string | null | undefined): string | null
 }
 
 function normalizeRepositoryCloneUrls(
-  raw: Schema.Schema.Type<typeof RawAzureDevOpsRepositorySchema>,
+  raw: typeof RawAzureDevOpsRepositorySchema.Type,
 ): AzureDevOpsRepositoryCloneUrls {
   const projectName = raw.project?.name.trim();
   return {

@@ -78,5 +78,5 @@ describe("ProjectIconPickerDialog", () => {
 });
 
 function searchBox() {
-  return document.querySelector<HTMLInputElement>('input[aria-label="Search Hugeicons"]')!;
+  return document.querySelector<HTMLInputElement>('input[aria-label="Search Lucide icons"]')!;
 }

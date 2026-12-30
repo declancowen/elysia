@@ -3,9 +3,9 @@ import {
   EnvironmentId,
   MessageId,
   ProjectId,
-  ProviderInstanceId,
   ThreadId,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

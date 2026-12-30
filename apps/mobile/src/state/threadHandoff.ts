@@ -1,10 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import { offersLinkedEnvironments } from "@elysiatools/client-runtime/link-request";
 import { createThreadHandoffEnvironmentAtoms } from "@elysiatools/client-runtime/state/peerLinks";
-import { CONNECTIONS_ENABLED, type EnvironmentId } from "@elysiatools/contracts";
-
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { environmentServerConfigsAtom } from "./server";
+import { CONNECTIONS_ENABLED } from "@elysiatools/contracts/forkPolicy";
 
 export const threadHandoffEnvironment = createThreadHandoffEnvironmentAtoms(connectionAtomRuntime);
 

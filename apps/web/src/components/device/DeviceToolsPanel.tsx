@@ -1,13 +1,14 @@
-import { type DeviceHubAccess } from "@elysiatools/client-runtime/state/deviceHubAccess";
-import {
-  type DevicePermission,
-  type DeviceSummary,
-  type DeviceTextSize,
-} from "@elysiatools/contracts";
+import type { DeviceHubAccess } from "@elysiatools/client-runtime/state/deviceHubAccess";
+import type {
+  DevicePermission,
+  DeviceSummary,
+  DeviceTextSize,
+} from "@elysiatools/contracts/device";
 import { ChevronDown, X } from "~/icons";
 import { useAtomValue } from "@effect/atom-react";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
+
 import { Button } from "~/components/ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "~/components/ui/collapsible";
 import { Input } from "~/components/ui/input";
@@ -22,7 +23,7 @@ import { Spinner } from "~/components/ui/spinner";
 import { Switch } from "~/components/ui/switch";
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
 import { cn } from "~/lib/utils";
-import { type DeviceControls } from "./useDeviceControls";
+import type { DeviceControls } from "./useDeviceControls";
 import { deviceEventLogAtom } from "./deviceHubAtoms";
 
 const TEXT_SIZES: ReadonlyArray<{ value: DeviceTextSize; label: string }> = [

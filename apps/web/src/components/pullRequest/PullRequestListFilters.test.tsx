@@ -1,5 +1,5 @@
 import { createElementTreeRenderer } from "../../test/reactElementTree";
-import { type EnvironmentId, type ProjectId } from "@elysiatools/contracts";
+import { type EnvironmentId, type ProjectId } from "@elysiatools/contracts/baseSchemas";
 import { CircleIcon } from "~/icons";
 import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";

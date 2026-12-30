@@ -1,4 +1,5 @@
-import { EnvironmentId, type EnvironmentCloudLinkStateResult } from "@elysiatools/contracts";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { type EnvironmentCloudLinkStateResult } from "@elysiatools/contracts/environmentHttp";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
@@ -24,13 +25,21 @@ function setup() {
 vi.mock(import("~/connection/runtime"), async (original) => {
   const { Atom } = await import("effect/reactivity");
   const Layer = await import("effect/Layer");
-  return { ...(await original()), connectionAtomRuntime: Atom.runtime(Layer.empty) as never };
+  const { EnvironmentRegistry } = await import("@elysiatools/client-runtime/connection");
+  return {
+    ...(await original()),
+    connectionAtomRuntime: Atom.runtime(
+      Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, {
+        run: (_environmentId: unknown, operation: unknown) => operation,
+      } as never),
+    ) as never,
+  };
 });
-vi.mock(import("~/cloud/linkEnvironment"), async (original) => {
+vi.mock(import("@elysiatools/client-runtime/state/environmentHttpAuth"), async (original) => {
   const Effect = await import("effect/Effect");
   return {
     ...(await original()),
-    readCloudLinkState: () =>
+    executeConnectedEnvironmentHttpRequest: (() =>
       Effect.gen(function* () {
         server.started += 1;
         yield* Effect.promise(() => server.answer);
@@ -48,7 +57,7 @@ vi.mock(import("~/cloud/linkEnvironment"), async (original) => {
             server.interrupted += 1;
           }),
         ),
-      ),
+      )) as never,
   };
 });
 vi.mock(import("~/cloud/publicConfig"), async (original) => ({

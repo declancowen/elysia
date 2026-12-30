@@ -1,8 +1,9 @@
 import { thrownErrorMessage } from "@elysiatools/client-runtime/errors";
 import { useRouter } from "@tanstack/react-router";
 import { squashAtomCommandFailure } from "@elysiatools/client-runtime/state/runtime";
-import { type ScopedProjectRef } from "@elysiatools/contracts";
-import { msg } from "gt-react";
+import type { ScopedProjectRef } from "@elysiatools/contracts/environment";
+import { useMessages, msg } from "gt-react";
+
 import { useComposerDraftStore } from "../composerDraftStore";
 import { resolveThreadRouteTarget } from "../threadRoutes";
 import { releaseProjectDraftUploads } from "../lib/composerDraftUploads";
@@ -10,9 +11,9 @@ import { waitForProjectRemoval } from "../state/entities";
 import { projectEnvironment } from "../state/projects";
 import { useAtomCommand } from "../state/use-atom-command";
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
-import { m } from "../i18n/messages";
 
 export function useRemoveClonedProject() {
+  const m = useMessages();
   const router = useRouter();
   const deleteProject = useAtomCommand(projectEnvironment.delete, { reportFailure: false });
 

@@ -1,5 +1,5 @@
-import { type LinkedThreadTarget } from "@elysiatools/client-runtime/linked-thread";
-import { EnvironmentId, ThreadId } from "@elysiatools/contracts";
+import type { LinkedThreadTarget } from "@elysiatools/client-runtime/linked-thread";
+import { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
 
 /** A linked environment's thread as a right panel tab, read through `viaEnvironmentId`. */
 export type LinkedThreadSurface = {

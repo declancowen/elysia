@@ -1,20 +1,23 @@
+import { EasDeviceHostConfig, SimlockDeviceHostConfig } from "@elysiatools/contracts/device";
+import type {
+  ProviderInstanceConfig,
+  ProviderInstanceId,
+} from "@elysiatools/contracts/providerInstance";
 import {
   AntigravitySettings,
   ClaudeSettings,
   CloudSpeechCredentials,
   CodexSettings,
-  EasDeviceHostConfig,
-  type ProviderInstanceConfig,
-  type ProviderInstanceId,
-  type ServerSettings,
-  type SettingsSecretValue,
-  SimlockDeviceHostConfig,
   TextGeneratorConfig,
   UsageLimitSourceConfig,
-  type UsageLimitSourceId,
-  isSecretReference,
   secretSettingsFields,
-} from "@elysiatools/contracts";
+  type ServerSettings,
+} from "@elysiatools/contracts/settings";
+import {
+  type SettingsSecretValue,
+  isSecretReference,
+} from "@elysiatools/contracts/settingsSecretValue";
+import type { UsageLimitSourceId } from "@elysiatools/contracts/usageLimitSourceId";
 import * as Predicate from "effect/Predicate";
 import { acpRegistryClient } from "@elysiatools/provider-acp-registry/client";
 import { cursorClient } from "@elysiatools/provider-cursor/client";

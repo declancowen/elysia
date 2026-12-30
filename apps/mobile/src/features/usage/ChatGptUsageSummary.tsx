@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@elysiatools/contracts";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import { CHATGPT_USAGE_URL } from "@elysiatools/shared/usageLimits";
 import { collectExternalUsageLinks } from "@elysiatools/shared/usageLimitsCopy";
 import { T, useMessages, Var } from "gt-react-native";
@@ -43,7 +43,7 @@ export function ChatGptUsageSummary({
           className="min-h-11 justify-center"
           onPress={() => void tryOpenExternalUrl(usage.url)}
         >
-          <Text className="text-sm font-t3-medium text-primary">
+          <Text className="text-sm font-t3-medium text-primary-text">
             <T>Manage usage</T>
           </Text>
         </Pressable>

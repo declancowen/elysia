@@ -1,6 +1,7 @@
 import * as Option from "effect/Option";
 import { describe, expect, it } from "vite-plus/test";
-import { EnvironmentId, type DeviceHostSummary } from "@elysiatools/contracts";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { DeviceHostSummary } from "@elysiatools/contracts/device";
 import {
   checkDeviceHostConnections,
   parseDeviceHostDraft,

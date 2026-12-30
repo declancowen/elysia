@@ -4,7 +4,7 @@ import {
   type IssueComment,
   type IssueEvent,
   type IssueState,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/issue";
 import {
   IssueTrackerError,
   type IssueScopeTarget,

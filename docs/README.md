@@ -2,6 +2,8 @@
 
 ## Using Elysia
 
+Start with the [Elysia user guide](./user/README.md) for setup and the complete feature index.
+
 - [Install Elysia](./user/install.md)
 - [Messages and context](./user/composer.md)
 - [Working with threads](./user/thread-sidebar.md)

@@ -5,12 +5,11 @@ import {
   ELYSIA_DISABLE_COMPRESSION_METHOD,
   ELYSIA_ENABLE_COMPRESSION_METHOD,
   ELYSIA_RETRY_COMPRESSION_METHOD,
-  EnvironmentId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   type ProviderAuthState,
-  type ServerProvider,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/providerSetup";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import { type ServerProvider } from "@elysiatools/contracts/server";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { ElysiaSetupSection } from "./ElysiaSetupSection";
 import { ElysiaCompressionSection } from "./ElysiaCompressionSection";
@@ -23,15 +22,20 @@ const setup = vi.hoisted(() => ({
   logout: vi.fn(),
   toast: vi.fn(),
 }));
-vi.mock("../../state/server", () => ({
-  serverEnvironment: {
-    providerAuthState: () => "auth",
-    startProviderAuth: setup.start,
-    respondProviderAuth: setup.respond,
-    cancelProviderAuth: setup.cancel,
-    logoutProviderAuth: setup.logout,
-  },
-}));
+vi.mock("../../state/server", async (original) => {
+  const actual = await original<typeof import("../../state/server")>();
+  return {
+    ...actual,
+    serverEnvironment: {
+      ...actual.serverEnvironment,
+      providerAuthState: () => "auth",
+      startProviderAuth: setup.start,
+      respondProviderAuth: setup.respond,
+      cancelProviderAuth: setup.cancel,
+      logoutProviderAuth: setup.logout,
+    },
+  };
+});
 vi.mock("../../state/query", () => ({ useEnvironmentQuery: () => ({ data: setup.auth }) }));
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: (command: unknown) => command }));
 vi.mock("../ui/toast", () => ({ toastManager: { add: setup.toast } }));

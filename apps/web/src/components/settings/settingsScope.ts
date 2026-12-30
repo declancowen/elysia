@@ -1,11 +1,12 @@
-import { type EnvironmentId } from "@elysiatools/contracts";
-import { msg } from "gt-react";
-import {
-  type SidebarProjectGroupMember,
-  type SidebarProjectSnapshot,
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { mSource, msg } from "gt-react";
+
+import type {
+  SidebarProjectGroupMember,
+  SidebarProjectSnapshot,
 } from "../../sidebarProjectGrouping";
-import { m, type MessageResolver } from "../../i18n/messages";
-import { type EnvironmentPresentation } from "../../state/environments";
+import type { MessageResolver } from "../../i18n/messages";
+import type { EnvironmentPresentation } from "../../state/environments";
 
 export interface SettingsScopeSearch {
   project?: string | undefined;
@@ -62,7 +63,7 @@ export function resolveSettingsScope(
   search: SettingsScopeSearch,
   groups: readonly SidebarProjectSnapshot[],
   environments: readonly Pick<EnvironmentPresentation, "environmentId" | "label">[],
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ResolvedSettingsScope {
   const unavailable = (
     reason: Extract<ResolvedSettingsScope, { kind: "unavailable" }>["reason"],

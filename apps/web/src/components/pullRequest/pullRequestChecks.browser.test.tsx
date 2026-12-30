@@ -1,7 +1,8 @@
 import { act, render as renderUi } from "../../../test/render";
-import { EnvironmentId, ProjectId, SourceControlProviderKind } from "@elysiatools/contracts";
+import { EnvironmentId, ProjectId } from "@elysiatools/contracts/baseSchemas";
+import { SourceControlProviderKind } from "@elysiatools/contracts/sourceControl";
 import { expect, it, vi } from "vite-plus/test";
-import { type EnvironmentPullRequestEntry } from "./pullRequestList.logic";
+import { type EnvironmentPullRequestEntry } from "@elysiatools/client-runtime/pull-request-list-merge";
 import { PullRequestRow } from "./PullRequestRow";
 
 vi.mock(import("~/state/query"), async (original) => ({
@@ -57,15 +58,14 @@ it("opens reported checks without selecting the row and omits the control withou
     />
   );
   await using root = await renderUi(render(true));
-  const { container } = root;
-  const checks = container.querySelector<HTMLElement>(
-    '[aria-label="Checks: Some checks were not successful"]',
-  )!;
-  expect(checks).not.toBeNull();
-  await act(async () => checks.click());
+  const checks = root.getByRole("button", { name: /^Checks failing/ });
+  await expect.element(checks).toBeVisible();
+  await checks.click();
   await vi.waitFor(() => expect(document.body.textContent).toContain("Unit tests"));
   expect(onSelect).not.toHaveBeenCalled();
 
   await act(async () => root.rerender(render(false)));
-  expect(container.querySelector('[aria-label^="Checks:"]')).toBeNull();
+  await expect
+    .element(root.getByRole("button", { name: /^Checks failing/ }))
+    .not.toBeInTheDocument();
 });

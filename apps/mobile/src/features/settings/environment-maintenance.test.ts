@@ -1,10 +1,12 @@
-import { ServerProvider } from "@elysiatools/contracts";
-import * as Schema from "effect/Schema";
-import { canUpdateEnvironmentProvider } from "./environment-maintenance";
-import { AuthOrchestrationOperateScope } from "@elysiatools/contracts";
+import { AuthOrchestrationOperateScope } from "@elysiatools/contracts/auth";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-
-import { canMaintainEnvironment, findEnvironmentUpdate } from "./environment-maintenance";
+import {
+  canMaintainEnvironment,
+  canUpdateEnvironmentProvider,
+  findEnvironmentUpdate,
+} from "./environment-maintenance";
+import { ServerProvider } from "@elysiatools/contracts/server";
+import * as Schema from "effect/Schema";
 
 const provider = Schema.decodeSync(ServerProvider)({
   instanceId: "codex-personal",

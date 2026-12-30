@@ -1,5 +1,5 @@
 import type { DeviceHubAccess } from "@elysiatools/client-runtime/device/hub-access";
-import type { PreviewStreamHostSetup } from "@elysiatools/contracts";
+import type { PreviewStreamHostSetup } from "@elysiatools/contracts/preview";
 import type {
   PreviewStreamControl,
   PreviewStreamDownload,

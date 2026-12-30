@@ -9,12 +9,12 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as WrappedRouteImport } from './routes/wrapped'
 import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as TasksRouteImport } from './routes/tasks'
 import { Route as ProjectsRouteImport } from './routes/projects'
 import { Route as PairRouteImport } from './routes/pair'
 import { Route as PagesRouteImport } from './routes/pages'
-import { Route as McpRouteImport } from './routes/mcp'
 import { Route as GuestRouteImport } from './routes/guest'
 import { Route as ConnectAgentRouteImport } from './routes/connect-agent'
 import { Route as ConnectRouteImport } from './routes/connect'
@@ -24,6 +24,7 @@ import { Route as PagesIndexRouteImport } from './routes/pages.index'
 import { Route as ChatIndexRouteImport } from './routes/_chat.index'
 import { Route as ProjectsProjectKeyRouteImport } from './routes/projects.$projectKey'
 import { Route as PagesPageIdRouteImport } from './routes/pages.$pageId'
+import { Route as IntegrationsMcpRouteImport } from './routes/integrations.mcp'
 import { Route as ChatWorkflowsRouteImport } from './routes/_chat.workflows'
 import { Route as ChatUsageRouteImport } from './routes/_chat.usage'
 import { Route as ChatSettingsRouteImport } from './routes/_chat.settings'
@@ -65,6 +66,11 @@ import { Route as ChatDraftDraftIdRouteImport } from './routes/_chat.draft.$draf
 import { Route as ChatEnvironmentIdThreadIdRouteImport } from './routes/_chat.$environmentId.$threadId'
 import { Route as ChatLinkedViaEnvironmentIdLinkedEnvironmentIdLinkedThreadIdRouteImport } from './routes/_chat.linked.$viaEnvironmentId.$linkedEnvironmentId.$linkedThreadId'
 
+const WrappedRoute = WrappedRouteImport.update({
+  id: '/wrapped',
+  path: '/wrapped',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WelcomeRoute = WelcomeRouteImport.update({
   id: '/welcome',
   path: '/welcome',
@@ -88,11 +94,6 @@ const PairRoute = PairRouteImport.update({
 const PagesRoute = PagesRouteImport.update({
   id: '/pages',
   path: '/pages',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const McpRoute = McpRouteImport.update({
-  id: '/mcp',
-  path: '/mcp',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GuestRoute = GuestRouteImport.update({
@@ -138,6 +139,11 @@ const PagesPageIdRoute = PagesPageIdRouteImport.update({
   id: '/$pageId',
   path: '/$pageId',
   getParentRoute: () => PagesRoute,
+} as any)
+const IntegrationsMcpRoute = IntegrationsMcpRouteImport.update({
+  id: '/integrations/mcp',
+  path: '/integrations/mcp',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ChatWorkflowsRoute = ChatWorkflowsRouteImport.update({
   id: '/workflows',
@@ -355,12 +361,12 @@ export interface FileRoutesByFullPath {
   '/connect': typeof ConnectRoute
   '/connect-agent': typeof ConnectAgentRoute
   '/guest': typeof GuestRoute
-  '/mcp': typeof McpRoute
   '/pages': typeof PagesRouteWithChildren
   '/pair': typeof PairRoute
   '/projects': typeof ProjectsRouteWithChildren
   '/tasks': typeof TasksRoute
   '/welcome': typeof WelcomeRoute
+  '/wrapped': typeof WrappedRoute
   '/agents': typeof ChatAgentsRoute
   '/issues': typeof ChatIssuesRoute
   '/new': typeof ChatNewRoute
@@ -368,6 +374,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof ChatSettingsRouteWithChildren
   '/usage': typeof ChatUsageRoute
   '/workflows': typeof ChatWorkflowsRoute
+  '/integrations/mcp': typeof IntegrationsMcpRoute
   '/pages/$pageId': typeof PagesPageIdRoute
   '/projects/$projectKey': typeof ProjectsProjectKeyRoute
   '/pages/': typeof PagesIndexRoute
@@ -410,11 +417,11 @@ export interface FileRoutesByTo {
   '/connect': typeof ConnectRoute
   '/connect-agent': typeof ConnectAgentRoute
   '/guest': typeof GuestRoute
-  '/mcp': typeof McpRoute
   '/pair': typeof PairRoute
   '/projects': typeof ProjectsRouteWithChildren
   '/tasks': typeof TasksRoute
   '/welcome': typeof WelcomeRoute
+  '/wrapped': typeof WrappedRoute
   '/agents': typeof ChatAgentsRoute
   '/issues': typeof ChatIssuesRoute
   '/new': typeof ChatNewRoute
@@ -422,6 +429,7 @@ export interface FileRoutesByTo {
   '/settings': typeof ChatSettingsRouteWithChildren
   '/usage': typeof ChatUsageRoute
   '/workflows': typeof ChatWorkflowsRoute
+  '/integrations/mcp': typeof IntegrationsMcpRoute
   '/pages/$pageId': typeof PagesPageIdRoute
   '/projects/$projectKey': typeof ProjectsProjectKeyRoute
   '/': typeof ChatIndexRoute
@@ -467,12 +475,12 @@ export interface FileRoutesById {
   '/connect': typeof ConnectRoute
   '/connect-agent': typeof ConnectAgentRoute
   '/guest': typeof GuestRoute
-  '/mcp': typeof McpRoute
   '/pages': typeof PagesRouteWithChildren
   '/pair': typeof PairRoute
   '/projects': typeof ProjectsRouteWithChildren
   '/tasks': typeof TasksRoute
   '/welcome': typeof WelcomeRoute
+  '/wrapped': typeof WrappedRoute
   '/_chat/agents': typeof ChatAgentsRoute
   '/_chat/issues': typeof ChatIssuesRoute
   '/_chat/new': typeof ChatNewRoute
@@ -480,6 +488,7 @@ export interface FileRoutesById {
   '/_chat/settings': typeof ChatSettingsRouteWithChildren
   '/_chat/usage': typeof ChatUsageRoute
   '/_chat/workflows': typeof ChatWorkflowsRoute
+  '/integrations/mcp': typeof IntegrationsMcpRoute
   '/pages/$pageId': typeof PagesPageIdRoute
   '/projects/$projectKey': typeof ProjectsProjectKeyRoute
   '/_chat/': typeof ChatIndexRoute
@@ -526,12 +535,12 @@ export interface FileRouteTypes {
     | '/connect'
     | '/connect-agent'
     | '/guest'
-    | '/mcp'
     | '/pages'
     | '/pair'
     | '/projects'
     | '/tasks'
     | '/welcome'
+    | '/wrapped'
     | '/agents'
     | '/issues'
     | '/new'
@@ -539,6 +548,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/usage'
     | '/workflows'
+    | '/integrations/mcp'
     | '/pages/$pageId'
     | '/projects/$projectKey'
     | '/pages/'
@@ -581,11 +591,11 @@ export interface FileRouteTypes {
     | '/connect'
     | '/connect-agent'
     | '/guest'
-    | '/mcp'
     | '/pair'
     | '/projects'
     | '/tasks'
     | '/welcome'
+    | '/wrapped'
     | '/agents'
     | '/issues'
     | '/new'
@@ -593,6 +603,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/usage'
     | '/workflows'
+    | '/integrations/mcp'
     | '/pages/$pageId'
     | '/projects/$projectKey'
     | '/'
@@ -637,12 +648,12 @@ export interface FileRouteTypes {
     | '/connect'
     | '/connect-agent'
     | '/guest'
-    | '/mcp'
     | '/pages'
     | '/pair'
     | '/projects'
     | '/tasks'
     | '/welcome'
+    | '/wrapped'
     | '/_chat/agents'
     | '/_chat/issues'
     | '/_chat/new'
@@ -650,6 +661,7 @@ export interface FileRouteTypes {
     | '/_chat/settings'
     | '/_chat/usage'
     | '/_chat/workflows'
+    | '/integrations/mcp'
     | '/pages/$pageId'
     | '/projects/$projectKey'
     | '/_chat/'
@@ -695,17 +707,25 @@ export interface RootRouteChildren {
   ConnectRoute: typeof ConnectRoute
   ConnectAgentRoute: typeof ConnectAgentRoute
   GuestRoute: typeof GuestRoute
-  McpRoute: typeof McpRoute
   PagesRoute: typeof PagesRouteWithChildren
   PairRoute: typeof PairRoute
   ProjectsRoute: typeof ProjectsRouteWithChildren
   TasksRoute: typeof TasksRoute
   WelcomeRoute: typeof WelcomeRoute
+  WrappedRoute: typeof WrappedRoute
+  IntegrationsMcpRoute: typeof IntegrationsMcpRoute
   ThreadsEnvironmentIdThreadIdRoute: typeof ThreadsEnvironmentIdThreadIdRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/wrapped': {
+      id: '/wrapped'
+      path: '/wrapped'
+      fullPath: '/wrapped'
+      preLoaderRoute: typeof WrappedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/welcome': {
       id: '/welcome'
       path: '/welcome'
@@ -739,13 +759,6 @@ declare module '@tanstack/react-router' {
       path: '/pages'
       fullPath: '/pages'
       preLoaderRoute: typeof PagesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/mcp': {
-      id: '/mcp'
-      path: '/mcp'
-      fullPath: '/mcp'
-      preLoaderRoute: typeof McpRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/guest': {
@@ -810,6 +823,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/pages/$pageId'
       preLoaderRoute: typeof PagesPageIdRouteImport
       parentRoute: typeof PagesRoute
+    }
+    '/integrations/mcp': {
+      id: '/integrations/mcp'
+      path: '/integrations/mcp'
+      fullPath: '/integrations/mcp'
+      preLoaderRoute: typeof IntegrationsMcpRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_chat/workflows': {
       id: '/_chat/workflows'
@@ -1223,12 +1243,13 @@ const rootRouteChildren: RootRouteChildren = {
   ConnectRoute: ConnectRoute,
   ConnectAgentRoute: ConnectAgentRoute,
   GuestRoute: GuestRoute,
-  McpRoute: McpRoute,
   PagesRoute: PagesRouteWithChildren,
   PairRoute: PairRoute,
   ProjectsRoute: ProjectsRouteWithChildren,
   TasksRoute: TasksRoute,
   WelcomeRoute: WelcomeRoute,
+  WrappedRoute: WrappedRoute,
+  IntegrationsMcpRoute: IntegrationsMcpRoute,
   ThreadsEnvironmentIdThreadIdRoute: ThreadsEnvironmentIdThreadIdRoute,
 }
 export const routeTree = rootRouteImport

@@ -1,23 +1,14 @@
 import { FilePasswordPrompt } from "./FilePasswordPrompt";
-/* oxlint-disable react/no-array-index-key -- Spreadsheet rows and columns retain their source positions. */
 import { formatAttachmentSize } from "@elysiatools/client-runtime/state/attachments";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
-import type { OfficePreviewKind } from "@elysiatools/shared/filePreview";
+import { type OfficePreviewKind } from "@elysiatools/shared/filePreview";
 import { ChevronLeftIcon, ChevronRightIcon } from "~/icons";
-import { msg } from "gt-react";
-import { T } from "gt-react";
-import { useGT } from "gt-react";
-import { useMessages } from "gt-react";
-import { plural } from "gt-react";
-import { part } from "gt-react";
-import { readBoundedDocument } from "./readBoundedDocument";
-import { lazy, Suspense, useContext, useEffect, useRef, useState } from "react";
-import { m } from "~/i18n/messages";
+import { T, msg, part, plural, useGT, useMessages } from "gt-react";
+import { useContext, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useStableCallback } from "~/hooks/useStableCallback";
-
+import { lazyPanel } from "~/lib/lazyPanel";
 import VirtualTablePreview from "./VirtualTablePreview";
 import { PreviewPositionKey } from "./previewPosition";
-
 import {
   Select,
   SelectItem,
@@ -25,7 +16,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "~/components/ui/select";
-
 import {
   FileSurfaceAction,
   FileSurfaceFailure,
@@ -37,34 +27,25 @@ import {
   type OfficeFileSource,
   type OfficeWorkerResult,
 } from "./officePreviewProtocol";
+import { readBoundedDocument } from "./readBoundedDocument";
 import { previewDownloadFailure, type PreviewFailure } from "./previewFailure";
 import { previewErrorText, previewFailureText } from "./previewFailureMessages";
 
-const EpubViewer = lazy(() => import("./EpubViewer"));
-const DocumentPages = lazy(() => import("./DocumentPages"));
-const NotebookPreview = lazy(() => import("./NotebookPreview"));
+/* oxlint-disable react/no-array-index-key -- Spreadsheet rows and columns retain their source positions. */
+
+const EpubViewer = lazyPanel(() => import("./EpubViewer"), <FileSurfaceLoading />);
+const DocumentPages = lazyPanel(() => import("./DocumentPages"), <FileSurfaceLoading />);
+const NotebookPreview = lazyPanel(() => import("./NotebookPreview"), <FileSurfaceLoading />);
 
 type Workbook = Extract<OfficeWorkerResult, { type: "ods" }>;
 
-const OpenXmlOfficeViewer = lazy(() => import("./OpenXmlOfficeViewer"));
-
 export default function OfficeViewer(
-  props: OfficeFileSource & {
-    readonly kind: OfficePreviewKind;
-  },
+  props: OfficeFileSource & { readonly kind: Exclude<OfficePreviewKind, "docx" | "xlsx" | "pptx"> },
 ) {
-  if (props.kind === "docx" || props.kind === "xlsx" || props.kind === "pptx")
-    return (
-      <Suspense fallback={<FileSurfaceLoading />}>
-        <OpenXmlOfficeViewer {...props} kind={props.kind} />
-      </Suspense>
-    );
-  return <ExtendedOfficeViewer {...props} />;
-}
-
-function ExtendedOfficeViewer(props: OfficeFileSource & { readonly kind: OfficePreviewKind }) {
   const gt = useGT();
   const messages = useMessages();
+  const readMessages = useEffectEvent(() => messages);
+  const handleLoad = useEffectEvent(() => props.onLoad?.());
   const locale = useFormattingLocale();
   const [epub, setEpub] = useState<Extract<OfficeWorkerResult, { type: "epub" }> | null>(null);
   const [epubPage, setEpubPage] = useState<Extract<
@@ -112,7 +93,10 @@ function ExtendedOfficeViewer(props: OfficeFileSource & { readonly kind: OfficeP
     };
     const startTimeout = () =>
       setTimeout(
-        () => fail(m(msg("This document took too long to preview. Open it in another app."))),
+        () =>
+          fail(
+            readMessages()(msg("This document took too long to preview. Open it in another app.")),
+          ),
         30_000,
       );
     if (!props.allowLargeFile) timerRef.current = startTimeout();
@@ -121,15 +105,16 @@ function ExtendedOfficeViewer(props: OfficeFileSource & { readonly kind: OfficeP
       worker.postMessage({ type: "unlock", password }, []);
     };
     worker.addEventListener("error", () =>
-      fail(m(msg("Could not load the Office viewer. Close the file and try again."))),
+      fail(readMessages()(msg("Could not load the Office viewer. Close the file and try again."))),
     );
     worker.addEventListener("message", (event: MessageEvent<OfficeWorkerResult>) => {
       if (controller.signal.aborted) return;
       const result = event.data;
+      if (result.type !== "error") handleLoad();
       if (result.type === "password") {
         if (timerRef.current) clearTimeout(timerRef.current);
         setIncorrectPassword(result.incorrect);
-      } else if (result.type === "error") fail(previewFailureText(result));
+      } else if (result.type === "error") fail(previewFailureText(result, readMessages()));
       else if (result.type === "epub") {
         if (timerRef.current) clearTimeout(timerRef.current);
         setEpub(result);
@@ -176,7 +161,9 @@ function ExtendedOfficeViewer(props: OfficeFileSource & { readonly kind: OfficeP
       .catch((cause: unknown) => {
         if (controller.signal.aborted) return;
         setDownloadTooLarge(previewDownloadFailure(cause));
-        fail(previewErrorText(cause, m(msg("Could not read this file."))));
+        fail(
+          previewErrorText(cause, readMessages()(msg("Could not read this file.")), readMessages()),
+        );
       });
     return () => {
       submitPassword.current = null;
@@ -228,23 +215,16 @@ function ExtendedOfficeViewer(props: OfficeFileSource & { readonly kind: OfficeP
         }}
       />
     );
-  if (notebook)
-    return (
-      <Suspense fallback={<FileSurfaceLoading />}>
-        <NotebookPreview notebook={notebook} sizeBytes={fileSize} />
-      </Suspense>
-    );
+  if (notebook) return <NotebookPreview notebook={notebook} sizeBytes={fileSize} />;
   if (epub)
     return (
-      <Suspense fallback={<FileSurfaceLoading />}>
-        <EpubViewer
-          name={props.name}
-          book={epub}
-          response={epubPage}
-          sizeBytes={fileSize}
-          loadPage={loadEpubPage}
-        />
-      </Suspense>
+      <EpubViewer
+        name={props.name}
+        book={epub}
+        response={epubPage}
+        sizeBytes={fileSize}
+        loadPage={loadEpubPage}
+      />
     );
   const sheet = workbook?.sheets[page];
   const copyText = sheetCopy?.sheet === page ? sheetCopy.text : undefined;
@@ -344,16 +324,16 @@ function ExtendedOfficeViewer(props: OfficeFileSource & { readonly kind: OfficeP
           {gt`${plural(
             { count: sheet.rowCount },
             {
-              one: part`${{ formatted: sheet.rowCount.toLocaleString() }} row`,
-              other: part`${{ formatted: sheet.rowCount.toLocaleString() }} rows`,
+              one: part`${{ formatted: sheet.rowCount.toLocaleString(locale) }} row`,
+              other: part`${{ formatted: sheet.rowCount.toLocaleString(locale) }} rows`,
             },
           )}`}{" "}
           ·{" "}
           {gt`${plural(
             { count: sheet.columns },
             {
-              one: part`${{ formatted: sheet.columns.toLocaleString() }} column`,
-              other: part`${{ formatted: sheet.columns.toLocaleString() }} columns`,
+              one: part`${{ formatted: sheet.columns.toLocaleString(locale) }} column`,
+              other: part`${{ formatted: sheet.columns.toLocaleString(locale) }} columns`,
             },
           )}`}
           {sizeDetails}
@@ -364,13 +344,11 @@ function ExtendedOfficeViewer(props: OfficeFileSource & { readonly kind: OfficeP
           <FileSurfaceNotice>
             <T>Text and images. Layout and embedded objects may differ from the original.</T>
           </FileSurfaceNotice>
-          <Suspense fallback={<FileSurfaceLoading />}>
-            <DocumentPages
-              html={documentPage.html}
-              name={`${props.name}: ${pageTitle(page)}`}
-              details={`${documentDetails}${sizeDetails}`}
-            />
-          </Suspense>
+          <DocumentPages
+            html={documentPage.html}
+            name={`${props.name}: ${pageTitle(page)}`}
+            details={`${documentDetails}${sizeDetails}`}
+          />
         </>
       ) : sheet ? (
         <>
@@ -400,6 +378,7 @@ function ExtendedOfficeViewer(props: OfficeFileSource & { readonly kind: OfficeP
                 columns={sheet.columns}
                 rowIndexes={sheet.rowIndexes}
                 columnIndexes={sheet.columnIndexes}
+                signedNumberColumns={sheet.signedNumberColumns}
                 {...(copyText === undefined
                   ? {}
                   : { onCopyAll: (clipboard) => clipboard.setData("text/plain", copyText) })}

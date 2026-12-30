@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
+import { type ContextMenuItem } from "@elysiatools/contracts/ipc";
 import {
   buildDraftActionMenuItems,
+  buildSidebarThreadMenuItems,
   buildThreadActionMenuItems,
   type ThreadActionMenuState,
 } from "./threadActionMenu.logic";
-
 const baseState: ThreadActionMenuState = {
   canOperate: true,
   branch: null,
-  projectFilter: null,
   isPinned: false,
   isSettled: false,
   autoSettleEnabled: true,
@@ -28,18 +28,15 @@ const baseState: ThreadActionMenuState = {
     { id: "hour", label: "In 1 hour", whenLabel: "3:00 PM", snoozedUntil: "2026-08-07T15:00:00Z" },
   ],
 };
-
 function ids(state: ThreadActionMenuState) {
   return buildThreadActionMenuItems(state).map((item) => item.id);
 }
-
 function allIds(state: ThreadActionMenuState) {
   return buildThreadActionMenuItems(state).flatMap((item) => [
     item.id,
     ...(item.children ?? []).map((child) => child.id),
   ]);
 }
-
 describe("buildThreadActionMenuItems", () => {
   it.each([false, true])(
     "disables both lifecycle directions without permission (reversed: %s)",
@@ -79,19 +76,25 @@ describe("buildThreadActionMenuItems", () => {
       ).toBe(true);
     },
   );
-
   it("preserves local actions and restores mutations after a grant", () => {
-    const denied = buildThreadActionMenuItems({ ...baseState, canOperate: false, branch: "main" });
+    const denied = buildThreadActionMenuItems({
+      ...baseState,
+      canOperate: false,
+      branch: "main",
+    });
     expect(denied.filter((item) => !item.disabled).map((item) => item.id)).toEqual([
       "new-thread-on-branch",
       "mark-unread",
+      "copy-thread",
       "copy",
       "project-settings",
     ]);
-    const allowed = buildThreadActionMenuItems({ ...baseState, canOperate: true });
+    const allowed = buildThreadActionMenuItems({
+      ...baseState,
+      canOperate: true,
+    });
     expect(allowed.every((item) => !item.disabled)).toBe(true);
   });
-
   it("hides lifecycle items when the environment lacks the capabilities", () => {
     expect(
       ids({
@@ -104,9 +107,16 @@ describe("buildThreadActionMenuItems", () => {
           titleRegeneration: false,
         },
       }),
-    ).toEqual(["rename", "mark-unread", "copy", "project-settings", "archive", "delete"]);
+    ).toEqual([
+      "rename",
+      "mark-unread",
+      "copy-thread",
+      "copy",
+      "project-settings",
+      "archive",
+      "delete",
+    ]);
   });
-
   it("groups project settings with utility actions before archive", () => {
     const items = buildThreadActionMenuItems(baseState);
     const copyIndex = items.findIndex((item) => item.id === "copy");
@@ -117,13 +127,12 @@ describe("buildThreadActionMenuItems", () => {
     });
     expect(items[copyIndex + 2]?.id).toBe("archive");
     expect(
-      buildThreadActionMenuItems({ ...baseState, projectless: true })[copyIndex + 1],
-    ).toMatchObject({
-      id: "project-settings",
-      label: "Chat settings",
-    });
+      buildThreadActionMenuItems({
+        ...baseState,
+        projectless: true,
+      })[copyIndex + 1],
+    ).toMatchObject({ id: "project-settings", label: "Chat settings" });
   });
-
   it("offers project filtering only for surfaces with a scoped thread list", () => {
     expect(ids(baseState)).not.toContain("filter-by-project");
     expect(
@@ -133,7 +142,6 @@ describe("buildThreadActionMenuItems", () => {
       }).find((item) => item.id === "filter-by-project"),
     ).toMatchObject({ label: "Filter by Beta Project", icon: "folder-tree" });
   });
-
   it("offers the way back to all projects once the list is scoped", () => {
     const items = buildThreadActionMenuItems({
       ...baseState,
@@ -144,22 +152,27 @@ describe("buildThreadActionMenuItems", () => {
     expect(items[filterIndex - 1]?.id).toBe("mark-unread");
     expect(items[filterIndex + 1]?.id).toBe("auto-settle");
   });
-
   it("includes branch items only for threads with a branch", () => {
-    const withBranch = allIds({ ...baseState, branch: "feat/menu" });
+    const withBranch = allIds({
+      ...baseState,
+      branch: "feat/menu",
+    });
     expect(withBranch).toContain("new-thread-on-branch");
     expect(withBranch).toContain("copy-branch");
     expect(allIds(baseState)).not.toContain("new-thread-on-branch");
     expect(allIds(baseState)).not.toContain("copy-branch");
   });
-
   it("flips lifecycle labels with thread state", () => {
-    expect(ids({ ...baseState, isPinned: true, isSettled: true, isSnoozed: true })).toEqual(
-      expect.arrayContaining(["unpin", "unsettle", "unsnooze"]),
-    );
+    expect(
+      ids({
+        ...baseState,
+        isPinned: true,
+        isSettled: true,
+        isSnoozed: true,
+      }),
+    ).toEqual(expect.arrayContaining(["unpin", "unsettle", "unsnooze"]));
     expect(ids(baseState)).toEqual(expect.arrayContaining(["pin", "settle", "snooze"]));
   });
-
   it("offers auto-settle as a submenu with the current option checked", () => {
     const find = (state: ThreadActionMenuState) =>
       buildThreadActionMenuItems(state).find((item) => item.id === "auto-settle");
@@ -169,32 +182,43 @@ describe("buildThreadActionMenuItems", () => {
       ["auto-settle:enabled", true],
       ["auto-settle:disabled", false],
     ]);
-    const off = find({ ...baseState, autoSettleEnabled: false });
+    const off = find({
+      ...baseState,
+      autoSettleEnabled: false,
+    });
     expect(off?.children?.map((child) => child.checked)).toEqual([false, true]);
     const items = buildThreadActionMenuItems(baseState);
     expect(items[items.findIndex((item) => item.id === "mark-unread") + 1]?.id).toBe("auto-settle");
     expect(
-      ids({ ...baseState, supports: { ...baseState.supports, autoSettleOptOut: false } }),
+      ids({
+        ...baseState,
+        supports: {
+          ...baseState.supports,
+          autoSettleOptOut: false,
+        },
+      }),
     ).not.toContain("auto-settle");
   });
-
   it("disables snooze when the thread cannot snooze, keeping presets visible", () => {
-    const snooze = buildThreadActionMenuItems({ ...baseState, canSnoozeNow: false }).find(
-      (item) => item.id === "snooze",
-    );
+    const snooze = buildThreadActionMenuItems({
+      ...baseState,
+      canSnoozeNow: false,
+    }).find((item) => item.id === "snooze");
     expect(snooze?.disabled).toBe(true);
     expect(snooze?.children?.map((child) => child.id)).toEqual(["snooze:hour", "snooze:custom"]);
   });
-
   it("disables title regeneration while one is in flight", () => {
-    const item = buildThreadActionMenuItems({ ...baseState, isRegeneratingTitle: true }).find(
-      (candidate) => candidate.id === "regenerate-title",
-    );
+    const item = buildThreadActionMenuItems({
+      ...baseState,
+      isRegeneratingTitle: true,
+    }).find((candidate) => candidate.id === "regenerate-title");
     expect(item).toMatchObject({ label: "Regenerating…", disabled: true });
   });
-
   it("marks delete as destructive and keeps it last", () => {
-    const items = buildThreadActionMenuItems({ ...baseState, branch: "main" });
+    const items = buildThreadActionMenuItems({
+      ...baseState,
+      branch: "main",
+    });
     expect(items.at(-1)).toMatchObject({ id: "delete", destructive: true });
   });
   it("offers archive as a non-destructive action right before delete", () => {
@@ -206,7 +230,6 @@ describe("buildThreadActionMenuItems", () => {
     expect(archiveItem?.destructive).toBeFalsy();
     expect(items.at(-1)?.id).toBe("delete");
   });
-
   it("keeps archive available even when the environment lacks every other capability", () => {
     expect(
       ids({
@@ -221,14 +244,13 @@ describe("buildThreadActionMenuItems", () => {
       }),
     ).toContain("archive");
   });
-
   it("disables archive while the thread is running", () => {
-    const archiveItem = buildThreadActionMenuItems({ ...baseState, isRunning: true }).find(
-      (item) => item.id === "archive",
-    );
+    const archiveItem = buildThreadActionMenuItems({
+      ...baseState,
+      isRunning: true,
+    }).find((item) => item.id === "archive");
     expect(archiveItem?.disabled).toBe(true);
   });
-
   it("disables archive, moving and turning into a project while the thread is running", () => {
     const items = buildThreadActionMenuItems({
       ...baseState,
@@ -241,24 +263,22 @@ describe("buildThreadActionMenuItems", () => {
     expect(items.find((item) => item.id === "continue-elsewhere")?.disabled).toBe(true);
   });
 });
-
 it("offers a new tab only on surfaces that support session tabs", () => {
-  expect(buildThreadActionMenuItems({ ...baseState, openInNewTab: true })[0]).toEqual({
-    id: "open-new-tab",
-    label: "Open in new tab",
-    icon: "open-new-tab",
-  });
+  expect(
+    buildThreadActionMenuItems({
+      ...baseState,
+      openInNewTab: true,
+    })[0],
+  ).toEqual({ id: "open-new-tab", label: "Open in new tab", icon: "open-new-tab" });
   expect(buildThreadActionMenuItems(baseState).some((item) => item.id === "open-new-tab")).toBe(
     false,
   );
 });
-
 describe("buildDraftActionMenuItems", () => {
   it("offers only the copy values the draft has", () => {
     const items = buildDraftActionMenuItems({ hasPath: false, hasBranch: true, hasProject: true });
     expect(items[0]).toMatchObject({ id: "copy", disabled: false });
     expect(items[0]?.children?.map((item) => item.id)).toEqual(["copy-branch"]);
-
     const noCopy = buildDraftActionMenuItems({
       hasPath: false,
       hasBranch: false,
@@ -266,14 +286,12 @@ describe("buildDraftActionMenuItems", () => {
     });
     expect(noCopy[0]).toMatchObject({ id: "copy", disabled: true, children: [] });
   });
-
   it("drops project settings without a project and keeps discard last", () => {
     const items = buildDraftActionMenuItems({ hasPath: true, hasBranch: false, hasProject: false });
     expect(items.map((item) => item.id)).toEqual(["copy", "discard"]);
     expect(items.at(-1)).toMatchObject({ label: "Discard draft", destructive: true });
   });
 });
-
 it("keeps Elysia tab navigation available without thread-operation permission", () => {
   const item = buildThreadActionMenuItems({
     ...baseState,
@@ -282,4 +300,48 @@ it("keeps Elysia tab navigation available without thread-operation permission", 
   })[0];
   expect(item).toMatchObject({ id: "open-new-tab" });
   expect(item?.disabled).not.toBe(true);
+});
+describe("buildSidebarThreadMenuItems", () => {
+  it("keeps guest sharing, copying and triage open to read-only clients", () => {
+    const items = buildSidebarThreadMenuItems({
+      ...baseState,
+      canOperate: false,
+      openInNewTab: true,
+      canTriage: true,
+      grouped: false,
+      branch: "main",
+      canShareWithGuest: true,
+      canContinueElsewhere: true,
+      canMoveWorkspace: true,
+      confirmsDelete: true,
+    });
+    const disabled = (list: ReadonlyArray<ContextMenuItem>): string[] =>
+      list.flatMap((item) => [
+        ...(item.disabled ? [item.id] : []),
+        ...disabled(item.children ?? []),
+      ]);
+    expect(items.find((item) => item.id === "open-new-tab")?.disabled).not.toBe(true);
+    expect(items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: "new-thread-on-branch" }),
+        expect.objectContaining({ id: "project-settings" }),
+      ]),
+    );
+    expect(
+      buildSidebarThreadMenuItems({ ...baseState, branch: null, confirmsDelete: false }).some(
+        (item) => item.id === "new-thread-on-branch",
+      ),
+    ).toBe(false);
+    expect(disabled(items)).toEqual([
+      "pin",
+      "rename",
+      "regenerate-title",
+      "organize",
+      "group",
+      "move-workspace",
+      "continue-elsewhere",
+      "archive",
+      "delete",
+    ]);
+  });
 });

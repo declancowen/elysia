@@ -1,7 +1,7 @@
 import {
   requireSettingsSecretLiteral,
   type SettingsSecretUnresolvedError,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/settingsSecretValue";
 import { normalizeHost } from "@elysiatools/source-control-core/server/pullRequestUtils";
 import * as Cache from "effect/Cache";
 import * as Context from "effect/Context";

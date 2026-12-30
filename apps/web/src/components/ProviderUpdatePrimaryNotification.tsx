@@ -1,9 +1,11 @@
-import { msg } from "gt-react";
-import { m } from "../i18n/messages";
+import { msg, useMessages } from "gt-react";
+import type { MessageResolver } from "../i18n/messages";
+
 import { useNavigate } from "@tanstack/react-router";
 import { useAtomValue } from "@effect/atom-react";
 import { useEffect, useRef, type ReactNode } from "react";
-import { AuthProvidersManageScope, type EnvironmentId } from "@elysiatools/contracts";
+import { AuthProvidersManageScope } from "@elysiatools/contracts/auth";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import { useStableCallback } from "../hooks/useStableCallback";
 import { primaryServerProvidersAtom, serverEnvironment } from "../state/server";
 import { usePrimaryEnvironment } from "../state/environments";
@@ -44,6 +46,7 @@ type ActiveProviderUpdateToast =
     };
 
 function buildUpdatePrompt(input: {
+  readonly resolve: MessageResolver;
   readonly view: ProviderUpdateToastView;
   readonly providers: ReadonlyArray<ProviderUpdateCandidate>;
   readonly canUpdate: boolean;
@@ -52,6 +55,7 @@ function buildUpdatePrompt(input: {
   readonly update: () => void;
   readonly dismiss: () => void;
 }) {
+  const m = input.resolve;
   const settingsAction = { children: m(msg("Settings")), onClick: input.openSettings };
   return stackedThreadToast({
     type: input.view.type,
@@ -81,10 +85,12 @@ function buildUpdatePrompt(input: {
 }
 
 function addProviderUpdateToast(input: {
+  readonly resolve: MessageResolver;
   readonly view: ProviderUpdateToastView;
   readonly openSettings: (toastId: ProviderUpdateToastId) => void;
   readonly leadingIcon?: ReactNode;
 }) {
+  const m = input.resolve;
   if (input.view.type === "loading" || input.view.type === "success") {
     return toastManager.add({
       type: input.view.type,
@@ -126,6 +132,7 @@ function addProviderUpdateToast(input: {
 }
 
 export function ProviderUpdatePrimaryNotification() {
+  const m = useMessages();
   const navigate = useNavigate();
   const providers = useAtomValue(primaryServerProvidersAtom);
   const primaryEnvironment = usePrimaryEnvironment();
@@ -189,6 +196,7 @@ export function ProviderUpdatePrimaryNotification() {
       const activeUpdate: ActiveProviderUpdateToast = {
         kind: "update",
         toastId: addProviderUpdateToast({
+          resolve: m,
           view: getProviderUpdateProgressToastView({ providers: [], providerCount }),
           openSettings: openProviderSettings,
           leadingIcon,
@@ -198,7 +206,12 @@ export function ProviderUpdatePrimaryNotification() {
       const finish = (view: ProviderUpdateToastView) => {
         if (activeToastRef.current !== activeUpdate) return;
         toastManager.close(activeUpdate.toastId);
-        addProviderUpdateToast({ view, openSettings: openProviderSettings, leadingIcon });
+        addProviderUpdateToast({
+          resolve: m,
+          view,
+          openSettings: openProviderSettings,
+          leadingIcon,
+        });
         activeToastRef.current = null;
       };
 
@@ -266,6 +279,7 @@ export function ProviderUpdatePrimaryNotification() {
     };
 
     const toastOptions = buildUpdatePrompt({
+      resolve: m,
       view: initialView,
       providers: updateProviders,
       canUpdate: oneClickProviders.length > 0,
@@ -282,6 +296,7 @@ export function ProviderUpdatePrimaryNotification() {
     }
     activeToastRef.current = { kind: "prompt", key: notificationKey, toastId, canManageProviders };
   }, [
+    m,
     canManageProviders,
     runUpdates,
     dismissNotificationKey,

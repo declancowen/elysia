@@ -1,18 +1,16 @@
-import * as Schema from "effect/Schema";
+import { type McpServerConfig } from "@elysiatools/contracts/agentTools";
+import { AuthProvidersManageScope, AuthSettingsWriteScope } from "@elysiatools/contracts/auth";
+import { ProjectId } from "@elysiatools/contracts/baseSchemas";
 import {
-  AuthProvidersManageScope,
-  AuthSettingsWriteScope,
   DEFAULT_SERVER_SETTINGS,
-  ProjectId,
-  requiredScopesForServerSettingsPatch,
   ServerSettings,
-  type McpServerConfig,
-} from "@elysiatools/contracts";
+  requiredScopesForServerSettingsPatch,
+} from "@elysiatools/contracts/settings";
 import { describe, expect, it } from "vite-plus/test";
-
 import { applyThreadToolOverrides } from "./agentTools.ts";
 import { resolveProjectSettings } from "./projectSettings.ts";
 import { applyServerSettingsPatch } from "./serverSettings.ts";
+import * as Schema from "effect/Schema";
 
 const projectId = ProjectId.make("project-a");
 

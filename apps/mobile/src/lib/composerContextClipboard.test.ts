@@ -1,10 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
 import {
   COMPOSER_CONTEXT_MAX_RECORDS,
   ComposerContextId,
-  EnvironmentId,
-  ThreadId,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/composerContext";
 import { encodeComposerContextFragment } from "@elysiatools/shared/composerContextClipboard";
 import {
   collectComposerContextReferences,

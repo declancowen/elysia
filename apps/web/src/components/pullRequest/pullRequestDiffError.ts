@@ -1,14 +1,15 @@
-import { msg, select } from "gt-react";
+import { mSource, msg, select } from "gt-react";
 
-import { m, type MessageResolver } from "~/i18n/messages";
-import { type ChangeRequestTermKind } from "./changeRequestTerm";
+import type { MessageResolver } from "~/i18n/messages";
+
+import type { ChangeRequestTermKind } from "./changeRequestTerm";
 
 /** Diff failures currently include transport wrappers, so recognize the reason inside them. */
 export function describePullRequestDiffError(
   error: string,
   providerName: string,
   term: ChangeRequestTermKind,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   if (/\brate limit\b|\brate[-_]limited\b|\btoo many requests\b/i.test(error)) {
     return {

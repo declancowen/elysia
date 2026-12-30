@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { WorkTaskId } from "@elysiatools/contracts";
+import { WorkTaskId } from "@elysiatools/contracts/workTask";
 import * as Schema from "effect/Schema";
 import { TasksPage } from "../components/tasks/TasksPage";
 

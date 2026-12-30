@@ -1,7 +1,7 @@
 import { T, useGT } from "gt-react-native";
 import { threadRuntimeIsActive } from "@elysiatools/client-runtime/state/models";
 import type { EnvironmentThreadShell } from "@elysiatools/client-runtime/state/shell";
-import type { EnvironmentId } from "@elysiatools/contracts";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import { Pressable, View } from "react-native";
 
 import { AppText } from "../../components/ui/AppText";

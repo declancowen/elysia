@@ -1,4 +1,7 @@
-import { type SnapShotAccessibilityNode, type SnapShotSource } from "@elysiatools/contracts";
+import type {
+  SnapShotAccessibilityNode,
+  SnapShotSource,
+} from "@elysiatools/contracts/chatAttachment";
 
 export function resizeSnapShotSource(
   source: SnapShotSource,

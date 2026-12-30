@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import type { ModelCapabilities } from "@elysiatools/contracts";
+import type { ModelCapabilities } from "@elysiatools/contracts/model";
 import * as HostProcess from "@elysiatools/shared/HostProcess";
 import { createModelCapabilities } from "@elysiatools/shared/model";
 import * as Effect from "effect/Effect";

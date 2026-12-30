@@ -1,4 +1,5 @@
-import { RuntimeRequestId } from "@elysiatools/contracts";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { RuntimeRequestId } from "@elysiatools/contracts/baseSchemas";
 import { renderEnglishMarkup as renderToStaticMarkup } from "../../test/englishUi";
 import { describe, expect, it } from "vite-plus/test";
 import { ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions";
@@ -7,6 +8,7 @@ describe("ComposerPendingApprovalActions", () => {
   it("keeps the main decisions visible and secondary decisions in the menu", () => {
     const markup = renderToStaticMarkup(
       <ComposerPendingApprovalActions
+        environmentId={EnvironmentId.make("approval-environment")}
         requestId={RuntimeRequestId.make("approval-1")}
         canRespond
         isResponding={false}
@@ -23,6 +25,7 @@ describe("ComposerPendingApprovalActions", () => {
   it("keeps secondary provider labels out of the compact action row", () => {
     const markup = renderToStaticMarkup(
       <ComposerPendingApprovalActions
+        environmentId={EnvironmentId.make("approval-environment")}
         requestId={RuntimeRequestId.make("approval-safari")}
         canRespond
         isResponding={false}
@@ -43,6 +46,7 @@ describe("ComposerPendingApprovalActions", () => {
   it("preserves provider labels for the main decisions", () => {
     const markup = renderToStaticMarkup(
       <ComposerPendingApprovalActions
+        environmentId={EnvironmentId.make("approval-environment")}
         requestId={RuntimeRequestId.make("approval-1")}
         canRespond
         isResponding={false}

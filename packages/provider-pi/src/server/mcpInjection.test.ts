@@ -1,5 +1,6 @@
 import { assert, describe, expect, it } from "@effect/vitest";
-import { EnvironmentId, ProviderInstanceId, ThreadId } from "@elysiatools/contracts";
+import { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
 
 import {
   ELYSIA_MCP_BEARER_ENV,

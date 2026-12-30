@@ -1,5 +1,7 @@
 import { expect, it } from "vite-plus/test";
-import { DEFAULT_CLIENT_SETTINGS, type DesktopSnapShotState } from "@elysiatools/contracts";
+import type { DesktopSnapShotState } from "@elysiatools/contracts/ipc";
+import { DEFAULT_CLIENT_SETTINGS } from "@elysiatools/contracts/settings";
+
 import {
   snapShotStatus,
   snapShotSetupButtonLabel,

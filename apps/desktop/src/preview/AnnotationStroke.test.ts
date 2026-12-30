@@ -1,4 +1,4 @@
-import type { PreviewAnnotationPoint } from "@elysiatools/contracts";
+import type { PreviewAnnotationPoint } from "@elysiatools/contracts/ipc";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

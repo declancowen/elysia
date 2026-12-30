@@ -1,10 +1,11 @@
+import { UPSTREAM_ANALYTICS_ENABLED } from "@elysiatools/contracts/forkPolicy";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@elysiatools/contracts/chatAttachment";
 import {
-  EnvironmentId,
   ORCHESTRATION_PROTOCOL_VERSION,
-  PROVIDER_SEND_TURN_MAX_FILE_BYTES,
-  UPSTREAM_ANALYTICS_ENABLED,
   type ExecutionEnvironmentDescriptor,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/environment";
+import { findVoiceDecoder } from "@elysiatools/shared/m4a";
 import * as HostProcess from "@elysiatools/shared/HostProcess";
 import { MAX_SOCKET_ACK_WINDOW } from "@elysiatools/shared/socketFrameParts";
 import * as Context from "effect/Context";
@@ -17,7 +18,6 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-
 import packageJson from "../../package.json" with { type: "json" };
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import { resolveServerInstallation } from "../cli/invocation.ts";
@@ -30,9 +30,9 @@ import { databaseMigrationHead } from "../persistence/databaseMigrationHead.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { isSpeechPlatformSupported } from "../speech/platform.ts";
+import { opensWindowsDrivePaths } from "../workspace/hostDrivePath.ts";
 import { resolveServerEnvironmentLabel } from "./ServerEnvironmentLabel.ts";
 import { detectServerEnvironmentMachineKind } from "./ServerEnvironmentMachine.ts";
-
 export class ServerEnvironmentIdPersistenceError extends Schema.TaggedError<ServerEnvironmentIdPersistenceError>()(
   "ServerEnvironmentIdPersistenceError",
   {
@@ -48,7 +48,6 @@ export class ServerEnvironmentIdPersistenceError extends Schema.TaggedError<Serv
     return `Server environment ID ${this.operation} failed at '${this.environmentIdPath}'.`;
   }
 }
-
 export class ServerEnvironment extends Context.Service<
   ServerEnvironment,
   {
@@ -56,14 +55,12 @@ export class ServerEnvironment extends Context.Service<
     readonly getDescriptor: Effect.Effect<ExecutionEnvironmentDescriptor>;
   }
 >()("@elysiatools/server/environment/ServerEnvironment") {}
-
 export class ServerEnvironmentIdentity extends Context.Service<
   ServerEnvironmentIdentity,
   {
     readonly getEnvironmentId: Effect.Effect<EnvironmentId>;
   }
 >()("@elysiatools/server/environment/ServerEnvironment/ServerEnvironmentIdentity") {}
-
 function platformOs(platform: NodeJS.Platform): ExecutionEnvironmentDescriptor["platform"]["os"] {
   switch (platform) {
     case "darwin":
@@ -76,7 +73,6 @@ function platformOs(platform: NodeJS.Platform): ExecutionEnvironmentDescriptor["
       return "unknown";
   }
 }
-
 function platformArch(
   architecture: NodeJS.Architecture,
 ): ExecutionEnvironmentDescriptor["platform"]["arch"] {
@@ -89,12 +85,10 @@ function platformArch(
       return "other";
   }
 }
-
 const makeIdentity = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const serverConfig = yield* ServerConfig.ServerConfig;
   const random = yield* SecureRandom.SecureRandom;
-
   const readPersistedEnvironmentId = Effect.gen(function* () {
     const exists = yield* fileSystem.exists(serverConfig.environmentIdPath).pipe(
       Effect.mapError(
@@ -109,7 +103,6 @@ const makeIdentity = Effect.gen(function* () {
     if (!exists) {
       return null;
     }
-
     const raw = yield* fileSystem.readFileString(serverConfig.environmentIdPath).pipe(
       Effect.map((value) => value.trim()),
       Effect.mapError(
@@ -121,10 +114,8 @@ const makeIdentity = Effect.gen(function* () {
           }),
       ),
     );
-
     return raw.length > 0 ? raw : null;
   });
-
   const persistEnvironmentId = Effect.fn("ServerEnvironmentIdentity.persistEnvironmentId")(
     function* (value: string, mode: "create" | "recover") {
       const destinationPath =
@@ -160,13 +151,8 @@ const makeIdentity = Effect.gen(function* () {
         }),
     ),
   );
-
-  const environmentIdRaw = yield* Effect.gen(function* () {
-    const persisted = yield* readPersistedEnvironmentId;
-    if (persisted) {
-      return persisted;
-    }
-
+  let environmentIdRaw = yield* readPersistedEnvironmentId;
+  if (!environmentIdRaw) {
     const generated = yield* random.uuidV4();
     yield* persistEnvironmentId(generated, "create");
     let winner = yield* readPersistedEnvironmentId;
@@ -180,15 +166,13 @@ const makeIdentity = Effect.gen(function* () {
         environmentIdPath: serverConfig.environmentIdPath,
       });
     }
-    return winner;
-  });
-
+    environmentIdRaw = winner;
+  }
   const environmentId = EnvironmentId.make(environmentIdRaw);
   return ServerEnvironmentIdentity.of({
     getEnvironmentId: Effect.succeed(environmentId),
   });
 });
-
 /** @public */
 export const make = Effect.gen(function* () {
   const path = yield* Path.Path;
@@ -206,7 +190,9 @@ export const make = Effect.gen(function* () {
       label: resolveServerEnvironmentLabel({ cwdBaseName }),
       machine: detectServerEnvironmentMachineKind(),
     },
-    { concurrency: "unbounded" },
+    {
+      concurrency: "unbounded",
+    },
   ).pipe(Effect.forkScoped);
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const launcher = yield* resolveServiceLauncherMode();
@@ -220,8 +206,8 @@ export const make = Effect.gen(function* () {
     serverSelfUpdate === "desktop-managed" &&
     serverConfig.desktopAppUpdate === true &&
     serverConfig.desktopTelemetryControlFd !== undefined;
-
   const databaseMigration = databaseMigrationHead(serverConfig.dbPath);
+  const windowsDrivePaths = yield* opensWindowsDrivePaths();
   const baseDescriptor: Omit<ExecutionEnvironmentDescriptor, "label" | "platform"> = {
     environmentId,
     serverVersion: packageJson.version,
@@ -240,22 +226,32 @@ export const make = Effect.gen(function* () {
       issues: true,
       linkedThreadRefreshes: true,
       issueLinkedThreads: true,
+      guestShareList: true,
+      gitLabIssueSummaries: true,
+      reviewFileGroups: true,
       issueTrackerAccounts: true,
       sideChats: true,
       vcsBranchStatus: true,
       inlineMessageContext: true,
       requiredWorktreeBootstrap: true,
+      worktreeLaunchWithoutBaseRef: true,
       threadSettlement: true,
       threadAutoSettlement: true,
       storageCleanup: true,
       storageCleanupRun: true,
+      deleteOldToolCalls: true,
       databaseStorage: true,
       otlpEndpointCheck: UPSTREAM_ANALYTICS_ENABLED,
+      textGeneratorUpdates: true,
+      agentMcpServerUpdates: true,
+      projectMcpServerEdits: true,
       secretSourceCheck: true,
       projectWorktreeCleanup: true,
       settledWorktreeCleanup: true,
       worktreesDirectory: true,
-      ...(hostPlatform === "darwin" ? { fastWorktreeCheckout: true } : {}),
+      fastWorktreeCheckout: true,
+      // A Mac clones its cached checkout instead, which is about as fast.
+      ...(hostPlatform === "darwin" ? {} : { createWorktreeAhead: true }),
       threadAutoSettlementScope: true,
       threadRestartContinuation: true,
       projectSettingsOverrides: true,
@@ -292,13 +288,19 @@ export const make = Effect.gen(function* () {
       projectOrganization: true,
       ignoredFileListing: true,
       ignoredFileSearch: true,
+      base64FileTransfer: true,
+      windowsDrivePaths,
       triage: true,
       oneTimeSchedules: true,
       freshContext: true,
       scheduledTaskThreadModes: true,
+      scheduledTaskSendMode: true,
+      scheduledTaskGateScripts: true,
       npmReleaseLookup: true,
       voiceTranscription: isSpeechPlatformSupported(hostPlatform, hostArchitecture, hostLibc),
       cloudVoiceTranscription: true,
+      voicePcm16: true,
+      voiceM4a: (yield* findVoiceDecoder) ? "decode" : "passthrough",
       ...(serverSelfUpdate === null ? {} : { serverSelfUpdate }),
       ...(serverInstallation === null ? {} : { serverInstallation }),
       ...(serverSelfUpdate === "boot-service" || desktopAppUpdate
@@ -308,6 +310,7 @@ export const make = Effect.gen(function* () {
       ...(desktopAppUpdate ? { desktopAppUpdate: true, desktopAppChannelSwitch: true } : {}),
       serverBrowser: true,
       peerLinks: true,
+      threadHandoffBlocked: true,
       threadGroups: true,
       mcpModeLimitHeader: true,
       linkFence: true,
@@ -321,12 +324,14 @@ export const make = Effect.gen(function* () {
       mcpHostedApproval: true,
       shellThreadFamilies: true,
       shellOlderSettled: true,
+      wrappedHistory: true,
       htmlPreviewTheme: true,
       agentFeedback: UPSTREAM_ANALYTICS_ENABLED,
+      cloudMintKeyManifests: true,
+      telemetryTiers: true,
       wsAckWindow: MAX_SOCKET_ACK_WINDOW,
     },
   };
-
   // Publishing opt-in, relay links and uptime change at runtime (also from the `t3 connect` CLI),
   // so they are read per request. The descriptor is the clients' liveness probe: when file I/O
   // stalls, answer with the last values read and keep one shared read in flight instead of hanging.
@@ -362,7 +367,6 @@ export const make = Effect.gen(function* () {
     Effect.flatMap((read) => Deferred.await(read).pipe(Effect.timeoutOption("1 second"))),
     Effect.map(Option.getOrElse(() => lastRuntimeFields)),
   );
-
   // A settings `environmentName` renames this environment live; empty uses the machine's name.
   // Settings are cached in memory, but a reload can wait on disk, so a stall keeps the last name.
   let lastEnvironmentName = "";
@@ -375,7 +379,6 @@ export const make = Effect.gen(function* () {
     Effect.map(Option.getOrElse(() => lastEnvironmentName)),
     Effect.orElseSucceed(() => lastEnvironmentName),
   );
-
   return ServerEnvironment.of({
     getEnvironmentId: Effect.succeed(environmentId),
     getDescriptor: Effect.gen(function* () {
@@ -397,9 +400,7 @@ export const make = Effect.gen(function* () {
     }),
   });
 });
-
 export const layerIdentity = Layer.effect(ServerEnvironmentIdentity, makeIdentity);
-
 export const layer = Layer.effect(ServerEnvironment, make).pipe(
   Layer.provideMerge(layerIdentity),
   Layer.provide(ProcessRunner.layer),

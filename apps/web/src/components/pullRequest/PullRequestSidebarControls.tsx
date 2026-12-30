@@ -1,5 +1,5 @@
 import { T, useGT } from "gt-react";
-import { SINGLE_PROVIDER_UI } from "@elysiatools/contracts";
+import { SINGLE_PROVIDER_UI } from "@elysiatools/contracts/forkPolicy";
 import { type ReactNode } from "react";
 import { ChevronDownIcon } from "~/icons";
 import { cn } from "~/lib/utils";

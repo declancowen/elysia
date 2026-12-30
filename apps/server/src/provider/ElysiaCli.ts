@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - native directory junctions keep user skills available on Windows.
+// oxlint-disable effecttsgo/node-builtin-import -- Native directory junctions keep user skills available on Windows.
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import {
@@ -9,13 +9,13 @@ import {
 } from "@elysiatools/shared/HostProcess";
 import { resolveSpawnCommand } from "@elysiatools/shared/shell";
 import { compareSemverVersions } from "@elysiatools/shared/semver";
+import { type ClaudeSettings } from "@elysiatools/contracts/settings";
+import { ElysiaAccountUsageSnapshot } from "@elysiatools/contracts/elysiaStats";
 import {
-  type ClaudeSettings,
-  ElysiaAccountUsageSnapshot,
   ProviderDriverKind,
   type ProviderInstanceId,
-  ProviderSetupError,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/providerInstance";
+import { ProviderSetupError } from "@elysiatools/contracts/providerSetup";
 import * as Cache from "effect/Cache";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -23,7 +23,8 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { expandHomePath } from "@elysiatools/provider-core/server/pathExpansion";
 import { spawnAndCollect } from "@elysiatools/provider-core/server/snapshotProbe";
 import { makeProviderMaintenanceCapabilities } from "@elysiatools/provider-core/server/maintenanceResolver";

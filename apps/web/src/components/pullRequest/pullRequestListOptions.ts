@@ -1,4 +1,7 @@
-import type { PullRequestInvolvement, PullRequestListState } from "@elysiatools/contracts";
+import type {
+  PullRequestInvolvement,
+  PullRequestListState,
+} from "@elysiatools/contracts/pullRequest";
 import {
   CalendarArrowDownIcon,
   CalendarArrowUpIcon,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { PullRequestDiffResult } from "@elysiatools/contracts";
+import type { PullRequestDiffResult } from "@elysiatools/contracts/pullRequest";
 import type { ReviewParsedDiff } from "../review/reviewModel";
 import { sourceControlClients } from "@elysiatools/client-runtime/source-control-clients";
 import {

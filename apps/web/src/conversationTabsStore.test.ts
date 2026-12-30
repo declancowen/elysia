@@ -1,5 +1,7 @@
 import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
-import { EnvironmentId, ProjectId, ThreadId, PageId, WorkTaskId } from "@elysiatools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import { PageId } from "@elysiatools/contracts/page";
+import { WorkTaskId } from "@elysiatools/contracts/workTask";
 import { beforeEach, expect, it } from "vite-plus/test";
 import { DraftId } from "./composerDraftStore";
 import {

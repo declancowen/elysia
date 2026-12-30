@@ -1,4 +1,4 @@
-import { EnvironmentId, ThreadId } from "@elysiatools/contracts";
+import { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 import { LinkedThreadPage } from "../components/chat/LinkedThreadPage";

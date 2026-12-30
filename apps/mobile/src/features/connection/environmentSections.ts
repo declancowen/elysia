@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@elysiatools/contracts";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import type { RelayClientEnvironmentRecord } from "@elysiatools/contracts/relay";
 import type { ConnectedEnvironmentSummary } from "../../state/remote-runtime-types";
 

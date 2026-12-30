@@ -1,4 +1,5 @@
-import { ProjectId, type ThreadPullRequestLink } from "@elysiatools/contracts";
+import { ProjectId } from "@elysiatools/contracts/baseSchemas";
+import type { ThreadPullRequestLink } from "@elysiatools/contracts/threadPullRequest";
 import {
   linkedPullRequestMenuTitle,
   openFirstPullRequestListLines,

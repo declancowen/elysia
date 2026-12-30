@@ -2,11 +2,15 @@ import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as ManagedRuntime from "effect/ManagedRuntime";
 import * as Scope from "effect/Scope";
-import { HttpClient } from "effect/http";
-import { OtlpExporter } from "effect/observability";
-import { OtlpSerialization } from "effect/observability";
-import { settleAsyncResult } from "@elysiatools/client-runtime/state/runtime";
-import { squashAtomCommandFailure } from "@elysiatools/client-runtime/state/runtime";
+import * as HttpClient from "effect/http/HttpClient";
+import * as OtlpExporter from "effect/observability/OtlpExporter";
+import * as OtlpSerialization from "effect/observability/OtlpSerialization";
+
+import {
+  settleAsyncResult,
+  squashAtomCommandFailure,
+} from "@elysiatools/client-runtime/state/runtime";
+
 import { safeErrorLogAttributes } from "@elysiatools/client-runtime/errors";
 import { resolvePrimaryEnvironmentHttpUrl } from "../environments/primary";
 import { releaseChannelOf, releaseResourceAttributes } from "@elysiatools/shared/releaseResource";
@@ -116,6 +120,17 @@ async function applyClientTracingConfig(config: ClientTracingConfig): Promise<vo
           exportIntervalMs,
           subscribe: (update) =>
             appAtomRegistry.subscribe(browserTraceUploadAtom, update, { immediate: true }),
+          subscribePageHidden: (update) => {
+            const hide = () => update(true);
+            const show = () => update(false);
+            window.addEventListener("pagehide", hide);
+            window.addEventListener("pageshow", show);
+            return () => {
+              window.removeEventListener("pagehide", hide);
+              window.removeEventListener("pageshow", show);
+            };
+          },
+          storage: window.sessionStorage,
           resource: CLIENT_TRACING_RESOURCE,
         }),
       ),

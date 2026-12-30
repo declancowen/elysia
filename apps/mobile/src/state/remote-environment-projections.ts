@@ -3,9 +3,10 @@ import type {
   PreparedConnection,
 } from "@elysiatools/client-runtime/connection";
 import { connectionCatalogDisplayUrl } from "@elysiatools/client-runtime/connection";
-import type { EnvironmentId, ServerConfig } from "@elysiatools/contracts";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { ServerConfig } from "@elysiatools/contracts/server";
 import * as Option from "effect/Option";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import type { SavedRemoteConnection } from "../lib/connection";
 import type { EnvironmentRuntimeState } from "./remote-runtime-types";

@@ -1,4 +1,5 @@
-import type { ComposerContextRecord, EnvironmentId, ThreadId } from "@elysiatools/contracts";
+import type { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import type { ComposerContextRecord } from "@elysiatools/contracts/composerContext";
 import {
   composerChipSizeSuffix,
   contextChipIcon,
@@ -8,7 +9,10 @@ import {
   UNAVAILABLE_CONTEXT_CHIP_PRESENTATION,
 } from "./composerChipPresentation";
 import type { MessageResolver } from "../i18n/messages";
-import { formatComposerModelMention } from "@elysiatools/client-runtime/composer-model-mentions";
+import {
+  formatComposerModelMention,
+  modelMentionLinkPattern,
+} from "@elysiatools/client-runtime/composer-model-mentions";
 import type {
   SelectableMarkdownModel,
   SelectableMarkdownSkill,
@@ -29,8 +33,9 @@ export function enrichedContextLinkPresentation(
   const reference = parseComposerContextHref(href);
   if (!reference) return undefined;
   const record = records?.find((candidate) => candidate.contextId === reference.contextId);
+  // A saved key is named by the message's text, not by a context record.
   const presentation =
-    records && !record
+    records && !record && reference.kind !== "secret"
       ? UNAVAILABLE_CONTEXT_CHIP_PRESENTATION
       : contextChipPresentation(reference.kind, record);
   const size = composerChipSizeSuffix(record, resolve, locale);
@@ -66,7 +71,9 @@ export function threadChipTargets(
 ): ReadonlyArray<ThreadChipTarget> {
   const targets = new Map<string, ThreadChipTarget>();
   if (hasThreadLinks(markdown)) {
-    for (const [, href = ""] of markdown.matchAll(/\]\(<?(t3-thread:\/\/v[12]\/[^\s>)]+)>?\)/g)) {
+    for (const [, href = ""] of markdown.matchAll(
+      /\]\(<?((?:elysia|t3)-thread:\/\/v[12]\/[^\s>)]+)>?\)/g,
+    )) {
       const link = parseThreadLinkHref(href);
       if (link) {
         targets.set(href, {
@@ -166,15 +173,7 @@ export function buildEnrichedModelReferences(
 
 export function enrichedModelLinkRegex(models?: ReadonlyArray<SelectableMarkdownModel>) {
   if (!models?.length) return null;
-  const alternatives = models
-    .map((model) => model.source)
-    .sort((a, b) => b.length - a.length)
-    .map((source) => source.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  // LRM and RLM can open a paragraph whose first word runs against the text direction.
-  return new RegExp(
-    `(?<![^\\s,(\\["'\\u200E\\u200F])(?:${alternatives.join("|")})(?=$|[\\s,"']|[.;:!?\\)\\]]+(?=$|[\\s,"']))`,
-    "u",
-  );
+  return new RegExp(modelMentionLinkPattern(models.map((model) => model.source)), "u");
 }
 
 export function enrichedModelReference(

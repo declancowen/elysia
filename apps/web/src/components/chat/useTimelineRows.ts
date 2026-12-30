@@ -3,50 +3,12 @@ import { useState } from "react";
 import type { MessageResolver } from "../../i18n/messages";
 import {
   computeStableMessagesTimelineRows,
-  handoffRunsSignature,
   type MessagesTimelineRowsInput,
   sameRowsInput,
   deriveMessagesTimelineRowsWithState,
   type StableMessagesTimelineRowsState,
   type MessagesTimelineRow,
 } from "./MessagesTimeline.logic";
-import { type HandoffTimelineRun } from "./V2LifecycleRow";
-
-const EMPTY_TIMELINE_RUNS: ReadonlyArray<HandoffTimelineRun> = [];
-
-function createHandoffRunsProjector() {
-  let source: ReadonlyArray<HandoffTimelineRun> | null = null;
-  let signature = "";
-  let value: ReadonlyArray<HandoffTimelineRun> = EMPTY_TIMELINE_RUNS;
-  return (runs: ReadonlyArray<HandoffTimelineRun>): ReadonlyArray<HandoffTimelineRun> => {
-    if (source === runs) return value;
-    const nextSignature = handoffRunsSignature(runs);
-    if (nextSignature !== signature) {
-      signature = nextSignature;
-      value = runs.map((run) => ({
-        id: run.id,
-        ordinal: run.ordinal,
-        providerInstanceId: run.providerInstanceId,
-        modelSelection: run.modelSelection,
-        channelAgentProjectId: run.channelAgentProjectId,
-        ...(run.userMessageId
-          ? {
-              userMessageId: run.userMessageId,
-            }
-          : {}),
-      }));
-    }
-    source = runs;
-    return value;
-  };
-}
-
-export function useStableHandoffRuns(
-  runs: ReadonlyArray<HandoffTimelineRun>,
-): ReadonlyArray<HandoffTimelineRun> {
-  const [project] = useState(createHandoffRunsProjector);
-  return project(runs);
-}
 
 interface TimelineRowsEntry {
   readonly identity: string;
@@ -94,7 +56,7 @@ export function useIncrementalTimelineRows(
   const locale = useLocale();
   const resolve = useMessages();
   const [project] = useState(createRowsProjector);
-  return project(identity, locale, input, resolve);
+  return project(identity, locale, { ...input, locale }, resolve);
 }
 
 function createStableRowsProjector() {

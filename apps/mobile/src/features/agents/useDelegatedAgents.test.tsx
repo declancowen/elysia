@@ -5,8 +5,8 @@ import {
   MessageId,
   ProjectId,
   ThreadId,
-  type AgentGetDelegationResult,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/baseSchemas";
+import { type AgentGetDelegationResult } from "@elysiatools/contracts/agents";
 import { type EnvironmentThreadShell } from "@elysiatools/client-runtime/state/shell";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -50,7 +50,7 @@ vi.mock("../../state/threads", async () => {
 });
 import { appAtomRegistry } from "../../state/atom-registry";
 import { useDelegatedAgents } from "./useDelegatedAgents";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 const { testShellsAtom } = await vi.importMock<{
   testShellsAtom: Atom.Writable<ReadonlyArray<EnvironmentThreadShell>>;
 }>("../../state/threads");

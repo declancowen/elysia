@@ -1,13 +1,17 @@
-import type { EnvironmentMachineKind } from "@elysiatools/contracts";
-import { msg } from "gt-react";
-import type { Msg } from "gt-react";
-import { CloudIcon } from "~/icons";
-import { LaptopIcon } from "~/icons";
-import { MonitorIcon } from "~/icons";
-import { ServerIcon } from "~/icons";
-import type { LucideProps } from "~/icons";
+import type { EnvironmentMachineKind } from "@elysiatools/contracts/environment";
+import { msg, type Msg } from "gt-react";
+
+import {
+  CloudIcon,
+  HardDriveIcon,
+  LaptopIcon,
+  MonitorIcon,
+  ServerIcon,
+  type LucideProps,
+} from "~/icons";
+
 import type { FunctionComponent } from "react";
-import { HardDriveIcon } from "~/icons";
+
 import { LinuxIcon } from "./Icons";
 
 const ICON_BY_KIND: Record<EnvironmentMachineKind, FunctionComponent<LucideProps>> = {

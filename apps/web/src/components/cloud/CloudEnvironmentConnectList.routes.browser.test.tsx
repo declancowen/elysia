@@ -1,6 +1,6 @@
 import { BearerConnectionTarget } from "@elysiatools/client-runtime/connection";
 import { type Discovery } from "@elysiatools/client-runtime/relay";
-import { EnvironmentId } from "@elysiatools/contracts";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import * as Option from "effect/Option";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { render } from "../../../test/render";

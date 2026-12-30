@@ -1,4 +1,5 @@
-import type { EnvironmentId, OrchestrationV2ThreadTranscript } from "@elysiatools/contracts";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadTranscript } from "@elysiatools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 
 export function threadTranscriptHeader(

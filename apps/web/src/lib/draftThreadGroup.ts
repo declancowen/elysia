@@ -1,4 +1,6 @@
-import type { EnvironmentId, ThreadGroup } from "@elysiatools/contracts";
+import { currentThreadGroup } from "@elysiatools/client-runtime/state/thread-groups";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { ThreadGroup } from "@elysiatools/contracts/orchestrationV2";
 
 import { readEnvironmentThreadGroupsEnabled, readThreadShells } from "../state/entities";
 
@@ -11,5 +13,5 @@ export function draftSendGroup(
   environmentId: EnvironmentId,
 ): ThreadGroup | undefined {
   if (!group || !readEnvironmentThreadGroupsEnabled(environmentId)) return undefined;
-  return readThreadShells().find((thread) => thread.group?.id === group.id)?.group ?? group;
+  return currentThreadGroup(group, readThreadShells());
 }

@@ -1,8 +1,11 @@
-import { SourceControlProviderKind } from "@elysiatools/contracts";
+import {
+  SourceControlProviderKind,
+  SourceControlProviderError,
+  type ChangeRequest,
+} from "@elysiatools/contracts/sourceControl";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { SourceControlProviderError, type ChangeRequest } from "@elysiatools/contracts";
 
 import * as BitbucketApi from "./BitbucketApi.ts";
 import type { NormalizedBitbucketPullRequestRecord } from "./bitbucketPullRequests.ts";

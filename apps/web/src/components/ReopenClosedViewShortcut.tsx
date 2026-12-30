@@ -1,21 +1,17 @@
-import { primaryServerKeybindingsAtom } from "../state/server";
-import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@elysiatools/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
 import {
   scopeProjectRef,
-  scopedThreadKey,
   scopeThreadRef,
+  scopedThreadKey,
 } from "@elysiatools/client-runtime/environment";
-import {
-  EnvironmentId,
-  type OrchestrationV2ThreadFamily,
-  type ScopedThreadRef,
-} from "@elysiatools/contracts";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { type ScopedThreadRef } from "@elysiatools/contracts/environment";
+import { type OrchestrationV2ThreadFamily } from "@elysiatools/contracts/orchestrationV2";
 import { linkOptions, useNavigate, useParams, useRouter } from "@tanstack/react-router";
 import * as Effect from "effect/Effect";
-import { AtomRegistry } from "effect/reactivity";
-import { useGT } from "gt-react";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import { useGT, useMessages } from "gt-react";
 import { useEffect, useEffectEvent, useRef } from "react";
 import { isCommandPaletteOpen } from "../commandPaletteBus";
 import { useClosedViewStore } from "../closedViewStore";
@@ -28,8 +24,8 @@ import { isPreviewFocused } from "../lib/previewFocus";
 import { isTerminalFocused } from "../lib/terminalFocus";
 import { isModelPickerOpen } from "../modelPickerVisibility";
 import {
-  planNextReopen,
   issuesSearchForRestore,
+  planNextReopen,
   pullRequestsSearchForRestore,
   reopenClosedView,
 } from "../reopenClosedView";
@@ -42,9 +38,10 @@ import {
   useRightPanelStore,
 } from "../rightPanelStore";
 import { blockConfirmationShortcut } from "../shortcuts/dispatcher";
-import { serverEnvironment } from "../state/server";
+import { primaryServerKeybindingsAtom, serverEnvironment } from "../state/server";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { readProject, readThreadShell } from "../state/entities";
+import { usePagePanelRef } from "../state/pagePanel";
 import { previewEnvironment } from "../state/preview";
 import { environmentShell } from "../state/shell";
 import { threadFamilies } from "../state/threads";
@@ -74,6 +71,7 @@ const PREVIEW_FORWARDED_COMMANDS = [
   "rightPanel.toggleMaximized",
   "rightPanel.new",
   "rightPanel.close",
+  "thread.copyReference",
   "preview.focusUrl",
   "preview.zoomIn",
   "preview.zoomOut",
@@ -117,6 +115,7 @@ const familyRow = (families: OwnerFamilies, ref: ScopedThreadRef) =>
   families.get(scopedThreadKey(ref))?.threads.find((row) => row.id === ref.threadId) ?? null;
 
 export function ReopenClosedViewShortcut() {
+  const m = useMessages();
   const gt = useGT();
   const navigate = useNavigate();
   const router = useRouter();
@@ -138,8 +137,9 @@ export function ReopenClosedViewShortcut() {
   const previewOpen = useRightPanelStore(
     (state) => selectActiveRightPanel(state.byThreadKey, threadRef) === "preview",
   );
+  const pagePanelRef = usePagePanelRef();
   const rightPanelOpen = useRightPanelStore(
-    (state) => selectThreadRightPanelState(state.byThreadKey, threadRef).isOpen,
+    (state) => selectThreadRightPanelState(state.byThreadKey, threadRef ?? pagePanelRef).isOpen,
   );
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const hasHistory = useClosedViewStore((state) => state.entries.length > 0);

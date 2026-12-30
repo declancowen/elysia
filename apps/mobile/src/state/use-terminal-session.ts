@@ -6,13 +6,9 @@ import {
   type KnownTerminalSession,
   type TerminalSessionState,
 } from "@elysiatools/client-runtime/state/terminal";
-import {
-  AuthTerminalReadScope,
-  AuthTerminalOperateScope,
-  ThreadId,
-  type EnvironmentId,
-  type TerminalAttachInput,
-} from "@elysiatools/contracts";
+import { AuthTerminalReadScope, AuthTerminalOperateScope } from "@elysiatools/contracts/auth";
+import { ThreadId, type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { TerminalAttachInput } from "@elysiatools/contracts/terminal";
 import { useMemo } from "react";
 
 import { useEnvironmentQuery } from "./query";

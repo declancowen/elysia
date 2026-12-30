@@ -1,4 +1,4 @@
-import { AuthMcpClientAccess } from "@elysiatools/contracts";
+import { AuthMcpClientAccess } from "@elysiatools/contracts/auth";
 import { T, useMessages } from "gt-react";
 import { useId } from "react";
 import { accessConfig } from "../auth/ConnectAgentSurface";

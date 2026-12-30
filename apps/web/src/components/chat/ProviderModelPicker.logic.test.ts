@@ -1,4 +1,4 @@
-import { ProviderDriverKind } from "@elysiatools/contracts";
+import { ProviderDriverKind } from "@elysiatools/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 import { retainedModelWhileProviderLocked } from "./ProviderModelPicker.logic";
 

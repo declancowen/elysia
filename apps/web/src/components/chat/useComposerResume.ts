@@ -1,13 +1,9 @@
-import { msg } from "gt-react";
+import { useMessages, msg } from "gt-react";
 import { thrownErrorMessage } from "@elysiatools/client-runtime/errors";
-import { m } from "~/i18n/messages";
-import {
-  type EnvironmentId,
-  type ProviderInteractionMode,
-  type RunId,
-  type RuntimeMode,
-} from "@elysiatools/contracts";
-import { type EnvironmentThreadShell } from "@elysiatools/client-runtime/state/shell";
+
+import type { EnvironmentId, RunId } from "@elysiatools/contracts/baseSchemas";
+import type { ProviderInteractionMode, RuntimeMode } from "@elysiatools/contracts/providerPolicy";
+import type { EnvironmentThreadShell } from "@elysiatools/client-runtime/state/shell";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -15,14 +11,14 @@ import {
 } from "@elysiatools/client-runtime/state/runtime";
 import { useState } from "react";
 import { newMessageId } from "~/lib/utils";
-import { type ComposerHandleRef } from "../../composerHandleContext";
+import type { ComposerHandleRef } from "../../composerHandleContext";
 import { DEFAULT_INTERACTION_MODE } from "../../types";
 import { threadEnvironment } from "../../state/threads";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
-import { type makeThreadErrorSetter } from "../ChatView.logic";
+import type { makeThreadErrorSetter } from "../ChatView.logic";
 import { draftSendState } from "./chatViewSend";
-import { type useTimelineFollow } from "./useTimelineFollow";
-import { type useUsageLimitsPanel } from "./useUsageLimitsPanel";
+import type { useTimelineFollow } from "./useTimelineFollow";
+import type { useUsageLimitsPanel } from "./useUsageLimitsPanel";
 
 interface ComposerResumeInput {
   readonly environmentId: EnvironmentId;
@@ -56,6 +52,7 @@ interface ComposerResumeInput {
  * in its queue. Shares the per-route send lock with the composer's send paths.
  */
 export function useComposerResume(input: ComposerResumeInput) {
+  const m = useMessages();
   const {
     environmentId,
     routeThreadKey,

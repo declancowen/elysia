@@ -1,28 +1,22 @@
-import { mFallback, msg, plural, part } from "gt-i18n";
-import type { M } from "gt-i18n";
-import type { ElysiaMcpToolSummaryAction } from "@elysiatools/shared/elysiaMcpToolPresentation";
-
+import { mSource, msg, part, plural, type M } from "gt-i18n";
+import { type ElysiaMcpToolSummaryAction } from "@elysiatools/shared/elysiaMcpToolPresentation";
 export interface ElysiaToolSummaryCall {
   readonly input: unknown;
   readonly output: unknown;
   readonly outcome: "completed" | "failed" | "unfinished";
 }
-
 function asRecord(value: unknown): Record<string, unknown> | undefined {
   return value !== null && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : undefined;
 }
-
 function id(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() !== "" ? value : undefined;
 }
-
 interface ToolResult {
   readonly data?: Record<string, unknown>;
   readonly failed: boolean;
 }
-
 function readResult(value: unknown, depth = 0): ToolResult {
   if (depth > 4) return { failed: false };
   if (typeof value === "string") {
@@ -58,25 +52,27 @@ function readResult(value: unknown, depth = 0): ToolResult {
   }
   return { data: record, failed };
 }
-
 function readInput(value: unknown): Record<string, unknown> | undefined {
   const input = readResult(value).data;
   // Historical Cursor items retain the MCP args envelope.
   return input && typeof input.toolName === "string" ? asRecord(input.args) : input;
 }
-
 /** MCP errors can be returned as data even when the provider completed the tool call. */
 export function elysiaToolResultIndicatesFailure(output: unknown): boolean {
   return readResult(output).failed;
 }
-
 // A row's static past-tense verb ("Opened a pull request") is wrong when the call reports another outcome.
 export function elysiaToolOutcomeLabel(
   action: ElysiaMcpToolSummaryAction,
   call: ElysiaToolSummaryCall,
-  resolve: M = mFallback,
+  resolve: M = mSource,
+  changeRequest?: {
+    readonly label: string;
+    readonly number: number;
+  },
 ): string | undefined {
   if (
+    action !== "watch-pr" &&
     action !== "create-pr" &&
     action !== "merge-pr" &&
     action !== "write-pr-guides" &&
@@ -85,29 +81,39 @@ export function elysiaToolOutcomeLabel(
     return undefined;
   }
   const output = readResult(call.output).data;
+  if (action === "watch-pr" && output?.watching === false && changeRequest !== undefined) {
+    const { label } = changeRequest;
+    const number = String(changeRequest.number);
+    if (output.state === "merged") {
+      return resolve(msg`${{ changeRequest: label }} #${{ number }} already merged`);
+    }
+    if (output.state === "closed") {
+      return resolve(msg`${{ changeRequest: label }} #${{ number }} already closed`);
+    }
+  }
   const contradicted =
-    action === "create-pr"
-      ? output?.created === false
-      : action === "merge-pr"
-        ? output?.state === undefined
-          ? readInput(call.input)?.auto === true
-          : output.state !== "merged"
-        : action === "write-pr-guides"
-          ? Array.isArray(output?.guides) &&
-            output.guides.some((guide) => asRecord(guide)?.outcome === "failed")
-          : Array.isArray(output?.checks) &&
-            (output.checks.length === 0 ||
-              output.checks.some((check) => asRecord(check)?.rerun !== true));
+    action === "watch-pr"
+      ? output?.watching === false
+      : action === "create-pr"
+        ? output?.created === false
+        : action === "merge-pr"
+          ? output?.state === undefined
+            ? readInput(call.input)?.auto === true
+            : output.state !== "merged"
+          : action === "write-pr-guides"
+            ? Array.isArray(output?.guides) &&
+              output.guides.some((guide) => asRecord(guide)?.outcome === "failed")
+            : Array.isArray(output?.checks) &&
+              (output.checks.length === 0 ||
+                output.checks.some((check) => asRecord(check)?.rerun !== true));
   return contradicted ? summarizeElysiaToolCalls(action, [call], resolve).label : undefined;
 }
-
 function countEntities(ids: ReadonlyArray<string | undefined>): number {
   return (
     new Set(ids.filter((value) => value !== undefined)).size +
     ids.filter((value) => value === undefined).length
   );
 }
-
 /** One PR per single call; a batch counts what its result reports. Null when a count was lost. */
 function pullRequestCount(
   calls: ReadonlyArray<{
@@ -126,63 +132,160 @@ function pullRequestCount(
   }
   return count;
 }
-
 const RECORD_SUMMARY_MESSAGES = {
   "work-task-read": [
     (count: number) =>
-      msg`${plural({ count }, { one: part`Read ${{ count }} task`, other: part`Read ${{ count }} tasks` })}`,
+      msg`${plural(
+        { count },
+        {
+          one: part`Read ${{ count }} task`,
+          other: part`Read ${{ count }} tasks`,
+        },
+      )}`,
     (count: number) =>
-      msg`${plural({ count }, { one: part`Tried to read ${{ count }} task`, other: part`Tried to read ${{ count }} tasks` })}`,
+      msg`${plural(
+        { count },
+        {
+          one: part`Tried to read ${{ count }} task`,
+          other: part`Tried to read ${{ count }} tasks`,
+        },
+      )}`,
   ],
   "work-task-create": [
     (count: number) =>
-      msg`${plural({ count }, { one: part`Created ${{ count }} task`, other: part`Created ${{ count }} tasks` })}`,
+      msg`${plural(
+        { count },
+        {
+          one: part`Created ${{ count }} task`,
+          other: part`Created ${{ count }} tasks`,
+        },
+      )}`,
     (count: number) =>
-      msg`${plural({ count }, { one: part`Tried to create ${{ count }} task`, other: part`Tried to create ${{ count }} tasks` })}`,
+      msg`${plural(
+        { count },
+        {
+          one: part`Tried to create ${{ count }} task`,
+          other: part`Tried to create ${{ count }} tasks`,
+        },
+      )}`,
   ],
   "work-task-update": [
     (count: number) =>
-      msg`${plural({ count }, { one: part`Updated ${{ count }} task`, other: part`Updated ${{ count }} tasks` })}`,
+      msg`${plural(
+        { count },
+        {
+          one: part`Updated ${{ count }} task`,
+          other: part`Updated ${{ count }} tasks`,
+        },
+      )}`,
     (count: number) =>
-      msg`${plural({ count }, { one: part`Tried to update ${{ count }} task`, other: part`Tried to update ${{ count }} tasks` })}`,
+      msg`${plural(
+        { count },
+        {
+          one: part`Tried to update ${{ count }} task`,
+          other: part`Tried to update ${{ count }} tasks`,
+        },
+      )}`,
   ],
   "work-task-delete": [
     (count: number) =>
-      msg`${plural({ count }, { one: part`Deleted ${{ count }} task`, other: part`Deleted ${{ count }} tasks` })}`,
+      msg`${plural(
+        { count },
+        {
+          one: part`Deleted ${{ count }} task`,
+          other: part`Deleted ${{ count }} tasks`,
+        },
+      )}`,
     (count: number) =>
-      msg`${plural({ count }, { one: part`Tried to delete ${{ count }} task`, other: part`Tried to delete ${{ count }} tasks` })}`,
+      msg`${plural(
+        { count },
+        {
+          one: part`Tried to delete ${{ count }} task`,
+          other: part`Tried to delete ${{ count }} tasks`,
+        },
+      )}`,
   ],
   "page-read": [
     (count: number) =>
-      msg`${plural({ count }, { one: part`Read ${{ count }} page`, other: part`Read ${{ count }} pages` })}`,
+      msg`${plural(
+        { count },
+        {
+          one: part`Read ${{ count }} page`,
+          other: part`Read ${{ count }} pages`,
+        },
+      )}`,
     (count: number) =>
-      msg`${plural({ count }, { one: part`Tried to read ${{ count }} page`, other: part`Tried to read ${{ count }} pages` })}`,
+      msg`${plural(
+        { count },
+        {
+          one: part`Tried to read ${{ count }} page`,
+          other: part`Tried to read ${{ count }} pages`,
+        },
+      )}`,
   ],
   "page-create": [
     (count: number) =>
-      msg`${plural({ count }, { one: part`Created ${{ count }} page`, other: part`Created ${{ count }} pages` })}`,
+      msg`${plural(
+        { count },
+        {
+          one: part`Created ${{ count }} page`,
+          other: part`Created ${{ count }} pages`,
+        },
+      )}`,
     (count: number) =>
-      msg`${plural({ count }, { one: part`Tried to create ${{ count }} page`, other: part`Tried to create ${{ count }} pages` })}`,
+      msg`${plural(
+        { count },
+        {
+          one: part`Tried to create ${{ count }} page`,
+          other: part`Tried to create ${{ count }} pages`,
+        },
+      )}`,
   ],
   "page-update": [
     (count: number) =>
-      msg`${plural({ count }, { one: part`Updated ${{ count }} page`, other: part`Updated ${{ count }} pages` })}`,
+      msg`${plural(
+        { count },
+        {
+          one: part`Updated ${{ count }} page`,
+          other: part`Updated ${{ count }} pages`,
+        },
+      )}`,
     (count: number) =>
-      msg`${plural({ count }, { one: part`Tried to update ${{ count }} page`, other: part`Tried to update ${{ count }} pages` })}`,
+      msg`${plural(
+        { count },
+        {
+          one: part`Tried to update ${{ count }} page`,
+          other: part`Tried to update ${{ count }} pages`,
+        },
+      )}`,
   ],
   "page-delete": [
     (count: number) =>
-      msg`${plural({ count }, { one: part`Deleted ${{ count }} page`, other: part`Deleted ${{ count }} pages` })}`,
+      msg`${plural(
+        { count },
+        {
+          one: part`Deleted ${{ count }} page`,
+          other: part`Deleted ${{ count }} pages`,
+        },
+      )}`,
     (count: number) =>
-      msg`${plural({ count }, { one: part`Tried to delete ${{ count }} page`, other: part`Tried to delete ${{ count }} pages` })}`,
+      msg`${plural(
+        { count },
+        {
+          one: part`Tried to delete ${{ count }} page`,
+          other: part`Tried to delete ${{ count }} pages`,
+        },
+      )}`,
   ],
 } as const;
-
 export function summarizeElysiaToolCalls(
   action: ElysiaMcpToolSummaryAction,
   calls: ReadonlyArray<ElysiaToolSummaryCall>,
-  resolve: M = mFallback,
-): { label: string; failedCount: number } {
+  resolve: M = mSource,
+): {
+  label: string;
+  failedCount: number;
+} {
   const results = calls.map((call) => {
     const result = readResult(call.output);
     return {
@@ -221,11 +324,35 @@ export function summarizeElysiaToolCalls(
       label = resolve(
         action === "page-list"
           ? done
-            ? msg`${plural({ count }, { one: part`Listed pages ${{ count }} time`, other: part`Listed pages ${{ count }} times` })}`
-            : msg`${plural({ count }, { one: part`Tried to list pages ${{ count }} time`, other: part`Tried to list pages ${{ count }} times` })}`
+            ? msg`${plural(
+                { count },
+                {
+                  one: part`Listed pages ${{ count }} time`,
+                  other: part`Listed pages ${{ count }} times`,
+                },
+              )}`
+            : msg`${plural(
+                { count },
+                {
+                  one: part`Tried to list pages ${{ count }} time`,
+                  other: part`Tried to list pages ${{ count }} times`,
+                },
+              )}`
           : done
-            ? msg`${plural({ count }, { one: part`Listed tasks ${{ count }} time`, other: part`Listed tasks ${{ count }} times` })}`
-            : msg`${plural({ count }, { one: part`Tried to list tasks ${{ count }} time`, other: part`Tried to list tasks ${{ count }} times` })}`,
+            ? msg`${plural(
+                { count },
+                {
+                  one: part`Listed tasks ${{ count }} time`,
+                  other: part`Listed tasks ${{ count }} times`,
+                },
+              )}`
+            : msg`${plural(
+                { count },
+                {
+                  one: part`Tried to list tasks ${{ count }} time`,
+                  other: part`Tried to list tasks ${{ count }} times`,
+                },
+              )}`,
         { count },
       );
       break;
@@ -915,26 +1042,48 @@ export function summarizeElysiaToolCalls(
       break;
     }
     case "watch-pr": {
-      const count = selected.length;
-      label = done
+      // No watch starts on a pull request that already merged or closed.
+      const unwatched = selected.filter((call) => call.output?.watching === false).length;
+      const watching = selected.length - unwatched;
+      label = !done
         ? resolve(
             msg`${plural(
-              { count },
+              { count: selected.length },
               {
-                one: part`Watching ${{ count }} pull request`,
-                other: part`Watching ${{ count }} pull requests`,
+                one: part`Tried to watch ${{ count: selected.length }} pull request`,
+                other: part`Tried to watch ${{ count: selected.length }} pull requests`,
               },
             )}`,
           )
-        : resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Tried to watch ${{ count }} pull request`,
-                other: part`Tried to watch ${{ count }} pull requests`,
-              },
-            )}`,
-          );
+        : watching === 0
+          ? resolve(
+              msg`${plural(
+                { count: unwatched },
+                {
+                  one: part`Did not watch ${{ count: unwatched }} pull request`,
+                  other: part`Did not watch ${{ count: unwatched }} pull requests`,
+                },
+              )}`,
+            )
+          : unwatched === 0
+            ? resolve(
+                msg`${plural(
+                  { count: watching },
+                  {
+                    one: part`Watching ${{ count: watching }} pull request`,
+                    other: part`Watching ${{ count: watching }} pull requests`,
+                  },
+                )}`,
+              )
+            : resolve(
+                msg`${plural(
+                  { watching },
+                  {
+                    one: part`Watching ${{ watching }} pull request, ${{ unwatched }} not watched`,
+                    other: part`Watching ${{ watching }} pull requests, ${{ unwatched }} not watched`,
+                  },
+                )}`,
+              );
       break;
     }
     case "unwatch-pr": {
@@ -1237,6 +1386,53 @@ export function summarizeElysiaToolCalls(
               {
                 one: part`Tried to send ${{ count }} message`,
                 other: part`Tried to send ${{ count }} messages`,
+              },
+            )}`,
+          );
+      break;
+    }
+    // In on-request mode the user still decides whether to send, so this says "wrote", not "sent".
+    case "feedback": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Wrote ${{ count }} T3 feedback report`,
+                other: part`Wrote ${{ count }} T3 feedback reports`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to write ${{ count }} T3 feedback report`,
+                other: part`Tried to write ${{ count }} T3 feedback reports`,
+              },
+            )}`,
+          );
+      break;
+    }
+    case "tool-search": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Searched T3 tools ${{ count }} time`,
+                other: part`Searched T3 tools ${{ count }} times`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to search T3 tools ${{ count }} time`,
+                other: part`Tried to search T3 tools ${{ count }} times`,
               },
             )}`,
           );
@@ -1568,8 +1764,20 @@ export function summarizeElysiaToolCalls(
       const count = selected.length;
       label = resolve(
         done
-          ? msg`${plural({ count }, { one: part`Listed MCP servers ${{ count }} time`, other: part`Listed MCP servers ${{ count }} times` })}`
-          : msg`${plural({ count }, { one: part`Tried to list MCP servers ${{ count }} time`, other: part`Tried to list MCP servers ${{ count }} times` })}`,
+          ? msg`${plural(
+              { count },
+              {
+                one: part`Listed MCP servers ${{ count }} time`,
+                other: part`Listed MCP servers ${{ count }} times`,
+              },
+            )}`
+          : msg`${plural(
+              { count },
+              {
+                one: part`Tried to list MCP servers ${{ count }} time`,
+                other: part`Tried to list MCP servers ${{ count }} times`,
+              },
+            )}`,
         { count },
       );
       break;
@@ -1638,6 +1846,75 @@ export function summarizeElysiaToolCalls(
               {
                 one: part`Tried to check themes ${{ count }} time`,
                 other: part`Tried to check themes ${{ count }} times`,
+              },
+            )}`,
+          );
+      break;
+    }
+    case "widget-set": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Set a Home Screen widget ${{ count }} time`,
+                other: part`Set Home Screen widgets ${{ count }} times`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to set a Home Screen widget ${{ count }} time`,
+                other: part`Tried to set Home Screen widgets ${{ count }} times`,
+              },
+            )}`,
+          );
+      break;
+    }
+    case "widget-list": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Listed Home Screen widgets ${{ count }} time`,
+                other: part`Listed Home Screen widgets ${{ count }} times`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to list Home Screen widgets ${{ count }} time`,
+                other: part`Tried to list Home Screen widgets ${{ count }} times`,
+              },
+            )}`,
+          );
+      break;
+    }
+    case "widget-delete": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Deleted a Home Screen widget ${{ count }} time`,
+                other: part`Deleted Home Screen widgets ${{ count }} times`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to delete a Home Screen widget ${{ count }} time`,
+                other: part`Tried to delete Home Screen widgets ${{ count }} times`,
               },
             )}`,
           );

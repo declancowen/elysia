@@ -1,5 +1,5 @@
-import { useGT, T, useMessages } from "gt-react";
-import { CONNECTIONS_ENABLED, SINGLE_PROVIDER_UI } from "@elysiatools/contracts";
+import { useGT, T, useMessages, part, plural } from "gt-react";
+import { CONNECTIONS_ENABLED, SINGLE_PROVIDER_UI } from "@elysiatools/contracts/forkPolicy";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import {
   lazy,
@@ -15,6 +15,7 @@ import {
 import { isElectron } from "~/env";
 import { useCodeWorkspace } from "~/hooks/useSettings";
 import {
+  CircleAlertIcon,
   ArchiveIcon,
   ActivityIcon,
   FileDiffIcon,
@@ -75,8 +76,13 @@ import {
   type SettingsPath,
   type SettingsSearchItem,
 } from "./settingsSearch";
-import { useAvailableSettingsSearchItems } from "./useAvailableSettingsSearchItems";
+import {
+  useAvailableSettingsSearchItems,
+  useHasSecretProvidersEnvironment,
+} from "./useAvailableSettingsSearchItems";
 import { isSettingsPathVisibleInWorkspace } from "./settingsWorkspace";
+import { useAtomValue } from "@effect/atom-react";
+import { mcpFailuresByEnvironmentAtom } from "../../state/presentation";
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
 
 const SnapShotIcon = ScanIcon;
@@ -211,10 +217,13 @@ export function SettingsSidebarNav({
   const scopeSearch = useLocation({
     select: (location) => validateSettingsScopeSearch(location.search),
   });
+  const hasSecretProvidersEnvironment = useHasSecretProvidersEnvironment();
+  const mcpIssues = useAtomValue(mcpFailuresByEnvironmentAtom);
   const navItems = SETTINGS_NAV_ITEMS.filter(
     (item) =>
       (CONNECTIONS_ENABLED || !["/settings/connections", "/settings/access"].includes(item.to)) &&
       (!SINGLE_PROVIDER_UI || item.to !== "/settings/scheduled-tasks") &&
+      (item.to !== "/settings/secrets" || hasSecretProvidersEnvironment) &&
       isSettingsPathVisibleInWorkspace(item.to, codeWorkspace) &&
       (item.to !== "/settings/projects" || isSettingsOverviewVisible(scopeSearch)),
   );
@@ -319,12 +328,13 @@ export function SettingsSidebarNav({
     });
   };
 
-  const handleSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+  const handleSearchKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     if (event.key === "Escape" && (query || event.repeat)) {
       event.preventDefault();
       event.stopPropagation();
       clearSearch();
+      searchInputRef.current?.focus();
       return;
     }
     if (results.length === 0) return;
@@ -377,7 +387,13 @@ export function SettingsSidebarNav({
         <SidebarGroup>
           <div className="flex flex-col gap-2">
             {searchVisible ? (
-              <div className="flex h-8 items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium text-sidebar-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground">
+              <div
+                className="flex h-8 items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium text-sidebar-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
+                onKeyDown={(event) => {
+                  if (event.target !== searchInputRef.current && event.key === "Escape")
+                    handleSearchKeyDown(event);
+                }}
+              >
                 <SearchIcon className="size-4 shrink-0 text-sidebar-foreground" />
                 <SidebarInput
                   ref={searchInputRef}
@@ -423,6 +439,49 @@ export function SettingsSidebarNav({
                 )}
               </div>
             ) : null}
+            {!isSearching
+              ? mcpIssues.map(({ environmentId, label, failures }) => {
+                  const count = new Set(
+                    failures.map(({ definedBy, projectId, name }) =>
+                      JSON.stringify([definedBy, projectId, name]),
+                    ),
+                  ).size;
+                  const message = gt`${plural(
+                    { count },
+                    {
+                      one: part`${{ count }} MCP server needs attention`,
+                      other: part`${{ count }} MCP servers need attention`,
+                    },
+                  )}`;
+                  return (
+                    <SidebarMenu key={environmentId}>
+                      <SidebarMenuItem>
+                        <SidebarMenuButton
+                          size="lg"
+                          aria-label={mcpIssues.length > 1 ? `${message} (${label})` : message}
+                          onClick={() => {
+                            void navigate({
+                              to: "/settings/tools",
+                              search: { machine: environmentId },
+                              replace: true,
+                            });
+                          }}
+                        >
+                          <span className="shrink-0 text-warning">
+                            <CircleAlertIcon className="size-4" />
+                          </span>
+                          <span className="min-w-0 text-xs">
+                            <span className="block whitespace-normal leading-tight">{message}</span>
+                            {mcpIssues.length > 1 ? (
+                              <span className="block truncate text-muted-foreground">{label}</span>
+                            ) : null}
+                          </span>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    </SidebarMenu>
+                  );
+                })
+              : null}
             {isSearching && results.length === 0 ? (
               <p
                 role="status"
@@ -483,11 +542,14 @@ export function SettingsSidebarNav({
               <SidebarMenu>
                 {navItems.map((item) => {
                   const Icon = item.icon;
-                  const isGeneralDetailPage =
-                    item.to === "/settings/general" &&
-                    pathname === "/settings/open-source-licenses";
+                  const detailParent =
+                    pathname === "/settings/diagnostics"
+                      ? "/settings/maintenance"
+                      : pathname === "/settings/open-source-licenses"
+                        ? "/settings/about"
+                        : null;
                   const isActive =
-                    isGeneralDetailPage ||
+                    detailParent === item.to ||
                     pathname === item.to ||
                     pathname.startsWith(`${item.to}/`);
                   return (

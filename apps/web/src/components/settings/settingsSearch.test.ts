@@ -1,21 +1,17 @@
-import { EnvironmentId } from "@elysiatools/contracts";
-import { vi } from "vite-plus/test";
-import { getThreadAutoSettlementSearchAvailability } from "./settingsSearch";
-import { describe } from "vite-plus/test";
-import { expect } from "vite-plus/test";
-import { it } from "vite-plus/test";
-import { mFallback } from "gt-react";
-import type { Msg } from "gt-react";
+import { describe, expect, it, vi } from "vite-plus/test";
+import { mSource, type Msg } from "gt-react";
 import {
-  filterAvailableSettingsSearchItems,
-  getSettingsSearchTargetScope,
-  isSettingsSearchScopeAvailable,
-  searchSettings,
-  settingsNavGroups,
   SETTINGS_NAV_LABELS,
   SETTINGS_SECTION_LABELS,
+  filterAvailableSettingsSearchItems,
+  getSettingsSearchTargetScope,
+  getThreadAutoSettlementSearchAvailability,
+  isSettingsSearchScopeAvailable,
+  searchSettings,
   type SettingsSearchItem,
 } from "./settingsSearch";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+
 const SETTINGS_SEARCH_ITEMS = filterAvailableSettingsSearchItems({
   hasCloudPublicConfig: true,
   hasEnvironment: true,
@@ -30,7 +26,6 @@ const SETTINGS_SEARCH_ITEMS = filterAvailableSettingsSearchItems({
   hasAgentFeedbackEnvironment: true,
   hasTextGeneratorsEnvironment: true,
   hasSecretProvidersEnvironment: true,
-  hasMcpGatewayEnvironment: true,
 });
 
 const ITEMS: ReadonlyArray<SettingsSearchItem> = [
@@ -106,7 +101,7 @@ describe("searchSettings", () => {
     expect(searchSettings("claude", ITEMS).map((item) => item.id)).toEqual(["providers"]);
     expect(searchSettings("long lines", ITEMS).map((item) => item.id)).toEqual(["word-wrap"]);
     const spanish = (message: string | Msg) =>
-      message === "Word wrap" ? "Ajuste de línea" : mFallback(message);
+      message === "Word wrap" ? "Ajuste de línea" : mSource(message);
     expect(searchSettings("ajuste", ITEMS, spanish).map((item) => item.id)).toEqual(["word-wrap"]);
     const sourceControlItems: ReadonlyArray<SettingsSearchItem> = [
       { id: "commit-style", title: "Commit style", to: "/settings/source-control" },
@@ -120,7 +115,7 @@ describe("searchSettings", () => {
           ? nav
           : message === SETTINGS_SECTION_LABELS["/settings/source-control"]
             ? section
-            : mFallback(message);
+            : mSource(message);
       for (const query of [section, nav]) {
         expect(
           searchSettings(query, sourceControlItems, translate).map((item) => item.id),
@@ -137,24 +132,47 @@ describe("searchSettings", () => {
     }
   });
 
-  it("shows the Tools page in nav and search only when an environment has the Labs MCP gateway on", () => {
-    for (const enabled of [false, true]) {
-      const navPaths = settingsNavGroups(false, enabled).flatMap((group) => group.paths);
-      const searchPaths = searchSettings(
-        "mcp",
-        filterAvailableSettingsSearchItems({
-          hasCloudPublicConfig: false,
-          hasEnvironment: true,
-          hasProviderSettingsEnvironment: true,
-          canManageLocalBackend: false,
-          isWslSettingsRowVisible: false,
-          hasThreadAutoSettlement: false,
-          hasMcpGatewayEnvironment: enabled,
-        }),
-      ).map((item) => item.to);
-      expect(navPaths.includes("/settings/tools")).toBe(enabled);
-      expect(searchPaths.includes("/settings/tools")).toBe(enabled);
+  it("finds settings by the section heading they sit under", () => {
+    const ids = (query: string) => searchSettings(query).map((item) => item.id);
+    expect(ids("creation")).toEqual(
+      expect.arrayContaining([
+        "storage-worktrees-location",
+        "worktree-submodules",
+        "start-from-origin",
+      ]),
+    );
+    expect(ids("confirmations")).toEqual(
+      expect.arrayContaining(["unpin-confirmation", "terminal-close-confirmation"]),
+    );
+    expect(ids("display")).toEqual(
+      expect.arrayContaining(["usage-limits-show-used", "language", "time-format"]),
+    );
+    expect(ids("updates")).toEqual(
+      expect.arrayContaining(["provider-update-checks", "continue-threads-after-server-update"]),
+    );
+    const german = (message: string | Msg) =>
+      mSource(message) === "Background activity" ? "Hintergrundaktivität" : mSource(message);
+    for (const query of ["Background activity", "Hintergrundaktivität"]) {
+      expect(searchSettings(query, undefined, german).map((item) => item.id)).toEqual([
+        "background-activity",
+        "keep-awake-while-agents-work",
+        "git-fetch-interval",
+      ]);
     }
+    expect(ids("opening threads")).toEqual(["open-threads-at-last-user-message"]);
+    expect(ids("checkouts")).toContain("project-overview");
+    expect(ids("browsing")).toEqual(
+      expect.arrayContaining([
+        "browser-profiles",
+        "browser-default-profile",
+        "browser-link-target",
+        "browser-auto-show-floating-preview",
+        "browser-search-engine",
+        "browser-default-viewport",
+        "browser-default-zoom",
+        "browser-default-appearance",
+      ]),
+    );
   });
 
   it("matches query words across fields and ranks the strongest result first", () => {
@@ -338,10 +356,10 @@ describe("searchSettings", () => {
     });
   });
 
-  it("sends commands without a default binding to the section", () => {
+  it("keeps command-specific anchors for searchable keybindings", () => {
     expect(searchSettings("thread.stop")[0]).toMatchObject({
       id: "keybinding-thread.stop",
-      targetId: "keybindings",
+      keybindingCommand: "thread.stop",
     });
     expect(searchSettings("sidebar.toggle")[0]?.targetId).toBeUndefined();
   });
@@ -452,7 +470,6 @@ describe("auto-settlement search availability", () => {
       hasAgentFeedbackEnvironment: true,
       hasTextGeneratorsEnvironment: true,
       hasSecretProvidersEnvironment: true,
-      hasMcpGatewayEnvironment: true,
     }).filter((item) => item.to === "/settings/labs");
 
     const blockedInAllScope = items

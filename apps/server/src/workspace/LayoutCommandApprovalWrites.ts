@@ -1,4 +1,8 @@
-import type { ProjectId, TaskFolderError, WorktreeLayoutCommandKind } from "@elysiatools/contracts";
+import type { ProjectId } from "@elysiatools/contracts/baseSchemas";
+import type {
+  TaskFolderError,
+  WorktreeLayoutCommandKind,
+} from "@elysiatools/contracts/workspaceFolders";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as DateTime from "effect/DateTime";

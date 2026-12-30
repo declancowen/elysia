@@ -1,9 +1,10 @@
 import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
-import { type EnvironmentShellStatus } from "@elysiatools/client-runtime/state/shell";
-import { type EnvironmentThreadState } from "@elysiatools/client-runtime/state/threads";
-import { type EnvironmentId, type ScopedThreadRef, type ThreadId } from "@elysiatools/contracts";
+import type { EnvironmentShellStatus } from "@elysiatools/client-runtime/state/shell";
+import type { EnvironmentThreadState } from "@elysiatools/client-runtime/state/threads";
+import type { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@elysiatools/contracts/environment";
 import * as Option from "effect/Option";
-import { type DraftId } from "./composerDraftStore";
+import type { DraftId } from "./composerDraftStore";
 
 export type ThreadRouteTarget =
   | {
@@ -39,6 +40,18 @@ export function resolveThreadRouteRenderState(input: {
   environmentUnreachable?: boolean;
 }): ThreadRouteRenderState {
   if (input.draftThreadExists || (input.serverThreadExists && !input.serverThreadDeleted)) {
+    return "ready";
+  }
+  // Lists leave some threads out, and only a live list proves one is gone. Until then a saved
+  // conversation opens as a listed thread does.
+  const saved = Option.getOrUndefined(input.unlistedThreadDetail.data)?.thread;
+  if (
+    !input.bootstrapComplete &&
+    !input.serverThreadExists &&
+    input.unlistedThreadDetail.status !== "deleted" &&
+    saved?.deletedAt === null &&
+    saved.archivedAt === null
+  ) {
     return "ready";
   }
   if (input.environmentUnreachable) {

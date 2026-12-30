@@ -1,9 +1,10 @@
-import { act, fakeTimers, render as renderUi, type Screen } from "../../test/render";
+import { act, render as renderUi } from "../../test/render";
 import { useImperativeHandle, useRef } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { DEFAULT_CLIENT_SETTINGS, type ClientSettings } from "@elysiatools/contracts";
+import { page } from "vite-plus/test/browser";
+import { DEFAULT_CLIENT_SETTINGS, type ClientSettings } from "@elysiatools/contracts/settings";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@elysiatools/shared/keybindings";
-import { CommandPalette } from "./CommandPalette";
+import { CommandPalette } from "./CommandPaletteHost";
 import { useComposerHandleContext } from "../composerHandleContext";
 import { openCommandPalette } from "../commandPaletteBus";
 import { dispatchCommandPalette } from "../commandPaletteStore";
@@ -78,37 +79,13 @@ vi.mock("./settings/useAvailableSettingsSearchItems", () => ({
   useAvailableSettingsSearchItems: () => [],
 }));
 
-let root: Screen;
-let container: HTMLElement;
-
-async function setup() {
-  const resources = new AsyncDisposableStack();
-  resources.defer(async () => {
-    vi.unstubAllGlobals();
-  });
-
-  resources.use(fakeTimers());
-
-  container = document.createElement("div");
-  document.body.append(container);
-  root = resources.use(await renderUi(null, { container: container }));
-
-  return resources;
-}
-
-async function flushFocus() {
-  await act(() => vi.advanceTimersByTimeAsync(0));
-  await act(() => vi.advanceTimersToNextFrame());
-}
-
 async function dismissPalette() {
   await act(() =>
     document.activeElement?.dispatchEvent(
       new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
     ),
   );
-  await flushFocus();
-  expect(document.querySelector("[data-command-palette]")).toBeNull();
+  await expect.element(page.getByTestId("command-palette")).not.toBeInTheDocument();
 }
 
 function Composer() {
@@ -129,37 +106,31 @@ function Composer() {
 
 describe("command palette focus restoration", () => {
   it("returns to the previously focused Settings field when no composer is mounted", async () => {
-    await using _fixture = await setup();
-    await act(() =>
-      root.rerender(
-        <CommandPalette>
-          <input aria-label="Settings field" />
-        </CommandPalette>,
-      ),
+    await using root = await renderUi(
+      <CommandPalette>
+        <input aria-label="Settings field" />
+      </CommandPalette>,
     );
-    const field = container.querySelector("input")!;
+    const field = root.container.querySelector("input")!;
     await act(() => field.focus());
     await act(() => openCommandPalette());
-    await flushFocus();
-    expect(document.activeElement?.closest("[data-command-palette]")).not.toBeNull();
+    await expect
+      .element(page.getByRole("dialog", { name: "Command palette" }).getByRole("combobox"))
+      .toHaveFocus();
     await dismissPalette();
-    expect(document.activeElement).toBe(field);
+    await expect.element(root.getByRole("textbox", { name: "Settings field" })).toHaveFocus();
   });
 
   it("focuses the replacement command input after leaving the file picker", async () => {
-    await using _fixture = await setup();
-    await act(() =>
-      root.rerender(
-        <CommandPalette>
-          <input aria-label="Settings field" />
-        </CommandPalette>,
-      ),
+    await using root = await renderUi(
+      <CommandPalette>
+        <input aria-label="Settings field" />
+      </CommandPalette>,
     );
-    const field = container.querySelector("input")!;
+    const field = root.container.querySelector("input")!;
     await act(() => field.focus());
     await act(() => dispatchCommandPalette({ _tag: "ToggleMode", mode: "files" }));
-    await flushFocus();
-    expect(document.querySelector('[data-palette-mode="files"]')).not.toBeNull();
+    await expect.element(page.getByRole("dialog", { name: "File picker" })).toHaveFocus();
     await act(() =>
       document.activeElement?.dispatchEvent(
         new KeyboardEvent("keydown", {
@@ -169,30 +140,28 @@ describe("command palette focus restoration", () => {
         }),
       ),
     );
-    await flushFocus();
-    expect(document.activeElement?.closest('[data-palette-mode="command"]')).not.toBeNull();
-    expect(document.activeElement?.tagName).toBe("INPUT");
+    await expect
+      .element(page.getByRole("dialog", { name: "Command palette" }).getByRole("combobox"))
+      .toHaveFocus();
     await dismissPalette();
-    expect(document.activeElement).toBe(field);
+    await expect.element(root.getByRole("textbox", { name: "Settings field" })).toHaveFocus();
   });
 
   it("focuses the mounted composer at the end instead of the previous field", async () => {
-    await using _fixture = await setup();
-    await act(() =>
-      root.rerender(
-        <CommandPalette>
-          <input aria-label="Previous field" />
-          <Composer />
-        </CommandPalette>,
-      ),
+    await using root = await renderUi(
+      <CommandPalette>
+        <input aria-label="Previous field" />
+        <Composer />
+      </CommandPalette>,
     );
-    await act(() => container.querySelector("input")!.focus());
+    await act(() => root.container.querySelector("input")!.focus());
     await act(() => openCommandPalette());
-    await flushFocus();
-    expect(document.activeElement?.closest("[data-command-palette]")).not.toBeNull();
+    await expect
+      .element(page.getByRole("dialog", { name: "Command palette" }).getByRole("combobox"))
+      .toHaveFocus();
     await dismissPalette();
-    const composer = container.querySelector("textarea")!;
-    expect(document.activeElement).toBe(composer);
+    const composer = root.container.querySelector("textarea")!;
+    await expect.element(root.getByRole("textbox", { name: "Composer" })).toHaveFocus();
     expect(composer.selectionStart).toBe(composer.value.length);
   });
 });

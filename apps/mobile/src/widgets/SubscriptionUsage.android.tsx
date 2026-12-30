@@ -1,5 +1,3 @@
-import { m } from "../i18n/messages";
-import { msg } from "gt-react-native";
 import {
   Box,
   Button,
@@ -67,23 +65,8 @@ export function SubscriptionUsage(props: SubscriptionUsageProps, environment: Wi
   };
   const providers = props.providers ?? [
     {
-      name: "Codex",
-      detail: m(
-        msg`Open ${{
-          app: "Elysia",
-        }} to connect`,
-      ),
-      windows: [],
-      expiresAt: 0,
-      totalWindows: 0,
-    },
-    {
-      name: "Claude",
-      detail: m(
-        msg`Open ${{
-          app: "Elysia",
-        }} to connect`,
-      ),
+      name: "Elysia",
+      detail: text.tapToConnect,
       windows: [],
       expiresAt: 0,
       totalWindows: 0,

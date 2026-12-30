@@ -5,7 +5,6 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 import { ensureElectronRuntime } from "./ensure-electron-runtime.mjs";
-
 const isDevelopment = Boolean(process.env.VITE_DEV_SERVER_URL);
 const __dirname = NodePath.dirname(NodeURL.fileURLToPath(import.meta.url));
 export const desktopDir = NodePath.resolve(__dirname, "..");
@@ -18,94 +17,75 @@ const APP_BUNDLE_ID = isDevelopment
   ? `com.informa.elysia.dev.${devBundleIdSuffix || "local"}`
   : "com.informa.elysia";
 const APP_PROTOCOL_SCHEMES = isDevelopment ? ["t3code-dev"] : ["t3code"];
-const LAUNCHER_VERSION = 20;
+const LAUNCHER_VERSION = 22;
 const developmentMacIconPngPath = NodePath.join(repoRoot, "assets", "elysia", "icon.png");
 const productionMacIconPngPath = developmentMacIconPngPath;
 // oxlint-disable-next-line elysia/no-global-process-runtime -- Standalone launcher script has no Effect runtime.
 const hostPlatform = NodeOS.platform();
-
 function setPlistString(plistPath, key, value) {
   const replaceResult = NodeChildProcess.spawnSync(
     "plutil",
     ["-replace", key, "-string", value, plistPath],
-    {
-      encoding: "utf8",
-    },
+    { encoding: "utf8" },
   );
   if (replaceResult.status === 0) {
     return;
   }
-
   const insertResult = NodeChildProcess.spawnSync(
     "plutil",
     ["-insert", key, "-string", value, plistPath],
-    {
-      encoding: "utf8",
-    },
+    { encoding: "utf8" },
   );
   if (insertResult.status === 0) {
     return;
   }
-
   const details = [replaceResult.stderr, insertResult.stderr].filter(Boolean).join("\n");
   throw new Error(`Failed to update plist key "${key}" at ${plistPath}: ${details}`.trim());
 }
-
 function setPlistJson(plistPath, key, value) {
   const serialized = JSON.stringify(value);
   const replaceResult = NodeChildProcess.spawnSync(
     "plutil",
     ["-replace", key, "-json", serialized, plistPath],
-    {
-      encoding: "utf8",
-    },
+    { encoding: "utf8" },
   );
   if (replaceResult.status === 0) {
     return;
   }
-
   const insertResult = NodeChildProcess.spawnSync(
     "plutil",
     ["-insert", key, "-json", serialized, plistPath],
-    {
-      encoding: "utf8",
-    },
+    { encoding: "utf8" },
   );
   if (insertResult.status === 0) {
     return;
   }
-
   const details = [replaceResult.stderr, insertResult.stderr].filter(Boolean).join("\n");
   throw new Error(`Failed to update plist key "${key}" at ${plistPath}: ${details}`.trim());
 }
-
-function runChecked(command, args) {
-  const result = NodeChildProcess.spawnSync(command, args, { encoding: "utf8" });
+function runChecked(command, args, input) {
+  const result = NodeChildProcess.spawnSync(command, args, { encoding: "utf8", input });
   if (result.status === 0) {
     return;
   }
-
   const details = [result.stdout, result.stderr].filter(Boolean).join("\n");
   throw new Error(`Failed to run ${command} ${args.join(" ")}: ${details}`.trim());
 }
-
 function resolveMacCodeSignArguments(appBundlePath) {
   return ["--force", "--deep", "--sign", "-", "--timestamp=none", appBundlePath];
 }
-
 function signMacLauncherBundle(appBundlePath) {
   runChecked("codesign", resolveMacCodeSignArguments(appBundlePath));
 }
-
 function shellSingleQuote(value) {
   return `'${value.replaceAll("'", "'\\''")}'`;
 }
-
-function makeDevelopmentEnvironmentScript(environment) {
+export function makeDevelopmentEnvironmentScript(environment) {
   const envEntries = [
     ["VITE_DEV_SERVER_URL", environment.VITE_DEV_SERVER_URL],
     ["T3CODE_PORT", environment.T3CODE_PORT],
     ["ELYSIA_HOME", environment.ELYSIA_HOME],
+    ["T3CODE_DESKTOP_USER_DATA_DIR", environment.T3CODE_DESKTOP_USER_DATA_DIR],
     ["T3CODE_COMMIT_HASH", environment.T3CODE_COMMIT_HASH],
     ["T3CODE_OTLP_TRACES_URL", environment.T3CODE_OTLP_TRACES_URL],
     ["T3CODE_OTLP_EXPORT_INTERVAL_MS", environment.T3CODE_OTLP_EXPORT_INTERVAL_MS],
@@ -121,7 +101,6 @@ function makeDevelopmentEnvironmentScript(environment) {
     "",
   ].join("\n");
 }
-
 function makeDevelopmentLauncherScript({
   electronBinaryPath,
   mainEntryPath,
@@ -135,21 +114,20 @@ function makeDevelopmentLauncherScript({
     "",
   ].join("\n");
 }
-
 const developmentEnvironmentFilePath = NodePath.join(
   desktopDir,
   ".electron-runtime",
   "dev-environment.sh",
 );
-
 function writeDevelopmentEnvironmentScript() {
-  NodeFS.mkdirSync(NodePath.dirname(developmentEnvironmentFilePath), { recursive: true });
+  NodeFS.mkdirSync(NodePath.dirname(developmentEnvironmentFilePath), {
+    recursive: true,
+  });
   NodeFS.writeFileSync(
     developmentEnvironmentFilePath,
     makeDevelopmentEnvironmentScript(process.env),
   );
 }
-
 function writeDevelopmentLauncherScript(targetBinaryPath, electronBinaryPath) {
   const script = makeDevelopmentLauncherScript({
     electronBinaryPath,
@@ -168,22 +146,18 @@ function writeDevelopmentLauncherScript(targetBinaryPath, electronBinaryPath) {
   NodeFS.chmodSync(targetBinaryPath, 0o755);
   return true;
 }
-
 function registerMacLauncherBundle(appBundlePath) {
   runChecked(
     "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister",
     ["-f", appBundlePath],
   );
-
   if (!isDevelopment) {
     return;
   }
-
   for (const scheme of APP_PROTOCOL_SCHEMES) {
-    runChecked("osascript", [
-      "-l",
-      "JavaScript",
-      "-e",
+    runChecked(
+      "osascript",
+      ["-l", "JavaScript", "-"],
       [
         'ObjC.import("CoreServices");',
         `const scheme = $.NSString.alloc.initWithUTF8String(${JSON.stringify(scheme)});`,
@@ -191,10 +165,9 @@ function registerMacLauncherBundle(appBundlePath) {
         "const status = $.LSSetDefaultHandlerForURLScheme(scheme, bundle);",
         "if (status !== 0) throw new Error(`LSSetDefaultHandlerForURLScheme failed: ${status}`);",
       ].join(" "),
-    ]);
+    );
   }
 }
-
 // Bundle-internal paths are macOS paths whatever host builds them.
 function resolveMacLauncherIconPaths(runtimeDir, development = isDevelopment) {
   return {
@@ -205,15 +178,14 @@ function resolveMacLauncherIconPaths(runtimeDir, development = isDevelopment) {
     ),
   };
 }
-
 function ensureMacIconIcns(runtimeDir) {
   const { sourceIconPath, generatedIconPath } = resolveMacLauncherIconPaths(runtimeDir);
-  NodeFS.mkdirSync(runtimeDir, { recursive: true });
-
+  NodeFS.mkdirSync(runtimeDir, {
+    recursive: true,
+  });
   if (!NodeFS.existsSync(sourceIconPath)) {
     throw new Error(`Desktop macOS icon source is missing at ${sourceIconPath}`);
   }
-
   const sourceMtimeMs = NodeFS.statSync(sourceIconPath).mtimeMs;
   if (
     NodeFS.existsSync(generatedIconPath) &&
@@ -221,11 +193,11 @@ function ensureMacIconIcns(runtimeDir) {
   ) {
     return generatedIconPath;
   }
-
   const iconsetRoot = NodeFS.mkdtempSync(NodePath.join(runtimeDir, "dev-iconset-"));
   const iconsetDir = NodePath.join(iconsetRoot, "icon.iconset");
-  NodeFS.mkdirSync(iconsetDir, { recursive: true });
-
+  NodeFS.mkdirSync(iconsetDir, {
+    recursive: true,
+  });
   try {
     for (const size of [16, 32, 128, 256, 512]) {
       runChecked("sips", [
@@ -236,7 +208,6 @@ function ensureMacIconIcns(runtimeDir) {
         "--out",
         NodePath.join(iconsetDir, `icon_${size}x${size}.png`),
       ]);
-
       const retinaSize = size * 2;
       runChecked("sips", [
         "-z",
@@ -247,14 +218,15 @@ function ensureMacIconIcns(runtimeDir) {
         NodePath.join(iconsetDir, `icon_${size}x${size}@2x.png`),
       ]);
     }
-
     runChecked("iconutil", ["-c", "icns", iconsetDir, "-o", generatedIconPath]);
     return generatedIconPath;
   } finally {
-    NodeFS.rmSync(iconsetRoot, { recursive: true, force: true });
+    NodeFS.rmSync(iconsetRoot, {
+      recursive: true,
+      force: true,
+    });
   }
 }
-
 function resolveMacBundleInfoPlistStrings(executableName) {
   return {
     CFBundleDisplayName: APP_DISPLAY_NAME,
@@ -267,7 +239,6 @@ function resolveMacBundleInfoPlistStrings(executableName) {
     NSDocumentsFolderUsageDescription: "Elysia reads project files you open in the desktop app.",
   };
 }
-
 function patchMainBundleInfoPlist(appBundlePath, iconPath, executableName) {
   const infoPlistPath = NodePath.join(appBundlePath, "Contents", "Info.plist");
   for (const [key, value] of Object.entries(resolveMacBundleInfoPlistStrings(executableName))) {
@@ -281,12 +252,10 @@ function patchMainBundleInfoPlist(appBundlePath, iconPath, executableName) {
       CFBundleURLSchemes: APP_PROTOCOL_SCHEMES,
     },
   ]);
-
   const resourcesDir = NodePath.join(appBundlePath, "Contents", "Resources");
   NodeFS.copyFileSync(iconPath, NodePath.join(resourcesDir, "icon.icns"));
   NodeFS.copyFileSync(iconPath, NodePath.join(resourcesDir, "electron.icns"));
 }
-
 function patchHelperBundleInfoPlists(appBundlePath) {
   const helperBundleNames = [
     ["Electron Helper.app", "helper", `${APP_DISPLAY_NAME} Helper`],
@@ -294,7 +263,6 @@ function patchHelperBundleInfoPlists(appBundlePath) {
     ["Electron Helper (Plugin).app", "helper.plugin", `${APP_DISPLAY_NAME} Helper (Plugin)`],
     ["Electron Helper (Renderer).app", "helper.renderer", `${APP_DISPLAY_NAME} Helper (Renderer)`],
   ];
-
   for (const [bundleName, bundleIdentifierSuffix, bundleDisplayName] of helperBundleNames) {
     const infoPlistPath = NodePath.join(
       appBundlePath,
@@ -307,7 +275,6 @@ function patchHelperBundleInfoPlists(appBundlePath) {
     if (!NodeFS.existsSync(infoPlistPath)) {
       continue;
     }
-
     setPlistString(infoPlistPath, "CFBundleDisplayName", bundleDisplayName);
     setPlistString(infoPlistPath, "CFBundleName", bundleDisplayName);
     setPlistString(
@@ -317,7 +284,6 @@ function patchHelperBundleInfoPlists(appBundlePath) {
     );
   }
 }
-
 function readJson(path) {
   try {
     return JSON.parse(NodeFS.readFileSync(path, "utf8"));
@@ -325,7 +291,6 @@ function readJson(path) {
     return null;
   }
 }
-
 function resolveMacLauncherPaths(appBundlePath, displayName = APP_DISPLAY_NAME) {
   const executableDir = NodePath.posix.join(appBundlePath, "Contents", "MacOS");
   const launcherExecutableName = `${displayName} Launcher`;
@@ -335,7 +300,6 @@ function resolveMacLauncherPaths(appBundlePath, displayName = APP_DISPLAY_NAME) 
     runtimeElectronBinaryPath: NodePath.posix.join(executableDir, "Electron"),
   };
 }
-
 function buildMacLauncher(electronBinaryPath) {
   const sourceAppBundlePath = NodePath.resolve(NodePath.dirname(electronBinaryPath), "../..");
   const runtimeDir = NodePath.join(desktopDir, ".electron-runtime");
@@ -347,9 +311,9 @@ function buildMacLauncher(electronBinaryPath) {
     : runtimeElectronBinaryPath;
   const iconPath = ensureMacIconIcns(runtimeDir);
   const metadataPath = NodePath.join(runtimeDir, "metadata.json");
-
-  NodeFS.mkdirSync(runtimeDir, { recursive: true });
-
+  NodeFS.mkdirSync(runtimeDir, {
+    recursive: true,
+  });
   const expectedMetadata = {
     launcherVersion: LAUNCHER_VERSION,
     sourceAppBundlePath,
@@ -358,7 +322,6 @@ function buildMacLauncher(electronBinaryPath) {
     appBundleId: APP_BUNDLE_ID,
     appProtocolSchemes: APP_PROTOCOL_SCHEMES,
   };
-
   const currentMetadata = readJson(metadataPath);
   if (
     NodeFS.existsSync(launcherBinaryPath) &&
@@ -376,8 +339,10 @@ function buildMacLauncher(electronBinaryPath) {
     registerMacLauncherBundle(targetAppBundlePath);
     return launcherBinaryPath;
   }
-
-  NodeFS.rmSync(targetAppBundlePath, { recursive: true, force: true });
+  NodeFS.rmSync(targetAppBundlePath, {
+    recursive: true,
+    force: true,
+  });
   // Without verbatimSymlinks, cpSync makes framework symlinks point outside the bundle and crashes helpers.
   NodeFS.cpSync(sourceAppBundlePath, targetAppBundlePath, {
     recursive: true,
@@ -397,15 +362,12 @@ function buildMacLauncher(electronBinaryPath) {
   signMacLauncherBundle(targetAppBundlePath);
   NodeFS.writeFileSync(metadataPath, `${JSON.stringify(expectedMetadata, null, 2)}\n`);
   registerMacLauncherBundle(targetAppBundlePath);
-
   return launcherBinaryPath;
 }
-
 function isLinuxSetuidSandboxConfigured(electronBinaryPath) {
   if (hostPlatform !== "linux") {
     return true;
   }
-
   const sandboxPath = NodePath.join(NodePath.dirname(electronBinaryPath), "chrome-sandbox");
   try {
     const sandboxStat = NodeFS.statSync(sandboxPath);
@@ -414,28 +376,22 @@ function isLinuxSetuidSandboxConfigured(electronBinaryPath) {
     return false;
   }
 }
-
 function resolveLinuxSandboxArgs(electronBinaryPath) {
   if (isLinuxSetuidSandboxConfigured(electronBinaryPath)) {
     return [];
   }
-
   console.warn(
     "[desktop-launcher] Electron chrome-sandbox is not root-owned with mode 4755; launching local Electron with --no-sandbox.",
   );
   return ["--no-sandbox"];
 }
-
 function resolveElectronPath() {
   const electronBinaryPath = resolveElectronBinaryPath();
-
   if (hostPlatform !== "darwin") {
     return electronBinaryPath;
   }
-
   return buildMacLauncher(electronBinaryPath);
 }
-
 export function resolveElectronLaunchCommand(args = []) {
   const electronPath = resolveElectronPath();
   return {
@@ -443,23 +399,19 @@ export function resolveElectronLaunchCommand(args = []) {
     args: [...resolveLinuxSandboxArgs(electronPath), ...args],
   };
 }
-
 function resolveElectronBinaryPath({
   ensureRuntime = ensureElectronRuntime,
   createRequire = NodeModule.createRequire,
   moduleUrl = import.meta.url,
 } = {}) {
   ensureRuntime();
-
   const require = createRequire(moduleUrl);
   return require("electron");
 }
-
 export function resolveDevProtocolClient() {
   if (hostPlatform !== "darwin" || !isDevelopment) {
     return null;
   }
-
   const electronBinaryPath = resolveElectronBinaryPath();
   const launcherBinaryPath = buildMacLauncher(electronBinaryPath);
   return {

@@ -1,17 +1,18 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import {
-  AcpRegistryOperationError,
-  DEFAULT_SERVER_SETTINGS,
-  ProviderInstanceId,
-  type ServerProvider,
-} from "@elysiatools/contracts";
+import { AcpRegistryOperationError } from "@elysiatools/contracts/acpRegistry";
+import { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import type { ServerProvider } from "@elysiatools/contracts/server";
+import { DEFAULT_SERVER_SETTINGS } from "@elysiatools/contracts/settings";
+import { ACP_EMPTY_OPTION_VALUE } from "@elysiatools/provider-acp/server/sessionConfig";
 import * as IdAllocator from "@elysiatools/provider-core/server/IdAllocator";
 import * as McpProviderSessions from "@elysiatools/provider-core/server/McpProviderSessions";
 import * as ProviderEventLoggers from "@elysiatools/provider-core/server/ProviderEventLoggers";
+import * as ProviderHost from "@elysiatools/provider-core/server/ProviderHost";
 import * as TestProviderHost from "@elysiatools/provider-testing/TestProviderHost";
 import { AcpRegistrySettings } from "../settings.ts";
 import { describe, expect, it } from "@effect/vitest";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
@@ -20,6 +21,8 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import * as AcpRegistryRuntimeCoordinator from "./AcpRegistryRuntimeCoordinator.ts";
 import * as AcpRegistrySupport from "./AcpRegistrySupport.ts";
@@ -27,6 +30,7 @@ import {
   AcpRegistryDriver,
   applyAcpRegistryLiveConfiguration,
   buildCheckedAcpRegistrySnapshot,
+  acpRegistryProbeTtlMs,
   isAcpRegistryCacheValid,
   updateAcpRegistryEnrichmentCache,
 } from "./driver.ts";
@@ -164,11 +168,13 @@ describe("acpRegistrySnapshotReadiness", () => {
             canConfigureProviders: true,
           },
         },
+        supportsAudioInput: true,
         slashCommands: [],
         skills: [],
       },
     });
 
+    expect(provider.models[0]?.supportsAudioInput).toBe(true);
     expect(
       applyAcpRegistryLiveConfiguration(
         provider,
@@ -176,6 +182,7 @@ describe("acpRegistrySnapshotReadiness", () => {
           models: [{ id: "live-model", name: "Live model", description: null }],
           currentModelId: "live-model",
           configOptions: [],
+          supportsAudioInput: true,
           modelsFromModelSelect: false,
         },
         [],
@@ -183,16 +190,24 @@ describe("acpRegistrySnapshotReadiness", () => {
     ).toMatchObject({
       auth: { status: "unknown", canLogout: true },
       nativeSessions: { canList: true, canLoad: true, canResume: true },
-      models: [{ slug: "live-model", isDefault: true }],
+      models: [{ slug: "live-model", isDefault: true, supportsAudioInput: true }],
     });
 
     expect(
       applyAcpRegistryLiveConfiguration(
         provider,
-        { models: [], currentModelId: null, configOptions: [], modelsFromModelSelect: false },
+        { models: [], currentModelId: null, configOptions: [], supportsAudioInput: true },
         [],
       ).models,
     ).toEqual(provider.models);
+
+    const withoutAudio = applyAcpRegistryLiveConfiguration(
+      provider,
+      { models: [], currentModelId: null, configOptions: [], supportsAudioInput: false },
+      [],
+    );
+    expect(withoutAudio.models[0]?.slug).toBe("probe-model");
+    expect(withoutAudio.models[0]?.supportsAudioInput).not.toBe(true);
 
     const liveOptions = [
       {
@@ -290,6 +305,11 @@ describe("acpRegistrySnapshotReadiness", () => {
             _meta: { reasoningEfforts: [{ value: "low", label: "Low" }], reasoningEffort: "low" },
           },
           { modelId: "glm", name: "GLM", _meta: { supportsReasoningEffort: false } },
+          {
+            modelId: "unset",
+            name: "Unset",
+            _meta: { reasoningEfforts: [{ value: "", label: "Off" }] },
+          },
         ],
       }),
       [],
@@ -305,6 +325,15 @@ describe("acpRegistrySnapshotReadiness", () => {
         },
       ],
       [],
+      // A model that names no current level does not get its empty level selected.
+      [
+        {
+          ...liveOptions[0]!,
+          role: "reasoning",
+          options: [{ id: ACP_EMPTY_OPTION_VALUE, label: "Off" }],
+          currentValue: undefined,
+        },
+      ],
     ]);
   });
 
@@ -488,6 +517,25 @@ describe("acpRegistrySnapshotReadiness", () => {
     expect(liveSelected.models.map((m) => m.slug)).toEqual(["auto", "qmodel", "kmodel"]);
     expect(liveSelected.models.find((m) => m.slug === "qmodel")?.isDefault).toBe(true);
     expect(liveSelected.models.find((m) => m.slug === "auto")?.isDefault).not.toBe(true);
+  });
+});
+
+describe("acpRegistryProbeTtlMs", () => {
+  const providerWith = (modelCount: number) =>
+    ({
+      models: Array.from({ length: modelCount }, (_, index) => ({
+        slug: `model-${index}`,
+        isCustom: false,
+      })),
+    }) as unknown as ServerProvider;
+
+  it("backs off while an agent reports one model", () => {
+    const one = providerWith(1);
+    expect(acpRegistryProbeTtlMs(one, 1)).toBe(30_000);
+    expect(acpRegistryProbeTtlMs(one, 2)).toBe(60_000);
+    expect(acpRegistryProbeTtlMs(one, 4)).toBe(240_000);
+    expect(acpRegistryProbeTtlMs(one, 10)).toBe(300_000);
+    expect(acpRegistryProbeTtlMs(providerWith(2), 5)).toBe(15 * 60_000);
   });
 });
 
@@ -812,6 +860,178 @@ it.layer(driverLayer, { excludeTestServices: true })("AcpRegistryDriver", (it) =
     }),
   );
 
+  it.effect("keeps the session's model as default when the probe cache expires", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const directory = yield* fileSystem.makeTempDirectoryScoped({ prefix: "acp-driver-" });
+      const agentPath = path.join(directory, "agent.mjs");
+      const modelsPath = path.join(directory, "models.json");
+      yield* fileSystem.writeFileString(
+        agentPath,
+        fakeAgentSource.replace("agentCapabilities: {}", "agentCapabilities: { providers: {} }"),
+      );
+      // The probe session, opened in the server's directory, reports the first model as current.
+      yield* fileSystem.writeFileString(
+        modelsPath,
+        JSON.stringify(["probe-default", "project-model"]),
+      );
+      const coordinator = yield* AcpRegistryRuntimeCoordinator.AcpRegistryRuntimeCoordinator;
+      const realClock = yield* Clock.Clock;
+      let offsetMs = 0;
+      const clock: Clock.Clock = {
+        currentTimeMillisUnsafe: () => realClock.currentTimeMillisUnsafe() + offsetMs,
+        currentTimeMillis: Effect.sync(() => realClock.currentTimeMillisUnsafe() + offsetMs),
+        currentTimeNanosUnsafe: () => realClock.currentTimeNanosUnsafe(),
+        currentTimeNanos: realClock.currentTimeNanos,
+        monotonicTimeNanosUnsafe: () => realClock.monotonicTimeNanosUnsafe(),
+        monotonicTimeNanos: realClock.monotonicTimeNanos,
+        sleep: (duration) => realClock.sleep(duration),
+      };
+
+      yield* Effect.gen(function* () {
+        const instance = yield* AcpRegistryDriver.create({
+          instanceId: identity.instanceId,
+          displayName: identity.displayName,
+          enabled: true,
+          environment: [],
+          config: decodeSettings({ agentId: "test-agent" }),
+        }).pipe(
+          Effect.provideService(AcpRegistrySupport.AcpRegistryCatalog, {
+            ...catalogWithInspection({
+              status: "ready",
+              agentId: "test-agent",
+              version: "1.0.0",
+              distribution: "npx",
+            }),
+            resolve: () =>
+              Effect.succeed({
+                distribution: "npx" as const,
+                spawn: { command: process.execPath, args: [agentPath, modelsPath] },
+              }),
+          }),
+        );
+        const defaultModel = (snapshot: ServerProvider) =>
+          snapshot.models.find((model) => model.isDefault)?.slug;
+        const waitForDefault = (expected: string) =>
+          instance.snapshot.streamChanges.pipe(
+            Stream.filter((snapshot) => defaultModel(snapshot) === expected),
+            Stream.runHead,
+            Effect.forkScoped({ startImmediately: true }),
+          );
+
+        const probed = yield* waitForDefault("probe-default");
+        yield* instance.snapshot.refresh;
+        yield* Fiber.join(probed);
+
+        // A project thread's live session runs on another model.
+        const live = yield* waitForDefault("project-model");
+        yield* coordinator.publishLiveConfiguration(
+          identity.instanceId,
+          normalizeAcpRegistryLiveConfiguration([], undefined, {
+            currentModelId: "project-model",
+            availableModels: [
+              { modelId: "probe-default", name: "probe-default" },
+              { modelId: "project-model", name: "project-model" },
+            ],
+          }),
+        );
+        yield* Fiber.join(live);
+
+        // The probe cache expires and the next refresh probes again.
+        offsetMs = 16 * 60 * 1_000;
+        const probedAgain = yield* instance.snapshot.streamChanges.pipe(
+          Stream.filter((snapshot) => snapshot.checkedAt !== undefined),
+          Stream.take(2),
+          Stream.runCollect,
+          Effect.forkScoped({ startImmediately: true }),
+        );
+        yield* instance.snapshot.refresh;
+        yield* Fiber.join(probedAgain);
+
+        expect(defaultModel(yield* instance.snapshot.getSnapshot)).toBe("project-model");
+
+        // The session switches back, then an explicit rediscovery must not revive the older model.
+        const switched = yield* waitForDefault("probe-default");
+        yield* coordinator.publishLiveConfiguration(
+          identity.instanceId,
+          normalizeAcpRegistryLiveConfiguration([], undefined, {
+            currentModelId: "probe-default",
+            availableModels: [
+              { modelId: "probe-default", name: "probe-default" },
+              { modelId: "project-model", name: "project-model" },
+            ],
+          }),
+        );
+        yield* Fiber.join(switched);
+        yield* instance.invalidateCaches ?? Effect.void;
+        const rediscovered = yield* instance.snapshot.streamChanges.pipe(
+          Stream.filter((snapshot) => snapshot.checkedAt !== undefined),
+          Stream.take(2),
+          Stream.runCollect,
+          Effect.forkScoped({ startImmediately: true }),
+        );
+        yield* instance.snapshot.refresh;
+        yield* Fiber.join(rediscovered);
+
+        expect(defaultModel(yield* instance.snapshot.getSnapshot)).toBe("probe-default");
+
+        // Remember project-model through another expiry, then switch and reconfigure a provider.
+        const liveAgain = yield* waitForDefault("project-model");
+        yield* coordinator.publishLiveConfiguration(
+          identity.instanceId,
+          normalizeAcpRegistryLiveConfiguration([], undefined, {
+            currentModelId: "project-model",
+            availableModels: [
+              { modelId: "probe-default", name: "probe-default" },
+              { modelId: "project-model", name: "project-model" },
+            ],
+          }),
+        );
+        yield* Fiber.join(liveAgain);
+        offsetMs = 32 * 60 * 1_000;
+        const expiredAgain = yield* instance.snapshot.streamChanges.pipe(
+          Stream.filter((snapshot) => snapshot.checkedAt !== undefined),
+          Stream.take(2),
+          Stream.runCollect,
+          Effect.forkScoped({ startImmediately: true }),
+        );
+        yield* instance.snapshot.refresh;
+        yield* Fiber.join(expiredAgain);
+        expect(defaultModel(yield* instance.snapshot.getSnapshot)).toBe("project-model");
+
+        const switchedAgain = yield* waitForDefault("probe-default");
+        yield* coordinator.publishLiveConfiguration(
+          identity.instanceId,
+          normalizeAcpRegistryLiveConfiguration([], undefined, {
+            currentModelId: "probe-default",
+            availableModels: [
+              { modelId: "probe-default", name: "probe-default" },
+              { modelId: "project-model", name: "project-model" },
+            ],
+          }),
+        );
+        yield* Fiber.join(switchedAgain);
+        yield* instance.acpSessionManagement!.setProvider({
+          cwd: directory,
+          providerId: "main",
+          apiType: "openai",
+          baseUrl: "https://example.test/v1",
+        });
+        const reconfigured = yield* instance.snapshot.streamChanges.pipe(
+          Stream.filter((snapshot) => snapshot.checkedAt !== undefined),
+          Stream.take(2),
+          Stream.runCollect,
+          Effect.forkScoped({ startImmediately: true }),
+        );
+        yield* instance.snapshot.refresh;
+        yield* Fiber.join(reconfigured);
+
+        expect(defaultModel(yield* instance.snapshot.getSnapshot)).toBe("probe-default");
+      }).pipe(Effect.provideService(Clock.Clock, clock));
+    }),
+  );
+
   const makePerModelEffortAgent = Effect.fn("makePerModelEffortAgent")(function* (
     levels: Readonly<Record<string, ReadonlyArray<string> | null>>,
   ) {
@@ -1051,13 +1271,73 @@ it.effect(
   "preserves a disabled unprepared instance across refresh without launching or preparing it",
   () =>
     Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const host = yield* ProviderHost.ProviderHost;
+      const toolsDir = path.join(host.paths.baseDir, "tools");
+      const registryUrl = "https://registry.test/registry.json";
+      const requests: Array<string> = [];
+      const target = {
+        archive: "https://registry.test/disabled-fixture.tar.gz",
+        cmd: "disabled-fixture",
+      };
+      const catalog = yield* AcpRegistrySupport.makeAcpRegistryCatalog({
+        cacheDir: host.paths.providerStatusCacheDir,
+        toolsDir,
+        registryUrl,
+      }).pipe(
+        Effect.provideService(
+          HttpClient.HttpClient,
+          HttpClient.make((request) =>
+            Effect.sync(() => {
+              requests.push(request.url);
+              expect(request.url).toBe(registryUrl);
+              return HttpClientResponse.fromWeb(
+                request,
+                Response.json({
+                  version: "1.0.0",
+                  agents: [
+                    {
+                      id: "disabled-fixture",
+                      name: "Disabled fixture",
+                      version: "1.0.0",
+                      description: "Isolated unprepared registry agent",
+                      distribution: {
+                        binary: Object.fromEntries(
+                          [
+                            "darwin-aarch64",
+                            "darwin-x86_64",
+                            "linux-aarch64",
+                            "linux-x86_64",
+                            "linux-aarch64-musl",
+                            "linux-x86_64-musl",
+                            "windows-aarch64",
+                            "windows-x86_64",
+                          ].map((platform) => [platform, target]),
+                        ),
+                      },
+                    },
+                  ],
+                }),
+              );
+            }),
+          ),
+        ),
+      );
+      const config = { ...AcpRegistryDriver.defaultConfig(), agentId: "disabled-fixture" };
+      expect(yield* catalog.inspect(config)).toMatchObject({
+        status: "unprepared",
+        agentId: "disabled-fixture",
+        version: "1.0.0",
+        distribution: "binary",
+      });
       const instance = yield* AcpRegistryDriver.create({
         instanceId: identity.instanceId,
         displayName: identity.displayName,
         enabled: false,
         environment: [],
-        config: { ...AcpRegistryDriver.defaultConfig(), agentId: "disabled-fixture" },
-      });
+        config,
+      }).pipe(Effect.provideService(AcpRegistrySupport.AcpRegistryCatalog, catalog));
       const initial = yield* instance.snapshot.getSnapshot;
       expect(initial.enabled).toBe(false);
       expect(initial.status).toBe("disabled");
@@ -1067,23 +1347,9 @@ it.effect(
       expect(refreshed.status).toBe("disabled");
       expect(refreshed.installed).toBe(false);
       expect(refreshed.auth.status).toBe("unknown");
+      expect(requests).toEqual([registryUrl]);
+      expect(yield* fileSystem.exists(toolsDir)).toBe(false);
     }).pipe(
-      Effect.provideService(AcpRegistrySupport.AcpRegistryCatalog, {
-        search: () => Effect.die("Disabled instances do not search the registry"),
-        refreshIndex: () => Effect.die("Disabled instances do not refresh the registry"),
-        invalidateIndex: () => Effect.die("Disabled instances do not invalidate the registry"),
-        prepare: () => Effect.die("Disabled instances do not install native runtimes"),
-        inspect: () =>
-          Effect.succeed({
-            status: "unprepared",
-            agentId: "disabled-fixture",
-            version: "1.0.0",
-            distribution: "binary",
-          }),
-        resolve: () => Effect.die("Disabled instances do not start native runtimes"),
-        uninstallManagedBinary: () =>
-          Effect.die("Disabled instances do not remove native runtimes"),
-      }),
       Effect.provideService(
         ProviderEventLoggers.ProviderEventLoggers,
         ProviderEventLoggers.NoOpProviderEventLoggers,

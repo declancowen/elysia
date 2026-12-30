@@ -1,9 +1,7 @@
-import {
-  AuthSettingsWriteScope,
-  ENVIRONMENT_NAME_MAX_LENGTH,
-  type EnvironmentId,
-  type ServerConfig,
-} from "@elysiatools/contracts";
+import { AuthSettingsWriteScope } from "@elysiatools/contracts/auth";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { ENVIRONMENT_NAME_MAX_LENGTH } from "@elysiatools/contracts/environment";
+import type { ServerConfig } from "@elysiatools/contracts/server";
 import { useRef, useState } from "react";
 import { T, useGT } from "gt-react";
 

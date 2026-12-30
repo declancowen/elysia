@@ -1,5 +1,6 @@
-import { type DiscoveredLocalServer } from "@elysiatools/contracts";
+import type { DiscoveredLocalServer } from "@elysiatools/contracts/preview";
 import { describe, expect, it } from "vite-plus/test";
+
 import { mergeServers } from "./useDiscoveredLocalServers";
 
 const scannerServer = (

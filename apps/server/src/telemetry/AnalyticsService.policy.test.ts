@@ -28,7 +28,14 @@ it.effect("does not create an identity or send analytics despite an enable reque
       Effect.provideService(HostProcess.HomeDirectory, path.join(config.baseDir, "home")),
     );
     assert.isFalse(yield* analytics.record("privacy.fixture", { model: "fixture-model" }));
-    assert.isFalse(yield* analytics.record("feedback.report", {}, { anonymous: true }));
+    assert.isFalse(yield* analytics.record("feedback.report", {}));
+    const status = yield* analytics.status;
+    assert.equal(status.effectiveTier, "off");
+    const denied = yield* analytics.setTier({ tier: "full", raise: true }).pipe(Effect.flip);
+    assert.equal(denied._tag, "TelemetryLockedError");
+    assert.isFalse(
+      yield* analytics.recordError({ runtime: "server", source: "fixture", errorTag: "Fixture" }),
+    );
     yield* analytics.recordOwners([{ source: "device", ownerId: "fixture-owner" }], "client");
     yield* analytics.flush;
     assert.isFalse(yield* fileSystem.exists(config.anonymousIdPath));

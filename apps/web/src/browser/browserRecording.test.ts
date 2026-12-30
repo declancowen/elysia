@@ -1,9 +1,8 @@
+import { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
 import {
   DESKTOP_PREVIEW_RECORDING_CAPTURE_TRIGGER,
-  EnvironmentId,
-  ThreadId,
   type DesktopPreviewBridge,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/ipc";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const {

@@ -4,7 +4,7 @@ import {
   PREVIEW_VIEWPORT_MIN_DIMENSION,
   type PreviewViewportSetting,
   type PreviewViewportSize,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/preview";
 
 export interface BrowserViewportLayout {
   readonly canvasWidth: number;

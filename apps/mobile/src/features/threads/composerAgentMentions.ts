@@ -1,10 +1,10 @@
-import { m, type MessageResolver } from "../../i18n/messages";
-import { msg } from "gt-react-native";
+import { type MessageResolver } from "../../i18n/messages";
+import { mSource, msg } from "gt-react-native";
 import type {
   EnvironmentProject,
   EnvironmentThreadShell,
 } from "@elysiatools/client-runtime/state/shell";
-import type { EnvironmentId, ThreadId } from "@elysiatools/contracts";
+import type { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
 import { selectAgentRoster } from "../agents/agentPresentation";
 import type { ComposerCommandItem } from "./ComposerCommandPopover";
 
@@ -17,7 +17,7 @@ export function composerAgentMentionItems(
     readonly sourceThreadId: ThreadId | null;
     readonly query: string;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): Extract<ComposerCommandItem, { type: "agent" }>[] {
   if (
     !input.environmentId ||

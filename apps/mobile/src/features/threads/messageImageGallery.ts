@@ -1,4 +1,5 @@
-import type { ChatAttachment, EnvironmentId, ThreadId } from "@elysiatools/contracts";
+import type { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import type { ChatAttachment } from "@elysiatools/contracts/chatAttachment";
 import { imageMimeType } from "@elysiatools/shared/image";
 import type { FilePreviewItem } from "../../components/ui/FilePreviewModal.types";
 import { remoteAttachmentImageSource } from "../../lib/filePreviewGallery";

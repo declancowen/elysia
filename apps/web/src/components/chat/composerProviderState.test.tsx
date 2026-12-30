@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ProviderOptionDescriptor,
-  type ProviderOptionSelection,
-  type ServerProviderModel,
-} from "@elysiatools/contracts";
+import type {
+  ProviderOptionDescriptor,
+  ProviderOptionSelection,
+} from "@elysiatools/contracts/model";
+import { ProviderDriverKind, ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import type { ServerProviderModel } from "@elysiatools/contracts/server";
 import { getComposerProviderState, getComposerReasoningStep } from "./composerProviderState";
 
 const PROVIDER: ProviderDriverKind = ProviderDriverKind.make("codex");
@@ -145,6 +144,7 @@ describe("getComposerReasoningStep", () => {
     { id: "low", label: "Low" },
     { id: "medium", label: "Medium", isDefault: true },
     { id: "high", label: "High" },
+    { id: "persistent", label: "Persistent" },
   ];
   const INSTANCE = ProviderInstanceId.make("codex");
 
@@ -171,9 +171,10 @@ describe("getComposerReasoningStep", () => {
       selectDescriptor("reasoningEffort", LEVELS),
     ]);
     for (const [from, direction, to] of [
-      ["low", -1, "high"],
+      ["low", -1, "persistent"],
       ["low", 1, "medium"],
-      ["high", 1, "low"],
+      ["high", 1, "persistent"],
+      ["persistent", 1, "low"],
       ["high", -1, "medium"],
     ] as const) {
       expect(

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { act, render } from "../../../test/render";
 import { userEvent } from "vite-plus/test/browser";
 import { expect, it, vi } from "vite-plus/test";
-import { EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts/baseSchemas";
 import { type EnvironmentProject } from "@elysiatools/client-runtime/state/shell";
 import { mentionedAgentProjectIds } from "@elysiatools/shared/agentMentions";
 import { ScheduledTaskPrompt } from "./ScheduledTaskPrompt";

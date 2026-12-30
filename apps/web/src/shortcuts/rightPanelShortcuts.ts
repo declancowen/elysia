@@ -1,4 +1,4 @@
-import type { KeybindingCommand } from "@elysiatools/contracts";
+import type { KeybindingCommand } from "@elysiatools/contracts/keybindings";
 
 import { isContextMenuOpen } from "../contextMenuFallback";
 

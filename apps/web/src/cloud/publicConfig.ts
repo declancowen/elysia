@@ -1,8 +1,10 @@
-import { CONNECTIONS_ENABLED, UPSTREAM_ANALYTICS_ENABLED } from "@elysiatools/contracts";
+import { CONNECTIONS_ENABLED, UPSTREAM_ANALYTICS_ENABLED } from "@elysiatools/contracts/forkPolicy";
 import {
   clerkFrontendApiHostnameFromPublishableKey,
   relayClerkTokenOptions,
 } from "@elysiatools/shared/relayAuth";
+import type { TelemetryTier } from "@elysiatools/contracts/settings";
+import { makeConsent } from "@elysiatools/shared/relayTracing";
 import { normalizeSecureRelayUrl } from "@elysiatools/shared/relayUrl";
 import * as Schema from "effect/Schema";
 import { isHostedStaticApp } from "../hostedPairing";
@@ -76,14 +78,41 @@ export function resolveCloudPublicConfig(): CloudPublicConfig {
 let desktopRelayTelemetry: boolean | null = null;
 let serverRelayTelemetry: boolean | null = null;
 
+// This device's telemetry choice. Unknown until it loads, and nothing is sent until then.
+let clientTelemetryTier: TelemetryTier | null = null;
+
+/** Relay traces need this device's choice and the permission of its server or desktop shell. */
+export const relayTracingConsent = makeConsent(
+  () =>
+    clientTelemetryTier !== null &&
+    clientTelemetryTier !== "off" &&
+    relayTelemetryEnabled() === true,
+);
+
 export function setServerRelayTelemetry(allowed: boolean | null): void {
   serverRelayTelemetry = allowed;
+  relayTracingConsent.update();
 }
+
+export function setClientTelemetryTier(tier: TelemetryTier | null): void {
+  clientTelemetryTier = tier;
+  relayTracingConsent.update();
+}
+
+export const getClientTelemetryTier = () => clientTelemetryTier;
+
+// The settings store imports the connection modules, so it registers its reader here instead.
+let readClientLabs: () => ReadonlyArray<string> = () => [];
+export function setClientLabsReader(read: () => ReadonlyArray<string>): void {
+  readClientLabs = read;
+}
+/** Names of the Labs toggles that are on in this browser, sent to hosts at Full only. */
+export const getClientLabs = () => (clientTelemetryTier === "full" ? readClientLabs() : []);
 
 export function relayTelemetryEnabled(): boolean | null {
   if (typeof window === "undefined") return true;
   if (window.desktopBridge) {
-    desktopRelayTelemetry ??= window.desktopBridge.getRelayTelemetryEnabled();
+    desktopRelayTelemetry ??= window.desktopBridge.getRelayTelemetryEnabled?.() ?? null;
     return desktopRelayTelemetry;
   }
   return serverRelayTelemetry ?? (isHostedStaticApp() ? true : null);

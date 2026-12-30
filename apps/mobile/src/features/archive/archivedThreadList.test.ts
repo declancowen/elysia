@@ -1,6 +1,7 @@
 import type { ArchivedSnapshotEntry } from "@elysiatools/client-runtime/state/threads";
-import type { OrchestrationProjectShell, OrchestrationV2ThreadShell } from "@elysiatools/contracts";
-import { EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts";
+import type { OrchestrationProjectShell } from "@elysiatools/contracts/orchestrationProject";
+import type { OrchestrationV2ThreadShell } from "@elysiatools/contracts/orchestrationV2";
+import { EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 import * as DateTime from "effect/DateTime";
 

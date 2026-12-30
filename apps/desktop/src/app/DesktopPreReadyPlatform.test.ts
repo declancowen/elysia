@@ -16,6 +16,7 @@ const {
   execFileSyncMock,
   readFileSyncMock,
   symlinkSyncMock,
+  readlinkSyncMock,
 } = vi.hoisted(() => ({
   appendSwitchMock: vi.fn(),
   getSwitchValueMock: vi.fn(),
@@ -28,10 +29,12 @@ const {
   execFileSyncMock: vi.fn(),
   readFileSyncMock: vi.fn(),
   symlinkSyncMock: vi.fn(),
+  readlinkSyncMock: vi.fn(),
 }));
 
 vi.mock("electron", () => ({
   app: {
+    on: vi.fn(),
     setDesktopName: setDesktopNameMock,
     getVersion: () => "0.0.37",
     isPackaged: true,
@@ -54,6 +57,7 @@ vi.mock("node:fs", () => ({
   writeFileSync: writeFileSyncMock,
   copyFileSync: copyFileSyncMock,
   symlinkSync: symlinkSyncMock,
+  readlinkSync: readlinkSyncMock,
 }));
 
 vi.mock("node:child_process", () => ({
@@ -76,6 +80,7 @@ describe("DesktopPreReadyPlatform", () => {
     execFileSyncMock.mockReset();
     readFileSyncMock.mockReset().mockReturnValue("{}");
     symlinkSyncMock.mockReset();
+    readlinkSyncMock.mockReset();
   });
 
   it.effect.each([
@@ -119,6 +124,7 @@ describe("DesktopPreReadyPlatform", () => {
               DesktopConfig.layerTest({
                 XDG_DATA_HOME: "/xdg",
                 APPIMAGE: "/Applications/current.AppImage",
+                ELYSIA_HOME: " /home/alice/.elysia-desktop ",
               }),
             ),
           ),
@@ -127,6 +133,7 @@ describe("DesktopPreReadyPlatform", () => {
         assert.equal(identity.desktopName, "com.informa.elysia.desktop");
         assert.include(identity.desktopEntry ?? "", "Exec=/xdg/com.informa.elysia/open-url %U");
         assert.include(identity.handler ?? "", "app='/Applications/current.AppImage'");
+        assert.include(identity.handler ?? "", "ELYSIA_HOME='/home/alice/.elysia-desktop'");
         assert.include(identity.desktopEntry ?? "", "Name=Elysia");
         assert.include(identity.desktopEntry ?? "", "MimeType=x-scheme-handler/t3code;");
         assert.include(
@@ -186,11 +193,36 @@ describe("DesktopPreReadyPlatform", () => {
     },
   );
 
-  it.effect("points the early portal entry at a configured distribution launcher", () => {
+  it.effect("keeps the .deb entry on the link a running instance registered", () => {
     vi.stubEnv("VITE_DEV_SERVER_URL", "");
-    vi.stubEnv("XDG_DATA_HOME", "/xdg");
-    vi.stubEnv("APPIMAGE", "/Applications/current.AppImage");
-    vi.stubEnv("T3CODE_DESKTOP_LAUNCHER_PATH", " /opt/Elysia App/elysia ");
+    getSwitchValueMock.mockReturnValue("");
+    const execPath = process.execPath;
+    process.execPath = "/opt/Elysia App/elysia";
+    readlinkSyncMock.mockReturnValue(process.execPath);
+
+    return Effect.scoped(
+      Effect.gen(function* () {
+        yield* Layer.build(
+          DesktopPreReadyPlatform.layer.pipe(
+            Layer.provide(Layer.succeed(HostProcess.Platform, "linux")),
+            Layer.provide(DesktopConfig.layerTest({ XDG_DATA_HOME: "/xdg" })),
+          ),
+        );
+        const entry = writeFileSyncMock.mock.calls.find(([path]) => path.endsWith(".desktop"))?.[1];
+        assert.include(String(entry), "Exec=/xdg/com.informa.elysia/t3code %U");
+      }),
+    ).pipe(
+      Effect.ensuring(
+        Effect.sync(() => {
+          process.execPath = execPath;
+          vi.unstubAllEnvs();
+        }),
+      ),
+    );
+  });
+
+  it.effect("ignores a relative XDG_DATA_HOME for the Linux desktop entry", () => {
+    vi.stubEnv("VITE_DEV_SERVER_URL", "");
     getSwitchValueMock.mockReturnValue("");
 
     return Effect.scoped(
@@ -198,20 +230,44 @@ describe("DesktopPreReadyPlatform", () => {
         yield* Layer.build(
           DesktopPreReadyPlatform.layer.pipe(
             Layer.provide(Layer.succeed(HostProcess.Platform, "linux")),
-            Layer.provide(
-              DesktopConfig.layerTest({
-                XDG_DATA_HOME: "/xdg",
-                APPIMAGE: "/Applications/current.AppImage",
-                T3CODE_DESKTOP_LAUNCHER_PATH: " /opt/Elysia App/elysia ",
-              }),
-            ),
+            Layer.provide(Layer.succeed(HostProcess.HomeDirectory, "/home/alice")),
+            Layer.provide(DesktopConfig.layerTest({ XDG_DATA_HOME: "data" })),
           ),
         );
-        const entry = writeFileSyncMock.mock.calls.find(
-          ([path]) => path === "/xdg/applications/com.informa.elysia.desktop",
-        )?.[1];
-        assert.include(entry, 'Exec="/opt/Elysia App/elysia" %U');
+        const entryPath = writeFileSyncMock.mock.calls.find(([path]) =>
+          path.endsWith(".desktop"),
+        )?.[0];
+        assert.equal(entryPath, "/home/alice/.local/share/applications/com.informa.elysia.desktop");
       }),
     ).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs())));
   });
+});
+
+it.effect("points the early portal entry at a configured distribution launcher", () => {
+  vi.stubEnv("VITE_DEV_SERVER_URL", "");
+  vi.stubEnv("XDG_DATA_HOME", "/xdg");
+  vi.stubEnv("APPIMAGE", "/Applications/current.AppImage");
+  vi.stubEnv("T3CODE_DESKTOP_LAUNCHER_PATH", " /opt/Elysia App/elysia ");
+  getSwitchValueMock.mockReturnValue("");
+
+  return Effect.scoped(
+    Effect.gen(function* () {
+      yield* Layer.build(
+        DesktopPreReadyPlatform.layer.pipe(
+          Layer.provide(Layer.succeed(HostProcess.Platform, "linux")),
+          Layer.provide(
+            DesktopConfig.layerTest({
+              XDG_DATA_HOME: "/xdg",
+              APPIMAGE: "/Applications/current.AppImage",
+              T3CODE_DESKTOP_LAUNCHER_PATH: " /opt/Elysia App/elysia ",
+            }),
+          ),
+        ),
+      );
+      const entry = writeFileSyncMock.mock.calls.find(
+        ([path]) => path === "/xdg/applications/com.informa.elysia.desktop",
+      )?.[1];
+      assert.include(entry, 'Exec="/opt/Elysia App/elysia" %U');
+    }),
+  ).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs())));
 });

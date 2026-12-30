@@ -1,6 +1,6 @@
 import { Persistence } from "@elysiatools/client-runtime/platform";
 import { createRuntimeCommand } from "@elysiatools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@elysiatools/contracts";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 
 import { connectionAtomRuntime } from "../connection/runtime.ts";

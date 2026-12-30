@@ -1,11 +1,7 @@
-import {
-  EnvironmentId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ProviderAuthState,
-  type ProviderInstallState,
-  type ServerProvider,
-} from "@elysiatools/contracts";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import type { ProviderAuthState, ProviderInstallState } from "@elysiatools/contracts/providerSetup";
+import type { ServerProvider } from "@elysiatools/contracts/server";
 import { userEvent } from "vite-plus/test/browser";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { act, render } from "../../../test/render";
@@ -124,7 +120,6 @@ function section(options: SectionOptions = {}) {
       binaryPath={options.binaryPath}
       enabled={options.enabled ?? true}
       readOnly={options.readOnly ?? false}
-      onEnable={vi.fn()}
       displayName="Antigravity"
       managedRuntime
     />

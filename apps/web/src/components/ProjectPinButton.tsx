@@ -1,6 +1,11 @@
-import type { KeyboardEvent } from "react";
-import type { ResolvedKeybindingsConfig } from "@elysiatools/contracts";
+import { type ResolvedKeybindingsConfig } from "@elysiatools/contracts/keybindings";
+import { useGT } from "gt-react";
+import { PinIcon, PinOffIcon } from "~/icons";
+import { type KeyboardEvent } from "react";
 import { resolveShortcutCommand } from "../keybindings";
+import { cn } from "~/lib/utils";
+import { Button } from "./ui/button";
+
 /** The thread pin shortcut, which pins the highlighted row in a project list. */
 export function isProjectPinShortcut(
   event: KeyboardEvent,
@@ -14,12 +19,6 @@ export function isProjectPinShortcut(
   );
 }
 
-import { PinIcon, PinOffIcon } from "~/icons";
-import { useGT } from "gt-react";
-
-import { cn } from "~/lib/utils";
-import { Button } from "./ui/button";
-
 /**
  * Pin toggle for a project row in a menu or list. A pinned project always shows its pin;
  * an unpinned one shows it only on the highlighted row. Keyboard users get a shortcut
@@ -30,6 +29,8 @@ export function ProjectPinButton(props: {
   readonly pinned: boolean;
   readonly onToggle: () => void;
   readonly shortcutLabel?: string | null;
+  /** For lists that track their own active row instead of the primitive's highlight. */
+  readonly active?: boolean;
 }) {
   const gt = useGT();
   const action = props.pinned ? gt`Unpin ${{ name: props.name }}` : gt`Pin ${{ name: props.name }}`;
@@ -37,7 +38,10 @@ export function ProjectPinButton(props: {
     <span
       className={cn(
         "group/pin ml-auto flex",
-        !props.pinned && "opacity-0 in-data-highlighted:opacity-100 pointer-coarse:opacity-100",
+        !(props.pinned || props.active) && "opacity-0 pointer-coarse:opacity-100",
+        !props.pinned && props.active === undefined && "in-data-highlighted:opacity-100",
+        // Hovering the row the primitive already highlights doesn't move the list's active row.
+        props.active === false && "in-[[data-highlighted]:hover]:opacity-100",
       )}
     >
       <Button

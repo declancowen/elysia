@@ -1,9 +1,11 @@
-import { type ScopedThreadRef } from "@elysiatools/contracts";
+import type { ScopedThreadRef } from "@elysiatools/contracts/environment";
 import { msg, useMessages } from "gt-react";
-import { type MessageResolver } from "../../i18n/messages";
+
+import type { MessageResolver } from "../../i18n/messages";
 import { DiscoveryListRow } from "../ui/discovery-list";
+
 import { PreviewFaviconIcon } from "./PreviewFaviconIcon";
-import { type PreviewableServer } from "./useDiscoveredLocalServers";
+import type { PreviewableServer } from "./useDiscoveredLocalServers";
 
 interface Props {
   threadRef: ScopedThreadRef;

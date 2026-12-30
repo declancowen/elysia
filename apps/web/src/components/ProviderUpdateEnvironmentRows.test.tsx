@@ -1,15 +1,11 @@
 import { type ReactElement } from "react";
 import { createElementTreeRenderer } from "../test/reactElementTree";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import {
-  AuthProvidersManageScope,
-  type AuthEnvironmentScope,
-  type EnvironmentId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
-} from "@elysiatools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import { AuthProvidersManageScope, type AuthEnvironmentScope } from "@elysiatools/contracts/auth";
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import { type ServerProvider } from "@elysiatools/contracts/server";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import {
   type LocalEnvironmentUpdateGroup,
   type ProviderUpdateCandidate,

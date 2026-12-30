@@ -1,9 +1,8 @@
-import {
-  type EnvironmentId,
-  type ProviderInstanceId,
-  type ProviderRuntimeModeLimit,
-} from "@elysiatools/contracts";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import type { ProviderRuntimeModeLimit } from "@elysiatools/contracts/server";
 import { createContext } from "react";
+
 import { useEnvironmentQuery } from "./query";
 import { serverEnvironment } from "./server";
 

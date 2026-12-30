@@ -1,5 +1,5 @@
 import * as DateTime from "effect/DateTime";
-import { ProviderDriverKind, ProviderInstanceId } from "@elysiatools/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
 import { exhaustedUsageWindow } from "@elysiatools/shared/usageLimits";
 import { describe, expect, it } from "vite-plus/test";
 

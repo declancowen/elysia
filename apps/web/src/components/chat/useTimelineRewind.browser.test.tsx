@@ -1,5 +1,6 @@
 import { scopedThreadKey } from "@elysiatools/client-runtime/environment";
-import { EnvironmentId, RunId, type ScopedThreadRef, ThreadId } from "@elysiatools/contracts";
+import { EnvironmentId, RunId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@elysiatools/contracts/environment";
 import { useRouterState } from "@tanstack/react-router";
 import { useRef } from "react";
 import { expect, it, vi } from "vite-plus/test";

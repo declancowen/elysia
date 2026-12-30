@@ -1,4 +1,5 @@
-import { EnvironmentId, ProjectId, type PullRequestSummary } from "@elysiatools/contracts";
+import { EnvironmentId, ProjectId } from "@elysiatools/contracts/baseSchemas";
+import type { PullRequestSummary } from "@elysiatools/contracts/pullRequest";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 

@@ -1,37 +1,28 @@
 import { RegistryContext } from "@effect/atom-react";
-import {
-  DEFAULT_UNIFIED_SETTINGS,
-  EnvironmentId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ProviderAuthState,
-  type ServerProvider,
-  type UnifiedSettings,
-} from "@elysiatools/contracts";
-import { AsyncResult, type Atom } from "effect/reactivity";
-import { type ReactNode } from "react";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import type { ProviderAuthState } from "@elysiatools/contracts/providerSetup";
+import type { ServerProvider } from "@elysiatools/contracts/server";
+import { DEFAULT_UNIFIED_SETTINGS, type UnifiedSettings } from "@elysiatools/contracts/settings";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import type * as Atom from "effect/reactivity/Atom";
+import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
+
 import "~/index.css";
 import { act, render } from "../../../test/render";
-import { appAtomRegistry } from "~/rpc/atomRegistry";
-import { EnvironmentProviderSettings } from "./ProviderSettingsPanel";
 
-// Retained upstream fixtures opt in here; shipped Elysia policy stays unchanged.
-vi.mock("@elysiatools/contracts", async (original) => ({
-  ...(await original<typeof import("@elysiatools/contracts")>()),
+vi.mock("@elysiatools/contracts/forkPolicy", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts/forkPolicy")>()),
   SINGLE_PROVIDER_UI: false,
-  isEnabledProviderDriver: () => true,
-}));
-
-// Retained upstream provider fixtures; this does not change the shipped provider policy.
-vi.mock("../../../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
-  ...(await original<typeof import("@elysiatools/contracts")>()),
   isEnabledProviderDriver: () => true,
 }));
 
 const state = vi.hoisted(() => ({
   providers: null as unknown as Atom.Writable<ReadonlyArray<ServerProvider> | null>,
+  providerAuthQuery: null as unknown,
+  providerAuth: null as ProviderAuthState | null,
   settings: null as unknown as UnifiedSettings,
   canManageProviders: true,
   canWriteSettings: true,
@@ -43,14 +34,11 @@ const state = vi.hoisted(() => ({
   updateProvider: vi.fn(),
   uninstall: vi.fn(),
   acceptUrlAuth: vi.fn(),
-  respondAuth: vi.fn(),
-  openExternal: vi.fn(),
-  confirm: vi.fn(),
-  authState: null as ProviderAuthState | null,
   updateSettings: vi.fn(),
   updateModelPreferences: vi.fn(),
-  toggleFavorite: vi.fn(),
   mutateProviderInstance: vi.fn(),
+  confirm: vi.fn<() => Promise<boolean>>(),
+  openInstance: vi.fn(),
 }));
 
 vi.mock(import("../../state/server"), async (original) => {
@@ -60,12 +48,13 @@ vi.mock(import("../../state/server"), async (original) => {
   state.providers = providers;
   const normalizedProviders = Atom.make((get) => get(providers) ?? []);
   const config = Atom.make(null);
+  const providerAuth = Atom.make(null);
+  state.providerAuthQuery = providerAuth;
   const commandLabels = {
     refreshProviders: "refresh",
     updateProvider: "update",
     uninstallAcpRegistryManagedBinary: "uninstall",
     acceptAcpRegistryUrlAuth: "accept-url-auth",
-    respondProviderAuth: "respond-auth",
   } as const;
   const labelled = Object.fromEntries(
     Object.entries(commandLabels).map(([key, label]) => [
@@ -79,8 +68,8 @@ vi.mock(import("../../state/server"), async (original) => {
     serverEnvironment: {
       ...actual.serverEnvironment,
       ...labelled,
-      providerAuthState: (() => ({ label: "provider-auth-state" })) as never,
       configValueAtom: (() => config) as never,
+      providerAuthState: (() => providerAuth) as never,
       providersValueAtom: (() => providers) as never,
     } as never,
   };
@@ -93,13 +82,20 @@ vi.mock(import("../../state/use-atom-command"), async (original) => ({
       update: state.updateProvider,
       uninstall: state.uninstall,
       "accept-url-auth": state.acceptUrlAuth,
-      "respond-auth": state.respondAuth,
     })[command.label ?? ""] ?? vi.fn()) as never,
 }));
+vi.mock(import("~/localApi"), async (original) => {
+  const api = { dialogs: { confirm: state.confirm } };
+  return {
+    ...(await original()),
+    readLocalApi: (() => api) as never,
+    ensureLocalApi: (() => api) as never,
+  };
+});
 vi.mock(import("../../state/query"), async (original) => ({
   ...(await original()),
-  useEnvironmentQuery: ((query: { label?: string } | null) => ({
-    data: query?.label === "provider-auth-state" ? state.authState : null,
+  useEnvironmentQuery: ((query: unknown) => ({
+    data: query === state.providerAuthQuery ? state.providerAuth : null,
     error: null,
     isPending: false,
     refresh: vi.fn(),
@@ -116,7 +112,6 @@ vi.mock(import("../../hooks/useSettings"), async (original) => ({
     return state.updateSettings;
   }) as never,
   useUpdateEnvironmentModelPreferences: (() => state.updateModelPreferences) as never,
-  useToggleEnvironmentModelFavorite: (() => state.toggleFavorite) as never,
   usePersistEnvironmentProviderInstanceMutation: ((environmentId: string) => {
     state.mutationEnvironmentIds.push(environmentId);
     return state.mutateProviderInstance;
@@ -160,7 +155,7 @@ vi.mock(import("./settingsLayout"), async (original) => ({
   }) => (
     <div id={id}>
       <h4>{title}</h4>
-      {description ? <p>{description}</p> : null}
+      {description}
       {status}
       {control}
       {children}
@@ -174,17 +169,12 @@ vi.mock(import("./UsageProviderSettings"), async (original) => ({
 vi.mock(import("../ProviderUpdatesAction"), async (original) => ({
   ...(await original()),
   ProviderUpdatesAction: (() => null) as never,
+  UncheckedProvidersNote: (() => null) as never,
 }));
 
-vi.mock(import("../../localApi"), async (original) => ({
-  ...(await original()),
-  ensureLocalApi: (() => ({
-    shell: { openExternal: state.openExternal },
-    dialogs: { confirm: state.confirm },
-  })) as never,
-}));
-
+import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { providerManualRefreshStampAtom } from "../../state/server";
+import { EnvironmentProviderSettings } from "./ProviderSettingsPanel";
 
 const environmentId = EnvironmentId.make("remote-device");
 const codexId = ProviderInstanceId.make("codex");
@@ -220,7 +210,7 @@ const setProviders = (providers: ReadonlyArray<ServerProvider> | null) =>
 
 function panel(options?: {
   readonly readOnly?: boolean;
-  readonly targetInstanceId?: ProviderInstanceId;
+  readonly openInstanceId?: ProviderInstanceId;
 }) {
   return (
     <RegistryContext.Provider value={appAtomRegistry}>
@@ -229,22 +219,13 @@ function panel(options?: {
           environmentId={environmentId}
           environmentLabel="Remote device"
           {...(options?.readOnly === undefined ? {} : { readOnly: options.readOnly })}
-          {...(options?.targetInstanceId === undefined
-            ? {}
-            : { targetInstanceId: options.targetInstanceId })}
+          openInstanceId={options?.openInstanceId}
+          onOpenInstance={state.openInstance}
         />
       </div>
     </RegistryContext.Provider>
   );
 }
-
-const button = (name: string) => page.getByRole("button", { name, exact: true });
-const refreshButton = () => page.getByRole("button", { name: /^Refresh provider status/ });
-// The section header and the end of the provider list both offer Add provider.
-const addProvider = () => page.getByRole("button", { name: "Add provider" }).first();
-const providerHeading = (name: string) => page.getByRole("heading", { name, exact: true });
-const providerSelection = (name: string) => button(`Select ${name}`);
-const deleteButton = (id: string) => button(`Delete instance ${id}`);
 
 async function setup() {
   await page.viewport(1280, 900);
@@ -252,242 +233,31 @@ async function setup() {
   state.canManageProviders = true;
   state.canWriteSettings = true;
   state.searchTargetId = null;
+  state.providerAuth = null;
   state.readEnvironmentIds = [];
   state.updateEnvironmentIds = [];
   state.mutationEnvironmentIds = [];
   state.updateSettings.mockReset();
   state.updateModelPreferences.mockReset();
-  state.toggleFavorite.mockReset();
   state.mutateProviderInstance.mockReset().mockResolvedValue(AsyncResult.success({}));
+  state.confirm.mockReset().mockResolvedValue(false);
+  state.openInstance.mockReset();
   state.refresh.mockReset().mockResolvedValue(AsyncResult.success(undefined));
   state.updateProvider.mockReset().mockResolvedValue(AsyncResult.success(undefined));
   state.uninstall.mockReset().mockResolvedValue(AsyncResult.success({}));
   state.acceptUrlAuth.mockReset().mockResolvedValue(AsyncResult.success({ accepted: true }));
-  state.respondAuth.mockReset().mockResolvedValue(AsyncResult.success(undefined));
-  state.openExternal.mockReset().mockResolvedValue(undefined);
-  state.confirm.mockReset().mockResolvedValue(false);
-  state.authState = null;
   await setProviders([]);
 }
 
 describe("EnvironmentProviderSettings routing", () => {
-  it("shows Codex and Elysia while hiding untouched disabled provider slots", async () => {
-    await setup();
-    await using _screen = await render(panel());
-    await expect.element(providerSelection("Codex")).toBeVisible();
-    await expect.element(providerSelection("Elysia")).toBeVisible();
-    for (const label of ["Grok Build", "Pi", "OpenCode", "Antigravity"]) {
-      await expect.element(providerSelection(label)).not.toBeInTheDocument();
-    }
-  });
-
-  it("keeps explicitly configured providers visible when disabled", async () => {
-    await setup();
-    state.settings = {
-      ...DEFAULT_UNIFIED_SETTINGS,
-      providerInstances: {
-        [ProviderInstanceId.make("cursor")]: {
-          driver: ProviderDriverKind.make("cursor"),
-          enabled: false,
-        },
-      },
-    };
-    await using _screen = await render(panel());
-    await expect.element(providerSelection("Grok Build")).toBeVisible();
-  });
-
-  it("keeps legacy provider configuration visible when disabled", async () => {
-    await setup();
-    state.settings = {
-      ...DEFAULT_UNIFIED_SETTINGS,
-      providerInstances: {
-        [ProviderInstanceId.make("cursor")]: {
-          driver: ProviderDriverKind.make("cursor"),
-          enabled: false,
-          config: { binaryPath: "/custom/cursor" },
-        },
-      },
-    };
-    await using _screen = await render(panel());
-    await expect.element(providerSelection("Grok Build")).toBeVisible();
-  });
-
-  it("reads and writes settings on the selected environment", async () => {
-    await setup();
-    await using _screen = await render(panel());
-    await expect.element(providerHeading("Codex")).toBeVisible();
-    expect(new Set(state.readEnvironmentIds)).toEqual(new Set([environmentId]));
-    expect(new Set(state.updateEnvironmentIds)).toEqual(new Set([environmentId]));
-    expect(new Set(state.mutationEnvironmentIds)).toEqual(new Set([environmentId]));
-  });
-
-  it("routes refresh and provider update commands to the selected environment", async () => {
-    await setup();
-    await setProviders([provider()]);
-    await using _screen = await render(panel());
-
-    await userEvent.click(refreshButton());
-    expect(state.refresh).toHaveBeenCalledWith({
-      environmentId,
-      input: { refreshModels: true, reloadSecrets: true },
-    });
-
-    const detail = page.elementLocator(_screen.container.querySelector("[data-provider-detail]")!);
-    await userEvent.click(detail.getByRole("button", { name: /view details/ }));
-    await userEvent.click(
-      page
-        .getByRole("dialog", { name: "Update available", exact: true })
-        .getByRole("button", { name: "Update now", exact: true }),
-    );
-    expect(state.updateProvider).toHaveBeenCalledWith({
-      environmentId,
-      input: { provider: ProviderDriverKind.make("codex"), instanceId: codexId },
-    });
-  });
-
-  it("keeps the requested account editor available alongside the other accounts", async () => {
-    await setup();
-    state.settings = {
-      ...DEFAULT_UNIFIED_SETTINGS,
-      providerInstances: {
-        [customId]: {
-          driver: ProviderDriverKind.make("codex"),
-          enabled: true,
-          displayName: "Work",
-        },
-      },
-    };
-    await setProviders([provider()]);
-    await using _screen = await render(panel({ targetInstanceId: customId }));
-    await expect.element(providerSelection("Codex")).toBeVisible();
-    await expect.element(providerSelection("Work")).toHaveAttribute("aria-pressed", "true");
-    await expect.element(deleteButton(customId)).toBeVisible();
-  });
-
-  it("saves model favorites and visibility on the selected environment", async () => {
-    await setup();
-    await setProviders([provider()]);
-    await using _screen = await render(panel());
-
-    await userEvent.click(button("Add Chosen to favorites"));
-    expect(state.toggleFavorite).toHaveBeenCalledExactlyOnceWith(codexId, "chosen");
-
-    await userEvent.click(page.getByRole("switch", { name: "Show Chosen in the model picker" }));
-    expect(state.updateModelPreferences).toHaveBeenCalledExactlyOnceWith({
-      setModelsHidden: [{ provider: codexId, model: "chosen", hidden: true }],
-    });
-    expect(state.updateSettings).not.toHaveBeenCalled();
-  });
-
   it("does not substitute another account when the requested instance was removed", async () => {
     await setup();
     await setProviders([provider()]);
-    await using _screen = await render(panel({ targetInstanceId: customId }));
+    await using _screen = await render(panel({ openInstanceId: customId }));
     await expect
-      .element(page.getByText("This provider instance is no longer available on this device."))
+      .element(page.getByText("This provider is no longer available on this device."))
       .toBeVisible();
     expect(state.updateSettings).not.toHaveBeenCalled();
-  });
-
-  it("keeps account details available while write controls are read only", async () => {
-    await setup();
-    state.canWriteSettings = false;
-    state.settings = {
-      ...DEFAULT_UNIFIED_SETTINGS,
-      providerInstances: {
-        [customId]: {
-          driver: ProviderDriverKind.make("codex"),
-          enabled: true,
-          displayName: "Work",
-        },
-      },
-    };
-    await setProviders([provider()]);
-    await using _screen = await render(panel({ readOnly: true }));
-
-    await userEvent.click(providerSelection("Work"));
-    await expect.element(providerSelection("Work")).toHaveAttribute("aria-pressed", "true");
-    await expect.element(page.getByRole("heading", { name: "Limited permissions" })).toBeVisible();
-    const remove = _screen.container.querySelector<HTMLButtonElement>(
-      `button[aria-label="Delete instance ${customId}"]`,
-    );
-    expect(remove).not.toBeNull();
-    expect(remove?.disabled).toBe(true);
-    expect(remove?.closest("[inert]")).not.toBeNull();
-    await expect.element(refreshButton()).not.toBeInTheDocument();
-    await expect.element(addProvider()).not.toBeInTheDocument();
-  });
-
-  it("keeps the editable layout interactive when not read only", async () => {
-    await setup();
-    await setProviders([provider()]);
-    await using _screen = await render(panel());
-    await expect.element(page.getByText("Limited permissions")).not.toBeInTheDocument();
-    await expect.element(refreshButton()).toBeVisible();
-    await expect.element(addProvider()).toBeVisible();
-    expect(
-      _screen.container
-        .querySelector<HTMLInputElement>(`#provider-instance-${codexId}-display-name`)
-        ?.closest("[inert]"),
-    ).toBeNull();
-  });
-
-  it("removes an open add-instance dialog when the provider grant is revoked", async () => {
-    await setup();
-    await using _screen = await render(panel());
-    await userEvent.click(addProvider());
-    await expect.element(page.getByRole("dialog")).toBeVisible();
-
-    state.canManageProviders = false;
-    await _screen.rerender(panel({ readOnly: true }));
-    await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
-    expect(state.updateSettings).not.toHaveBeenCalled();
-  });
-
-  it("keeps Advanced visible when search targets the provider health interval", async () => {
-    await setup();
-    await using _screen = await render(panel());
-    await expect.element(page.getByText("Advanced", { exact: true })).toBeVisible();
-    expect(_screen.container.querySelector("#provider-health-check-interval")).not.toBeNull();
-
-    state.searchTargetId = "provider-health-check-interval";
-    await _screen.rerender(panel());
-    await expect.element(page.getByText("Advanced", { exact: true })).toBeVisible();
-    expect(_screen.container.querySelector("#provider-health-check-interval")).not.toBeNull();
-  });
-
-  it("deletes and resets provider configuration without erasing shared preferences", async () => {
-    await setup();
-    state.confirm.mockResolvedValue(true);
-    state.settings = {
-      ...DEFAULT_UNIFIED_SETTINGS,
-      providerInstances: {
-        [codexId]: { driver: ProviderDriverKind.make("codex"), enabled: false },
-        [customId]: {
-          driver: ProviderDriverKind.make("codex"),
-          enabled: true,
-          displayName: "Work",
-        },
-      },
-      providerModelPreferences: {
-        [customId]: { hiddenModels: ["hidden"], modelOrder: ["model"] },
-      },
-      favorites: [{ provider: customId, model: "favorite" }],
-    };
-    await using _screen = await render(panel());
-    await userEvent.click(providerSelection("Work"));
-    await userEvent.click(deleteButton(customId));
-    expect(state.mutateProviderInstance).toHaveBeenLastCalledWith({
-      operation: "remove",
-      instanceId: customId,
-    });
-
-    state.mutateProviderInstance.mockClear();
-    await userEvent.click(providerSelection("Codex"));
-    await userEvent.click(button("Reset Codex provider settings to default"));
-    const [resetMutation, resetPatch] = state.mutateProviderInstance.mock.lastCall ?? [];
-    expect(resetMutation).toEqual({ operation: "remove", instanceId: codexId });
-    expect(resetPatch ?? {}).toEqual({});
   });
 
   it("updates one provider instance without sending a stale whole map", async () => {
@@ -502,103 +272,29 @@ describe("EnvironmentProviderSettings routing", () => {
         },
       },
     };
-    await using _screen = await render(panel());
-    await userEvent.click(providerSelection("Work"));
-    await userEvent.fill(
-      _screen.container.querySelector<HTMLInputElement>(
-        `#provider-instance-${customId}-display-name`,
-      )!,
-      "Work updated",
-    );
-    await userEvent.tab();
+    await using _screen = await render(panel({ openInstanceId: customId }));
+    await userEvent.click(page.getByRole("switch", { name: "Enable Work" }).first());
 
+    expect(state.readEnvironmentIds.every((id) => id === environmentId)).toBe(true);
+    expect(state.updateEnvironmentIds.every((id) => id === environmentId)).toBe(true);
+    expect(state.mutationEnvironmentIds).toContain(environmentId);
     expect(state.mutateProviderInstance).toHaveBeenCalledWith(
       {
         operation: "upsert",
         instanceId: customId,
-        instance: {
-          driver: ProviderDriverKind.make("codex"),
-          enabled: true,
-          displayName: "Work updated",
-        },
+        instance: { driver: ProviderDriverKind.make("codex"), enabled: false, displayName: "Work" },
       },
       {},
     );
   });
 
-  it("lets the server decide managed ACP cleanup after an atomic delete", async () => {
-    await setup();
-    state.confirm.mockResolvedValue(true);
-    const firstId = ProviderInstanceId.make("acpRegistry_kilo_one");
-    const secondId = ProviderInstanceId.make("acpRegistry_kilo_two");
-    const registryInstance = (displayName: string) => ({
-      driver: ProviderDriverKind.make("acpRegistry"),
-      enabled: true,
-      displayName,
-      config: { agentId: "kilo" },
-    });
-    state.settings = {
-      ...DEFAULT_UNIFIED_SETTINGS,
-      providerInstances: {
-        [firstId]: registryInstance("Kilo one"),
-        [secondId]: registryInstance("Kilo two"),
-      },
-    };
-    await using _screen = await render(panel());
-    await userEvent.click(providerSelection("Kilo one"));
-    await userEvent.click(deleteButton(firstId));
-
-    expect(state.mutateProviderInstance).toHaveBeenCalledWith({
-      operation: "remove",
-      instanceId: firstId,
-    });
-    await vi.waitFor(() =>
-      expect(state.uninstall).toHaveBeenCalledWith({ environmentId, input: { agentId: "kilo" } }),
-    );
-  });
-
-  it("keeps the signed-in ACP account visible when login methods are no longer advertised", async () => {
-    await setup();
-    const instanceId = ProviderInstanceId.make("acpRegistry_devin");
-    state.settings = {
-      ...DEFAULT_UNIFIED_SETTINGS,
-      providerInstances: {
-        [instanceId]: {
-          driver: ProviderDriverKind.make("acpRegistry"),
-          enabled: true,
-          config: { agentId: "devin" },
-        },
-      },
-    };
-    await setProviders([
-      {
-        ...provider(),
-        instanceId,
-        driver: ProviderDriverKind.make("acpRegistry"),
-        auth: { status: "authenticated", canLogout: false },
-        setup: { canAuthenticate: false, canInstall: false },
-      },
-    ]);
-    await using _screen = await render(panel({ targetInstanceId: instanceId }));
-    await expect.element(page.getByRole("heading", { name: "Account" })).toBeVisible();
-  });
-
   it("routes explicit ACP browser authentication consent to the selected environment", async () => {
     await setup();
     const instanceId = ProviderInstanceId.make("acpRegistry_antigravity");
-    state.authState = {
-      instanceId,
-      phase: "waiting",
-      flowId: "google-login-1",
-      authorizationUrl: null,
-      expiresAt: null,
-      message: null,
-      interaction: {
-        id: "consent-1",
-        type: "browser",
-        url: "https://example.com/sign-in",
-        requiresConsent: true,
-      },
+    const action = {
+      elicitationId: "google-login-1",
+      url: "https://accounts.google.com/login",
+      message: "Continue with Google",
     };
     state.settings = {
       ...DEFAULT_UNIFIED_SETTINGS,
@@ -615,75 +311,94 @@ describe("EnvironmentProviderSettings routing", () => {
         ...provider(),
         instanceId,
         driver: ProviderDriverKind.make("acpRegistry"),
-        auth: { status: "unauthenticated" },
+        auth: { status: "unauthenticated", action },
       },
     ]);
-    await using _screen = await render(panel({ targetInstanceId: instanceId }));
-    using _open = vi.spyOn(window, "open").mockReturnValue(null);
-    await userEvent.click(button("Open browser"));
-    expect(state.respondAuth).toHaveBeenCalledWith({
+    await using _screen = await render(panel({ openInstanceId: instanceId }));
+    const link = page.getByRole("link", { name: "Continue authentication" });
+    link.element().addEventListener("click", (event) => event.preventDefault());
+    await userEvent.click(link);
+
+    expect(state.acceptUrlAuth).toHaveBeenCalledWith({
       environmentId,
-      input: {
-        instanceId,
-        flowId: "google-login-1",
-        interactionId: "consent-1",
-        response: { type: "browser", action: "accept" },
-      },
+      input: { instanceId, elicitationId: action.elicitationId },
     });
-    expect(state.openExternal).toHaveBeenCalledWith("https://example.com/sign-in");
   });
-});
 
-it("lists an ACP instance once when its id is a built-in driver's default id", async () => {
-  await setup();
-  const instanceId = ProviderInstanceId.make("antigravity");
-  state.settings = {
-    ...DEFAULT_UNIFIED_SETTINGS,
-    providerInstances: {
-      [instanceId]: {
-        driver: ProviderDriverKind.make("acpRegistry"),
-        enabled: true,
-        displayName: "Antigravity",
-        config: { source: "local", commandPath: "/path/to/acp-agent", commandArgs: ["acp"] },
-      },
-    },
-  };
-  await setProviders([
-    {
-      ...provider(),
-      instanceId,
-      driver: ProviderDriverKind.make("acpRegistry"),
-      displayName: "Antigravity",
-    },
-  ]);
-  await using _screen = await render(panel());
-  await expect
-    .element(page.getByRole("switch", { name: "Enable Antigravity" }).first())
-    .toBeVisible();
-
-  expect(page.getByRole("switch", { name: "Enable Antigravity" }).elements()).toHaveLength(1);
-});
-
-it("coalesces a nullable provider acquisition before rendering settings", async () => {
-  await setup();
-  await setProviders(null);
-  await using _screen = await render(panel());
-  await expect.element(providerSelection("Elysia")).toBeVisible();
-  await expect.element(providerHeading("Codex")).toBeVisible();
-});
-
-describe("EnvironmentProviderSettings provider list", () => {
-  it("selects a provider when its row is clicked near the edge", async () => {
+  it("lists an ACP instance once when its id is a built-in driver's default id", async () => {
     await setup();
-    await setProviders([provider()]);
+    const instanceId = ProviderInstanceId.make("antigravity");
+    state.settings = {
+      ...DEFAULT_UNIFIED_SETTINGS,
+      providerInstances: {
+        [instanceId]: {
+          driver: ProviderDriverKind.make("acpRegistry"),
+          enabled: true,
+          displayName: "Antigravity",
+          config: { source: "local", commandPath: "/path/to/acp-agent", commandArgs: ["acp"] },
+        },
+      },
+    };
+    await setProviders([
+      {
+        ...provider(),
+        instanceId,
+        driver: ProviderDriverKind.make("acpRegistry"),
+        displayName: "Antigravity",
+      },
+    ]);
     await using _screen = await render(panel());
-    const select = providerSelection("Elysia");
-    await expect.element(select).toHaveAttribute("aria-pressed", "false");
-    const row = page.elementLocator(select.element().closest('[data-slot="settings-row"]')!);
+    const rows = page.getByRole("navigation").getByRole("button", { name: /Antigravity/ });
+    await expect.element(rows.first()).toBeVisible();
 
-    await userEvent.click(row, { position: { x: 3, y: 3 } });
+    expect(rows.elements()).toHaveLength(1);
+  });
 
-    await expect.element(select).toHaveAttribute("aria-pressed", "true");
+  it("lets a signed-out managed Codex account switch to the existing CLI", async () => {
+    await setup();
+    const codex = ProviderDriverKind.make("codex");
+    state.settings = {
+      ...DEFAULT_UNIFIED_SETTINGS,
+      providerInstances: {
+        [codexId]: {
+          driver: codex,
+          enabled: true,
+          config: { enabled: true, setupMode: "managed" },
+        },
+      },
+    };
+    state.providerAuth = {
+      instanceId: codexId,
+      phase: "idle",
+      flowId: null,
+      authorizationUrl: null,
+      expiresAt: null,
+      message: null,
+      methods: [{ id: "chatgpt-profile:work", name: "Work", description: null, type: "agent" }],
+    };
+    await setProviders([
+      {
+        ...provider(),
+        auth: { status: "unauthenticated" },
+        setup: { canAuthenticate: true, canInstall: true },
+      },
+    ]);
+    await using _screen = await render(panel({ openInstanceId: codexId }));
+    await expect.element(page.getByRole("button", { name: "Reconnect account" })).toBeVisible();
+    await userEvent.click(page.getByRole("button", { name: "Use existing CLI" }).element());
+
+    expect(state.mutateProviderInstance).toHaveBeenCalledWith(
+      {
+        operation: "upsert",
+        instanceId: codexId,
+        instance: {
+          driver: codex,
+          enabled: true,
+          config: { enabled: true, setupMode: "existing" },
+        },
+      },
+      {},
+    );
   });
 });
 
@@ -702,11 +417,10 @@ describe("EnvironmentProviderSettings instance removal", () => {
         },
       },
     };
-    await using _screen = await render(panel({ targetInstanceId: instanceId }));
+    await using _screen = await render(panel({ openInstanceId: instanceId }));
 
-    await expect
-      .element(page.getByRole("button", { name: `Delete instance ${instanceId}` }))
-      .toBeVisible();
+    await userEvent.click(page.getByRole("button", { name: "More actions for Antigravity" }));
+    await expect.element(page.getByRole("menuitem", { name: "Remove provider" })).toBeVisible();
   });
 
   it("deletes a custom instance only once the user confirms", async () => {
@@ -717,22 +431,70 @@ describe("EnvironmentProviderSettings instance removal", () => {
         [customId]: { driver: ProviderDriverKind.make("codex"), enabled: true },
       },
     };
-    await using _screen = await render(panel({ targetInstanceId: customId }));
-    const remove = page.getByRole("button", { name: `Delete instance ${customId}` });
-    await userEvent.click(remove);
+    await using _screen = await render(panel({ openInstanceId: customId }));
+    const remove = async () => {
+      await userEvent.click(page.getByRole("button", { name: "More actions for Codex" }));
+      await userEvent.click(page.getByRole("menuitem", { name: "Remove provider" }));
+    };
+    await remove();
 
     expect(state.mutateProviderInstance).not.toHaveBeenCalled();
     expect(state.confirm).toHaveBeenCalledOnce();
 
     state.confirm.mockResolvedValue(true);
-    await userEvent.click(remove);
+    await remove();
     await vi.waitFor(() =>
       expect(state.mutateProviderInstance).toHaveBeenCalledWith({
         operation: "remove",
         instanceId: customId,
       }),
     );
+    await vi.waitFor(() => expect(state.openInstance).toHaveBeenCalledWith(null));
   });
+  it("keeps an edit made while the previous one is still saving", async () => {
+    await setup();
+    const driver = ProviderDriverKind.make("codex");
+    state.settings = {
+      ...DEFAULT_UNIFIED_SETTINGS,
+      providerInstances: { [customId]: { driver, displayName: "Work" } },
+    };
+    const finish: Array<() => void> = [];
+    state.mutateProviderInstance.mockImplementation(
+      ({ instance }) =>
+        new Promise((resolve) => {
+          finish.push(() =>
+            resolve(AsyncResult.success({ providerInstances: { [customId]: instance } })),
+          );
+        }),
+    );
+    await using _screen = await render(panel({ openInstanceId: customId }));
+
+    await userEvent.fill(page.getByRole("textbox", { name: "Display name" }), "Home");
+    await userEvent.click(page.getByRole("switch", { name: /in Usage/ }));
+    await vi.waitFor(() => expect(finish).toHaveLength(1));
+    finish[0]!();
+    await vi.waitFor(() => expect(finish).toHaveLength(2));
+    finish[1]!();
+
+    expect(state.mutateProviderInstance).toHaveBeenLastCalledWith(
+      {
+        operation: "upsert",
+        instanceId: customId,
+        instance: { driver, displayName: "Home", usageAccess: "allowed" },
+      },
+      {},
+    );
+  });
+
+  it("lets a provider manager without settings access turn on automatic CLI updates", async () => {
+    await setup();
+    state.canWriteSettings = false;
+    await using _screen = await render(panel());
+    await userEvent.click(page.getByRole("switch", { name: "Automatically update provider CLIs" }));
+
+    expect(state.updateSettings).toHaveBeenCalledWith({ autoUpdateProviders: true });
+  });
+
   it("records the latest server checkedAt on refresh completion after a concurrent provider push", async () => {
     await setup();
     const initial = provider();
@@ -765,58 +527,93 @@ describe("EnvironmentProviderSettings instance removal", () => {
   });
 });
 
-it("lets a signed-out managed Codex account switch to the existing CLI", async () => {
+it("coalesces a nullable provider acquisition before rendering settings", async () => {
   await setup();
-  const codex = ProviderDriverKind.make("codex");
-  state.settings = {
-    ...DEFAULT_UNIFIED_SETTINGS,
-    providerInstances: {
-      [codexId]: {
-        driver: codex,
-        enabled: true,
-        config: { enabled: true, setupMode: "managed" },
-      },
-    },
-  };
-  state.authState = {
-    instanceId: codexId,
-    phase: "idle",
-    flowId: null,
-    authorizationUrl: null,
-    expiresAt: null,
-    message: null,
-    methods: [{ id: "chatgpt-profile:work", name: "Work", description: null, type: "agent" }],
-  };
-  await setProviders([
-    {
-      ...provider(),
-      auth: { status: "unauthenticated" },
-      setup: { canAuthenticate: true, canInstall: true },
-    },
-  ]);
-  await using _screen = await render(panel({ targetInstanceId: codexId }));
-  await expect.element(page.getByRole("button", { name: "Reconnect account" })).toBeVisible();
-  await userEvent.click(page.getByRole("button", { name: "Use existing CLI" }).element());
-
-  expect(state.mutateProviderInstance).toHaveBeenCalledWith(
-    {
-      operation: "upsert",
-      instanceId: codexId,
-      instance: {
-        driver: codex,
-        enabled: true,
-        config: { enabled: true, setupMode: "existing" },
-      },
-    },
-    {},
-  );
+  await setProviders(null);
+  await using screen = await render(panel());
+  await expect
+    .element(screen.getByRole("button", { name: /^Refresh provider status/ }))
+    .toBeVisible();
 });
 
-// Retained upstream UI cases opt into providers and connections disabled in Elysia.
-vi.mock("../../../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
-  ...(await original<typeof import("@elysiatools/contracts")>()),
-  SINGLE_PROVIDER_UI: false,
-  isEnabledProviderDriver: () => true,
-  CONNECTIONS_ENABLED: true,
-  EXTERNAL_USAGE_SOURCES_ENABLED: true,
-}));
+it("keeps account details available while write controls are read only", async () => {
+  await setup();
+  state.canWriteSettings = false;
+  await setProviders([provider()]);
+  await using screen = await render(panel({ readOnly: true, openInstanceId: codexId }));
+  await expect.element(screen.getByRole("note")).toBeVisible();
+  await expect
+    .element(screen.getByRole("button", { name: /^Refresh provider status/ }))
+    .toBeEnabled();
+  await expect
+    .element(screen.getByRole("button", { name: "Add provider", exact: true }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(screen.getByRole("menuitem", { name: "Remove provider" }))
+    .not.toBeInTheDocument();
+  expect(state.mutateProviderInstance).not.toHaveBeenCalled();
+});
+
+it.each([
+  { label: "Update CLI", updateTarget: undefined },
+  { label: "Update runtime", updateTarget: "runtime" },
+] as const)(
+  "dispatches $label to the native package owner and locks both packages",
+  async ({ label, updateTarget }) => {
+    await setup();
+    const instanceId = ProviderInstanceId.make("claudeAgent");
+    await setProviders([
+      {
+        ...provider(),
+        instanceId,
+        driver: ProviderDriverKind.make("claudeAgent"),
+        version: "0.3.13",
+        runtimeVersion: "2.1.0",
+        versionAdvisory: {
+          status: "behind_latest",
+          currentVersion: "0.3.13",
+          latestVersion: "0.3.14",
+          updateCommand: "elysia-code --update",
+          canUpdate: true,
+          checkedAt: "2026-12-28T12:00:00.000Z",
+          message: null,
+        },
+        runtimeVersionAdvisory: {
+          status: "behind_latest",
+          currentVersion: "2.1.0",
+          latestVersion: "2.2.0",
+          updateCommand: "claude update",
+          canUpdate: true,
+          checkedAt: "2026-12-28T12:00:00.000Z",
+          message: null,
+        },
+      },
+    ]);
+    const update = Promise.withResolvers<ReturnType<typeof AsyncResult.success<void>>>();
+    state.updateProvider.mockImplementationOnce(() => update.promise);
+    await using screen = await render(panel({ openInstanceId: instanceId }));
+    try {
+      await screen.getByRole("button", { name: label, exact: true }).click();
+      expect(state.updateProvider).toHaveBeenCalledExactlyOnceWith({
+        environmentId,
+        input: {
+          provider: ProviderDriverKind.make("claudeAgent"),
+          instanceId,
+          ...(updateTarget ? { updateTarget } : {}),
+        },
+      });
+      await expect
+        .element(screen.getByRole("button", { name: "Check Claude Code for updates" }))
+        .toBeDisabled();
+      await expect
+        .element(screen.getByRole("button", { name: "Check Elysia CLI for updates" }))
+        .toBeDisabled();
+      expect(state.updateSettings).not.toHaveBeenCalled();
+    } finally {
+      await act(async () => {
+        update.resolve(AsyncResult.success(undefined));
+        await update.promise;
+      });
+    }
+  },
+);

@@ -1,10 +1,12 @@
-import { NodeHttpServer } from "@effect/platform-node";
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as Context from "effect/Context";
 import * as Schema from "effect/Schema";
-import { Tool, Toolkit, McpSchema } from "effect/ai";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
+import * as McpSchema from "effect/ai/McpSchema";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpBody from "effect/http/HttpBody";
-import { OrchestratorMcpFailure } from "@elysiatools/contracts";
+import { OrchestratorMcpFailure } from "@elysiatools/contracts/orchestratorMcp";
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";
 import * as McpToolAccess from "../mcp/McpToolAccess.ts";
 import * as McpToolAccessTestkit from "../mcp/McpToolAccess.testkit.ts";
@@ -12,12 +14,9 @@ import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import {
-  CONNECTIONS_ENABLED,
-  EnvironmentId,
-  ProviderInstanceId,
-  ThreadId,
-} from "@elysiatools/contracts";
+import { CONNECTIONS_ENABLED } from "@elysiatools/contracts/forkPolicy";
+import { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
@@ -38,7 +37,7 @@ it.effect(
       const requests = yield* Ref.make(0);
       const dependencies = Layer.mergeAll(
         Sqlite.layerMemory,
-        ServerSettings.layerTest({ linkedEnvironmentsEnabled: true }),
+        ServerSettings.layerTest(),
         Layer.mock(ServerSecretStore.ServerSecretStore)({
           get: () => Effect.die("Disabled links must not read credentials"),
         }),
@@ -59,7 +58,7 @@ it.effect(
         const sql = yield* SqlClient.SqlClient;
         const environmentId = EnvironmentId.make("saved-peer");
         yield* sql`INSERT INTO peer_environment_links ${sql.insert({ environment_id: environmentId, secret_name: "saved-secret", label: "Saved peer", urls_json: '["https://peer.example.invalid"]', access: "full-access", linked_at: "2026-01-01T00:00:00.000Z", expires_at: "9999-12-31T23:59:59.999Z", last_reached_at: null, last_error: null, fenced: 1 })}`;
-        expect(yield* links.enabled).toBe(false);
+        expect(links.disabled).toBe("Connections are disabled in Elysia.");
         expect(yield* links.list).toEqual([]);
         expect(
           yield* links
@@ -130,13 +129,10 @@ it.effect.each([false, true])(
             failureMode: "return",
           }).annotate(McpSchema.EnabledWhen, McpInvocationContext.linkedCallersOnly),
         );
-        const settingsContext = yield* Layer.build(
-          ServerSettings.layerTest({ linkedEnvironmentsEnabled: true }),
-        );
+        const settingsContext = yield* Layer.build(ServerSettings.layerTest());
         expect(
-          (yield* Context.get(settingsContext, ServerSettings.ServerSettingsService).getSettings)
-            .linkedEnvironmentsEnabled,
-        ).toBe(true);
+          yield* Context.get(settingsContext, ServerSettings.ServerSettingsService).getSettings,
+        ).not.toHaveProperty("linkedEnvironmentsEnabled");
         const serverLayer = McpHttpServer.layerMcpTransport(
           McpHttpServer.toolkitRegistration(
             fixture,

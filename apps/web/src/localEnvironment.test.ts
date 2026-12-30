@@ -3,8 +3,8 @@ import { isLocalEnvironmentDisabled } from "./localEnvironment";
 import { readPrimaryEnvironmentTarget } from "./environments/primary/target";
 
 const policy = vi.hoisted(() => ({ connectionsEnabled: false }));
-vi.mock("@elysiatools/contracts", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@elysiatools/contracts")>()),
+vi.mock("@elysiatools/contracts/forkPolicy", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts/forkPolicy")>()),
   get CONNECTIONS_ENABLED() {
     return policy.connectionsEnabled;
   },

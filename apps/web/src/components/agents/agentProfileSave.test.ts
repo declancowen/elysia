@@ -1,12 +1,12 @@
 import {
   EnvironmentId,
   ProjectId,
-  ProviderInstanceId,
   ThreadId,
   ProviderThreadId,
-  type AgentProfile,
-  type ModelSelection,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import { type AgentProfile } from "@elysiatools/contracts/agents";
+import { type ModelSelection } from "@elysiatools/contracts/modelSelection";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { saveAgentProfile } from "./agentProfileSave";
 

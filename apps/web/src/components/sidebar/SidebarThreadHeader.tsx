@@ -1,11 +1,11 @@
 import { useGT } from "gt-react";
 import { HistoryIcon, SearchIcon, SquarePenIcon, XIcon } from "~/icons";
-import {
-  type ComponentProps,
-  type KeyboardEvent as ReactKeyboardEvent,
-  type MouseEvent as ReactMouseEvent,
-  type ReactNode,
-  type RefObject,
+import type {
+  ComponentProps,
+  KeyboardEvent as ReactKeyboardEvent,
+  MouseEvent as ReactMouseEvent,
+  ReactNode,
+  RefObject,
 } from "react";
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
@@ -17,6 +17,13 @@ import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 import { useSearchQueryHistoryStore } from "../../searchQueryHistoryStore";
+import { useStore } from "zustand";
+import { textDirection } from "~/textDirection";
+import {
+  activeSearchResultIndex,
+  searchResultElementId,
+  type SearchHighlight,
+} from "./SidebarSearchResults";
 
 export interface SidebarThreadHeaderProps {
   searchFieldRef?: RefObject<HTMLDivElement | null>;
@@ -37,10 +44,11 @@ export interface SidebarThreadSearchProps {
   searchInputRef: RefObject<HTMLInputElement | null>;
   searchQuery: string;
   onSearchQueryChange: (value: string) => void;
+  onSearchFocus: () => void;
   onSearchKeyDown: (event: ReactKeyboardEvent<HTMLInputElement>) => void;
   isSearching: boolean;
-  searchResultCount: number;
-  activeSearchResultIndex: number;
+  searchResultKeys: ReadonlyArray<string>;
+  searchHighlight: SearchHighlight;
   onClearSearch: () => void;
 }
 export function SidebarThreadSearch({
@@ -52,21 +60,33 @@ export function SidebarThreadSearch({
   searchInputRef,
   searchQuery,
   onSearchQueryChange,
+  onSearchFocus,
   onSearchKeyDown,
   isSearching,
-  searchResultCount,
-  activeSearchResultIndex,
+  searchResultKeys,
+  searchHighlight,
   onClearSearch,
 }: SidebarThreadSearchProps) {
   const gt = useGT();
   const history = useSearchQueryHistoryStore();
-  const resultsVisible = isSearching && searchResultCount > 0;
-  // Shrinking results can remove the active option; never leave aria-activedescendant pointing at it.
-  const activeResultExists = resultsVisible && activeSearchResultIndex < searchResultCount;
   return (
     <div ref={searchFieldRef} className="flex h-8 items-center gap-1">
       <SidebarCommandShortcut shortcutLabel={shortcutLabel} />
-      <Popover open={open} onOpenChange={onOpenChange}>
+      <Popover
+        open={open}
+        onOpenChange={(nextOpen, details) => {
+          if (
+            !nextOpen &&
+            details.reason === "outside-press" &&
+            details.event.target instanceof Element &&
+            details.event.target.closest("[data-sidebar-search-history]")
+          ) {
+            details.cancel();
+            return;
+          }
+          onOpenChange?.(nextOpen);
+        }}
+      >
         <PopoverTrigger
           render={<Button variant="ghost" size="icon-sm" aria-label={gt`Search threads`} />}
         >
@@ -74,23 +94,16 @@ export function SidebarThreadSearch({
         </PopoverTrigger>
         <PopoverPopup align="start" initialFocus={searchInputRef}>
           <div className="flex w-64 items-center gap-2">
-            <SidebarInput
-              ref={searchInputRef}
-              nativeInput
-              type="search"
-              value={searchQuery}
-              onChange={(event) => onSearchQueryChange(event.currentTarget.value)}
+            <SidebarSearchInput
+              inputRef={searchInputRef}
+              query={searchQuery}
+              onQueryChange={onSearchQueryChange}
+              onFocus={onSearchFocus}
               onKeyDown={onSearchKeyDown}
-              placeholder={gt`Search`}
-              aria-label={gt`Search threads`}
-              role="combobox"
-              aria-autocomplete="list"
-              aria-expanded={resultsVisible}
-              aria-controls={resultsVisible ? searchResultsId : undefined}
-              aria-activedescendant={
-                activeResultExists ? `${searchResultsId}-${activeSearchResultIndex}` : undefined
-              }
-              className="min-w-0 flex-1"
+              isSearching={isSearching}
+              resultKeys={searchResultKeys}
+              highlight={searchHighlight}
+              resultsId={searchResultsId}
             />
             {history.queries.length > 0 ? (
               <Menu>
@@ -155,11 +168,10 @@ export function SidebarThreadHeader({
     : gt`New thread`;
 
   return (
-    <div className="flex items-center gap-1">
+    <div className="isolate flex items-center gap-1">
       <div className="min-w-0 flex-1">
         <SidebarNewChatButton />
       </div>
-      {/* Project creation keeps its existing scope and shortcuts beside New chat. */}
       <div className="flex shrink-0 items-center">
         {hasProjects ? projectScope : null}
         <SidebarHeaderIconButton
@@ -187,6 +199,52 @@ export function SidebarThreadHeader({
     </div>
   );
 }
+
+/** The part of the header that follows the highlighted result. */
+function SidebarSearchInput({
+  inputRef,
+  resultsId,
+  ...props
+}: {
+  inputRef: RefObject<HTMLInputElement | null>;
+  resultsId: string;
+  query: string;
+  onQueryChange: (value: string) => void;
+  onFocus: () => void;
+  onKeyDown: (event: ReactKeyboardEvent<HTMLInputElement>) => void;
+  isSearching: boolean;
+  resultKeys: ReadonlyArray<string>;
+  highlight: SearchHighlight;
+}) {
+  const gt = useGT();
+  const activeIndex = useStore(props.highlight, ({ key }) =>
+    activeSearchResultIndex(props.resultKeys, key, !props.isSearching),
+  );
+  const resultsVisible = props.resultKeys.length > 0;
+  return (
+    <SidebarInput
+      ref={inputRef}
+      nativeInput
+      type="search"
+      dir={textDirection(props.query) ?? "auto"}
+      value={props.query}
+      onChange={(event) => props.onQueryChange(event.currentTarget.value)}
+      onFocus={props.onFocus}
+      onKeyDown={props.onKeyDown}
+      placeholder={gt({ context: "search field placeholder" })`Search`}
+      aria-label={gt`Search threads`}
+      role="combobox"
+      aria-autocomplete="list"
+      aria-expanded={resultsVisible}
+      aria-controls={resultsVisible ? resultsId : undefined}
+      aria-activedescendant={
+        resultsVisible && activeIndex >= 0 ? searchResultElementId(activeIndex) : undefined
+      }
+      className="min-w-0 flex-1"
+    />
+  );
+}
+
 export function SidebarHeaderIconButton({
   label,
   tooltip = label,
@@ -210,7 +268,7 @@ export function SidebarHeaderIconButton({
           type="button"
           aria-label={label}
           {...rest}
-          className={cn("relative size-7 shrink-0", className)}
+          className={cn("relative size-7 shrink-0 not-pointer-fine:overflow-visible", className)}
         />
       }
       label={tooltip}
@@ -218,7 +276,7 @@ export function SidebarHeaderIconButton({
       {children}
       <span
         aria-hidden
-        className="pointer-events-none absolute left-1/2 top-1/2 size-[max(100%,3rem)] -translate-1/2 pointer-fine:hidden"
+        className="absolute left-1/2 top-1/2 -z-10 size-[max(100%,3rem)] -translate-1/2 pointer-fine:hidden"
       />
     </SharedTooltipTrigger>
   );

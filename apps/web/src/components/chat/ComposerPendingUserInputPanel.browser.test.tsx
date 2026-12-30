@@ -1,9 +1,15 @@
-import { EnvironmentId, RuntimeRequestId, ThreadId } from "@elysiatools/contracts";
-import type { ReactNode } from "react";
-import { expect, it, vi } from "vite-plus/test";
+import {
+  togglePendingUserInputOptionSelection,
+  type PendingUserInputDraftAnswer,
+} from "@elysiatools/client-runtime/state/pending-user-input";
+import { EnvironmentId, RuntimeRequestId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import { useState, type ReactNode } from "react";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
-import { render } from "../../../test/render";
+import "~/index.css";
+
+import { act, fakeTimers, render } from "../../../test/render";
 import type { PendingUserInput } from "../../session-logic";
 import type { ChatComposerHandle } from "./ChatComposer";
 import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
@@ -196,4 +202,225 @@ it("lets active option digits answer the question before type-to-focus types int
 
   expect(onToggleOption.mock.calls).toEqual([["question", "Incremental"]]);
   expect(composerKeys).toEqual(["2", "a", "1"]);
+});
+
+it("shows the next question from the top after the previous one was scrolled", async () => {
+  const tallQuestion = (index: number) => ({
+    id: `tall-${index}`,
+    header: `Topic ${index + 1}`,
+    question: `Question ${index + 1} text`,
+    options: Array.from({ length: 12 }, (_, option) => ({
+      label: `Option ${index + 1}.${option + 1}`,
+      description: "A description long enough to make the card taller than its scroll area.",
+    })),
+    multiSelect: false,
+  });
+  const tallPrompt: PendingUserInput = { ...prompt, questions: [tallQuestion(0), tallQuestion(1)] };
+  const tallPanel = (questionIndex: number) => (
+    <div style={{ height: 400 }}>
+      <ComposerPendingUserInputPanel
+        pendingUserInputs={[tallPrompt]}
+        cwd={undefined}
+        threadRef={threadRef}
+        respondingRequestIds={[]}
+        answers={{}}
+        questionIndex={questionIndex}
+        onToggleOption={vi.fn(() => true)}
+        onAdvance={vi.fn()}
+        onDismiss={vi.fn()}
+      />
+    </div>
+  );
+  await using screen = await render(tallPanel(0));
+  await expect.element(screen.getByText("Question 1 text")).toBeVisible();
+  const viewport = document.querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]')!;
+  expect(viewport.scrollHeight).toBeGreaterThan(viewport.clientHeight);
+  viewport.scrollTop = viewport.scrollHeight;
+  expect(viewport.scrollTop).toBeGreaterThan(0);
+
+  await screen.rerender(tallPanel(1));
+  await expect.element(screen.getByText("Question 2 text")).toBeInTheDocument();
+
+  const current = document.querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]')!;
+  expect(current.scrollTop).toBe(0);
+});
+
+const disclosurePrompt: PendingUserInput = {
+  requestId: RuntimeRequestId.make("request-1"),
+  responseCapability: "live" as const,
+  createdAt: "2026-08-15T00:00:00.000Z",
+  questions: [
+    {
+      id: "question-1",
+      header: "Approach",
+      question: "Which approach should the migration take?",
+      options: [
+        { label: "Incremental", description: "Move one module at a time" },
+        { label: "Big bang", description: "Move everything in one release" },
+      ],
+      multiSelect: false,
+    },
+  ],
+  dismissible: true,
+};
+
+function disclosurePanel(pendingUserInput: PendingUserInput = disclosurePrompt) {
+  return (
+    <ComposerPendingUserInputPanel
+      pendingUserInputs={[pendingUserInput]}
+      cwd="/repo"
+      threadRef={threadRef}
+      respondingRequestIds={[]}
+      answers={{}}
+      questionIndex={0}
+      onToggleOption={() => true}
+      onAdvance={() => {}}
+      onDismiss={() => {}}
+    />
+  );
+}
+
+describe("ComposerPendingUserInputPanel disclosure", () => {
+  it("renders the header as a disclosure control for the question body", async () => {
+    await using screen = await render(disclosurePanel());
+    const toggle = screen.container.querySelector<HTMLButtonElement>(
+      "button[data-pending-user-input-toggle]",
+    );
+    expect(toggle).not.toBeNull();
+    expect(toggle?.getAttribute("data-pending-user-input-toggle")).toBe("expanded");
+    expect(toggle?.getAttribute("aria-expanded")).toBe("true");
+    expect(toggle?.getAttribute("type")).toBe("button");
+    const controlledId = toggle?.getAttribute("aria-controls");
+    expect(controlledId).toBeTruthy();
+    expect(screen.container.querySelector(`div[id="${controlledId}"]`)).not.toBeNull();
+  });
+
+  it("offers dismiss only for async questions", async () => {
+    await using screen = await render(disclosurePanel());
+    expect(screen.container.querySelector("[data-pending-user-input-dismiss]")).not.toBeNull();
+    await screen.rerender(disclosurePanel({ ...disclosurePrompt, dismissible: false }));
+    expect(screen.container.querySelector("[data-pending-user-input-dismiss]")).toBeNull();
+  });
+
+  it("starts expanded so the question and its options are visible", async () => {
+    await using screen = await render(disclosurePanel());
+    for (const text of [
+      "Approach",
+      "Which approach should the migration take?",
+      "Incremental",
+      "Big bang",
+    ]) {
+      await expect.element(screen.getByText(text, { exact: true })).toBeVisible();
+    }
+  });
+
+  it("links URLs in the question text", async () => {
+    const url = "https://accounts.t3.codes/device?user_code=RTJS-TQGS";
+    const question = disclosurePrompt.questions[0]!;
+    await using screen = await render(
+      disclosurePanel({
+        ...disclosurePrompt,
+        questions: [{ ...question, question: `Authorize BeeBox at ${url} and confirm.` }],
+      }),
+    );
+    expect(screen.getByRole("link", { name: url }).element().getAttribute("href")).toBe(url);
+  });
+});
+
+const navigationPrompt = {
+  requestId: RuntimeRequestId.make("question-navigation"),
+  createdAt: "2026-10-09T00:00:00.000Z",
+  dismissible: false,
+  responseCapability: "live" as const,
+  questions: [0, 1, 2].map((index) => ({
+    id: `question-${index}`,
+    header: `Question ${index + 1}`,
+    question: `Choose for question ${index + 1}`,
+    options: [{ label: "Incremental", description: "One module at a time" }],
+    multiSelect: false,
+  })),
+};
+
+function NavigationQuestions({ initialIndex = 0 }: { initialIndex?: number }) {
+  const [questionIndex, setQuestionIndex] = useState(initialIndex);
+  const [answers, setAnswers] = useState<Record<string, PendingUserInputDraftAnswer>>({});
+  const advance = () => setQuestionIndex(questionIndex + 1);
+  return (
+    <>
+      <output>{questionIndex}</output>
+      <button data-navigation="Next" onClick={advance}>
+        Next
+      </button>
+      <button data-navigation="Previous" onClick={() => setQuestionIndex(questionIndex - 1)}>
+        Previous
+      </button>
+      <ComposerPendingUserInputPanel
+        pendingUserInputs={[navigationPrompt]}
+        cwd="/repo"
+        threadRef={threadRef}
+        disabled={false}
+        respondingRequestIds={[]}
+        answers={answers}
+        questionIndex={questionIndex}
+        onAdvance={advance}
+        onToggleOption={(questionId, value) => {
+          const question = navigationPrompt.questions.find((entry) => entry.id === questionId)!;
+          setAnswers((existing) => ({
+            ...existing,
+            [questionId]: togglePendingUserInputOptionSelection(
+              question,
+              existing[questionId],
+              value,
+            ),
+          }));
+          return true;
+        }}
+        onDismiss={() => {}}
+      />
+    </>
+  );
+}
+
+function chooseNavigationOption(screen: Awaited<ReturnType<typeof render>>) {
+  return act(() =>
+    screen.getByText("Incremental", { exact: true }).element().closest("button")!.click(),
+  );
+}
+function navigateQuestion(screen: Awaited<ReturnType<typeof render>>, label: string) {
+  return act(() =>
+    screen.container.querySelector<HTMLButtonElement>(`[data-navigation="${label}"]`)!.click(),
+  );
+}
+
+it("does not skip the next unanswered question after manual advance", async () => {
+  await using screen = await render(<NavigationQuestions />);
+  using _timers = fakeTimers();
+  await chooseNavigationOption(screen);
+  await navigateQuestion(screen, "Next");
+  expect(screen.container.querySelector("output")?.textContent).toBe("1");
+  await act(async () => vi.advanceTimersByTime(200));
+  expect(screen.container.querySelector("output")?.textContent).toBe("1");
+
+  await chooseNavigationOption(screen);
+  await act(async () => vi.advanceTimersByTime(200));
+  expect(screen.container.querySelector("output")?.textContent).toBe("2");
+});
+
+it("does not undo previous-question navigation with a stale timer", async () => {
+  await using screen = await render(<NavigationQuestions initialIndex={1} />);
+  using _timers = fakeTimers();
+  await chooseNavigationOption(screen);
+  await navigateQuestion(screen, "Previous");
+  await act(async () => vi.advanceTimersByTime(200));
+  expect(screen.container.querySelector("output")?.textContent).toBe("0");
+});
+
+it("still auto-advances once after the answer draft rerenders the same question", async () => {
+  await using screen = await render(<NavigationQuestions />);
+  using _timers = fakeTimers();
+  await chooseNavigationOption(screen);
+  await act(async () => vi.advanceTimersByTime(200));
+  expect(screen.container.querySelector("output")?.textContent).toBe("1");
+  await act(async () => vi.advanceTimersByTime(200));
+  expect(screen.container.querySelector("output")?.textContent).toBe("1");
 });

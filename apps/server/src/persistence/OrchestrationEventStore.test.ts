@@ -1,12 +1,6 @@
-import {
-  EventId,
-  NodeId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ThreadId,
-  TurnItemId,
-  type OrchestrationV2DomainEvent,
-} from "@elysiatools/contracts";
+import { EventId, NodeId, ThreadId, TurnItemId } from "@elysiatools/contracts/baseSchemas";
+import type { OrchestrationV2DomainEvent } from "@elysiatools/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
 import { assert, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

@@ -1,10 +1,12 @@
+import { environmentThreadShells } from "../state/threads";
+import { useAtomValue } from "@effect/atom-react";
 import { readPullRequestListPreferences } from "../components/pullRequest/pullRequestListPreferences";
 import { scopeProjectRef } from "@elysiatools/client-runtime/environment";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useStableCallback } from "./useStableCallback";
 import { useConversationTabsStore, type ConversationTabTarget } from "../conversationTabsStore";
-import { useProjects, useThreadShells, readProject, readThreadShell } from "../state/entities";
+import { useProjects, readProject, readThreadShell } from "../state/entities";
 import { buildDraftThreadRouteParams, buildThreadRouteParams } from "../threadRoutes";
 import { setAgentSidebarActive } from "../components/agents/agentSidebarStore";
 
@@ -93,7 +95,7 @@ type TabSection =
 function tabSection(target: ConversationTabTarget): TabSection {
   if (target.kind === "scheduled") return "scheduled";
   if (target.kind === "surface") {
-    if (target.path === "/mcp") return "mcp";
+    if (target.path === "/integrations/mcp") return "mcp";
     return target.path === "/projects"
       ? "projects"
       : target.path === "/usage"
@@ -134,7 +136,7 @@ export function useConversationSectionNavigation() {
 export function useArchivedConversationTabs() {
   const pathname = useLocation({ select: (location) => location.pathname });
   const projects = useProjects();
-  const threads = useThreadShells();
+  const threads = useAtomValue(environmentThreadShells.threadShellsAtom);
   const { tabs, activeId, forget } = useConversationTabsStore();
   const navigateTab = useConversationTabNavigation();
   const navigate = useNavigate();

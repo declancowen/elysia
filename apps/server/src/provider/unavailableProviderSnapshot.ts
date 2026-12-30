@@ -1,8 +1,8 @@
 import {
   ProviderDriverKind,
   type ProviderInstanceId,
-  type ServerProvider,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/providerInstance";
+import type { ServerProvider } from "@elysiatools/contracts/server";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 

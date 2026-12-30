@@ -1,20 +1,21 @@
+import * as ScheduledTaskHarness from "../../testkit/ScheduledTaskHarness.ts";
 import type { SDKMessage, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
+import { ClaudeSettings } from "@elysiatools/contracts/settings";
 import {
-  ClaudeSettings,
   CommandId,
   EventId,
   MessageId,
   NodeId,
   ProjectId,
-  ProviderInstanceId,
   type RunId,
-  ScheduledTaskUpsertInput,
   ThreadId,
-  type OrchestrationV2DomainEvent,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import { ScheduledTaskUpsertInput } from "@elysiatools/contracts/scheduledTask";
+import { type OrchestrationV2DomainEvent } from "@elysiatools/contracts/orchestrationV2";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -29,28 +30,16 @@ import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
-import * as ProjectStore from "./ProjectStore.ts";
-import * as AgentDelegation from "./AgentDelegation.ts";
-import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
-import * as SecretRequests from "../secrets/SecretRequests.ts";
-import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
-import * as Scheduler from "../scheduling/Scheduler.ts";
-import * as SqlitePersistence from "../persistence/Sqlite.ts";
-import * as ClaudeAdapterV2 from "./Adapters/ClaudeAdapterV2.ts";
-import * as CommandReceiptStore from "./CommandReceiptStore.ts";
+import * as ClaudeAdapterV2 from "./Adapters/ClaudeAdapter.ts";
 import * as EffectWorker from "./EffectWorker.ts";
 import * as EventSink from "./EventSink.ts";
 import * as IdAllocator from "@elysiatools/provider-core/server/IdAllocator";
 import * as McpProviderSessions from "@elysiatools/provider-core/server/McpProviderSessions";
 import * as ProviderContinuationRequests from "@elysiatools/provider-core/server/ProviderContinuationRequests";
-import * as LegacyV1ThreadImporter from "./legacy/LegacyV1ThreadImporter.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
-import * as ThreadLaunchService from "./ThreadLaunchService.ts";
-import * as ThreadManagementService from "./ThreadManagementService.ts";
-import * as ServerSettings from "../serverSettings.ts";
-import * as ProviderReplayHarness from "./testkit/ProviderReplayHarness.ts";
+import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import { checkpointWorkspace } from "@elysiatools/provider-testing/replayWorkspace";
 
 const sessionId = "automatic-delivery-session";
@@ -142,9 +131,9 @@ it.effect.each(deliveries)(
       const sdkMessages = yield* Queue.unbounded<SDKMessage>();
       const offers: SDKUserMessage[] = [];
       const nativeQueue: SDKUserMessage[] = [];
-      // @effect-diagnostics-next-line abortControllerInEffect:off - The fake SDK interrupts its batch independently of the test fiber.
+      // oxlint-disable-next-line effecttsgo/abort-controller-in-effect -- Fake SDK interrupts its batch independently of the test fiber.
       const batchAbort = new AbortController();
-      const adapter = yield* ClaudeAdapterV2.makeClaudeAdapterV2({
+      const adapter = yield* ClaudeAdapterV2.makeClaudeAdapter({
         instanceId: modelSelection.instanceId,
         settings,
         environment: {},
@@ -172,6 +161,7 @@ it.effect.each(deliveries)(
               setPermissionMode: () => Effect.void,
               renameSession: () => Effect.void,
               backgroundTasks: () => Effect.succeed(false),
+              hasListeningServer: Effect.succeed(false),
               mcpServerStatus: Effect.succeed([]),
               readMcpResource: () => Effect.die("unexpected MCP resource read"),
               callMcpTool: () => Effect.die("unexpected MCP tool call"),
@@ -313,57 +303,23 @@ it.effect.each(deliveries)(
           yield* orchestrator.dispatch(command);
           yield* orchestrator.recoverDelegatedTasks;
         } else if (delivery === "scheduled message") {
-          yield* Effect.gen(function* () {
-            const service = yield* ScheduledTaskService.ScheduledTaskService;
-            const { task } = yield* service.upsert(
-              yield* decodeScheduledTask({
-                title: "Status check",
-                prompt: "Check the four tasks.",
-                enabled: true,
-                schedule: { type: "interval", everyMs: 60_000 },
-                projectId,
-                threadId,
-                workspaceStrategy: { type: "root" },
-                modelSelection,
-                runtimeMode: "full-access",
-                interactionMode: "default",
-              }),
-            );
-            const ran = yield* service.runNow({ id: task.id });
-            assert.equal(ran.task.lastRunStatus, "succeeded");
-          }).pipe(
-            Effect.provide(
-              ScheduledTaskService.layer.pipe(
-                Layer.provide(
-                  Layer.mock(ProjectStore.ProjectStoreV2)({ get: () => Effect.succeedNone }),
-                ),
-                Layer.provide(Layer.mock(AgentDelegation.AgentDelegation)({})),
-                Layer.provide(ThreadManagementService.layer),
-                Layer.provide(ServerSettings.layerTest()),
-                Layer.provide(
-                  Layer.mock(LegacyV1ThreadImporter.LegacyV1ThreadImporter)({
-                    ensureTranscript: () =>
-                      Effect.succeed({ importedThreadCount: 0, importedMessageCount: 0 }),
-                  }),
-                ),
-                Layer.provide(Layer.mock(ThreadLaunchService.ThreadLaunchService)({})),
-                Layer.provide(ManagedPolicy.layerTest()),
-                Layer.provide(
-                  Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
-                    namedProjectsRoot: "/projects",
-                    isScratchProject: () => Effect.succeed(false),
-                  }),
-                ),
-                Layer.provide(Layer.mock(SecretRequests.SecretRequests)({})),
-                Layer.provide(
-                  CommandReceiptStore.layer.pipe(Layer.provide(SqlitePersistence.layerMemory)),
-                ),
-                Layer.provide(
-                  Layer.mergeAll(NodeCrypto.layer, Scheduler.layer, SqlitePersistence.layerMemory),
-                ),
-              ),
-            ),
+          const service = yield* ScheduledTaskService.ScheduledTaskService;
+          const { task } = yield* service.upsert(
+            yield* decodeScheduledTask({
+              title: "Status check",
+              prompt: "Check the four tasks.",
+              enabled: true,
+              schedule: { type: "interval", everyMs: 60_000 },
+              projectId,
+              threadId,
+              workspaceStrategy: { type: "root" },
+              modelSelection,
+              runtimeMode: "full-access",
+              interactionMode: "default",
+            }),
           );
+          const ran = yield* service.runNow({ id: task.id });
+          assert.equal(ran.task.lastRunStatus, "succeeded");
         } else if (delivery === "user steering") {
           yield* orchestrator.dispatch({
             type: "message.dispatch",
@@ -477,18 +433,12 @@ it.effect.each(deliveries)(
         yield* worker.drain();
         assert.equal(offers.length, 2);
       }).pipe(
-        Effect.provide(
-          ProviderReplayHarness.layerWithRegistry(
-            { name: "claude-automatic-delivery" },
-            ProviderAdapterRegistry.layerSingle(adapter),
-            { runEffectWorker: false },
-          ),
-        ),
+        Effect.provide(ScheduledTaskHarness.makeScheduledTaskServiceLayer({ adapters: [adapter] })),
       );
     }).pipe(
       Effect.provide(
         Layer.mergeAll(
-          IdAllocator.layer,
+          IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layer)),
           McpProviderSessions.layer,
           NodeServices.layer,
           NodeCrypto.layer,
@@ -559,12 +509,12 @@ it.effect("offers a continuation for a later wake after a queued continuation is
     const continuations: ProviderContinuationRequests.ProviderContinuationRequest[] = [];
     const services =
       yield* Effect.context<
-        Effect.Services<ReturnType<typeof ClaudeAdapterV2.makeClaudeAdapterV2>>
+        Effect.Services<ReturnType<typeof ClaudeAdapterV2.makeClaudeAdapter>>
       >();
     const registry = ProviderAdapterRegistry.layerFromAdaptersEffect(
       Effect.gen(function* () {
         const requests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
-        const adapter = yield* ClaudeAdapterV2.makeClaudeAdapterV2({
+        const adapter = yield* ClaudeAdapterV2.makeClaudeAdapter({
           instanceId: modelSelection.instanceId,
           settings,
           environment: {},
@@ -606,6 +556,7 @@ it.effect("offers a continuation for a later wake after a queued continuation is
                 setPermissionMode: () => Effect.void,
                 renameSession: () => Effect.void,
                 backgroundTasks: () => Effect.succeed(false),
+                hasListeningServer: Effect.succeed(false),
                 mcpServerStatus: Effect.succeed([]),
                 readMcpResource: () => Effect.die("unexpected MCP resource read"),
                 callMcpTool: () => Effect.die("unexpected MCP tool call"),
@@ -765,14 +716,14 @@ it.effect("offers a continuation for a later wake after a queued continuation is
         ProviderReplayHarness.layerWithRegistry(
           { name: "claude-cancelled-continuation" },
           registry,
-          { runEffectWorker: false, runContinuationWorker: true },
+          { runEffectWorker: false },
         ),
       ),
     );
   }).pipe(
     Effect.provide(
       Layer.mergeAll(
-        IdAllocator.layer,
+        IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layer)),
         McpProviderSessions.layer,
         NodeServices.layer,
         NodeCrypto.layer,
@@ -790,7 +741,7 @@ it.effect.each(["Claude cancels it twice", "the Claude process exits"] as const)
       const cwd = yield* checkpointWorkspace("claude-unread-steer");
       const sdkMessages = yield* Queue.unbounded<SDKMessage>();
       const offers: SDKUserMessage[] = [];
-      const adapter = yield* ClaudeAdapterV2.makeClaudeAdapterV2({
+      const adapter = yield* ClaudeAdapterV2.makeClaudeAdapter({
         instanceId: modelSelection.instanceId,
         settings,
         environment: {},
@@ -810,6 +761,7 @@ it.effect.each(["Claude cancels it twice", "the Claude process exits"] as const)
               setPermissionMode: () => Effect.void,
               renameSession: () => Effect.void,
               backgroundTasks: () => Effect.succeed(false),
+              hasListeningServer: Effect.succeed(false),
               mcpServerStatus: Effect.succeed([]),
               readMcpResource: () => Effect.die("unexpected MCP resource read"),
               callMcpTool: () => Effect.die("unexpected MCP tool call"),
@@ -1094,7 +1046,7 @@ it.effect.each(["Claude cancels it twice", "the Claude process exits"] as const)
     }).pipe(
       Effect.provide(
         Layer.mergeAll(
-          IdAllocator.layer,
+          IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layer)),
           McpProviderSessions.layer,
           NodeServices.layer,
           NodeCrypto.layer,
@@ -1118,7 +1070,7 @@ const exitWhileIdle = (options: {
       const taskId = "b8sleep180";
       const registry = Layer.unwrap(
         Effect.gen(function* () {
-          const adapter = yield* ClaudeAdapterV2.makeClaudeAdapterV2({
+          const adapter = yield* ClaudeAdapterV2.makeClaudeAdapter({
             instanceId: modelSelection.instanceId,
             settings,
             environment: {},
@@ -1143,6 +1095,7 @@ const exitWhileIdle = (options: {
                     setPermissionMode: () => Effect.void,
                     renameSession: () => Effect.void,
                     backgroundTasks: () => Effect.succeed(false),
+                    hasListeningServer: Effect.succeed(false),
                     mcpServerStatus: Effect.succeed([]),
                     readMcpResource: () => Effect.die("unexpected MCP resource read"),
                     callMcpTool: () => Effect.die("unexpected MCP tool call"),
@@ -1164,7 +1117,13 @@ const exitWhileIdle = (options: {
           return ProviderAdapterRegistry.layerSingle(adapter);
         }),
       ).pipe(
-        Layer.provide(Layer.mergeAll(IdAllocator.layer, NodeServices.layer, NodeCrypto.layer)),
+        Layer.provide(
+          Layer.mergeAll(
+            IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layer)),
+            NodeServices.layer,
+            NodeCrypto.layer,
+          ),
+        ),
       );
       yield* Effect.gen(function* () {
         const orchestrator = yield* Orchestrator.OrchestratorV2;
@@ -1340,14 +1299,14 @@ const exitWhileIdle = (options: {
           ProviderReplayHarness.layerWithRegistry(
             { name: "claude-idle-exit-awaited-task" },
             registry,
-            { runEffectWorker: false, runContinuationWorker: true },
+            { runEffectWorker: false },
           ),
         ),
       );
     }).pipe(
       Effect.provide(
         Layer.mergeAll(
-          IdAllocator.layer,
+          IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layer)),
           McpProviderSessions.layer,
           NodeServices.layer,
           NodeCrypto.layer,

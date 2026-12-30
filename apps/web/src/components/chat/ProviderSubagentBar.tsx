@@ -1,10 +1,12 @@
+import { toServerClock } from "@elysiatools/client-runtime/clock";
 import {
   formatProviderSubagentStatus,
   type ProviderSubagentStatus,
 } from "@elysiatools/client-runtime/state/thread-execution";
-import { isOrchestrationV2WorkActive } from "@elysiatools/contracts";
-import { ArrowUpLeftIcon } from "~/icons";
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { isOrchestrationV2WorkActive } from "@elysiatools/contracts/orchestrationV2";
 import { T, useGT, useMessages } from "gt-react";
+import { ArrowUpLeftIcon } from "~/icons";
 import { type ReactNode } from "react";
 import { tickTextContent } from "~/lib/tickTextContent";
 import { type ProviderInstanceEntry } from "../../providerInstances";
@@ -21,11 +23,12 @@ export function ProviderSubagentBar(props: {
   readonly showInstanceBadge: boolean;
   readonly modelLabel: string;
   readonly effortLabel: string | null;
+  readonly environmentId: EnvironmentId;
   readonly status: ProviderSubagentStatus | null;
   readonly onOpenParent: (() => void) | null;
   readonly actions?: ReactNode;
 }) {
-  const { status } = props;
+  const { environmentId, status } = props;
   const gt = useGT();
   const messages = useMessages();
   const live = status !== null && isOrchestrationV2WorkActive(status.status);
@@ -68,9 +71,9 @@ export function ProviderSubagentBar(props: {
             acpRegistryAgentId={props.provider.acpRegistryAgentId}
             acpRegistryIconUrl={props.provider.acpRegistryIconUrl}
             showBadge={props.showInstanceBadge}
-            className="size-4 shrink-0"
+            className="h-4 shrink-0"
+            size="compact"
             iconClassName="size-4"
-            badgeClassName="right-[-0.125rem] bottom-[-0.125rem] h-3 min-w-3 px-0.5 text-5xs"
           />
         ) : null}
         <span className="min-w-0 truncate font-medium text-foreground">{props.modelLabel}</span>
@@ -80,7 +83,8 @@ export function ProviderSubagentBar(props: {
       </ReadOnlyComposerLead>
       <ReadOnlyComposerStatus
         ref={tickTextContent(
-          (nowMs) => formatProviderSubagentStatus(status, nowMs, messages),
+          (nowMs) =>
+            formatProviderSubagentStatus(status, toServerClock(environmentId, nowMs), messages),
           live,
         )}
         aria-hidden

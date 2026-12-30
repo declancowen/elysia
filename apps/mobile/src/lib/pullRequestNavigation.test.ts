@@ -1,4 +1,4 @@
-import { ProjectId } from "@elysiatools/contracts";
+import { ProjectId } from "@elysiatools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import { pullRequestCandidateForIssueLink } from "./pullRequestNavigation";

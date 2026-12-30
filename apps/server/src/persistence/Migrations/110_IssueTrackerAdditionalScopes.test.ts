@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest";
-import { IssueTrackerKind, ProjectId } from "@elysiatools/contracts";
+import { ProjectId } from "@elysiatools/contracts/baseSchemas";
+import { IssueTrackerKind } from "@elysiatools/contracts/issue";
 import * as NodeSqliteClient from "@elysiatools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";

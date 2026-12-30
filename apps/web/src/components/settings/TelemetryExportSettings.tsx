@@ -1,17 +1,12 @@
-import { m } from "~/i18n/messages";
-import type { MessageResolver } from "~/i18n/messages";
-
-import { msg, T, useGT, useMessages, Var } from "gt-react";
-
 import { useAtomValue } from "@effect/atom-react";
-import {
-  UPSTREAM_ANALYTICS_ENABLED,
-  type OtlpEndpointCheckResult,
-  type OtlpSignal,
-  type ServerObservability,
-} from "@elysiatools/contracts";
+import type {
+  OtlpEndpointCheckResult,
+  OtlpSignal,
+  ServerObservability,
+} from "@elysiatools/contracts/server";
 import { useEffect, useEffectEvent, useState } from "react";
-
+import { mSource, msg, T, useGT, useMessages, Var } from "gt-react";
+import type { MessageResolver } from "../../i18n/messages";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
@@ -22,6 +17,7 @@ import { useSettingsScope } from "./SettingsScopeContext";
 import { useScopedSettings } from "./useScopedSettings";
 import { SettingsSection } from "./settingsLayout";
 import { SettingsScopeNotice } from "./SettingsScopeNotice";
+import { UPSTREAM_ANALYTICS_ENABLED } from "@elysiatools/contracts/forkPolicy";
 
 const SIGNALS = [
   {
@@ -58,7 +54,7 @@ const OVERRIDE_LABELS = {
 function runningOverride(
   running: ServerObservability | undefined,
   { key, sourceKey, variableKey }: SignalDescriptor,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   const url = running?.[key];
   const source = running?.[sourceKey];
@@ -73,7 +69,7 @@ const isHttpUrl = (url: string) => /^https?:\/\/./i.test(url);
 function endpointStatus(
   url: string,
   check: EndpointCheck | undefined,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   if (url === "") {
     return {
@@ -149,7 +145,7 @@ function TelemetryExportForm() {
   const [checks, setChecks] = useState<Partial<Record<SignalKey, EndpointCheck>>>(() =>
     Object.fromEntries(
       SIGNALS.flatMap((descriptor) => {
-        const url = runningOverride(running, descriptor)?.url ?? saved[descriptor.key];
+        const url = runningOverride(running, descriptor, messages)?.url ?? saved[descriptor.key];
         return isHttpUrl(url) ? [[descriptor.key, { url, result: null }]] : [];
       }),
     ),
@@ -330,7 +326,7 @@ function TelemetryExportForm() {
                 if (!canCheck) return;
                 for (const descriptor of SIGNALS) {
                   const { key, signal } = descriptor;
-                  if (runningOverride(running, descriptor)) continue;
+                  if (runningOverride(running, descriptor, messages)) continue;
                   if (checks[key]?.url !== saved[key]) checkEndpoint(key, signal, saved[key]);
                 }
               }}

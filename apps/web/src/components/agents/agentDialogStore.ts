@@ -1,9 +1,7 @@
-import {
-  type AgentProfile,
-  type ModelSelection,
-  type ProjectId,
-  type ScopedProjectRef,
-} from "@elysiatools/contracts";
+import { type AgentProfile } from "@elysiatools/contracts/agents";
+import { type ModelSelection } from "@elysiatools/contracts/modelSelection";
+import { type ProjectId } from "@elysiatools/contracts/baseSchemas";
+import { type ScopedProjectRef } from "@elysiatools/contracts/environment";
 import { create } from "zustand";
 
 type AgentEditorTarget = {

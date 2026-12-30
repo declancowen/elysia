@@ -1,4 +1,4 @@
-import { UPSTREAM_ANALYTICS_ENABLED } from "@elysiatools/contracts";
+import { UPSTREAM_ANALYTICS_ENABLED } from "@elysiatools/contracts/forkPolicy";
 import Constants from "expo-constants";
 import { Observe } from "expo-observe";
 

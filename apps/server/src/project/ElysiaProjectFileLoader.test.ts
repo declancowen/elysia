@@ -5,6 +5,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as PlatformError from "effect/PlatformError";
 
 import * as ElysiaProjectFileLoader from "./ElysiaProjectFileLoader.ts";
 
@@ -63,6 +64,33 @@ it.layer(layerTest)("ElysiaProjectFileLoader", (it) => {
         yield* writeProjectFile(cwd, "{ invalid");
         expect(Option.isNone(yield* loader.load(cwd))).toBe(true);
       }),
+    );
+    it.effect(
+      "propagates a timed-out project file read without falling back or caching absence",
+      () =>
+        Effect.gen(function* () {
+          const fileSystem = yield* FileSystem.FileSystem;
+          const reads: string[] = [];
+          const loader = yield* ElysiaProjectFileLoader.make.pipe(
+            Effect.provideService(FileSystem.FileSystem, {
+              ...fileSystem,
+              readFileString: (file) => {
+                reads.push(file);
+                return Effect.fail(
+                  PlatformError.systemError({
+                    _tag: "TimedOut",
+                    module: "FileSystem",
+                    method: "readFileString",
+                    pathOrDescriptor: file,
+                  }),
+                );
+              },
+            }),
+          );
+          const result = yield* loader.load("/project").pipe(Effect.result);
+          expect(result._tag).toBe("Failure");
+          expect(reads).toEqual(["/project/elysia.json"]);
+        }),
     );
     it.effect("returns none for malformed JSON without failing", () =>
       Effect.gen(function* () {

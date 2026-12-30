@@ -1,28 +1,31 @@
 import { imageMimeType } from "@elysiatools/shared/image";
-import {
-  type ChatFileAttachment as ContractChatFileAttachment,
-  type ChatImageAttachment as ContractChatImageAttachment,
-  type ChatUnknownAttachment as ContractChatUnknownAttachment,
-  type MessageId,
-  type OrchestrationV2Actor,
-  type OrchestrationV2CreationSource,
-  type OrchestrationV2PlanArtifact,
-  type OrchestrationV2UserMessageInputIntent,
-  type PlanId,
-  type ProjectScript as ContractProjectScript,
-  type ProviderInteractionMode,
-  type RunId,
-  type RuntimeMode,
-  type OrchestrationV2LinkedSender,
-  type ScheduledTaskId,
-  type ThreadId,
-} from "@elysiatools/contracts";
-import {
-  type EnvironmentProject,
-  type EnvironmentThreadShell,
-  type ThreadRuntimeSummary,
+import type {
+  MessageId,
+  PlanId,
+  RunId,
+  ScheduledTaskId,
+  ThreadId,
+} from "@elysiatools/contracts/baseSchemas";
+import type {
+  ChatFileAttachment as ContractChatFileAttachment,
+  ChatImageAttachment as ContractChatImageAttachment,
+  ChatUnknownAttachment as ContractChatUnknownAttachment,
+} from "@elysiatools/contracts/chatAttachment";
+import type {
+  OrchestrationV2Actor,
+  OrchestrationV2CreationSource,
+  OrchestrationV2PlanArtifact,
+  OrchestrationV2UserMessageInputIntent,
+  OrchestrationV2LinkedSender,
+} from "@elysiatools/contracts/orchestrationV2";
+import type { ProjectScript as ContractProjectScript } from "@elysiatools/contracts/project";
+import type { ProviderInteractionMode, RuntimeMode } from "@elysiatools/contracts/providerPolicy";
+import type {
+  EnvironmentProject,
+  EnvironmentThreadShell,
+  ThreadRuntimeSummary,
 } from "@elysiatools/client-runtime/state/shell";
-import { type ThreadCheckpointSummary } from "@elysiatools/client-runtime/state/thread-checkpoints";
+import type { ThreadCheckpointSummary } from "@elysiatools/client-runtime/state/thread-checkpoints";
 import { videoMimeType } from "@elysiatools/shared/video";
 
 export { videoMimeType } from "@elysiatools/shared/video";
@@ -73,11 +76,16 @@ export function isVideoAttachment(attachment: ChatFileAttachment): boolean {
 }
 
 export interface ChatMessage {
-  readonly context?: import("@elysiatools/contracts").OrchestrationMessageContext | undefined;
+  readonly context?:
+    | import("@elysiatools/contracts/composerContext").OrchestrationMessageContext
+    | undefined;
   readonly id: MessageId;
   readonly role: "user" | "assistant" | "system";
   readonly text: string;
   readonly attachments?: ReadonlyArray<ChatAttachment> | undefined;
+  readonly mediaSizes?:
+    | import("@elysiatools/contracts/orchestrationV2").OrchestrationV2MessageMediaSizes
+    | undefined;
   readonly runId: RunId | null;
   readonly streaming: boolean;
   readonly createdBy?: OrchestrationV2Actor;
@@ -85,7 +93,7 @@ export interface ChatMessage {
   readonly scheduledTaskId?: ScheduledTaskId;
   readonly senderThreadId?: ThreadId;
   readonly linkedSender?: OrchestrationV2LinkedSender;
-  readonly idleCompaction?: import("@elysiatools/contracts").OrchestrationV2IdleCompaction;
+  readonly idleCompaction?: import("@elysiatools/contracts/orchestrationV2").OrchestrationV2IdleCompaction;
   readonly createdAt: string;
   readonly updatedAt: string;
   readonly inputIntent?: OrchestrationV2UserMessageInputIntent | undefined;

@@ -1,11 +1,7 @@
 // @vitest-environment jsdom
 import { act, render as renderDom } from "../../../test/render";
-import {
-  DEFAULT_CLIENT_SETTINGS,
-  EnvironmentId,
-  ProjectId,
-  ThreadId,
-} from "@elysiatools/contracts";
+import { DEFAULT_CLIENT_SETTINGS } from "@elysiatools/contracts/settings";
+import { EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts/baseSchemas";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { type Project } from "../../types";
 import { derivePhysicalProjectKey, selectProjectGroupingSettings } from "../../logicalProject";

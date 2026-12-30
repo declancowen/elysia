@@ -1,4 +1,5 @@
-import type { OrchestrationV2Run, WorktreeSetupSnapshot } from "@elysiatools/contracts";
+import type { OrchestrationV2Run } from "@elysiatools/contracts/orchestrationV2";
+import type { WorktreeSetupSnapshot } from "@elysiatools/contracts/worktreeSetup";
 import * as DateTime from "effect/DateTime";
 
 type SetupRun = Pick<OrchestrationV2Run, "startedAt" | "status" | "userMessageId" | "requestedAt">;

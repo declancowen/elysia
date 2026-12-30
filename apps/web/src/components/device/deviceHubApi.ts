@@ -1,8 +1,8 @@
 import {
-  withDeviceHubQuery,
   type DeviceHubAccess,
+  withDeviceHubQuery,
 } from "@elysiatools/client-runtime/state/deviceHubAccess";
-import { type DevicePlatform } from "@elysiatools/contracts";
+import { type DevicePlatform } from "@elysiatools/contracts/device";
 
 export interface DeviceAxElement {
   readonly id: string;

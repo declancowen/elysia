@@ -1,4 +1,7 @@
-import { type ServerProviderSkill, type ServerProviderSlashCommand } from "@elysiatools/contracts";
+import type {
+  ServerProviderSkill,
+  ServerProviderSlashCommand,
+} from "@elysiatools/contracts/server";
 import * as Predicate from "effect/Predicate";
 
 // Pi RPC get_commands omits TUI builtins. Advertise /compact so Elysia can map it to RPC compact.

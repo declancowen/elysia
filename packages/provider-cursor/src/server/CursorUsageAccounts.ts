@@ -1,4 +1,4 @@
-import type { ProviderInstanceId } from "@elysiatools/contracts";
+import type { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
 import * as ProviderHost from "@elysiatools/provider-core/server/ProviderHost";
 import type { ProviderUsageScan } from "@elysiatools/provider-core/server/usage";
 import { writeFileStringAtomically } from "@elysiatools/shared/atomicWrite";

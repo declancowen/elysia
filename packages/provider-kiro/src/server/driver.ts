@@ -1,7 +1,7 @@
-import { ProviderDriverKind, TextGenerationError } from "@elysiatools/contracts";
+import { TextGenerationError } from "@elysiatools/contracts/git";
+import { ProviderDriverKind } from "@elysiatools/contracts/providerInstance";
 import { KiroSettings } from "../settings.ts";
 import * as HostProcess from "@elysiatools/shared/HostProcess";
-import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
@@ -24,7 +24,10 @@ import {
   type ProviderSnapshotSettings,
 } from "@elysiatools/provider-core/server/snapshotSettings";
 import type { ProviderTextGeneration } from "@elysiatools/provider-core/server/textGeneration";
-import { type KiroAdapterV2DriverEnv, makeKiroAdapterV2Driver } from "./adapter.ts";
+import { makeLazyProviderAdapter } from "@elysiatools/provider-core/server/lazyAdapter";
+import { acpSelectionTransition } from "@elysiatools/provider-core/server/selectionTransition";
+import type { KiroAdapterDriverEnv } from "./adapter.ts";
+import { KiroProviderCapabilities } from "./constants.ts";
 import {
   buildInitialKiroProviderSnapshot,
   checkKiroProviderStatus,
@@ -59,9 +62,8 @@ const unsupportedTextGeneration: ProviderTextGeneration = (() => {
 })();
 
 export type KiroDriverEnv =
-  | KiroAdapterV2DriverEnv
+  | KiroAdapterDriverEnv
   | ChildProcessSpawner.ChildProcessSpawner
-  | SecureRandom.SecureRandom
   | ProviderHost.ProviderHost;
 
 export const KiroDriver: ProviderDriver<KiroSettings, KiroDriverEnv> = {
@@ -81,7 +83,6 @@ export const KiroDriver: ProviderDriver<KiroSettings, KiroDriverEnv> = {
     config,
   }) {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const crypto = yield* SecureRandom.SecureRandom;
     const processEnv = yield* mergeProviderInstanceEnvironment(
       environment,
       yield* HostProcess.Environment,
@@ -113,7 +114,6 @@ export const KiroDriver: ProviderDriver<KiroSettings, KiroDriverEnv> = {
       checkProvider: checkKiroProviderStatus(effectiveConfig, processEnv).pipe(
         Effect.map(stampIdentity),
         Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
-        Effect.provideService(SecureRandom.SecureRandom, crypto),
       ),
     }).pipe(
       Effect.mapError(
@@ -129,28 +129,24 @@ export const KiroDriver: ProviderDriver<KiroSettings, KiroDriverEnv> = {
     );
 
     // "Kiro default" selects the default the snapshot read from Kiro's model list.
-    const orchestrationAdapter = yield* makeKiroAdapterV2Driver(
-      snapshot.getSnapshot.pipe(Effect.map((current) => kiroDefaultModelId(current.models))),
-    )
-      .create({
-        instanceId,
-        displayName,
-        accentColor,
-        environment,
-        enabled,
-        config: effectiveConfig,
-      })
-      .pipe(
-        Effect.mapError(
-          (cause) =>
-            new ProviderDriverError({
-              driver: DRIVER_KIND,
-              instanceId,
-              detail: "Failed to build Kiro orchestration adapter.",
-              cause,
-            }),
-        ),
-      );
+    const orchestrationAdapter = yield* makeLazyProviderAdapter({
+      instanceId,
+      driver: DRIVER_KIND,
+      getCapabilities: () => Effect.succeed(KiroProviderCapabilities),
+      planSelectionTransition: (transition) => Effect.succeed(acpSelectionTransition(transition)),
+      loadModule: () => import("./adapter.ts"),
+      create: ({ makeKiroAdapterDriver }) =>
+        makeKiroAdapterDriver(
+          snapshot.getSnapshot.pipe(Effect.map((current) => kiroDefaultModelId(current.models))),
+        ).create({
+          instanceId,
+          displayName,
+          accentColor,
+          environment,
+          enabled,
+          config: effectiveConfig,
+        }),
+    });
 
     return {
       instanceId,

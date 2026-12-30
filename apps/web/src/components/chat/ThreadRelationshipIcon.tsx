@@ -1,7 +1,8 @@
-import { type ProviderDriverKind, type ServerProvider } from "@elysiatools/contracts";
+import { type ProviderDriverKind } from "@elysiatools/contracts/providerInstance";
+import { type ServerProvider } from "@elysiatools/contracts/server";
+import { mSource, msg } from "gt-react";
 import { BubblesIcon, type LucideIcon } from "~/icons";
-import { msg } from "gt-react";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { type MessageResolver } from "../../i18n/messages";
 import { cn } from "../../lib/utils";
 import {
   hasInstanceBadge,
@@ -12,7 +13,7 @@ import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 
 export function threadRelationshipStatusLabel(
   status: string | null,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   switch (status) {
     case "preparing":
@@ -74,7 +75,7 @@ export function ThreadRelationshipIcon({
     : undefined;
   const showInstanceBadge = entry !== undefined && shouldShowInstanceBadge(entry, providerEntries);
   return (
-    <span className="relative inline-flex size-4 shrink-0 items-center justify-center">
+    <span className="relative inline-flex h-4 min-w-4 shrink-0 items-center justify-center">
       {driver ? (
         <ProviderInstanceIcon
           driverKind={driver}
@@ -92,7 +93,7 @@ export function ThreadRelationshipIcon({
       )}
       <span
         className={cn(
-          "absolute -right-1 size-2 rounded-full border-2 border-card",
+          "absolute left-3 size-2 rounded-full border-2 border-card",
           anyInstanceBadge ? "-top-1" : "-bottom-1",
           status === "running" ||
             status === "in_progress" ||

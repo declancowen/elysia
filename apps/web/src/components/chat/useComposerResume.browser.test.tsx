@@ -1,9 +1,10 @@
-import { EnvironmentId, ProviderInstanceId, RunId, ThreadId } from "@elysiatools/contracts";
-import { type AtomCommandResult } from "@elysiatools/client-runtime/state/runtime";
-import { AsyncResult } from "effect/reactivity";
+import { EnvironmentId, RunId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import type { AtomCommandResult } from "@elysiatools/client-runtime/state/runtime";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { expect, it, vi } from "vite-plus/test";
 import { render } from "../../../test/render";
-import { type ComposerHandleRef } from "../../composerHandleContext";
+import type { ComposerHandleRef } from "../../composerHandleContext";
 import { useComposerResume } from "./useComposerResume";
 
 const state = vi.hoisted(() => ({

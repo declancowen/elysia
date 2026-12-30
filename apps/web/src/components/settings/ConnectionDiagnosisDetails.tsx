@@ -1,16 +1,17 @@
+import { thrownErrorMessage } from "@elysiatools/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
 import {
   AVAILABLE_CONNECTION_STATE,
-  type ConnectionDiagnosis,
   connectionDiagnosisText,
   connectionRoutes,
   hasRelayRoute,
   presentConnectionDiagnosis,
+  type ConnectionDiagnosis,
 } from "@elysiatools/client-runtime/connection";
 import * as Option from "effect/Option";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import { T, Var, msg, useGT, useMessages } from "gt-react";
 import { ChevronRightIcon } from "~/icons";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { APP_VERSION } from "~/branding";
 import { environmentCatalog } from "~/connection/catalog";
 import { type EnvironmentPresentation, useRelayEnvironmentDiscovery } from "~/state/environments";
@@ -18,6 +19,7 @@ import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { useDeadlinePassed } from "../../hooks/useDeadline";
 import { useNowSecond } from "../../hooks/useNowSecond";
 import { cn } from "../../lib/utils";
+import { retryClerkLoad } from "../clerk/clerkLoadFailure";
 import { Button } from "../ui/button";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 
@@ -136,11 +138,13 @@ export function ConnectionDiagnosisPanel({
   hostLabel,
   diagnosis,
   onRetry,
+  reloadsToRetry,
   onAddRoute,
 }: {
   readonly hostLabel: string;
   readonly diagnosis: ConnectionDiagnosis;
   readonly onRetry: () => void;
+  readonly reloadsToRetry: boolean;
   readonly onAddRoute: (() => void) | null;
 }) {
   const gt = useGT();
@@ -156,7 +160,7 @@ export function ConnectionDiagnosisPanel({
         stackedThreadToast({
           type: "error",
           title: gt`Could not copy diagnostics`,
-          description: error.message,
+          description: thrownErrorMessage(error, m) ?? error.message,
         }),
       ),
   });
@@ -208,8 +212,13 @@ export function ConnectionDiagnosisPanel({
         ))}
       </dl>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" size="xs" variant="outline" onClick={onRetry}>
-          <T>Retry now</T>
+        <Button
+          type="button"
+          size="xs"
+          variant="outline"
+          onClick={reloadsToRetry ? retryClerkLoad : onRetry}
+        >
+          {reloadsToRetry ? <T>Reload</T> : <T>Retry now</T>}
         </Button>
         <Button
           type="button"

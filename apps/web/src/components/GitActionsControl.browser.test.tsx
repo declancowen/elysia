@@ -7,13 +7,12 @@ const commits = () => state.actions.length;
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
-  DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
-  type GitRunStackedActionResult,
-  ThreadId,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/auth";
+import { DEFAULT_SERVER_SETTINGS } from "@elysiatools/contracts/settings";
+import { EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import { type GitRunStackedActionResult } from "@elysiatools/contracts/git";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { memo } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -34,7 +33,14 @@ const state = vi.hoisted(() => ({
   primaryScopes: new Set<string>(),
   shell: null as Branched | null,
   detail: null as Branched | null,
-  draft: null as (Branched & { worktreePath: null; envMode: "local" }) | null,
+  draft: null as
+    | (Branched & {
+        environmentId: EnvironmentId;
+        projectId: ProjectId;
+        worktreePath: null;
+        envMode: "local";
+      })
+    | null,
   branch: "main",
   isDefaultRef: false,
   actions: [] as { scope: { cwd: string | null }; input: GitActionInput }[],
@@ -202,6 +208,7 @@ function setup() {
   state.editorOpens = [];
   useComposerDraftStore.setState({
     getDraftSession: () => state.draft as never,
+    getDraftThread: () => state.draft as never,
     getDraftThreadByRef: () => state.draft as never,
     setDraftThreadContext: (_target, input) => {
       if (state.draft && input.branch) state.draft = { ...state.draft, branch: input.branch };
@@ -336,7 +343,13 @@ describe("Git actions while thread details load", () => {
   it("keeps feature-branch commits available for a local draft", async () => {
     setup();
     state.shell = null;
-    state.draft = { branch: "main", worktreePath: null, envMode: "local" };
+    state.draft = {
+      environmentId: EnvironmentId.make("environment"),
+      projectId: ProjectId.make("project"),
+      branch: "main",
+      worktreePath: null,
+      envMode: "local",
+    };
     await using _screen = await render(control());
     await openCommitDialog();
     await userEvent.click(button("Commit on new branch"));
@@ -364,10 +377,13 @@ describe("Changed-file editor targets", () => {
 
     await vi.waitFor(() => expect(state.editorOpens).toHaveLength(2));
     expect(state.editorOpens).toEqual([
-      { environmentId: "environment", input: { cwd: "/repo/nested/new.txt", editor: "cursor" } },
       {
         environmentId: "environment",
-        input: { cwd: "/repo/nested/tracked.txt", editor: "cursor" },
+        input: { cwd: "/repo/nested/new.txt", editor: "cursor", position: {} },
+      },
+      {
+        environmentId: "environment",
+        input: { cwd: "/repo/nested/tracked.txt", editor: "cursor", position: {} },
       },
     ]);
   });

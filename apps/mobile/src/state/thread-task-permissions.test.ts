@@ -1,44 +1,53 @@
+import { AuthOrchestrationOperateScope } from "@elysiatools/contracts/auth";
 import {
-  AuthOrchestrationOperateScope,
-  DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
   MessageId,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   RunId,
   RuntimeRequestId,
   ThreadId,
   TurnItemId,
-  type ModelSelection,
-  type OrchestrationMessageContext,
-  type OrchestrationV2ThreadProjection,
-  type RuntimeMode,
-  type ServerConfig,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/baseSchemas";
+import type { OrchestrationMessageContext } from "@elysiatools/contracts/composerContext";
+import type { ModelSelection } from "@elysiatools/contracts/modelSelection";
+import type { OrchestrationV2ThreadProjection } from "@elysiatools/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import type { RuntimeMode } from "@elysiatools/contracts/providerPolicy";
+import type { ServerConfig } from "@elysiatools/contracts/server";
+import { DEFAULT_SERVER_SETTINGS } from "@elysiatools/contracts/settings";
+
 import {
   v2Now,
   v2Projection,
 } from "../../../../packages/client-runtime/src/state/orchestrationV2TestFixtures";
 import type { DraftComposerImageAttachment } from "../lib/composerImages";
 import type { QueuedRunEdit } from "./queued-run-edit";
-import type { PendingThreadRequests } from "@elysiatools/client-runtime/state/thread-requests";
-import { sendApprovalFeedback } from "@elysiatools/client-runtime/state/thread-requests";
-import { DateTime } from "effect";
-import { scopeProject } from "@elysiatools/client-runtime/state/shell";
-import type { EnvironmentProject } from "@elysiatools/client-runtime/state/shell";
-import type { EnvironmentThreadShell } from "@elysiatools/client-runtime/state/shell";
+import {
+  scopeProject,
+  type EnvironmentProject,
+  type EnvironmentThreadShell,
+} from "@elysiatools/client-runtime/state/shell";
+
 import { formatAgentMention } from "@elysiatools/shared/agentMentions";
 import * as Cause from "effect/Cause";
 import { makeThreadShellFixture } from "../test-fixtures";
-import { Effect } from "effect";
+import * as Effect from "effect/Effect";
 import { attachmentUploadError } from "@elysiatools/client-runtime/state/attachment-uploads";
-import { AsyncResult, type Atom } from "effect/reactivity";
+import {
+  type PendingThreadRequests,
+  sendApprovalFeedback,
+  makeThreadRequestsResolvedAnnouncer,
+} from "@elysiatools/client-runtime/state/thread-requests";
+
+import * as DateTime from "effect/DateTime";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import type * as Atom from "effect/reactivity/Atom";
+
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 // The handoff case exercises a retained provider; production provider policy remains unchanged.
-vi.mock("@elysiatools/contracts", async (original) => ({
-  ...(await original<typeof import("@elysiatools/contracts")>()),
+vi.mock("@elysiatools/contracts/forkPolicy", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts/forkPolicy")>()),
   isEnabledProviderDriver: () => true,
 }));
 
@@ -79,6 +88,7 @@ const state = vi.hoisted(() => ({
   >,
   approve: vi.fn(),
   answer: vi.fn(),
+  dismiss: vi.fn(),
   feedback: vi.fn(),
   updateSettings: vi.fn(),
   question: {
@@ -121,7 +131,7 @@ vi.mock("gt-react-native", async (importOriginal) => {
     ...gt,
     useGT: () => sourceGT,
     useLocale: () => "en",
-    useMessages: () => gt.mFallback,
+    useMessages: () => gt.mSource,
   };
 });
 vi.mock("@elysiatools/client-runtime/state/context-window", async (importOriginal) => ({
@@ -166,8 +176,12 @@ vi.mock("./entities", () => ({
   useProjects: () => state.projects,
   useThreadShells: () => state.threadShells,
   useServerConfigs: () => new Map(),
+  useEnvironmentServerConfig: () => null,
 }));
 vi.mock("./projects", () => ({ projectEnvironment: { delegateAgent: state.delegate } }));
+vi.mock("./orchestration", () => ({ orchestrationEnvironment: {} }));
+vi.mock("./query", () => ({ useEnvironmentQuery: () => ({ data: undefined }) }));
+
 vi.mock("./session", () => ({
   readEnvironmentScope: (environmentId: string, scope: string) =>
     scope === AuthOrchestrationOperateScope && state.grantedEnvironments.has(environmentId),
@@ -183,9 +197,15 @@ vi.mock("./use-thread-selection", () => ({
   }),
 }));
 vi.mock("./use-thread-detail", () => ({
-  useSelectedThreadProjection: () =>
+  useSelectedThreadOutline: () =>
     state.projection === null ? null : { projection: state.projection },
-  useSelectedThreadVisibleTurnItems: () => [],
+  useQuietThreadStructure: (ref: unknown) =>
+    ref === null || state.projection === null ? null : { projection: state.projection },
+  useQuietVisibleTurnItems: () => [],
+  useThreadStructureValue: <A>(ref: unknown, select: (structure: unknown) => A) =>
+    select(ref === null ? null : state.projection),
+  useQuietVisibleTurnItemsValue: <A>(_ref: unknown, select: (rows: ReadonlyArray<never>) => A) =>
+    select([]),
   useSelectedThreadPendingRequests: () => state.pendingRequests,
 }));
 vi.mock("./use-atom-command", () => ({ useAtomCommand: <A>(command: A) => command }));
@@ -202,6 +222,7 @@ vi.mock("./threads", async () => {
     threadEnvironment: {
       respondToApproval: state.approve,
       respondToUserInput: state.answer,
+      dismissUserInput: state.dismiss,
       uploadFeedback: state.feedback,
       editQueuedRun: state.editQueuedRun,
     },
@@ -241,6 +262,7 @@ vi.mock("./use-composer-drafts", async () => {
       };
     },
     clearComposerDraft: state.clearDraft,
+    flushComposerDrafts: async () => {},
     setComposerDraftText: (_key: string, text: string) => {
       state.draft.text = text;
     },
@@ -283,7 +305,7 @@ import {
   questionAttachmentDraftKey,
   questionAttachmentPreparationAtom,
 } from "./question-attachments";
-import { composerDraftsAtom } from "./use-composer-drafts";
+import { appendComposerDraftText, composerDraftsAtom } from "./use-composer-drafts";
 
 const NO_SIDE_CHATS = { startSideChat: async () => false };
 
@@ -341,6 +363,7 @@ beforeEach(() => {
   state.delegate.mockReset().mockResolvedValue(AsyncResult.success(undefined));
   state.approve.mockResolvedValue(AsyncResult.success(undefined));
   state.answer.mockResolvedValue(AsyncResult.success(undefined));
+  state.dismiss.mockResolvedValue(AsyncResult.success(undefined));
   state.feedback.mockResolvedValue(AsyncResult.success({ feedbackId: "feedback" }));
 });
 
@@ -479,7 +502,12 @@ describe("mobile task permissions", () => {
     expect(await composer.onSendMessage()).toBeNull();
     expect(startSideChat).toHaveBeenCalledExactlyOnceWith(
       { environmentId: "secondary", threadId: "thread" },
-      { text: "why does this fail?", attachments: [], titleSeed: "why does this fail?" },
+      {
+        text: "why does this fail?",
+        attachments: [],
+        draftAttachments: [],
+        titleSeed: "why does this fail?",
+      },
       { runtimeMode: "approval-required", modelSelection: selection },
     );
     expect(state.enqueue).not.toHaveBeenCalled();
@@ -511,6 +539,7 @@ describe("mobile task permissions", () => {
       expect.objectContaining({
         text: "what is this?",
         attachments: [expect.objectContaining({ id: "uploaded-shot" })],
+        draftAttachments: [expect.objectContaining({ id: "shot" })],
         context: { version: 1, records: [{ ...imageRecord, attachmentId: "uploaded-shot" }] },
       }),
       expect.anything(),
@@ -781,6 +810,54 @@ describe("mobile task permissions", () => {
       const answer = useSelectedThreadRequests().activePendingUserInputDrafts[state.question.id];
       expect(answer).toMatchObject({ attachmentCount: 1 });
       expect(answer).not.toHaveProperty("selectedOptionValues");
+    },
+  );
+
+  it.each([
+    { closed: "cancelled", status: "cancelled" },
+    { closed: "expired", status: "expired" },
+    { closed: "dismissed", status: "resolved" },
+  ] as const)(
+    "returns a typed custom answer to the thread draft when its question is $closed",
+    async ({ closed, status }) => {
+      const requestId = RuntimeRequestId.make(`unsent-${closed}`);
+      const environmentId = EnvironmentId.make("secondary");
+      const threadId = ThreadId.make("thread");
+      state.draft.text = "";
+      state.pendingRequests = {
+        approvals: [],
+        userInputs: [
+          {
+            requestId,
+            createdAt: "2026-09-05T00:00:00.000Z",
+            responseCapability: "live",
+            dismissible: false,
+            questions: [state.question],
+          },
+        ],
+      };
+      const typed = "A long answer I typed but did not send";
+      useSelectedThreadRequests().onChangeUserInputCustomAnswer(
+        requestId,
+        state.question.id,
+        typed,
+      );
+
+      if (closed === "dismissed") {
+        state.grantedEnvironments.add(environmentId);
+        await useSelectedThreadRequests().onDismissUserInput();
+        expect(state.dismiss).toHaveBeenCalledOnce();
+      }
+      const announce = makeThreadRequestsResolvedAnnouncer(environmentId, threadId);
+      announce([{ id: requestId, status: "pending" }]);
+      announce([{ id: requestId, status }]);
+
+      const threadDraftWrites = [
+        state.draft.text,
+        ...vi.mocked(appendComposerDraftText).mock.calls,
+        ...state.mergeDraft.mock.calls,
+      ].filter((write) => JSON.stringify(write).includes(typed));
+      expect(threadDraftWrites).not.toEqual([]);
     },
   );
 

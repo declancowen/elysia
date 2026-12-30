@@ -3,7 +3,7 @@ import type {
   DesktopUpdateChannel,
   DesktopUpdateReleaseNote,
   DesktopUpdateState,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/ipc";
 
 function nextStatusAfterDownloadFailure(
   currentState: DesktopUpdateState,

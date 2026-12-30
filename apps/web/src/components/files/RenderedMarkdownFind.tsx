@@ -5,35 +5,35 @@ import {
 import { useGT } from "gt-react";
 import { ChevronDownIcon, ChevronUpIcon, XIcon } from "~/icons";
 import {
+  type KeyboardEvent,
+  type ReactNode,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
-  type KeyboardEvent,
-  type ReactNode,
 } from "react";
-
 import { MarkdownFindContext } from "~/components/chat/markdownFindContext";
 import { formatThreadFindCount } from "~/components/chat/threadFind";
 import {
   collectFindRuns,
-  type FindRun,
+  findMatchRect,
   findRunRange,
   revealFolded,
+  type FindRun,
 } from "~/components/chat/threadFindHighlights";
 import { Button } from "~/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import { registerCommands } from "~/shortcuts/dispatcher";
 import { cn } from "~/lib/utils";
 import {
   EMPTY_FIND_SEARCH,
   findCountAt,
-  type FindMatch,
   stepFindMatch,
+  type FindMatch,
   withActiveFindMatch,
 } from "./RenderedMarkdownFind.logic";
-
 const ROW_SELECTOR = "[data-markdown-find-row]";
 // Long files are counted in slices this long, so typing stays responsive.
 const SLICE_MS = 8;
@@ -45,7 +45,6 @@ const REVEAL_MARGIN_PX = 24;
 const MAX_PAINTED_PER_ROW = 2000;
 // Up to this many matches, the first one in view is found exactly. Above it, by bisection.
 const MAX_SCANNED_FOR_VIEW = 64;
-
 /** One mounted row's matches. No object per match: a dense row has too many. */
 interface RowMatches {
   readonly runs: readonly FindRun[];
@@ -58,7 +57,6 @@ interface RowMatches {
   /** The registered ranges of the row's matches; none when there are too many. */
   readonly painted: readonly Range[];
 }
-
 function matchRange(
   matches: Pick<RowMatches, "runs" | "offsets" | "lengths" | "runStarts">,
   index: number,
@@ -75,7 +73,6 @@ function matchRange(
   const run = matches.runs[low];
   return run ? findRunRange(run, matches.offsets[index]!, matches.lengths[index]!) : null;
 }
-
 function indexRowMatches(row: Element, query: string): RowMatches {
   const runs = collectFindRuns(row, true);
   const foundLengths = runs.map((): number[] => []);
@@ -101,12 +98,13 @@ function indexRowMatches(row: Element, query: string): RowMatches {
   }
   return { runs, offsets, lengths, runStarts, painted };
 }
-
 /** The first match whose bottom is below `top`, or the match count when there is none. */
-function firstMatchBelow(matches: RowMatches, top: number): number {
+function firstMatchBelow(row: Element, matches: RowMatches, top: number): number {
   const count = matches.offsets.length;
-  const isBelow = (index: number) =>
-    (matchRange(matches, index)?.getBoundingClientRect().bottom ?? 0) > top;
+  const isBelow = (index: number) => {
+    const range = matchRange(matches, index);
+    return range !== null && findMatchRect(range, row).bottom > top;
+  };
   if (count <= MAX_SCANNED_FOR_VIEW) {
     for (let index = 0; index < count; index++) if (isBelow(index)) return index;
     return count;
@@ -120,25 +118,21 @@ function firstMatchBelow(matches: RowMatches, top: number): number {
   }
   return low;
 }
-
-let fileHighlights: { readonly all: Highlight; readonly active: Highlight } | null = null;
-
-// Every file Find adds and removes only its own ranges here. The registrations stay, and the
-// names differ from thread find's, so closing one search never clears another.
-function fileFindHighlights() {
-  if (typeof CSS === "undefined" || !CSS.highlights || typeof Highlight === "undefined") {
-    return null;
-  }
-  if (!fileHighlights) {
-    fileHighlights = { all: new Highlight(), active: new Highlight() };
-    // The active match is in both, and must show as active.
-    fileHighlights.active.priority = 1;
-    CSS.highlights.set("elysia-file-find", fileHighlights.all);
-    CSS.highlights.set("elysia-file-find-active", fileHighlights.active);
-  }
-  return fileHighlights;
+// File searches in the same window share registrations but remove only their own ranges.
+function fileFindHighlights(doc: Document) {
+  const view = doc.defaultView;
+  const highlights = view?.CSS.highlights;
+  if (!highlights || !view?.Highlight) return null;
+  const register = (name: string, priority: number) => {
+    const existing = highlights.get(name);
+    if (existing) return existing;
+    const highlight = new view.Highlight();
+    highlight.priority = priority;
+    highlights.set(name, highlight);
+    return highlight;
+  };
+  return { all: register("elysia-file-find", 0), active: register("elysia-file-find-active", 1) };
 }
-
 /** Scrolls every scroller around a match, such as the list and a wide code block, to show it. */
 function scrollRangeIntoView(range: Range, surface: HTMLElement) {
   for (
@@ -163,7 +157,6 @@ function scrollRangeIntoView(range: Range, surface: HTMLElement) {
     }
   }
 }
-
 /**
  * Find for rendered Markdown. Each searchable row is an element with `data-markdown-find-row`
  * set to its index. Mounted rows are searched in the DOM; `rowText` counts the others.
@@ -183,6 +176,7 @@ export function RenderedMarkdownFind(props: {
   readonly children: ReactNode;
 }) {
   const { fileKey, content, rowCount } = props;
+  const view = useOwnerWindow();
   const gt = useGT();
   const [surface, setSurface] = useState<HTMLDivElement | null>(null);
   const [find, setFind] = useState({ fileKey, content, open: false, query: "", focusId: 0 });
@@ -196,23 +190,32 @@ export function RenderedMarkdownFind(props: {
     setSearch({ ...search, indexed: null, measured: new Map() });
   }
   const { open, query } = find;
+  const hasQuery = query.trim().length > 0;
   const loading = props.loading === true;
-  const searching = open && query.length > 0 && !loading;
+  const searching = open && hasQuery && !loading;
   const indexes = props.rowText !== undefined;
+  const searchComplete = indexes ? search.indexed !== null : search.measured.size >= rowCount;
+  const findBarRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const previousFocus = useRef<Element | null>(null);
   // Set by the reader's own searches and steps; text that only changes must not scroll.
   const pendingReveal = useRef(false);
-  const controller = useRef<{ sync: () => void; firstInView: () => FindMatch } | null>(null);
+  const controller = useRef<{
+    sync: () => void;
+    firstInView: () => FindMatch;
+  } | null>(null);
   // The list's jump to a row outside the DOM, while it is in progress.
   const jump = useRef<Promise<void> | null>(null);
-  const latest = useEffectEvent(() => ({ active: search.active, showRow: props.showRow }));
+  const latest = useEffectEvent(() => ({
+    active: search.active,
+    complete: searchComplete,
+    showRow: props.showRow,
+  }));
   const readRowText = useEffectEvent((row: number) => props.rowText?.(row) ?? "");
-
   // oxlint-disable-next-line elysia/no-unreasoned-state-sync -- Paints CSS Highlight ranges for the query over the mounted rows, follows their DOM mutations, and scrolls the list to the active match.
   useEffect(() => {
     if (!surface || !searching) return;
-    const highlights = fileFindHighlights();
+    const highlights = fileFindHighlights(surface.ownerDocument);
     const rows = new Map<HTMLElement, RowMatches>();
     const reported = new Map<number, number>();
     let active: {
@@ -233,7 +236,7 @@ export function RenderedMarkdownFind(props: {
       rows.delete(row);
     };
     const sync = () => {
-      const { active: match, showRow } = latest();
+      const { active: match, complete, showRow } = latest();
       const row = match
         ? surface.querySelector<HTMLElement>(`[data-markdown-find-row="${match.row}"]`)
         : null;
@@ -248,9 +251,13 @@ export function RenderedMarkdownFind(props: {
           highlights?.active.add(range);
         }
       }
+      if (!match) {
+        if (complete) pendingReveal.current = false;
+        return;
+      }
       // The list finishes one jump before the next reveal, so an old jump cannot move the view
       // after it. When the jump ends, this runs again for the match that is active by then.
-      if (!match || !pendingReveal.current || jump.current) return;
+      if (!pendingReveal.current || jump.current) return;
       if (!row) {
         if (requestedRow === match.row) return;
         requestedRow = match.row;
@@ -277,7 +284,7 @@ export function RenderedMarkdownFind(props: {
         last = rowIndex(row);
         if (row.getBoundingClientRect().bottom <= top) continue;
         const matches = rows.get(row)!;
-        const occurrence = firstMatchBelow(matches, top);
+        const occurrence = firstMatchBelow(row, matches, top);
         if (occurrence < matches.offsets.length) return { row: last, occurrence };
       }
       return { row: last + 1, occurrence: 0 };
@@ -348,7 +355,6 @@ export function RenderedMarkdownFind(props: {
     rowCount,
     indexes,
   ]);
-
   // oxlint-disable-next-line elysia/no-unreasoned-state-sync -- Counts matches in rows outside the DOM in time slices; a new query or new text cancels the count.
   useEffect(() => {
     if (!searching || !indexes) return;
@@ -380,16 +386,15 @@ export function RenderedMarkdownFind(props: {
     rowCount,
     indexes,
   ]);
-
   // oxlint-disable-next-line elysia/no-unreasoned-state-sync -- Moves the active CSS Highlight and the scroll position to the selected match.
   useEffect(() => {
     controller.current?.sync();
   }, [
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- The controller reads the active match itself; these say when it changed or was stepped to again.
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- The controller reads the active match itself; these say when it changed, completed, or was stepped to again.
     search.active,
+    searchComplete,
     search.revealId,
   ]);
-
   // oxlint-disable-next-line elysia/no-unreasoned-state-sync -- Focuses and selects the Find input when it mounts and each time the shortcut fires again.
   useLayoutEffect(() => {
     if (!open) return;
@@ -400,11 +405,14 @@ export function RenderedMarkdownFind(props: {
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Each find shortcut bumps the id, so an open bar takes focus and selects its query again.
     find.focusId,
   ]);
-
   const openFind = () => {
     // A jump of a list that is gone, such as the last file's, never ends.
     jump.current = null;
-    if (document.activeElement !== inputRef.current) previousFocus.current = document.activeElement;
+    // The bar unmounts on close, so focus in it (a step button) is never the place to return to.
+    const focused = view.document.activeElement;
+    if (!findBarRef.current?.contains(focused)) {
+      previousFocus.current = focused;
+    }
     setFind((current) => ({ ...current, open: true, focusId: current.focusId + 1 }));
   };
   const closeFind = () => {
@@ -427,7 +435,6 @@ export function RenderedMarkdownFind(props: {
       revealId: current.revealId + 1,
     }));
   };
-
   const openFromShortcut = useEffectEvent(openFind);
   // oxlint-disable-next-line elysia/no-unreasoned-state-sync -- Registers the find shortcut for this surface while it is mounted.
   useEffect(() => {
@@ -443,13 +450,14 @@ export function RenderedMarkdownFind(props: {
         },
       },
       {
+        view,
         // Ahead of the chat, which takes the find shortcut while focus is in a dialog.
         capture: true,
         context: () => ({ previewFocus: true }),
         // Focus anywhere in the panel or dialog that shows this preview, such as the header
         // after a mode change. The file tree beside the preview has its own search.
         when: () => {
-          const focused = document.activeElement;
+          const focused = view.document.activeElement;
           const host = surface.closest('[role="dialog"], [data-preview-panel-mode]');
           return (
             host?.contains(focused) === true &&
@@ -458,8 +466,7 @@ export function RenderedMarkdownFind(props: {
         },
       },
     );
-  }, [surface]);
-
+  }, [surface, view]);
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (!open || event.key !== "Escape" || event.defaultPrevented) return;
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
@@ -469,7 +476,6 @@ export function RenderedMarkdownFind(props: {
     event.stopPropagation();
     closeFind();
   };
-
   const counting = loading || (indexes && search.indexed === null);
   let total = 0;
   let activeIndex = 0;
@@ -483,12 +489,11 @@ export function RenderedMarkdownFind(props: {
   }
   const cannotStep = counting || total === 0;
   const label = gt`Find in file`;
-
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col" onKeyDown={handleKeyDown}>
       {open ? (
         // In the layout, not over it: a narrow panel's bar would cover matches in the first lines.
-        <div className="flex shrink-0 justify-end px-3 pt-2">
+        <div ref={findBarRef} className="flex shrink-0 justify-end px-3 pt-2">
           <InputGroup
             variant="popover"
             size="lg"
@@ -509,7 +514,7 @@ export function RenderedMarkdownFind(props: {
               value={query}
               onChange={(event) => {
                 const next = event.target.value;
-                pendingReveal.current = true;
+                pendingReveal.current = next.trim().length > 0;
                 setFind((current) => ({ ...current, query: next }));
                 setSearch(EMPTY_FIND_SEARCH);
               }}
@@ -527,7 +532,7 @@ export function RenderedMarkdownFind(props: {
               }}
             />
             <InputGroupAddon align="inline-end" inset="pill">
-              {query ? (
+              {hasQuery ? (
                 <span
                   role="status"
                   className={cn(

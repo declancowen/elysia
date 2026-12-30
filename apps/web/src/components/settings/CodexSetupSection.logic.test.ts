@@ -1,4 +1,4 @@
-import { type ProviderAuthState, type ProviderInstallState } from "@elysiatools/contracts";
+import type { ProviderAuthState, ProviderInstallState } from "@elysiatools/contracts/providerSetup";
 import { describe, expect, it } from "vite-plus/test";
 
 import { settleAuthorizationPage, settleProviderInstall } from "./CodexSetupSection.logic";

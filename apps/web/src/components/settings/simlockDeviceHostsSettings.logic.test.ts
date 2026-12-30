@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
-import { SecretProviderId, type EnvironmentId } from "@elysiatools/contracts";
+
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { SecretProviderId } from "@elysiatools/contracts/secretReference";
+
 import {
   newSimlockDeviceHost,
   planSimlockDeviceHostSave,

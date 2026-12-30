@@ -1,12 +1,15 @@
-import { CLOUD_SPEECH_PROVIDER_NAMES, type CloudSpeechProvider } from "@elysiatools/contracts";
-import { mFallback, msg } from "gt-i18n";
+import {
+  CLOUD_SPEECH_PROVIDER_NAMES,
+  type CloudSpeechProvider,
+} from "@elysiatools/contracts/speech";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 /** @public */
 export function cloudSpeechDisclosure(
   provider: CloudSpeechProvider,
   environment: string,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ) {
   return provider === "openrouter"
     ? resolve(

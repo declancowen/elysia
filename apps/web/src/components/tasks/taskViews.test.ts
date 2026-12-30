@@ -1,12 +1,7 @@
 import { expect, it } from "vite-plus/test";
-import {
-  ComposerContextId,
-  MessageId,
-  RunId,
-  ProjectId,
-  WorkTaskId,
-  type WorkTaskSummary,
-} from "@elysiatools/contracts";
+import { ComposerContextId } from "@elysiatools/contracts/composerContext";
+import { MessageId, RunId, ProjectId } from "@elysiatools/contracts/baseSchemas";
+import { WorkTaskId, type WorkTaskSummary } from "@elysiatools/contracts/workTask";
 import { formatComposerContextReference } from "@elysiatools/shared/composerContextReferences";
 import {
   groupTasks,

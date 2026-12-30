@@ -1,12 +1,9 @@
-import type {
-  EnvironmentId,
-  OrchestrationProjectShell,
-  OrchestrationV2ShellSnapshot,
-  ProjectId,
-  ScopedProjectRef,
-  ServerConfig,
-} from "@elysiatools/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId, ProjectId } from "@elysiatools/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@elysiatools/contracts/environment";
+import type { OrchestrationProjectShell } from "@elysiatools/contracts/orchestrationProject";
+import type { OrchestrationV2ShellSnapshot } from "@elysiatools/contracts/orchestrationV2";
+import type { ServerConfig } from "@elysiatools/contracts/server";
+import * as Atom from "effect/reactivity/Atom";
 
 import type { EnvironmentProject } from "./models.ts";
 import { scopeProject } from "./models.ts";

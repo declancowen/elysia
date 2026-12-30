@@ -1,9 +1,7 @@
-import {
-  EnvironmentId,
-  ProjectId,
-  type AgentSessionProjectCandidate,
-} from "@elysiatools/contracts";
+import type { AgentSessionProjectCandidate } from "@elysiatools/contracts/agentSessions";
+import { EnvironmentId, ProjectId } from "@elysiatools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
+
 import {
   groupOnboardingProjects,
   isNewOnboardingProject,

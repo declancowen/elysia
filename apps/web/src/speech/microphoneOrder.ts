@@ -1,5 +1,6 @@
-import { type ClientSettings, type VoiceMicrophoneEntry } from "@elysiatools/contracts";
-import { type BrowserMicrophone } from "./browserMicrophones";
+import type { ClientSettings, VoiceMicrophoneEntry } from "@elysiatools/contracts/settings";
+
+import type { BrowserMicrophone } from "./browserMicrophones";
 
 export type MicrophoneEntry = VoiceMicrophoneEntry;
 

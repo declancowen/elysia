@@ -1,9 +1,9 @@
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import {
-  EnvironmentId,
   ORCHESTRATION_PROTOCOL_VERSION,
   ExecutionEnvironmentDescriptor,
-  WS_METHODS,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/environment";
+import { WS_METHODS } from "@elysiatools/contracts/rpc";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

@@ -1,23 +1,21 @@
-import {
-  subscriptionUsageTimeline,
-  type SubscriptionUsageSnapshot,
-} from "./subscriptionUsageSnapshot";
+import { mSource } from "gt-react-native";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import { type UsageLimitSourceSnapshot } from "@elysiatools/contracts/providerUsageLimits";
 import {
   applyServerProviderCheckStamps,
   applyUsageLimitSourceCheckStamps,
-  EnvironmentId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   serverProviderCheckStamps,
-  UsageLimitSourceId,
-  usageLimitSourceCheckStamps,
   type ServerProvider,
-  type UsageLimitSourceSnapshot,
-} from "@elysiatools/contracts";
-import { describe } from "vite-plus/test";
-import { expect } from "vite-plus/test";
-import { it } from "vite-plus/test";
-import { buildSubscriptionUsageSnapshot } from "./subscriptionUsageSnapshot";
+  usageLimitSourceCheckStamps,
+} from "@elysiatools/contracts/server";
+import { UsageLimitSourceId } from "@elysiatools/contracts/usageLimitSourceId";
+import { describe, expect, it } from "vite-plus/test";
+import {
+  buildSubscriptionUsageSnapshot,
+  subscriptionUsageTimeline,
+  type SubscriptionUsageSnapshot,
+} from "./subscriptionUsageSnapshot";
 import { DEFAULT_MOBILE_THEME_ID } from "../lib/mobileTheme";
 import { getMobileThemeRuntimeVariables } from "../lib/mobileThemeVariables";
 import { createWidgetTheme } from "./widgetTheme";
@@ -46,7 +44,7 @@ const window = {
   resetsAt: "2026-09-05T12:10:00.000Z",
 } as const;
 const limits = { checkedAt, windows: [window] };
-const deepLink = "t3code-dev://settings/usage?tab=limits";
+const deepLink = "elysia-dev://settings/usage?tab=limits";
 function provider(overrides: Partial<ServerProvider> = {}): ServerProvider {
   return {
     instanceId: ProviderInstanceId.make("codex"),
@@ -123,10 +121,10 @@ describe("subscription widget snapshots", () => {
         theme: createWidgetTheme("dark", { light, dark }),
       }),
     );
-    const timeline = subscriptionUsageTimeline(snapshot, now);
+    const timeline = subscriptionUsageTimeline(snapshot, now, mSource);
     expect(timeline.map((entry) => entry.date.getTime())).toEqual([now, now + 10 * 60_000]);
     expect(timeline[1]?.props.providers[0]?.windows).toEqual([]);
-    expect(subscriptionUsageTimeline(snapshot, now + 60 * 60_000)).toHaveLength(1);
+    expect(subscriptionUsageTimeline(snapshot, now + 60 * 60_000, mSource)).toHaveLength(1);
     for (const entry of timeline) {
       expect(JSON.parse(JSON.stringify(entry.props)).theme).toEqual({
         mode: "dark",
@@ -161,7 +159,7 @@ describe("subscription widget snapshots", () => {
       ]),
       deepLink,
     );
-    const timeline = subscriptionUsageTimeline(snapshot, now);
+    const timeline = subscriptionUsageTimeline(snapshot, now, mSource);
     expect(timeline.map((entry) => entry.date.getTime())).toEqual([
       now,
       now + 10 * 60_000,
@@ -180,7 +178,7 @@ describe("subscription widget snapshots", () => {
     );
     expect(snapshot.checkedAt).toBe(0);
     expect(snapshot.providers[0]).toMatchObject({ expiresAt: 0, windows: [] });
-    expect(subscriptionUsageTimeline(snapshot, now)).toHaveLength(1);
+    expect(subscriptionUsageTimeline(snapshot, now, mSource)).toHaveLength(1);
     expect(JSON.stringify(snapshot)).not.toContain("null");
   });
   it("uses the freshest copy of an account across environments before pooling", () => {

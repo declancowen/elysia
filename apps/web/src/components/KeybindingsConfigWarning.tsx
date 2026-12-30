@@ -1,12 +1,10 @@
-import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@elysiatools/client-runtime/errors";
-import {
-  AuthOrchestrationOperateScope,
-  type EditorId,
-  type EnvironmentId,
-} from "@elysiatools/contracts";
+import { AuthOrchestrationOperateScope } from "@elysiatools/contracts/auth";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { EditorId } from "@elysiatools/contracts/editor";
 import { squashAtomCommandFailure } from "@elysiatools/client-runtime/state/runtime";
-import { T, useGT, Var } from "gt-react";
+import { useMessages, T, useGT, Var } from "gt-react";
+
 import { useOpenInPreferredEditor } from "../editorPreferences";
 import { useEnvironmentScope } from "../state/session";
 import { Button } from "./ui/button";
@@ -23,6 +21,7 @@ export function KeybindingsConfigWarning({
   configPath: string | null;
   availableEditors: readonly EditorId[];
 }) {
+  const m = useMessages();
   const gt = useGT();
   const canOpenEditor = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const openInEditor = useOpenInPreferredEditor(environmentId, availableEditors);

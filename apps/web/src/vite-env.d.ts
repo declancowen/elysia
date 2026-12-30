@@ -1,6 +1,7 @@
 /// <reference types="vite-plus/client" />
 
-import { type DesktopBridge, type ThreadId } from "@elysiatools/contracts";
+import type { ThreadId } from "@elysiatools/contracts/baseSchemas";
+import type { DesktopBridge } from "@elysiatools/contracts/ipc";
 
 interface ImportMetaEnv {
   readonly VITE_HTTP_URL: string;

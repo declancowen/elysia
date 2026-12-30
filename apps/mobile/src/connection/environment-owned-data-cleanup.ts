@@ -1,7 +1,7 @@
 import { safeErrorLogAttributes } from "@elysiatools/client-runtime/errors";
 import { Persistence } from "@elysiatools/client-runtime/platform";
 import { clearIssueCommentDraftsEnvironment } from "@elysiatools/client-runtime/state/issues";
-import type { EnvironmentId } from "@elysiatools/contracts";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";

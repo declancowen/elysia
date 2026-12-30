@@ -1,15 +1,12 @@
-import {
-  type SnapShotSource,
-  type AssetCreateUrlResult,
-  type AssetResource,
-  type EnvironmentId,
-  type ScopedThreadRef,
-} from "@elysiatools/contracts";
+import { type AssetCreateUrlResult, type AssetResource } from "@elysiatools/contracts/assets";
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { type SnapShotSource } from "@elysiatools/contracts/chatAttachment";
+import { type ScopedThreadRef } from "@elysiatools/contracts/environment";
 import { type ComposerFileAttachment } from "../../composerDraftStore";
-import { type ChatFileAttachment, type ChatImageAttachment, isVideoAttachment } from "../../types";
+import { isVideoAttachment, type ChatFileAttachment, type ChatImageAttachment } from "../../types";
+import { imageMimeType } from "@elysiatools/shared/image";
 import { videoMimeType } from "@elysiatools/shared/video";
-import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
+import { getMessages, msg } from "gt-react";
 import { resolveMediaSource } from "@elysiatools/client-runtime/media-source";
 import { resolveAssetUrl } from "@elysiatools/client-runtime/state/assets";
 import {
@@ -20,7 +17,7 @@ import { resolveExternalWebLinkHost } from "./externalLinkContextMenu";
 import { type MediaActionSource } from "../media/MediaActions";
 import { resolveProtocolRelativeMediaUrl } from "../media/mediaContent";
 import { isHeicImageFile } from "../../lib/imageCompression";
-import type { EditedImage, ImageAnnotationTarget } from "./ImageAnnotationOverlay";
+import { type EditedImage, type ImageAnnotationTarget } from "./ImageAnnotationOverlay";
 
 export interface ExpandedImageItem {
   src: string | null;
@@ -56,6 +53,7 @@ export async function resolveMarkdownMediaPreview(input: {
     input: { resource: AssetResource };
   }) => Promise<AtomCommandResult<AssetCreateUrlResult, unknown>>;
 }): Promise<ExpandedImagePreview | null> {
+  const m = await getMessages();
   const media = resolveMediaSource(input.source, {
     threadId: input.threadRef?.threadId,
     workspaceRoot: input.cwd,
@@ -187,15 +185,17 @@ export function buildExpandedImagePreview(
       index: 0,
     };
   }
-  const previewableImages = images.flatMap((image) =>
-    image.type === "image" && image.previewUrl
+  const previewableImages = images.flatMap((image) => {
+    // Older messages can hold a photo as a file attachment with a generic MIME type.
+    const mimeType = image.type === "image" ? image.mimeType : imageMimeType(image);
+    return mimeType && "previewUrl" in image && image.previewUrl
       ? [
           {
             id: image.id,
             src: image.previewUrl,
             name: image.name,
-            mimeType: image.mimeType,
-            source: image.source,
+            mimeType,
+            source: "source" in image ? image.source : undefined,
             file:
               "file" in image &&
               image.file instanceof File &&
@@ -204,8 +204,8 @@ export function buildExpandedImagePreview(
                 : null,
           },
         ]
-      : [],
-  );
+      : [];
+  });
   if (previewableImages.length === 0) {
     return null;
   }

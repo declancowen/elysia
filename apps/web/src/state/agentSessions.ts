@@ -1,4 +1,4 @@
-import { WS_METHODS } from "@elysiatools/contracts";
+import { WS_METHODS } from "@elysiatools/contracts/rpc";
 import {
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,

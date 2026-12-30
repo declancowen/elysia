@@ -1,10 +1,10 @@
 /// <reference lib="dom" />
+import type { ProjectId } from "@elysiatools/contracts/baseSchemas";
 import type {
   IssueListInput,
   IssueListResult,
   IssueTrackerKind,
-  ProjectId,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/issue";
 import { expect } from "e2e";
 
 import { test, WEB } from "./t3.ts";

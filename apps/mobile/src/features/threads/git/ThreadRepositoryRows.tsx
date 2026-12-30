@@ -16,13 +16,10 @@ import {
   type ThreadRepositorySection,
   type ThreadRepositorySections,
 } from "@elysiatools/client-runtime/state/thread-repositories";
-import {
-  AuthFilesystemReadScope,
-  type EnvironmentId,
-  type ProjectId,
-  type ScopedThreadRef,
-  type TaskFolder,
-} from "@elysiatools/contracts";
+import { AuthFilesystemReadScope } from "@elysiatools/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@elysiatools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@elysiatools/contracts/environment";
+import type { TaskFolder } from "@elysiatools/contracts/workspaceFolders";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react-native";
 import { memo, useState } from "react";
 

@@ -1,8 +1,5 @@
-import {
-  DEFAULT_CLIENT_SETTINGS,
-  type DesktopCaptureConfigPreview,
-  type DesktopSnapShotState,
-} from "@elysiatools/contracts";
+import type { DesktopCaptureConfigPreview, DesktopSnapShotState } from "@elysiatools/contracts/ipc";
+import { DEFAULT_CLIENT_SETTINGS } from "@elysiatools/contracts/settings";
 import { userEvent } from "vite-plus/test/browser";
 import { expect, it, vi } from "vite-plus/test";
 import { act, render } from "../../../test/render";

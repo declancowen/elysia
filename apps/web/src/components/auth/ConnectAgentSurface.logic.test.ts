@@ -1,5 +1,7 @@
 import { expect, it } from "vite-plus/test";
-import { AuthMcpClientAccess, RuntimeMode } from "@elysiatools/contracts";
+import { AuthMcpClientAccess } from "@elysiatools/contracts/auth";
+import { RuntimeMode } from "@elysiatools/contracts/providerPolicy";
+
 import {
   agentRedirectUrl,
   resolveApprovalDecision,

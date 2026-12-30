@@ -1,4 +1,4 @@
-import type { EnvironmentId, ThreadId } from "@elysiatools/contracts";
+import type { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
 import {
   resolveVisibleWorktreeSetup,
   type HeldWorktreeSetup,

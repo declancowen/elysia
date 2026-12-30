@@ -1,14 +1,15 @@
-import {
-  ANTIGRAVITY_DEFAULT_MODEL,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
-} from "@elysiatools/contracts";
+import { ANTIGRAVITY_DEFAULT_MODEL } from "@elysiatools/contracts/model";
+import { ProviderDriverKind, ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import { type ServerProvider } from "@elysiatools/contracts/server";
 import { renderEnglishMarkup as renderToStaticMarkup } from "../../test/englishUi";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { deriveProviderInstanceEntries } from "../../providerInstances";
 import { ProviderModelPicker } from "./ProviderModelPicker";
 import { type ModelEsque } from "./providerIconUtils";
+
+vi.hoisted(() => {
+  vi.stubGlobal("window", { document: {} });
+});
 
 function providerEntry(instanceId: string, driver: string) {
   const provider: ServerProvider = {
@@ -177,10 +178,8 @@ describe("ProviderModelPicker", () => {
 });
 
 // Exercise retained upstream provider behavior; Elysia policy has separate native-only tests.
-vi.mock("../../../../../packages/contracts/src/forkPolicy.ts", async (importOriginal) => ({
-  ...(await importOriginal<
-    Pick<typeof import("@elysiatools/contracts"), "isEnabledProviderDriver" | "SINGLE_PROVIDER_UI">
-  >()),
+vi.mock("@elysiatools/contracts/forkPolicy", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts/forkPolicy")>()),
   isEnabledProviderDriver: () => true,
   SINGLE_PROVIDER_UI: false,
 }));

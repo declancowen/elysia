@@ -1,16 +1,18 @@
 import { useAuth, useClerk } from "@clerk/react";
 import { useAtomValue } from "@effect/atom-react";
+import { ConnectionTransientError } from "@elysiatools/client-runtime/connection";
+import { errorDisplayMessage } from "@elysiatools/client-runtime/errors";
 import { managedRelaySessionAtom } from "@elysiatools/client-runtime/relay";
 import {
-  type ConnectMcpApprovalCall,
   ConnectMcpApprovalUnavailableError,
+  type ConnectMcpApprovalCall,
 } from "@elysiatools/client-runtime/state/connectMcpApproval";
-import { type AuthMcpApprovalDetails, EnvironmentId } from "@elysiatools/contracts";
+import { type AuthMcpApprovalDetails } from "@elysiatools/contracts/auth";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import { msg, T, useGT } from "gt-react";
+import { T, getMessages, msg, useGT } from "gt-react";
 import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
-import { m } from "../../i18n/messages";
 import { isElectron } from "../../env";
 import { runConnectMcpApproval } from "../../state/connectMcpApproval";
 import { resolveClerkSignInProps } from "../clerk/authRedirect";
@@ -19,13 +21,14 @@ import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 import { StandalonePage, StandalonePageHeader } from "../ui/standalone-page";
 import {
-  type McpApprovalAnswer,
-  type McpApprovalTransport,
   McpConsent,
   readAuthorizationRequest,
+  type McpApprovalAnswer,
+  type McpApprovalTransport,
 } from "./ConnectAgentSurface";
 
 const isUnavailable = Schema.is(ConnectMcpApprovalUnavailableError);
+const isConnectionTransientError = Schema.is(ConnectionTransientError);
 
 function readEnvironmentId(): EnvironmentId | null {
   const value = new URL(window.location.href).searchParams.get("environment");
@@ -42,10 +45,19 @@ function connectTransport(
   ): Promise<McpApprovalAnswer<AuthMcpApprovalDetails>> => {
     const result = await runConnectMcpApproval(environmentId, call);
     if (Result.isFailure(result)) {
+      const { failure } = result;
+      const m = await getMessages();
+      if (isConnectionTransientError(failure) && failure.verificationCode !== undefined) {
+        return {
+          kind: "error",
+          message: errorDisplayMessage(failure, m) ?? failure.message,
+          deviceCode: failure.verificationCode,
+        };
+      }
       return {
         kind: "error",
-        message: isUnavailable(result.failure)
-          ? result.failure.message
+        message: isUnavailable(failure)
+          ? failure.message
           : m(msg("Could not reach this environment. Try again.")),
       };
     }

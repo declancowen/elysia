@@ -1,22 +1,21 @@
 import {
-  type ConnectionTarget,
   connectionRouteId,
   connectionRouteLabelText,
   connectionRoutes,
+  type ConnectionTarget,
 } from "@elysiatools/client-runtime/connection";
-import {
-  type DesktopSshEnvironmentTarget,
-  type EnvironmentMachineKind,
-} from "@elysiatools/contracts";
+import type { EnvironmentMachineKind } from "@elysiatools/contracts/environment";
+import type { DesktopSshEnvironmentTarget } from "@elysiatools/contracts/ipc";
 import * as Option from "effect/Option";
-import { msg, useMessages } from "gt-react";
-import { type ReactNode } from "react";
+import { mSource, msg, useMessages } from "gt-react";
+import type { ReactNode } from "react";
 import { cn } from "~/lib/utils";
-import { type EnvironmentPresentation } from "~/state/environments";
+import type { EnvironmentPresentation } from "~/state/environments";
 import { usePreparedConnection } from "~/state/session";
 import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
+import { textDirection } from "~/textDirection";
 
 export function formatDesktopSshTarget(target: DesktopSshEnvironmentTarget): string {
   const host =
@@ -28,7 +27,7 @@ export function formatDesktopSshTarget(target: DesktopSshEnvironmentTarget): str
 export function environmentTransportLabel(
   environment: EnvironmentPresentation,
   activeTarget: ConnectionTarget | null = null,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   const { entry } = environment;
   if (entry.target._tag === "PrimaryConnectionTarget") return resolve(msg("This machine"));
@@ -56,7 +55,7 @@ export function environmentTransportLabel(
   return environment.displayUrl ?? resolve(msg("Remote link"));
 }
 
-function useEnvironmentTransportLabel(environment: EnvironmentPresentation): string {
+export function useEnvironmentTransportLabel(environment: EnvironmentPresentation): string {
   const prepared = usePreparedConnection(environment.environmentId);
   const resolve = useMessages();
   return environmentTransportLabel(
@@ -107,7 +106,12 @@ export function EnvironmentRow({
         className={cn("size-4 text-muted-foreground", dimmed && "opacity-60")}
       />
       <div className={cn("min-w-0", dimmed && "opacity-60")}>
-        <p className="truncate text-sm font-medium text-foreground">{label}</p>
+        <p
+          className="truncate text-left text-sm font-medium text-foreground"
+          dir={textDirection(label)}
+        >
+          {label}
+        </p>
         <div className="truncate text-xs text-muted-foreground">{subtitle}</div>
         {below}
       </div>

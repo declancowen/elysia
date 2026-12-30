@@ -1,6 +1,7 @@
 import { expect, it } from "vite-plus/test";
 import * as Layer from "effect/Layer";
-import { HttpRouter, HttpServerResponse } from "effect/http";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import { elysiaConnectionsPolicyLayer } from "./http.ts";
 
 it("rejects connection endpoints before their handlers while preserving local app authentication", async () => {

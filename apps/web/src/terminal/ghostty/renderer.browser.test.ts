@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
-import { type GhosttyCell, type GhosttySnapshot } from "./core";
-import { renderGhosttySnapshot } from "./renderer";
+
+import type { GhosttyCell, GhosttySnapshot } from "@elysiatools/terminal-ghostty/core";
+import { renderGhosttySnapshot } from "@elysiatools/terminal-ghostty/renderer";
 
 const background = { r: 255, g: 255, b: 255 };
 

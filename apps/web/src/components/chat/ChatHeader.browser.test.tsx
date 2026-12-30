@@ -1,5 +1,6 @@
-import { AsyncResult } from "effect/reactivity";
-import { EnvironmentId, ThreadId } from "@elysiatools/contracts";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 import { render, stubGlobal } from "../../../test/render";
@@ -21,18 +22,17 @@ vi.mock(import("../../state/use-orchestration-command"), async (importOriginal) 
     }) as never,
 }));
 vi.mock(import("~/hooks/useThreadActionMenu"), () => ({
-  useThreadActionMenu: () => ({ openMenu, closeMenu: () => {}, readMenu: () => null }),
+  useThreadActionMenu: ({ threadRef }) => ({
+    openMenu: () => openMenu(threadRef?.threadId),
+    closeMenu: () => {},
+    readMenu: () => null,
+  }),
 }));
 
 function header(title: string) {
   return (
     <>
       <ChatHeader
-        activeThreadEnvironmentId={EnvironmentId.make("environment")}
-        activeThreadId={ThreadId.make("thread")}
-        activeThreadTitle={title}
-        isServerThread
-        activeProject={null}
         openInCwd={null}
         activeProjectScripts={[]}
         preferredScriptId={null}
@@ -43,8 +43,15 @@ function header(title: string) {
         onAddProjectScript={async () => AsyncResult.success(undefined)}
         onUpdateProjectScript={async () => AsyncResult.success(undefined)}
         onDeleteProjectScript={async () => AsyncResult.success(undefined)}
-        parentThreadLink={null}
-        onOpenThread={() => {}}
+        activeThreadEnvironmentId={EnvironmentId.make("environment")}
+        activeThreadId={ThreadId.make("thread")}
+        activeThreadTitle={title}
+        isServerThread
+        activeProject={null}
+        originTitle={null}
+        originDescription={null}
+        onOpenOrigin={() => {}}
+
         rightPanelOpen={false}
         onNewThreadInProject={() => {}}
       />
@@ -107,11 +114,45 @@ it("opens the thread menu on a desktop chevron click without waiting", async () 
 });
 
 // Retained upstream breadcrumb controls; Elysia owns conversation titles in its global tabs.
-vi.mock("@elysiatools/contracts", async (original) => ({
-  ...(await original<typeof import("@elysiatools/contracts")>()),
+vi.mock("@elysiatools/contracts/forkPolicy", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts/forkPolicy")>()),
   SINGLE_PROVIDER_UI: false,
 }));
-vi.mock("../../../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
-  ...(await original<typeof import("@elysiatools/contracts")>()),
-  SINGLE_PROVIDER_UI: false,
-}));
+it("does not open the current thread's menu when the parent is right-clicked", async () => {
+  openMenu.mockClear();
+  await using screen = await render(
+    <ChatHeader
+      openInCwd={null}
+      activeProjectScripts={[]}
+      preferredScriptId={null}
+      keybindings={[]}
+      availableEditors={[]}
+      gitCwd={null}
+      onRunProjectScript={() => {}}
+      onAddProjectScript={async () => AsyncResult.success(undefined)}
+      onUpdateProjectScript={async () => AsyncResult.success(undefined)}
+      onDeleteProjectScript={async () => AsyncResult.success(undefined)}
+      activeThreadEnvironmentId={EnvironmentId.make("environment")}
+      activeThreadId={ThreadId.make("thread")}
+      activeThreadTitle="Child thread"
+      isServerThread
+      activeProject={null}
+      originTitle="Parent thread"
+      originDescription="Open parent thread: Parent thread"
+      onOpenOrigin={() => {}}
+      originThreadEnvironmentId={EnvironmentId.make("environment")}
+      originThreadId={ThreadId.make("parent")}
+      rightPanelOpen={false}
+    />,
+  );
+  await screen
+    .getByRole("button", { name: "Open parent thread: Parent thread" })
+    .click({ button: "right" });
+  expect(openMenu).not.toHaveBeenCalledWith("thread");
+  expect(openMenu).toHaveBeenLastCalledWith("parent");
+
+  await screen
+    .getByRole("button", { name: "Thread actions for Child thread" })
+    .click({ button: "right" });
+  expect(openMenu).toHaveBeenLastCalledWith("thread");
+});

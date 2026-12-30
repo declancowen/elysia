@@ -14,13 +14,14 @@ import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
 import * as ServerConfig from "./config.ts";
 import { assert, describe, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { CONNECTIONS_ENABLED, ThreadId } from "@elysiatools/contracts";
+import { CONNECTIONS_ENABLED } from "@elysiatools/contracts/forkPolicy";
+import { ThreadId } from "@elysiatools/contracts/baseSchemas";
 import * as RelayClient from "@elysiatools/shared/relayClient";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import * as HttpClient from "effect/http/HttpClient";
-import { ChildProcessSpawner } from "effect/process";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
 import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
 import * as ThreadManagement from "./orchestration-v2/ThreadManagementService.ts";
@@ -124,6 +125,13 @@ describe("Elysia background connections policy", () => {
             secrets,
             Layer.mock(RelayClientLedger.RelayClientLedger)({}),
             Layer.mock(ServerEnvironment.ServerEnvironment)({}),
+            Layer.mock(ServerEnvironment.ServerEnvironmentIdentity)({}),
+            Layer.succeed(
+              HttpClient.HttpClient,
+              HttpClient.make(() =>
+                Effect.die("Disabled connections must not issue HTTP requests"),
+              ),
+            ),
             Layer.mock(ThreadManagement.ThreadManagementService)({}),
             Layer.mock(ProjectService.ProjectService)({}),
           ),
@@ -135,7 +143,10 @@ describe("Elysia background connections policy", () => {
     "never installs or launches a tunnel even when a saved runtime configuration is supplied",
     () =>
       Effect.gen(function* () {
-        const runtime = yield* ManagedEndpointRuntime.make;
+        const serverConfig = yield* ServerConfig.ServerConfig;
+        const runtime = yield* ManagedEndpointRuntime.make.pipe(
+          Effect.provide(RelayClient.layerCloudflared({ baseDir: serverConfig.baseDir })),
+        );
         const config = {
           providerKind: "cloudflare_tunnel",
           connectorToken: "unused-fixture",
@@ -149,6 +160,7 @@ describe("Elysia background connections policy", () => {
         Effect.provide(
           Layer.mergeAll(
             NodeServices.layer,
+            NodeCrypto.layer,
             ManagedPolicy.layerTest(),
             Layer.mock(RelayClientLedger.RelayClientLedger)({}),
             secrets,
@@ -167,10 +179,6 @@ describe("Elysia background connections policy", () => {
                 Effect.die("Disabled hosting must not make a network request."),
               ),
             ),
-            Layer.mock(RelayClient.RelayClient)({
-              resolve: Effect.die("Disabled hosting must not discover cloudflared."),
-              install: Effect.die("Disabled hosting must not install cloudflared."),
-            }),
           ),
         ),
       ),

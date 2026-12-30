@@ -13,18 +13,19 @@ import { squashAtomCommandFailure } from "@elysiatools/client-runtime/state/runt
 import { T, useGT, useMessages } from "gt-react";
 import { ChevronDownIcon, ExternalLinkIcon, PlusIcon, XIcon } from "~/icons";
 import { useState, type ElementType } from "react";
-import {
-  type EnvironmentId,
-  type IssueTrackerConnection,
-  type IssueTrackerConnectionList,
-  type ProjectId,
-} from "@elysiatools/contracts";
+import type { EnvironmentId, ProjectId } from "@elysiatools/contracts/baseSchemas";
+import type {
+  IssueTrackerConnection,
+  IssueTrackerConnectionList,
+} from "@elysiatools/contracts/issue";
+
 import { useEnvironmentQuery } from "../../state/query";
 import { issueTrackerEnvironment } from "../../state/issueTrackers";
 import { useProjects, useServerConfigs } from "../../state/entities";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { JiraIcon, LinearIcon } from "../Icons";
 import { cn } from "~/lib/utils";
+
 import { Badge } from "../ui/badge";
 import { CheckboxMark } from "../ui/checkbox";
 import { Button, InlineButton } from "../ui/button";
@@ -257,7 +258,9 @@ function TrackerRow({
                       </>
                     ) : null}
                     {failure && !failure.adding ? (
-                      <span className="block text-destructive">{failure.text}</span>
+                      <span role="alert" className="block text-destructive">
+                        {failure.text}
+                      </span>
                     ) : null}
                   </>
                 }
@@ -491,7 +494,11 @@ function AddAccountRow({
         description={
           <>
             {gt`For the new ${{ tracker: tracker.displayName }} account.`}
-            {failure ? <span className="block text-destructive">{failure}</span> : null}
+            {failure ? (
+              <span role="alert" className="block text-destructive">
+                {failure}
+              </span>
+            ) : null}
           </>
         }
         control={

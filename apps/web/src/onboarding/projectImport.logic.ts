@@ -2,11 +2,8 @@ import {
   findProjectByPath,
   normalizeProjectPathForComparison,
 } from "@elysiatools/client-runtime/state/projects";
-import {
-  type AgentSessionProjectCandidate,
-  type EnvironmentId,
-  type ProjectId,
-} from "@elysiatools/contracts";
+import type { AgentSessionProjectCandidate } from "@elysiatools/contracts/agentSessions";
+import type { EnvironmentId, ProjectId } from "@elysiatools/contracts/baseSchemas";
 
 const RECENT_PROJECT_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 const DEFAULT_SELECTION_MIN_THREADS = 3;

@@ -2,9 +2,10 @@ import { RelayConnectionTarget } from "@elysiatools/client-runtime/connection";
 import { act, fakeTimers, render as renderUi } from "../../../test/render";
 import { type Discovery } from "@elysiatools/client-runtime/relay";
 import { type AtomCommandResult } from "@elysiatools/client-runtime/state/runtime";
-import { EnvironmentId, ORCHESTRATION_PROTOCOL_VERSION } from "@elysiatools/contracts";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { ORCHESTRATION_PROTOCOL_VERSION } from "@elysiatools/contracts/environment";
 import * as Option from "effect/Option";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { CloudEnvironmentConnectRows } from "./CloudEnvironmentConnectList";
@@ -456,8 +457,8 @@ describe("cloud onboarding discovery", () => {
 });
 
 // Retained upstream UI cases opt into providers and connections disabled in Elysia.
-vi.mock("../../../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
-  ...(await original<typeof import("@elysiatools/contracts")>()),
+vi.mock("@elysiatools/contracts/forkPolicy", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts/forkPolicy")>()),
   SINGLE_PROVIDER_UI: false,
   isEnabledProviderDriver: () => true,
   CONNECTIONS_ENABLED: true,

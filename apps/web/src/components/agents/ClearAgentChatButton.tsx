@@ -1,7 +1,8 @@
 import { useGT } from "gt-react";
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { CommandId, ThreadId, type ProjectId, type ScopedThreadRef } from "@elysiatools/contracts";
+import { CommandId, ThreadId, type ProjectId } from "@elysiatools/contracts/baseSchemas";
+import { type ScopedThreadRef } from "@elysiatools/contracts/environment";
 import { settlePromise, squashAtomCommandFailure } from "@elysiatools/client-runtime/state/runtime";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { readLocalApi } from "~/localApi";

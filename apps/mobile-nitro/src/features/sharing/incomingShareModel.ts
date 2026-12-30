@@ -1,4 +1,4 @@
-import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@elysiatools/contracts";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@elysiatools/contracts/chatAttachment";
 import type { IncomingSharePayload } from "app-t3platform";
 
 export interface ParsedIncomingShare {

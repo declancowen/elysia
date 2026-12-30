@@ -1,13 +1,10 @@
-import { useScopedSettings } from "./useScopedSettings";
-import { useUpdateScopedSettings } from "./useScopedSettings";
-import type { CSSProperties } from "react";
-import { useState } from "react";
-import { msg } from "gt-react";
-import { useGT } from "gt-react";
-import { useMessages } from "gt-react";
-import type { Msg } from "gt-react";
-import { T } from "gt-react";
-import { SINGLE_PROVIDER_UI } from "@elysiatools/contracts";
+import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
+
+import { type CSSProperties, useState } from "react";
+
+import { msg, useGT, useMessages, type Msg, T } from "gt-react";
+
+import { SINGLE_PROVIDER_UI } from "@elysiatools/contracts/forkPolicy";
 import {
   DEFAULT_ENVIRONMENT_IDENTIFICATION_MODE,
   DEFAULT_UNIFIED_SETTINGS,
@@ -39,9 +36,8 @@ import {
   SettingsRow,
   SettingsSection,
 } from "./settingsLayout";
-import { useSearchableSetting } from "./settingsSearch";
+import { useSearchableSetting, useSettingsSubsection } from "./settingsSearch";
 
-import { ThreadDetailsItemsRow } from "./ThreadDetailsItemsRow";
 import { SidebarRowLayoutRow } from "./SidebarRowLayoutRow";
 
 const ENVIRONMENT_IDENTIFICATION_LABELS: Record<EnvironmentIdentificationMode, string> = {
@@ -73,6 +69,7 @@ const EFFORT_DISPLAY_LABELS: Record<EffortDisplay, string | Msg> = {
 };
 
 export function AppearanceSettingsPanel() {
+  const subsection = useSettingsSubsection();
   const searchableSetting = useSearchableSetting();
   const {
     appearanceMode,
@@ -118,7 +115,7 @@ export function AppearanceSettingsPanel() {
 
   return (
     <SettingsPageContainer>
-      <SettingsSection id="appearance" title={gt`Colors & themes`} variant="plain" hideTitle>
+      <SettingsSection {...subsection("appearance")} variant="plain" hideTitle>
         <div id={searchableSetting("theme").id}>
           <ThemeLibrary
             appearanceMode={appearanceMode}
@@ -136,7 +133,7 @@ export function AppearanceSettingsPanel() {
         </div>
       </SettingsSection>
 
-      <SettingsSection id="appearance-interface" title={gt`Interface`}>
+      <SettingsSection {...subsection("appearance-interface")}>
         <SettingsRow
           {...searchableSetting("setting-appearance-contrast")}
           description={gt`Adjust the contrast of colors and borders across the interface.`}
@@ -359,6 +356,28 @@ export function AppearanceSettingsPanel() {
         />
 
         <SettingsRow
+          {...searchableSetting("shared-panel-width")}
+          description={gt`Use one right panel width in every thread. When off, each thread keeps its own width.`}
+          resetAction={
+            settings.sharedPanelWidth !== DEFAULT_UNIFIED_SETTINGS.sharedPanelWidth ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset shared panel width to default`}
+                onClick={() =>
+                  updateSettings({ sharedPanelWidth: DEFAULT_UNIFIED_SETTINGS.sharedPanelWidth })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.sharedPanelWidth}
+              onCheckedChange={(checked) => updateSettings({ sharedPanelWidth: Boolean(checked) })}
+              aria-label={gt`Use the same right panel width in every thread`}
+            />
+          }
+        />
+
+        <SettingsRow
           {...searchableSetting("chat-width")}
           description={gt`Set how wide messages and the composer can grow on large screens.`}
           resetAction={
@@ -430,7 +449,6 @@ export function AppearanceSettingsPanel() {
             </div>
           }
         />
-        <ThreadDetailsItemsRow />
         <SidebarRowLayoutRow />
         <SettingsRow
           {...searchableSetting("effort-display")}

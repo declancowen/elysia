@@ -1,4 +1,4 @@
-import { type ScopedThreadRef } from "@elysiatools/contracts";
+import type { ScopedThreadRef } from "@elysiatools/contracts/environment";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -6,6 +6,7 @@ import {
 import { recordVisitForThread } from "~/browserHistoryStore";
 import { previewEnvironment } from "~/state/preview";
 import { useAtomCommand } from "~/state/use-atom-command";
+
 import {
   canOpenLinksInApp,
   resolveBrowserLinkTargetPreference,

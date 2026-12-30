@@ -9,8 +9,8 @@ import {
   managedRelaySessionAtom,
 } from "@elysiatools/client-runtime/relay";
 import * as Clock from "effect/Clock";
+import { translatableDetail } from "@elysiatools/client-runtime/errors";
 import { msg } from "gt-react-native";
-import { m } from "../i18n/messages";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -25,6 +25,7 @@ import * as Runtime from "../lib/runtime";
 import * as MobileStorage from "../persistence/mobile-storage";
 import { appAtomRegistry } from "../state/atom-registry";
 import { mobileApplicationActiveWakeup } from "./app-state-wakeups";
+import { appState } from "./background-activity";
 import * as EnvironmentOwnedDataCleanup from "./environment-owned-data-cleanup";
 import { createMobileNetworkState } from "./network-state";
 import * as ConnectionStorage from "./storage";
@@ -36,6 +37,7 @@ const mobileNetworkState = createMobileNetworkState({
 const layerConnectivity = mobileNetworkState.layerConnectivity;
 const networkPathChanges = mobileNetworkState.networkPathChanges;
 const layerWakeups = Wakeups.layer({
+  appState,
   changes: Stream.mergeAll(
     [
       Stream.callback<"application-active-probe" | "application-active-long">((queue) =>
@@ -63,9 +65,7 @@ const layerWakeups = Wakeups.layer({
       ),
       networkPathChanges,
     ],
-    {
-      concurrency: "unbounded",
-    },
+    { concurrency: "unbounded" },
   ),
 });
 const layerCapabilities = Layer.effectContext(
@@ -82,10 +82,8 @@ const layerCapabilities = Layer.effectContext(
           if (session === null) {
             return yield* new ConnectionBlockedError({
               reason: "authentication",
-              detail: m(
-                msg`Sign in to ${{
-                  product: "Connections",
-                }} to connect this environment.`,
+              ...translatableDetail(
+                msg`Sign in to ${{ product: "Connections" }} to connect this environment.`,
               ),
             });
           }
@@ -101,11 +99,7 @@ const layerCapabilities = Layer.effectContext(
           if (token === null) {
             return yield* new ConnectionBlockedError({
               reason: "authentication",
-              detail: m(
-                msg`The ${{
-                  product: "Connections",
-                }} session is unavailable.`,
-              ),
+              ...translatableDetail(msg`The ${{ product: "Connections" }} session is unavailable.`),
             });
           }
           return token;
@@ -129,10 +123,8 @@ const layerCapabilities = Layer.effectContext(
               (cause) =>
                 new ConnectionTransientError({
                   reason: "remote-unavailable",
-                  detail: m(
-                    msg`Could not load the mobile device identity: ${{
-                      cause: String(cause),
-                    }}`,
+                  ...translatableDetail(
+                    msg`Could not load the mobile device identity: ${{ cause: String(cause) }}`,
                   ),
                 }),
             ),
@@ -153,10 +145,8 @@ const layerCapabilities = Layer.effectContext(
             Effect.fail(
               new ConnectionBlockedError({
                 reason: "unsupported",
-                detail: m(
-                  msg`${{
-                    feature: "SSH",
-                  }} environments are only available in the desktop app.`,
+                ...translatableDetail(
+                  msg`${{ feature: "SSH" }} environments are only available in the desktop app.`,
                 ),
               }),
             ),
@@ -165,10 +155,8 @@ const layerCapabilities = Layer.effectContext(
             Effect.fail(
               new ConnectionBlockedError({
                 reason: "unsupported",
-                detail: m(
-                  msg`${{
-                    feature: "SSH",
-                  }} environments are only available in the desktop app.`,
+                ...translatableDetail(
+                  msg`${{ feature: "SSH" }} environments are only available in the desktop app.`,
                 ),
               }),
             ),

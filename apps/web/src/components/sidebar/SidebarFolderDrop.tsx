@@ -1,7 +1,7 @@
 import {
   DESKTOP_APP_ACTIVATION_PROTOCOL_VERSION,
   DesktopAppActivationPlatform,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/desktopAppActivation";
 import * as Schema from "effect/Schema";
 import { FolderPlusIcon } from "~/icons";
 import { useGT } from "gt-react";

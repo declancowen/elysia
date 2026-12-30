@@ -1,6 +1,8 @@
 import { scopedThreadKey } from "@elysiatools/client-runtime/environment";
-import { type ScopedThreadRef, type SnapShotSource } from "@elysiatools/contracts";
-import { type DraftId } from "../composerDraftStore";
+import type { SnapShotSource } from "@elysiatools/contracts/chatAttachment";
+import type { ScopedThreadRef } from "@elysiatools/contracts/environment";
+
+import type { DraftId } from "../composerDraftStore";
 import { getDesktopSnapShotBridge } from "./desktopSnapShot";
 
 type SnapShotTarget = DraftId | ScopedThreadRef;
@@ -58,7 +60,6 @@ export function updateSnapShotAnimationSource(id: string, source: SnapShotSource
 }
 
 export async function dismissSnapShotAnimation(id: string): Promise<void> {
-  if (!pendingAnimations.some((capture) => capture.id === id)) return;
   finishSnapShotAnimation(id);
   const bridge = getDesktopSnapShotBridge();
   if (!bridge) return;

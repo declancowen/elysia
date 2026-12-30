@@ -1,5 +1,6 @@
 import { pullRequestChecksRefreshIntervalMs } from "@elysiatools/client-runtime/pull-request-checks";
-import { type PullRequestCheck } from "@elysiatools/contracts";
+import type { PullRequestCheck } from "@elysiatools/contracts/pullRequest";
+
 import { useLiveRefresh } from "./useLiveRefresh";
 
 export function usePullRequestChecksRefresh(input: {

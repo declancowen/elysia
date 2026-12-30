@@ -10,10 +10,10 @@ import {
   MessageId,
   ProjectId,
   ThreadId,
-  type OrchestrationV2TurnItem,
   TurnItemId,
-  type AgentGetDelegationResult,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/baseSchemas";
+import { type OrchestrationV2TurnItem } from "@elysiatools/contracts/orchestrationV2";
+import { type AgentGetDelegationResult } from "@elysiatools/contracts/agents";
 import { expect, it, vi } from "vite-plus/test";
 import { useThreadOverviewStore } from "../chat/threadOverviewStore";
 import { AgentMentionChip, AgentMessageStatus, SentAgentMentionChip } from "./AgentMentionChip";

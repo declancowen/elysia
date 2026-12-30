@@ -4,15 +4,13 @@ import {
   scopeThreadRef,
   scopedThreadKey,
 } from "@elysiatools/client-runtime/environment";
-import {
-  type EnvironmentId,
-  type PreviewEvent,
-  type PreviewListResult,
-  type ScopedThreadRef,
-  ThreadId,
-} from "@elysiatools/contracts";
+import { type EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@elysiatools/contracts/environment";
+import type { PreviewEvent, PreviewListResult } from "@elysiatools/contracts/preview";
 import * as Schema from "effect/Schema";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+
 import {
   applyPreviewServerEvent,
   previewStateAtom,

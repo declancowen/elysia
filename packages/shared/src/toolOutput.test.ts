@@ -1,19 +1,18 @@
 import { describe, expect, it } from "vite-plus/test";
-
 import {
+  SEND_TO_USER_MAX_LENGTH,
   commandIndicatesFailure,
   compactDynamicToolOutput,
   compactElysiaMcpToolOutput,
+  homeWidgetIdFromToolItem,
   mcpToolResultOutput,
-  SEND_TO_USER_MAX_LENGTH,
   sentMessageFromToolItem,
   toolOutputImages,
   toolOutputIndicatesFailure,
 } from "./toolOutput.ts";
-
 describe("compactDynamicToolOutput", () => {
-  it("extracts IDs through the MCP result envelopes used by Elysia summaries", () => {
-    const metadata = { threadId: "thread-1", messageId: "message-1" };
+  it("extracts IDs and outcomes through the MCP result envelopes used by Elysia summaries", () => {
+    const metadata = { threadId: "thread-1", messageId: "message-1", watching: false };
     const json = JSON.stringify({ ...metadata, response: "Private response body" });
     for (const value of [
       { ...metadata, response: "Private response body" },
@@ -21,11 +20,12 @@ describe("compactDynamicToolOutput", () => {
       [{ type: "text", text: json }],
       { content: [{ text: { text: json } }], isError: false },
       json,
+      ` \t\n${json}`,
+      JSON.stringify(json),
     ]) {
       expect(compactDynamicToolOutput(value)).toEqual(metadata);
     }
   });
-
   it("keeps a send_to_user message up to its limit, even in 3-byte characters", () => {
     const longest = "界".repeat(SEND_TO_USER_MAX_LENGTH);
     for (const sentMessage of ["Draft:\n\n> Hi Sam,", longest]) {
@@ -49,7 +49,12 @@ describe("compactDynamicToolOutput", () => {
     ).toEqual({ isError: true });
     expect(compactElysiaMcpToolOutput("other.send_to_user", output)).toBeUndefined();
   });
-
+  it("keeps a saved widget's id through the server's compaction and the client's", () => {
+    const content = JSON.stringify({ widget: { id: "home-widget:1", title: "Game night" } });
+    const toolName = "mcp__elysia__elysia_widget_set";
+    const wire = compactDynamicToolOutput({ content }, toolName);
+    expect(homeWidgetIdFromToolItem({ toolName, output: wire })).toBe("home-widget:1");
+  });
   it("keeps explicit envelope failure while dropping error text and arbitrary output", () => {
     for (const failure of [
       { isError: true },
@@ -67,23 +72,22 @@ describe("compactDynamicToolOutput", () => {
     expect(compactDynamicToolOutput("Private plain text")).toBeUndefined();
     expect(compactDynamicToolOutput({ result: { body: "Private result" } })).toBeUndefined();
   });
-
   it("bounds parsing and envelope scanning while preserving an outer failure marker", () => {
-    const oversizedJson = JSON.stringify({ threadId: "hidden", body: "😄".repeat(5_000) });
+    const oversizedJson = JSON.stringify({ threadId: "hidden", body: "😄".repeat(5000) });
     for (const content of [
-      "x".repeat(1_000_000),
+      "x".repeat(1000000),
       oversizedJson,
+      [{ text: "a".repeat(16370) }, { text: JSON.stringify({ threadId: "hidden" }) }],
       Array.from({ length: 33 }, () => ({ text: JSON.stringify({ threadId: "hidden" }) })),
       { content: { content: { content: { content: { threadId: "too-deep" } } } } },
     ]) {
       expect(compactDynamicToolOutput({ isError: true, content })).toEqual({ isError: true });
     }
-    expect(compactDynamicToolOutput({ threadId: "known", body: "x".repeat(1_000_000) })).toEqual({
+    expect(compactDynamicToolOutput({ threadId: "known", body: "x".repeat(1000000) })).toEqual({
       threadId: "known",
     });
   });
 });
-
 describe("toolOutputIndicatesFailure", () => {
   it("preserves the command failure phrases across shells without copying the output", () => {
     for (const text of [
@@ -99,17 +103,21 @@ describe("toolOutputIndicatesFailure", () => {
       "A parameter cannot be found that matches parameter name",
       "<exited with exit code 2>",
       "Exited with exit code 1",
+      "Command exited with code 1.",
+      "exit with code 2",
       "exit code: 127",
       "clean exit first, then ExIt CoDe: 3",
     ])
       expect(toolOutputIndicatesFailure(text)).toBe(true);
   });
-
   it("does not mark successful exit codes or incomplete failure phrases", () => {
     for (const text of [
       "Done",
       "exit code: 0",
       "Exited with exit code 0",
+      "Command exited with code 0.",
+      "exit with code\n2\n",
+      "243:  // A backend started while another server holds this home's lock can only exit with code 78.",
       "cannot find path",
       "is not recognized",
       "exit",
@@ -120,15 +128,13 @@ describe("toolOutputIndicatesFailure", () => {
     }
   });
 });
-
 describe("commandIndicatesFailure", () => {
   it("reads a failure at the end of long output without an exit code", () => {
-    const log = "compiling module\n".repeat(4_000);
+    const log = "compiling module\n".repeat(4000);
     expect(commandIndicatesFailure({ output: `${log}<exited with exit code 1>` })).toBe(true);
     expect(commandIndicatesFailure({ output: `${log}<exited with exit code 0>` })).toBe(false);
   });
 });
-
 describe("toolOutputImages", () => {
   const mcpImage = { type: "image", data: "AAAA", mimeType: "image/png" };
   const claudeImage = {
@@ -136,7 +142,6 @@ describe("toolOutputImages", () => {
     source: { type: "base64", media_type: "image/JPEG", data: "BBBB" },
   };
   const text = { type: "text", text: "{}" };
-
   it("finds images in each place providers store them, in order", () => {
     expect(toolOutputImages({ content: [text, claudeImage, mcpImage] })).toEqual([
       { mimeType: "image/jpeg", data: "BBBB" },
@@ -154,7 +159,6 @@ describe("toolOutputImages", () => {
     expect(mcpToolResultOutput({ content: [text], structuredContent: {} })).toEqual([text]);
     expect(mcpToolResultOutput({ content: [text], structuredContent: [] })).toEqual([text]);
   });
-
   it("skips types the server must not serve inline", () => {
     expect(
       toolOutputImages([

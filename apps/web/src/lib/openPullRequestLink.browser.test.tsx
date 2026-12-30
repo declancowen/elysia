@@ -1,6 +1,7 @@
-import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@elysiatools/contracts";
+import { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@elysiatools/contracts/environment";
 import { scopeThreadRef, scopedThreadKey } from "@elysiatools/client-runtime/environment";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../test/render";

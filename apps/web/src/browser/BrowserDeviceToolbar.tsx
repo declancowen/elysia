@@ -3,7 +3,7 @@ import {
   PREVIEW_VIEWPORT_MAX_DIMENSION,
   PREVIEW_VIEWPORT_MIN_DIMENSION,
   type PreviewViewportSetting,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/preview";
 import {
   PREVIEW_VIEWPORT_PRESETS,
   resolvePreviewViewport,
@@ -11,6 +11,7 @@ import {
 import { Link2, Unlink2, X } from "~/icons";
 import { useState } from "react";
 import { msg, T, useGT, useMessages } from "gt-react";
+
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import {
@@ -23,6 +24,7 @@ import {
   SelectValue,
 } from "~/components/ui/select";
 import { cn } from "~/lib/utils";
+
 import { BROWSER_DEVICE_TOOLBAR_HEIGHT, resizeFreeformViewport } from "./browserViewportLayout";
 import { commitViewportAndAspectRatio } from "./browserDeviceToolbarState";
 import { ScreenRotationIcon } from "./ScreenRotationIcon";
@@ -102,6 +104,8 @@ export function BrowserDeviceToolbar({
   };
 
   const applyCustomSize = () => {
+    // Disabling the focused input mid-commit blurs it; a second commit would undo the first's lock.
+    if (pending) return;
     if (!customValid || (customWidth === setting.width && customHeight === setting.height)) {
       setCustomSize(null);
       return;
@@ -157,9 +161,10 @@ export function BrowserDeviceToolbar({
     );
   };
 
+  const hasCustomSize =
+    customValid && (customWidth !== setting.width || customHeight !== setting.height);
+
   const rotate = () => {
-    const hasCustomSize =
-      customValid && (customWidth !== setting.width || customHeight !== setting.height);
     const source = hasCustomSize
       ? ({ _tag: "freeform", width: customWidth, height: customHeight } as const)
       : setting;
@@ -170,6 +175,13 @@ export function BrowserDeviceToolbar({
   };
 
   const toggleAspectRatio = () => {
+    if (aspectRatio === null && hasCustomSize) {
+      apply(
+        { _tag: "freeform", width: customWidth, height: customHeight },
+        customWidth / customHeight,
+      );
+      return;
+    }
     onAspectRatioChange(aspectRatio === null ? customWidth / customHeight : null);
   };
 
@@ -274,6 +286,7 @@ export function BrowserDeviceToolbar({
           aria-invalid={!customValid}
           className={width >= 360 ? "w-14" : "w-13"}
         />
+        <button type="submit" tabIndex={-1} aria-hidden className="sr-only" />
       </form>
 
       <SharedTooltipTrigger

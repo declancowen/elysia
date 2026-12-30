@@ -1,8 +1,6 @@
-import {
-  resolveOfficialAcpRegistryIconUrl,
-  type EnvironmentId,
-  type ProviderDriverKind,
-} from "@elysiatools/contracts";
+import { resolveOfficialAcpRegistryIconUrl } from "@elysiatools/contracts/acpRegistry";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { ProviderDriverKind } from "@elysiatools/contracts/providerInstance";
 
 import type { EnvironmentThreadShell } from "./models.ts";
 import {
@@ -37,8 +35,12 @@ export function resolveThreadProviderInstance(
   return {
     ...entry,
     showBadge: shouldShowInstanceBadge(
-      { ...entry, enabled: snapshot.enabled },
-      providers.map((provider) => ({ driverKind: provider.driver, enabled: provider.enabled })),
+      { ...entry, enabled: snapshot.enabled, acpRegistryAgentId: snapshot.acpRegistryAgentId },
+      providers.map((provider) => ({
+        driverKind: provider.driver,
+        enabled: provider.enabled,
+        acpRegistryAgentId: provider.acpRegistryAgentId,
+      })),
     ),
   };
 }

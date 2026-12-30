@@ -1,9 +1,7 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import {
-  type ComposerContextClipboardFragment,
-  type ComposerContextId,
-  EnvironmentId,
-} from "@elysiatools/contracts";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { ComposerContextId } from "@elysiatools/contracts/composerContext";
+import type { ComposerContextClipboardFragment } from "@elysiatools/contracts/composerContextClipboard";
 import { writeCopiedSelectionComposerContext } from "./selectionCopyComposerContext";
 
 const fragment: ComposerContextClipboardFragment = {

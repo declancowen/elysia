@@ -1,5 +1,5 @@
-import { type ElementType } from "react";
-import { type SourceControlProviderInfo } from "@elysiatools/contracts";
+import type { ElementType } from "react";
+import type { SourceControlProviderInfo } from "@elysiatools/contracts/sourceControl";
 import {
   sourceControlClients,
   type ChangeRequestTerminology,

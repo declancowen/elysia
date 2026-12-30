@@ -1,5 +1,5 @@
 import { expect, it } from "vite-plus/test";
-import { UsageDay, type UsageBucket } from "@elysiatools/contracts";
+import { UsageDay, type UsageBucket } from "@elysiatools/contracts/usage";
 import { elysiaUsageModelName, elysiaUsagePeriods, elysiaUsageRange } from "./elysiaUsage";
 
 it.each([

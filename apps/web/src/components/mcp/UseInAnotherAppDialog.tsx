@@ -10,20 +10,19 @@ import {
   AuthAccessWriteScope,
   AuthMcpClientAccess,
   AuthRelayReadScope,
-  type EnvironmentConnectReachability,
-  type EnvironmentId,
   mcpClientScopes,
   sessionGrantsScope,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/auth";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { EnvironmentConnectReachability } from "@elysiatools/contracts/environmentHttp";
 import { useNavigate } from "@tanstack/react-router";
 import { CheckIcon, CopyIcon } from "~/icons";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
-import { m } from "~/i18n/messages";
-import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
+import { T, Var, msg, useGT, useMessages, type M } from "gt-react";
+import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { checkReachability, readLinkState } from "~/cloud/linkEnvironmentAtoms";
-import { isManagedTunnelActive } from "~/cloud/elysiaConnectState";
+import { isManagedTunnelActive } from "@elysiatools/client-runtime/elysia-connect-state";
 import { hasCloudPublicConfig } from "~/cloud/publicConfig";
 import { readCachedCloudLinkState } from "~/cloud/cloudLinkState";
 import { useCloudLinkController } from "~/cloud/useCloudLinkController";
@@ -38,9 +37,9 @@ import {
 import { useNowSecond } from "~/hooks/useNowSecond";
 import { readLocalApi } from "~/localApi";
 import {
-  type EnvironmentPresentation,
   useEnvironmentIdentities,
   usePrimaryEnvironmentId,
+  type EnvironmentPresentation,
 } from "~/state/environments";
 import { useManagedPolicy } from "~/state/managedPolicy";
 import { mintMcpApprovalCodeOn } from "~/state/peerPairingCode";
@@ -60,9 +59,8 @@ import { Spinner } from "../ui/spinner";
 import { toastManager } from "../ui/toast";
 import { WizardFooter, WizardHeader, WizardPanel, WizardPopup, WizardSteps } from "../ui/wizard";
 import { afterFailedCheck, resolveMcpGate } from "./mcpGate";
-import { MCP_APPS, type McpApp, mcpHandoffAction, OTHER_MCP_APP_STEPS } from "./mcpApps";
+import { MCP_APPS, OTHER_MCP_APP_STEPS, mcpHandoffAction, type McpApp } from "./mcpApps";
 import { closeUseInAnotherApp } from "./useInAnotherAppDialogStore";
-
 export function UseInAnotherAppDialog({ requested }: { readonly requested: EnvironmentId | null }) {
   const { environment, label } = useAccessEnvironment(requested);
   const gt = useGT();
@@ -90,7 +88,6 @@ export function UseInAnotherAppDialog({ requested }: { readonly requested: Envir
     </Dialog>
   );
 }
-
 const STEPS = [
   msg({ context: "wizard step: choose the app" })`App`,
   msg({ context: "wizard step: choose the access level" })`Access`,
@@ -99,7 +96,6 @@ const STEPS = [
 const HOSTED_APPROVAL_STEPS = [STEPS[0], STEPS[2]] as const;
 type Step = 0 | 1 | 2;
 type Choice = McpApp | "other";
-
 function Wizard({
   environment,
   title,
@@ -198,7 +194,6 @@ function Wizard({
     </>
   );
 }
-
 /** The level the Access step starts at: Auto, else the next one down that can be granted. */
 const DEFAULT_LEVELS: readonly AuthMcpClientAccess[] = [
   "auto",
@@ -206,7 +201,6 @@ const DEFAULT_LEVELS: readonly AuthMcpClientAccess[] = [
   "approval-required",
   "read-only",
 ];
-
 /** Why each level cannot be granted on this environment; absent when it can. */
 function useGrantableLevels(environment: EnvironmentPresentation) {
   const environmentId = environment.environmentId;
@@ -233,7 +227,6 @@ function useGrantableLevels(environment: EnvironmentPresentation) {
     }),
   );
 }
-
 function useGate(environment: EnvironmentPresentation) {
   const environmentId = environment.environmentId;
   const { isSignedIn } = useAuth({ treatPendingAsSignedOut: false });
@@ -254,7 +247,10 @@ function useGate(environment: EnvironmentPresentation) {
   const [check, setCheck] = useState<
     | "idle"
     | "running"
-    | { readonly result: EnvironmentConnectReachability | null; readonly since: string | null }
+    | {
+        readonly result: EnvironmentConnectReachability | null;
+        readonly since: string | null;
+      }
   >("idle");
   const [connecting, setConnecting] = useState(false);
   const linkState = controller.linkState.data;
@@ -344,13 +340,13 @@ function useGate(environment: EnvironmentPresentation) {
   // oxlint-disable-next-line elysia/no-unreasoned-state-sync -- polls the server's link state while the tunnel starts or is in use; the server has no push for it
   useEffect(() => {
     if (!polling) return;
-    const interval = window.setInterval(() => refreshLinkState(), 5_000);
+    const interval = window.setInterval(() => refreshLinkState(), 5000);
     return () => window.clearInterval(interval);
   }, [polling]);
   // oxlint-disable-next-line elysia/no-unreasoned-state-sync -- stops showing Connecting once a started tunnel has had time to come up
   useEffect(() => {
     if (!connecting) return;
-    const timeout = window.setTimeout(() => setConnecting(false), 90_000);
+    const timeout = window.setTimeout(() => setConnecting(false), 90000);
     return () => window.clearTimeout(timeout);
   }, [connecting]);
   return {
@@ -364,9 +360,7 @@ function useGate(environment: EnvironmentPresentation) {
     tunnelLimit: controller.tunnelLimit,
   };
 }
-
 type Gate = ReturnType<typeof useGate>;
-
 function GateScreen({
   environment,
   gate: { gate, connecting, check, refreshList, turnOn, operationError, tunnelLimit },
@@ -495,7 +489,6 @@ function GateScreen({
       return null;
   }
 }
-
 function GateMessage({
   title,
   lines = [],
@@ -519,7 +512,6 @@ function GateMessage({
     </section>
   );
 }
-
 function AppStep({
   choice,
   onChoose,
@@ -563,7 +555,6 @@ function AppStep({
     </section>
   );
 }
-
 function ConnectStep({
   environment,
   mcpUrl,
@@ -613,7 +604,7 @@ function ConnectStep({
             <T>Apps that require their own client ID cannot connect.</T>
           </p>
         ) : app.docs ? (
-          <TextButton onClick={() => openLink(app.docs ?? "")}>
+          <TextButton onClick={() => openLink(app.docs ?? "", m)}>
             {gt`${{ app: app.name }} help`}
           </TextButton>
         ) : null}
@@ -639,7 +630,6 @@ function ConnectStep({
     </section>
   );
 }
-
 function TextButton({
   onClick,
   children,
@@ -657,8 +647,7 @@ function TextButton({
     </button>
   );
 }
-
-function openLink(url: string) {
+function openLink(url: string, m: M) {
   void readLocalApi()
     ?.shell.openExternal(url)
     .catch((error: unknown) =>
@@ -669,7 +658,6 @@ function openLink(url: string) {
       }),
     );
 }
-
 function PrimaryAction({ app, mcpUrl }: { readonly app: McpApp; readonly mcpUrl: string }) {
   const gt = useGT();
   const m = useMessages();
@@ -694,11 +682,11 @@ function PrimaryAction({ app, mcpUrl }: { readonly app: McpApp; readonly mcpUrl:
   // The desktop app reports a link nothing opens and falls back; a browser cannot tell, and
   // opens an app link in place (a new tab for it would stay blank), so its toast keeps the web.
   const openApp = () => {
-    if (appLink === null) return openLink(link);
+    if (appLink === null) return openLink(link, m);
     if (!isElectron) return window.location.assign(appLink);
     void readLocalApi()
       ?.shell.openExternal(appLink)
-      .catch(() => openLink(link));
+      .catch(() => openLink(link, m));
   };
   const handOff = async () => {
     if (copy !== null) {
@@ -725,7 +713,7 @@ function PrimaryAction({ app, mcpUrl }: { readonly app: McpApp; readonly mcpUrl:
               actionProps: {
                 children:
                   appLink === null ? gt`Open ${{ app: app.name }}` : gt`Get ${{ app: app.name }}`,
-                onClick: () => openLink(link),
+                onClick: () => openLink(link, m),
               },
             }),
       });
@@ -741,7 +729,6 @@ function PrimaryAction({ app, mcpUrl }: { readonly app: McpApp; readonly mcpUrl:
     </div>
   );
 }
-
 /** "Get code" mints on click; the code is never copied or sent anywhere by itself. */
 function ApprovalCode({
   environmentId,
@@ -812,7 +799,6 @@ function ApprovalCode({
     </div>
   );
 }
-
 function CopyRow({ label, value }: { readonly label: string; readonly value: string }) {
   const { copyToClipboard, isCopied } = useCopyToClipboard({
     timeout: 1500,
@@ -834,9 +820,7 @@ function CopyRow({ label, value }: { readonly label: string; readonly value: str
     </div>
   );
 }
-
 const levelRank = (level: AuthMcpClientAccess) => AuthMcpClientAccess.literals.indexOf(level);
-
 /** Machines this environment links to, at the level a call forwarded there gets. */
 function LinkedLine({
   environment,
@@ -871,7 +855,6 @@ function LinkedLine({
     </p>
   );
 }
-
 /** Opens Sharing & access on this environment, where its clients and Connections tunnels live. */
 function ManageAccessButton({
   environment,

@@ -1,9 +1,9 @@
 /// <reference lib="dom" />
+import type { ProjectId } from "@elysiatools/contracts/baseSchemas";
 import type {
   PullRequestListInput,
   PullRequestListResult,
-  ProjectId,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/pullRequest";
 import { expect } from "e2e";
 
 import { SECOND_HOME, startSecondServer } from "./second-server.ts";

@@ -1,12 +1,12 @@
 import * as Schema from "effect/Schema";
+import { AgentDelegateInput } from "@elysiatools/contracts/agents";
 import {
-  AgentDelegateInput,
   CommandId,
   EnvironmentId,
   MessageId,
   ProjectId,
   ThreadId,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/baseSchemas";
 import { describe, expect, it, vi } from "vite-plus/test";
 import {
   agentMentionDraftKey,

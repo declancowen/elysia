@@ -1,4 +1,6 @@
-import { ChatAttachmentId, ComposerContextId, EnvironmentId } from "@elysiatools/contracts";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { ChatAttachmentId } from "@elysiatools/contracts/chatAttachment";
+import { ComposerContextId } from "@elysiatools/contracts/composerContext";
 import { describe, expect, it } from "vite-plus/test";
 
 import { composerFileNeedsReattach } from "~/composerDraftStore";

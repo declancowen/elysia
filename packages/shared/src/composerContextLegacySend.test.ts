@@ -1,4 +1,7 @@
-import { ComposerContextId, type ComposerContextRecord } from "@elysiatools/contracts";
+import {
+  ComposerContextId,
+  type ComposerContextRecord,
+} from "@elysiatools/contracts/composerContext";
 import { describe, expect, it } from "vite-plus/test";
 
 import { upgradeLegacyContextMessage } from "./composerContextLegacy.ts";

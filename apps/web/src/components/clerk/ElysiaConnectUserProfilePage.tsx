@@ -3,10 +3,10 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@elysiatools/client-runtime/state/runtime";
-import { type EnvironmentId } from "@elysiatools/contracts";
-import { type RelayClientEnvironmentRecord } from "@elysiatools/contracts/relay";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { RelayClientEnvironmentRecord } from "@elysiatools/contracts/relay";
 import { ServerIcon } from "~/icons";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { T, Var, msg, useGT, useMessages } from "gt-react";
 import { useRef, useState } from "react";
 import {
   deregisterManagedRelayEnvironmentCommand,
@@ -14,7 +14,7 @@ import {
   useManagedRelayHostRequests,
   useManagedTunnelUsage,
 } from "../../cloud/managedRelayState";
-import { relayFailureReason } from "../../cloud/relayFailureReason";
+import { relayFailureReason } from "@elysiatools/client-runtime/relay";
 import { relayEnvironmentDiscovery } from "../../state/relay";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { T3ConnectHostRequests } from "../cloud/HostRequests";
@@ -29,7 +29,7 @@ import {
   ClerkUserProfileRefreshButton,
   ClerkUserProfileRow,
 } from "./ClerkUserProfilePage";
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import { useFormattingLocale } from "../../i18n/I18nProvider";
 import { useT3ChatLink } from "./useT3ChatLink";
 
@@ -71,7 +71,7 @@ export function ElysiaConnectEnvironmentRow(props: {
       <Collapsible open={props.confirmationOpen} onOpenChange={props.onConfirmationChange}>
         <div className="flex items-start gap-4">
           <div className="min-w-0 flex-1">
-            <h3 className="truncate text-sm leading-4.5 font-medium text-foreground">
+            <h3 dir="auto" className="truncate text-sm leading-4.5 font-medium text-foreground">
               {environment.label}
             </h3>
             <p className="mt-1 text-xs leading-4.5 text-muted-foreground">
@@ -184,6 +184,7 @@ function ElysiaConnectTunnelUsage() {
 }
 
 export function ElysiaConnectUserProfilePage() {
+  const m = useMessages();
   const environmentsState = useManagedRelayEnvironments();
   const gt = useGT();
   const deregisterEnvironment = useAtomCommand(deregisterManagedRelayEnvironmentCommand, {
@@ -249,7 +250,7 @@ export function ElysiaConnectUserProfilePage() {
       stackedThreadToast({
         type: "error",
         title: gt`Could not deregister server`,
-        description: relayFailureReason(cause) ?? message,
+        description: relayFailureReason(cause, m) ?? message,
         ...(traceId
           ? {
               actionProps: {

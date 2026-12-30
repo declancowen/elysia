@@ -2,7 +2,6 @@ import * as Option from "effect/Option";
 import * as Logger from "effect/Logger";
 import * as References from "effect/References";
 import * as Schema from "effect/Schema";
-// @effect-diagnostics nodeBuiltinImport:off - Injects a real file replacement during the native SQLite transaction.
 
 import { assert, describe, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -17,7 +16,11 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import { renderBootServicePlist, renderBootServiceUnit } from "./cloud/bootService.ts";
 import { ServiceLauncherHostProcess } from "./cloud/serviceLauncherClient.ts";
-import { SERVICE_LAUNCHER_CONTEXT_ENV } from "./cloud/serviceProtocol.ts";
+import {
+  SERVICE_LAUNCHER_CONTEXT_ENV,
+  SERVICE_LAUNCHER_PROTOCOL,
+  type SupportedLauncherProtocol,
+} from "./cloud/serviceProtocol.ts";
 import * as ProcessRunner from "./processRunner.ts";
 import * as ServerOwnership from "./serverOwnership.ts";
 import * as ServerRuntimeState from "./serverRuntimeState.ts";
@@ -32,12 +35,13 @@ const startBesideBootService = Effect.fn("test.startBesideBootService")(function
   readonly platform: "darwin" | "linux";
   readonly outputs: Readonly<Record<string, { readonly code: number; readonly stdout?: string }>>;
   readonly unitServesOtherHome?: boolean;
-  readonly restartPending?: boolean;
+  readonly pendingUpdateProtocol?: SupportedLauncherProtocol;
   readonly activeVersion?: string;
-  readonly npmRuntime?: boolean;
-  readonly missingServiceState?: boolean;
   readonly environment?: NodeJS.ProcessEnv;
   readonly connected?: boolean;
+  readonly missingServiceState?: boolean;
+  readonly npmRuntime?: boolean;
+  readonly restartPending?: boolean;
   readonly serverOwnership?: "sqlite-v1";
   readonly ownershipRuntimeSource?: string;
 }) {
@@ -55,8 +59,18 @@ const startBesideBootService = Effect.fn("test.startBesideBootService")(function
     yield* fs.writeFileString(
       path.join(serviceHome, "runtime", "service-state.json"),
       JSON.stringify({
-        protocol: input.npmRuntime ? 2 : 3,
+        protocol: input.pendingUpdateProtocol ?? (input.npmRuntime ? 2 : 3),
         activeVersion,
+        update:
+          input.pendingUpdateProtocol !== undefined
+            ? {
+                id: "handoff",
+                fromVersion: activeVersion,
+                targetVersion: "0.1.15",
+                dbPath: path.join(serviceHome, "userdata", "statev2.sqlite"),
+                status: "pending",
+              }
+            : undefined,
         ...(input.serverOwnership ? { serverOwnership: input.serverOwnership } : {}),
       }),
     );
@@ -195,6 +209,27 @@ describe("server ownership", () => {
     }).pipe(Effect.provide(layerOwnership)),
   );
 
+  it.effect("reports a server running on the other state directory of a base directory", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-owner-base-" });
+      const userdata = path.join(baseDir, "userdata");
+      const dev = path.join(baseDir, "dev");
+      assert.isFalse(ServerOwnership.isOtherServerOnBaseDir(baseDir, dev));
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          yield* ServerOwnership.holdServerOwnershipLock(
+            path.join(userdata, "server-runtime.json"),
+          );
+          assert.isTrue(ServerOwnership.isOtherServerOnBaseDir(baseDir, dev));
+          assert.isFalse(ServerOwnership.isOtherServerOnBaseDir(baseDir, userdata));
+        }),
+      );
+      assert.isFalse(ServerOwnership.isOtherServerOnBaseDir(baseDir, dev));
+    }).pipe(Effect.provide(layerOwnership)),
+  );
+
   it.effect("refuses a second owner without touching its record, then allows a restart", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -245,6 +280,23 @@ describe("server ownership", () => {
   );
 
   describe("beside an installed boot service", () => {
+    it.effect.each([3, SERVICE_LAUNCHER_PROTOCOL] as const)(
+      "reserves the home between children during a protocol %i update",
+      (pendingUpdateProtocol) =>
+        Effect.gen(function* () {
+          const { result } = yield* startBesideBootService({
+            platform: "linux",
+            activeVersion: "0.1.14",
+            pendingUpdateProtocol,
+            outputs: { "systemctl is-active": { code: 0, stdout: "active\n" } },
+          });
+          assert.equal(result._tag, "Failure");
+          if (result._tag !== "Failure") return;
+          assert.equal(Runtime.getErrorExitCode(result.failure), 78);
+          assert.equal(result.failure._tag, "BootServiceUpdatingError");
+        }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+    );
+
     it.effect("refuses an old active or scheduled service even without its runtime record", () =>
       Effect.gen(function* () {
         for (const fixture of [
@@ -299,6 +351,10 @@ describe("server ownership", () => {
     it.effect("allows lock-aware stable services that are loaded or stopped and enabled", () =>
       Effect.gen(function* () {
         for (const fixture of [
+          {
+            platform: "linux",
+            outputs: { "systemctl is-active": { code: 0, stdout: "active\n" } },
+          },
           {
             platform: "darwin",
             outputs: {
@@ -414,6 +470,7 @@ describe("server ownership", () => {
             outputs,
             environment: { [SERVICE_LAUNCHER_CONTEXT_ENV]: "{}" },
             connected: true,
+            pendingUpdateProtocol: SERVICE_LAUNCHER_PROTOCOL,
           },
           {
             platform: "darwin",
@@ -427,6 +484,7 @@ describe("server ownership", () => {
           },
           {
             platform: "linux",
+            pendingUpdateProtocol: SERVICE_LAUNCHER_PROTOCOL,
             outputs: {
               "systemctl is-active": { code: 3, stdout: "inactive\n" },
               "systemctl is-enabled": { code: 1, stdout: "disabled\n" },

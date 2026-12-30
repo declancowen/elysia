@@ -1,17 +1,14 @@
-import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
-  type ThreadId,
-} from "@elysiatools/contracts";
+import { AuthOrchestrationOperateScope } from "@elysiatools/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@elysiatools/client-runtime/state/runtime";
 import { thrownErrorMessage } from "@elysiatools/client-runtime/errors";
-import { m } from "../i18n/messages";
+
 import { useDebouncedValue } from "@tanstack/react-pacer";
 import { useRef, useState } from "react";
-import { T, useGT, Var, select, part } from "gt-react";
+import { T, useGT, Var, select, part, useMessages } from "gt-react";
 import { changeRequestTermKind } from "./pullRequest/changeRequestTerm";
 import {
   readCachedPullRequestResolution,
@@ -19,6 +16,7 @@ import {
   usePullRequestResolutionState,
 } from "~/state/sourceControlActions";
 import { cn } from "~/lib/utils";
+import { textDirection } from "~/textDirection";
 import { parsePullRequestReference } from "@elysiatools/client-runtime/pull-request-link-input";
 import {
   getSourceControlPresentation,
@@ -79,6 +77,7 @@ export function PullRequestThreadDialog({
   onOpenChange,
   onPrepared,
 }: PullRequestThreadDialogProps) {
+  const m = useMessages();
   const gt = useGT();
   const referenceInputRef = useRef<HTMLInputElement>(null);
   const [reference, setReference] = useState(initialReference ?? "");
@@ -195,7 +194,7 @@ export function PullRequestThreadDialog({
       pullRequestUrl: result.value.pullRequest.url,
     });
     if (!result.value.isOnPullRequestHead) {
-      toastManager.add(offHeadPullRequestCheckoutToast(terminology));
+      toastManager.add(offHeadPullRequestCheckoutToast(terminology, m));
     }
     onOpenChange(false);
   };
@@ -305,7 +304,12 @@ export function PullRequestThreadDialog({
             <div className="rounded-xl border border-border/70 bg-muted/24 p-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="truncate font-medium text-sm">{resolvedPullRequest.title}</p>
+                  <p
+                    className="truncate font-medium text-sm"
+                    dir={textDirection(resolvedPullRequest.title)}
+                  >
+                    {resolvedPullRequest.title}
+                  </p>
                   <p className="truncate text-muted-foreground text-xs">
                     <T>
                       #<Var>{resolvedPullRequest.number}</Var> ·{" "}

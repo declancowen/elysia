@@ -2,7 +2,7 @@ import {
   BearerConnectionTarget,
   SshConnectionTarget,
 } from "@elysiatools/client-runtime/connection";
-import { EnvironmentId } from "@elysiatools/contracts";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import { canFallbackLocalFileToPath, folderDropTarget } from "./folderDrop";
@@ -48,6 +48,15 @@ describe("folderDropTarget", () => {
       "a saved loopback server on desktop",
       { ...thinClient, connection: savedServer("http://127.0.0.1:3773") },
       "local",
+    ],
+    [
+      "a saved loopback server when an upload would work instead",
+      {
+        ...thinClient,
+        trustSavedLoopback: false,
+        connection: savedServer("http://127.0.0.1:3773"),
+      },
+      "remote",
     ],
     [
       "a saved LAN server",

@@ -1,4 +1,5 @@
-import { managedCapabilityDenial, type ServerConfig } from "@elysiatools/contracts";
+import { managedCapabilityDenial } from "@elysiatools/contracts/managedPolicy";
+import type { ServerConfig } from "@elysiatools/contracts/server";
 
 /**
  * Whether an environment offers "Share with guest": the user may create links there, and its

@@ -1,4 +1,5 @@
-import type { DeviceServiceState, ThreadId } from "@elysiatools/contracts";
+import type { ThreadId } from "@elysiatools/contracts/baseSchemas";
+import type { DeviceServiceState } from "@elysiatools/contracts/device";
 
 /** Host identity is part of the selection because Android serials repeat across hosts. */
 export function threadDevicePreviews(state: DeviceServiceState | null, threadId: ThreadId) {

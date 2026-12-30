@@ -2,25 +2,27 @@ import {
   resolveProviderSkillSourceKind,
   type ProviderSkillSourceKind,
 } from "@elysiatools/client-runtime/providerSkills";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { PullRequestContextMetadata } from "@elysiatools/contracts/composerContext";
+import type { EnvironmentMachineKind, ScopedThreadRef } from "@elysiatools/contracts/environment";
 import type {
-  EnvironmentId,
-  EnvironmentMachineKind,
-  PullRequestContextMetadata,
-  ScopedThreadRef,
   ServerProviderSkill,
   ServerProviderSlashCommand,
-  AgentProfile,
-  ProjectId,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/server";
 import type { ComposerTriggerKind } from "@elysiatools/shared/composerTrigger";
 import { formatProviderSkillDisplayName } from "@elysiatools/shared/inlineSkills";
-import { msg, useMessages } from "gt-react-native";
-import { memo, Fragment } from "react";
+import { LegendList } from "@legendapp/list/react-native";
+import { type M, msg, useMessages } from "gt-react-native";
+import { memo } from "react";
+import type { AgentProfile } from "@elysiatools/contracts/agents";
+import type { ProjectId } from "@elysiatools/contracts/baseSchemas";
+
 import { Pressable, ScrollView, StyleSheet, View, type ViewStyle } from "react-native";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/EnvironmentMachineSymbol";
 import { GlassSurface } from "../../components/ui/GlassSurface";
+import { usePreventHeaderMinimization } from "../../components/ui/useBarInset";
 import { PierreEntryIcon } from "../../components/PierreEntryIcon";
 import { ProviderIcon } from "../../components/ProviderIcon";
 import type { MessageResolver } from "../../i18n/messages";
@@ -28,6 +30,11 @@ import { cn } from "../../lib/cn";
 import type { ModelOption } from "../../lib/modelOptions";
 import { pullRequestStatus } from "../pull-requests/pullRequestStatus";
 import { AgentAvatar } from "../agents/AgentAvatar";
+
+const MAX_LIST_HEIGHT = 180;
+// Mounting every row only gets slow well past this; below it, plain rows cost less than a list.
+const MAX_PLAIN_ROWS = 50;
+const ESTIMATED_ROW_HEIGHT = 42;
 
 export type ComposerCommandItem =
   | {
@@ -96,6 +103,7 @@ export type ComposerCommandItem =
       readonly option: ModelOption;
       readonly label: string;
       readonly description: string;
+      readonly modelSearchText: string;
     };
 
 interface ComposerCommandPopoverProps {
@@ -108,6 +116,7 @@ interface ComposerCommandPopoverProps {
 
 function PopoverSurface(props: { readonly children: React.ReactNode; readonly style?: ViewStyle }) {
   const baseStyle: ViewStyle = {
+    flexShrink: 1,
     borderRadius: 16,
     overflow: "hidden",
     ...props.style,
@@ -133,10 +142,10 @@ const SKILL_SOURCE_SYMBOL_BY_KIND: Record<ProviderSkillSourceKind, AppSymbolName
   other: "cube",
 };
 
-function itemIcon(item: ComposerCommandItem): AppSymbolName | null {
+function itemIcon(item: ComposerCommandItem, m: M): AppSymbolName | null {
   switch (item.type) {
     case "pull-request":
-      return pullRequestStatus(item.pullRequest).icon;
+      return pullRequestStatus(item.pullRequest, m).icon;
     case "slash-command":
     case "provider-slash-command":
       return "terminal";
@@ -202,7 +211,8 @@ const CommandRow = memo(function CommandRow(props: {
   readonly isLast: boolean;
   readonly isSlashSkill: boolean;
 }) {
-  const iconName = itemIcon(props.item);
+  const m = useMessages();
+  const iconName = itemIcon(props.item, m);
 
   return (
     <Pressable
@@ -231,7 +241,7 @@ const CommandRow = memo(function CommandRow(props: {
           size={14}
           tintColorClassName={
             props.item.type === "pull-request"
-              ? pullRequestStatus(props.item.pullRequest).tint
+              ? pullRequestStatus(props.item.pullRequest, m).tint
               : "accent-icon-subtle"
           }
           type="monochrome"
@@ -266,40 +276,59 @@ export const ComposerCommandPopover = memo(function ComposerCommandPopover(
   props: ComposerCommandPopoverProps,
 ) {
   const m = useMessages();
+  // UIKit can treat the results as the screen's main scroll view and resize the menu mid-swipe.
+  usePreventHeaderMinimization();
   const label = groupLabel(props.triggerKind, props.items, m);
+  const renderRow = ({ item, index }: { item: ComposerCommandItem; index: number }) => (
+    <View key={item.id}>
+      {props.triggerKind === "path" && props.items[index - 1]?.type !== item.type ? (
+        <View className="px-3.5 pt-2.5 pb-1">
+          <Text className="text-3xs font-t3-bold tracking-[0.8px] uppercase text-foreground-muted">
+            {item.type === "agent" ? m(msg("Agents")) : m(msg("Files"))}
+          </Text>
+        </View>
+      ) : null}
+      <CommandRow
+        key={item.id}
+        item={item}
+        onPress={() => props.onSelect(item)}
+        isLast={index === props.items.length - 1}
+        isSlashSkill={props.triggerKind === "slash-command" && item.type === "skill"}
+      />
+    </View>
+  );
 
   return (
     <PopoverSurface>
       {label ? (
         <View className="px-3.5 pt-2.5 pb-1">
-          <Text className="text-3xs font-t3-bold tracking-[0.8px] uppercase text-foreground-muted">
-            {label}
+          <Text className="text-3xs font-t3-bold tracking-[0.8px] text-foreground-muted">
+            {label.toUpperCase()}
           </Text>
         </View>
       ) : null}
-      {props.items.length > 0 ? (
+      {props.items.length > MAX_PLAIN_ROWS ? (
+        // oxlint-disable-next-line elysia/require-registered-list-scroll -- Floats above the composer, outside the screen's own scroll view.
+        <LegendList
+          data={props.items}
+          keyExtractor={(item) => item.id}
+          renderItem={renderRow}
+          extraData={renderRow}
+          estimatedItemSize={ESTIMATED_ROW_HEIGHT}
+          estimatedListSize={{ height: MAX_LIST_HEIGHT, width: 0 }}
+          showImmediately
+          recycleItems={false}
+          keyboardShouldPersistTaps="always"
+          showsVerticalScrollIndicator={false}
+          style={{ height: MAX_LIST_HEIGHT, flexGrow: 0, flexShrink: 1 }}
+        />
+      ) : props.items.length > 0 ? (
         <ScrollView
-          className="max-h-[180px]"
+          style={{ maxHeight: MAX_LIST_HEIGHT }}
           keyboardShouldPersistTaps="always"
           showsVerticalScrollIndicator={false}
         >
-          {props.items.map((item, index) => (
-            <Fragment key={item.id}>
-              {props.triggerKind === "path" && props.items[index - 1]?.type !== item.type ? (
-                <View className="px-3.5 pt-2.5 pb-1">
-                  <Text className="text-3xs font-t3-bold tracking-[0.8px] uppercase text-foreground-muted">
-                    {item.type === "agent" ? m(msg("Agents")) : m(msg("Files"))}
-                  </Text>
-                </View>
-              ) : null}
-              <CommandRow
-                item={item}
-                onPress={() => props.onSelect(item)}
-                isLast={index === props.items.length - 1}
-                isSlashSkill={props.triggerKind === "slash-command"}
-              />
-            </Fragment>
-          ))}
+          {props.items.map((item, index) => renderRow({ item, index }))}
         </ScrollView>
       ) : (
         <View className="px-3.5 py-2.5">

@@ -2,7 +2,7 @@ import type {
   EnvironmentProject,
   EnvironmentThreadShell,
 } from "@elysiatools/client-runtime/state/shell";
-import type { EnvironmentId, ProjectId } from "@elysiatools/contracts";
+import type { EnvironmentId, ProjectId } from "@elysiatools/contracts/baseSchemas";
 
 type ProjectIdentity = Pick<EnvironmentProject, "environmentId" | "id" | "agentProfile">;
 type ProjectItem = { readonly environmentId: EnvironmentId; readonly projectId: ProjectId };

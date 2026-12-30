@@ -1,5 +1,6 @@
-import { type ProviderDriverKind } from "@elysiatools/contracts";
-import { type ModelEsque } from "./providerIconUtils";
+import type { ProviderDriverKind } from "@elysiatools/contracts/providerInstance";
+
+import type { ModelEsque } from "./providerIconUtils";
 
 /** Keeps a hidden model visible while its provider is locked or turned off. */
 export function retainedModelWhileProviderLocked(

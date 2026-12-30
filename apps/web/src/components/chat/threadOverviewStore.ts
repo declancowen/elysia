@@ -1,4 +1,5 @@
-import { type ProjectId, type ScopedThreadRef } from "@elysiatools/contracts";
+import { type ProjectId } from "@elysiatools/contracts/baseSchemas";
+import { type ScopedThreadRef } from "@elysiatools/contracts/environment";
 import { create } from "zustand";
 
 /** One-shot navigation from a sent agent mention into its source chat's overview. */

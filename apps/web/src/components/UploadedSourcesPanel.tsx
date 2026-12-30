@@ -1,6 +1,6 @@
 import { useFormattingLocale } from "~/i18n/I18nProvider";
-import { useMessages, msg, T, useGT } from "gt-react";
-import { m, type MessageResolver } from "~/i18n/messages";
+import { useMessages, msg, T, useGT, mSource } from "gt-react";
+import type { MessageResolver } from "~/i18n/messages";
 
 import { formatAttachmentSize } from "@elysiatools/client-runtime/state/attachments";
 import { ChevronRightIcon, FileIcon, Files, FolderIcon, ImageIcon, PlusIcon } from "~/icons";
@@ -18,7 +18,7 @@ import { Button } from "./ui/button";
 import { ScrollArea } from "./ui/scroll-area";
 import { uploadedSources } from "./uploadedSources";
 
-function sourceKind(attachment: ChatAttachment, resolve: MessageResolver = m): string {
+function sourceKind(attachment: ChatAttachment, resolve: MessageResolver = mSource): string {
   if (isImageAttachment(attachment)) return resolve(msg("Image"));
   if (isFileAttachment(attachment))
     return isVideoAttachment(attachment) ? resolve(msg("Video")) : resolve(msg("File"));

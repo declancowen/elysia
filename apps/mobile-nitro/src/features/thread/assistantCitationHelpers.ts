@@ -1,14 +1,21 @@
+import { ASSISTANT_CITATION_MAX_TEXT_LENGTH } from "@elysiatools/contracts/assistantCitations";
+import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@elysiatools/contracts/chatAttachment";
 import {
-  ASSISTANT_CITATION_MAX_TEXT_LENGTH,
-  PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
-} from "@elysiatools/contracts";
-import { expandAssistantCitationsForProvider } from "@elysiatools/shared/assistantCitations";
+  expandAssistantCitationsForProvider,
+  splitsSurrogatePair,
+} from "@elysiatools/shared/assistantCitations";
 
 export function assistantCitationDraftWithinLimit(text: string): boolean {
   return (
     text.length <= PROVIDER_SEND_TURN_MAX_INPUT_CHARS &&
     expandAssistantCitationsForProvider(text).length <= PROVIDER_SEND_TURN_MAX_INPUT_CHARS
   );
+}
+
+export function selectedCitationPassage(text: string, anchor: number, focus: number) {
+  const start = Math.min(anchor, focus);
+  const end = Math.max(anchor, focus);
+  return { text: text.slice(start, end), start, end };
 }
 
 /** Splits assistant markdown into clean plain-text passages that can be quoted accurately. */
@@ -26,9 +33,12 @@ export function extractQuotablePassages(markdown: string): ReadonlyArray<{
     cursor = end;
     const trimmed = chunk.trim();
     if (trimmed.length === 0) continue;
+    const clampEnd =
+      ASSISTANT_CITATION_MAX_TEXT_LENGTH -
+      (splitsSurrogatePair(trimmed, ASSISTANT_CITATION_MAX_TEXT_LENGTH) ? 1 : 0);
     const clamped =
       trimmed.length > ASSISTANT_CITATION_MAX_TEXT_LENGTH
-        ? trimmed.slice(0, ASSISTANT_CITATION_MAX_TEXT_LENGTH).trimEnd()
+        ? trimmed.slice(0, clampEnd).trimEnd()
         : trimmed;
     const trimmedStart = normalized.indexOf(clamped, start);
     if (trimmedStart < 0) continue;

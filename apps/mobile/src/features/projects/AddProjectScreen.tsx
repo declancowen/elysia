@@ -1,5 +1,5 @@
 import { errorDisplayMessage, type MarkedText } from "@elysiatools/client-runtime/errors";
-import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { type NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import * as Dialog from "../../components/ui/Dialog";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
@@ -14,12 +14,13 @@ import {
   buildAddProjectRemoteSourceReadiness,
   buildProjectCreateCommand,
   canCreateProjectInEnvironment,
+  defaultHostCloneUrl,
   findExistingAddProject,
   getAddProjectInitialQuery,
   getCloneDestinationBrowsePath,
   getCloneDestinationPath,
-  getCloneDirectoryPath,
   getCloneDirectoryName,
+  getCloneDirectoryPath,
   getDefaultCloneUrl,
   getNewProjectPathPreview,
   getNewProjectPublishTarget,
@@ -27,14 +28,13 @@ import {
   getNewProjectRepository,
   githubIncompleteOwnerRepositoryMessage,
   isMissingCloneParentBrowseFailure,
-  defaultHostCloneUrl,
   normalizePastedCloneUrl,
   parseAddProjectRemoteSource,
   resolveAddProjectEnvironment,
   resolveAddProjectPath,
   sortAddProjectProviderSources,
-  type OfferedSourceControlProviders,
   type AddProjectRemoteSource,
+  type OfferedSourceControlProviders,
 } from "@elysiatools/client-runtime/operations/projects";
 import {
   connectionStatusText,
@@ -55,37 +55,39 @@ import {
 } from "@elysiatools/client-runtime/state/projects";
 import { resolvePastedPath } from "@elysiatools/shared/path";
 import {
+  AuthFilesystemReadScope,
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
-  AuthFilesystemReadScope,
+} from "@elysiatools/contracts/auth";
+import {
   CommandId,
-  type EnvironmentId,
-  type EnvironmentMachineKind,
   ProjectId,
-  type ScopedThreadRef,
+  type EnvironmentId,
   type TurnItemId,
-  resolveEnvironmentMachineKind,
-  SourceControlProviderKind,
-  CONNECTIONS_ENABLED,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/baseSchemas";
+import {
+  type EnvironmentMachineKind,
+  type ScopedThreadRef,
+} from "@elysiatools/contracts/environment";
+import { resolveEnvironmentMachineKind } from "@elysiatools/contracts/server";
+import { SourceControlProviderKind } from "@elysiatools/contracts/sourceControl";
 import {
   StackActions,
-  useNavigation,
-  useRoute,
   type NavigationState,
   type ParamListBase,
+  useNavigation,
+  useRoute,
 } from "@react-navigation/native";
 import { SymbolView } from "../../components/ui/AppSymbol";
-import { msg, useGT, useMessages } from "gt-react-native";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { msg, type M, useGT, useMessages } from "gt-react-native";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Arr from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Order from "effect/Order";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { cn } from "../../lib/cn";
-import { m } from "../../i18n/messages";
 import { useProjects, useServerConfigs, waitForProject } from "../../state/entities";
 import { filesystemEnvironment } from "../../state/filesystem";
 import { waitForHandoffClone } from "../../state/projectClones";
@@ -94,8 +96,8 @@ import { threadHasQueuedMessages } from "../../state/use-thread-outbox";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { projectEnvironment } from "../../state/projects";
 import { useEnvironmentQuery } from "../../state/query";
-import { environmentSession, useEnvironmentScope, readEnvironmentScope } from "../../state/session";
-import { useEnvironmentPresentation } from "../../state/presentation";
+import { environmentSession, readEnvironmentScope, useEnvironmentScope } from "../../state/session";
+import { useEnvironmentConnection } from "../../state/presentation";
 import { sourceControlEnvironment } from "../../state/sourceControl";
 import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/AppText";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
@@ -120,6 +122,7 @@ import {
   setComposerDraftText,
   waitForComposerDraftsLoaded,
 } from "../../state/use-composer-drafts";
+import { CONNECTIONS_ENABLED } from "@elysiatools/contracts/forkPolicy";
 
 interface EnvironmentOption {
   readonly environmentId: EnvironmentId;
@@ -168,7 +171,7 @@ function platformFromOs(os: string | null | undefined): string {
   return "";
 }
 
-function errorMessage(error: unknown): string {
+function errorMessage(error: unknown, m: M): string {
   return error instanceof Error && errorDisplayMessage(error, m) !== null
     ? (errorDisplayMessage(error, m) ?? error.message)
     : m(msg("An error occurred."));
@@ -845,6 +848,7 @@ async function draftWithPrompt(
 }
 
 function useOpenExistingProject(environment: EnvironmentOption | null) {
+  const m = useMessages();
   const openNewTaskDraft = useOpenNewTaskDraft();
   const updateProject = useAtomCommand(projectEnvironment.update, {
     label: "project unarchive",
@@ -906,6 +910,7 @@ function useOpenExistingProject(environment: EnvironmentOption | null) {
 }
 
 function useCreateProject(environment: EnvironmentOption | null) {
+  const m = useMessages();
   const openNewTaskDraft = useOpenNewTaskDraft();
   const navigation = useNavigation();
   const createProject = useAtomCommand(projectEnvironment.create, { reportFailure: false });
@@ -995,6 +1000,16 @@ export function AddProjectRepositoryScreen(props: {
   const originRoute = useRoute();
   const environment = useEnvironmentFromParam(props.environmentId);
   const source = sourceFromParam(props.source);
+  const projects = useProjects();
+  const serverConfigs = useServerConfigs();
+  const discoveryState = useEnvironmentQuery(
+    environment === null || source !== "url"
+      ? null
+      : sourceControlEnvironment.discovery({
+          environmentId: environment.environmentId,
+          input: {},
+        }),
+  );
   const [repositoryInput, setRepositoryInput] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -1014,12 +1029,13 @@ export function AddProjectRepositoryScreen(props: {
   };
 
   const lookupRepository = async () => {
+    const m = messages;
     if (!environment || repositoryInput.trim().length === 0 || pendingLookup.current) return;
     if (!isActiveRoute(navigation, originRoute)) return;
     const incompleteOwnerMessage = githubIncompleteOwnerRepositoryMessage(
       source,
       repositoryInput,
-      m,
+      messages,
     );
     if (incompleteOwnerMessage) {
       setError(incompleteOwnerMessage);
@@ -1029,7 +1045,11 @@ export function AddProjectRepositoryScreen(props: {
     setIsSubmitting(true);
     const provider = addProjectRemoteSourceProvider(source);
     if (!provider) {
-      const remoteUrl = normalizePastedCloneUrl(repositoryInput);
+      const remoteUrl = normalizePastedCloneUrl(repositoryInput, {
+        discovery: discoveryState.data,
+        settings: serverConfigs.get(environment.environmentId)?.settings,
+        projects,
+      });
       navigation.dispatch(
         StackActions.push("AddProjectDestination", {
           environmentId: environment.environmentId,
@@ -1060,7 +1080,7 @@ export function AddProjectRepositoryScreen(props: {
     setIsSubmitting(false);
     if (!isActiveRoute(navigation, originRoute)) return;
     if (AsyncResult.isFailure(result)) {
-      setError(errorMessage(Cause.squash(result.cause)));
+      setError(errorMessage(Cause.squash(result.cause), m));
     } else {
       const repository = result.value;
       navigation.dispatch(
@@ -1128,11 +1148,11 @@ function FolderBrowser(props: {
   const fileAccessSession = useEnvironmentQuery(
     environmentSession.sessionStateAtom(props.environment.environmentId),
   );
-  const fileEnvironment = useEnvironmentPresentation(props.environment.environmentId);
+  const fileEnvironment = useEnvironmentConnection(props.environment.environmentId);
   const fileAccess = resolveFilesystemReadAccess(
     {
       isCatalogReady: fileEnvironment.isReady,
-      connection: fileEnvironment.presentation?.connection ?? null,
+      connection: fileEnvironment.connection,
       session: fileAccessSession.data,
       sessionError: fileAccessSession.error,
     },
@@ -1269,6 +1289,7 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
   const [error, setError] = useState<string | null>(null);
   const trimmedName = name.trim();
   const gt = useGT();
+  const m = useMessages();
   const pathPreview =
     environment?.newProjectsRoot != null
       ? getNewProjectPathPreview(environment.newProjectsRoot, trimmedName)
@@ -1326,7 +1347,7 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
     if (AsyncResult.isFailure(result)) {
       submittingRef.current = false;
       setIsSubmitting(false);
-      setError(errorMessage(Cause.squash(result.cause)));
+      setError(errorMessage(Cause.squash(result.cause), m));
       return;
     }
     const { projectId, workspaceRoot, commitError } = result.value;
@@ -1346,7 +1367,7 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
         if (AsyncResult.isFailure(publishResult)) {
           Dialog.alert(
             m(msg`Could not create the ${{ provider: publishTarget.definition.label }} repository`),
-            errorMessage(Cause.squash(publishResult.cause)),
+            errorMessage(Cause.squash(publishResult.cause), m),
           );
         } else {
           void suggestAppAccessForRemote(
@@ -1532,6 +1553,7 @@ export function AddProjectLocalFolderScreen(props: {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const gt = useGT();
+  const m = useMessages();
 
   const submitPath = async () => {
     if (!environment || !canCreateProject || isBrowseNavigating || isSubmitting) return;
@@ -1561,7 +1583,7 @@ export function AddProjectLocalFolderScreen(props: {
       });
       setIsSubmitting(false);
       if (AsyncResult.isFailure(result)) {
-        setError(errorMessage(Cause.squash(result.cause)));
+        setError(errorMessage(Cause.squash(result.cause), m));
       } else if (navigation.isFocused()) {
         navigation.goBack();
       }
@@ -1573,7 +1595,7 @@ export function AddProjectLocalFolderScreen(props: {
       : resolved.path;
     const result = await createProject(resolved.path, originRoute, lookupPath);
     if (result && AsyncResult.isFailure(result)) {
-      setError(errorMessage(Cause.squash(result.cause)));
+      setError(errorMessage(Cause.squash(result.cause), m));
     }
     setIsSubmitting(false);
   };
@@ -1637,6 +1659,8 @@ export function AddProjectDestinationScreen(props: {
   readonly repositoryName?: string | string[];
   readonly prompt?: string | string[];
   readonly handoff?: (ScopedThreadRef & { readonly turnItemId?: TurnItemId }) | undefined;
+  /** Folder below the repository root the cloned project opens at. */
+  readonly subdirectory?: string;
 }) {
   const openNewTaskDraft = useOpenNewTaskDraft();
   const startHandoff = useAtomCommand(threadHandoffEnvironment.start, { reportFailure: false });
@@ -1674,6 +1698,7 @@ export function AddProjectDestinationScreen(props: {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const gt = useGT();
+  const m = useMessages();
 
   const submitPath = async () => {
     if (
@@ -1706,7 +1731,7 @@ export function AddProjectDestinationScreen(props: {
           ...(handoff.turnItemId === undefined ? {} : { turnItemId: handoff.turnItemId }),
         },
       });
-      if (AsyncResult.isFailure(result)) setError(errorMessage(Cause.squash(result.cause)));
+      if (AsyncResult.isFailure(result)) setError(errorMessage(Cause.squash(result.cause), m));
       else if (navigation.isFocused()) {
         navigation.dispatch(StackActions.pop(handoff.turnItemId === undefined ? 2 : 1));
       }
@@ -1751,10 +1776,11 @@ export function AddProjectDestinationScreen(props: {
         createdAt: new Date().toISOString(),
         remoteUrl,
         destinationPath: resolved.path,
+        ...(props.subdirectory ? { subdirectory: props.subdirectory } : {}),
       },
     });
     if (AsyncResult.isFailure(startResult)) {
-      setError(errorMessage(Cause.squash(startResult.cause)));
+      setError(errorMessage(Cause.squash(startResult.cause), m));
     } else {
       void suggestAppAccessForRemote(checkAppAccess, environment.environmentId, remoteUrl);
       const { projectId } = startResult.value;

@@ -1,4 +1,5 @@
-import type { ComposerContextRecord, EnvironmentId } from "@elysiatools/contracts";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { ComposerContextRecord } from "@elysiatools/contracts/composerContext";
 import { imageMimeType } from "@elysiatools/shared/image";
 import type { FilePreviewItem } from "../components/ui/FilePreviewModal.types";
 import { composerImageGallery } from "./composerImageGallery";

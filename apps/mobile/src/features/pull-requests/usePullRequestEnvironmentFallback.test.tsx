@@ -1,6 +1,6 @@
 import type { EnvironmentConnectionPhase } from "@elysiatools/client-runtime/connection";
 import type { EnvironmentProject } from "@elysiatools/client-runtime/state/models";
-import { EnvironmentId } from "@elysiatools/contracts";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import { act, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vite-plus/test";

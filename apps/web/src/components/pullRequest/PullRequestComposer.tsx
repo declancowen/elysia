@@ -1,12 +1,10 @@
 import { sourceControlClients } from "@elysiatools/client-runtime/source-control-clients";
-import {
-  type EnvironmentId,
-  type PullRequestDetailView,
-  type PullRequestRef,
-} from "@elysiatools/contracts";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { PullRequestDetailView, PullRequestRef } from "@elysiatools/contracts/pullRequest";
 import { MessageSquareIcon, Trash2Icon, XIcon } from "~/icons";
 import { T, useGT, plural, part, select } from "gt-react";
 import { useRef, useState } from "react";
+
 import { Button } from "../ui/button";
 import { OpenPopupRegistration } from "../ui/open-popups";
 import { Popover, PopoverClose, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
@@ -19,6 +17,7 @@ import {
   usePullRequestReviewStore,
 } from "./pullRequestReviewStore";
 import { pullRequestCompletionScope } from "./PullRequestMarkdownTextarea";
+
 import { changeRequestTermKind } from "./changeRequestTerm";
 
 export function PullRequestComposer({
@@ -226,8 +225,8 @@ export function PullRequestComposer({
               reference={reference}
               headSha={shownHeadSha}
               completionScope={pullRequestCompletionScope(detail, environmentId, reference)}
-              term={term}
               verdicts={verdicts}
+              approvalAdvisory={detail.viewerPermissions.approvalAdvisory === true}
               requestChangesSummaryRequired={sourceControlClients
                 .get(detail.provider)
                 .reviewSummaryRequired("request-changes")}

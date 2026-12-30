@@ -1,16 +1,11 @@
-import {
-  DEFAULT_CLIENT_SETTINGS,
-  EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
-  ScheduledTaskId,
-  type ScheduledTask,
-} from "@elysiatools/contracts";
-import { useState, type ComponentProps, type ReactNode } from "react";
+import { DEFAULT_CLIENT_SETTINGS } from "@elysiatools/contracts/settings";
+import { EnvironmentId, ProjectId, ScheduledTaskId } from "@elysiatools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import { type ScheduledTask } from "@elysiatools/contracts/scheduledTask";
+import { type ComponentProps, type ReactNode, isValidElement } from "react";
+import { createElementTreeRenderer, elementText, visitElements } from "../../test/reactElementTree";
 import { expect, it, vi } from "vite-plus/test";
 import { act } from "../../../test/act";
-import { create } from "react-test-renderer";
-import { englishUi } from "../../test/englishUi";
 import { ScheduledTasksSettings } from "./ScheduledTasksSettings";
 
 const state = vi.hoisted(() => ({ tasks: [] as ScheduledTask[] }));
@@ -42,11 +37,12 @@ const task: ScheduledTask = {
   lastRunStatus: "never",
   lastRunError: null,
   runCount: 0,
+  sendMode: "queue",
 };
 
 // Retained upstream dialog; the shipped native scheduled surface keeps its own tabs.
-vi.mock("@elysiatools/contracts", async (original) => ({
-  ...(await original<typeof import("@elysiatools/contracts")>()),
+vi.mock("@elysiatools/contracts/forkPolicy", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts/forkPolicy")>()),
   SINGLE_PROVIDER_UI: false,
 }));
 vi.mock("@effect/atom-react", async (original) => ({
@@ -58,7 +54,8 @@ vi.mock("../../state/environmentAtomList", () => ({
   environmentAtomList: (label: string) => () => label,
   environmentIdsKey: (ids: readonly string[]) => JSON.stringify(ids),
 }));
-vi.mock("../../state/server", () => ({
+vi.mock("../../state/server", async (original) => ({
+  ...(await original<typeof import("../../state/server")>()),
   serverEnvironment: {
     scheduledTasksLive: () => "tasks",
     upsertScheduledTask: { permissionAtom: () => "permission" },
@@ -101,62 +98,54 @@ vi.mock("./settingsLayout", () => ({
   ),
   SettingsRow: ({ title }: { title: ReactNode }) => <div>{title}</div>,
 }));
-vi.mock("./ScheduledTaskEditor", () => ({
-  ScheduledTaskEditor: ({
-    task,
-    onClose,
-  }: ComponentProps<typeof import("./ScheduledTaskEditor").ScheduledTaskEditor>) => {
-    const [title, setTitle] = useState(task?.title ?? "");
-    return (
-      <div role="dialog">
-        <input
-          aria-label="Task draft"
-          value={title}
-          onChange={(event) => setTitle(event.target.value)}
-        />
-        <button onClick={onClose}>Close editor</button>
-      </div>
-    );
-  },
-}));
+vi.mock("@tanstack/react-router", () => ({ useNavigate: () => async () => {} }));
 
 it.each([false, true])(
   "admits a late linked task without replacing an explicit draft: %s",
   async (userDraft) => {
     state.tasks = [];
-    const renderer = await act(() =>
-      create(englishUi(<ScheduledTasksSettings taskId={task.id} />)),
+    const publicRenderer = createElementTreeRenderer(ScheduledTasksSettings);
+    using _publicRenderer = { [Symbol.dispose]: () => publicRenderer.dispose() };
+    const surface = publicRenderer.render({});
+    if (!isValidElement(surface) || typeof surface.type !== "function")
+      throw new Error("Missing scheduled tasks owner.");
+    const renderer = createElementTreeRenderer(
+      surface.type as (props: ComponentProps<typeof ScheduledTasksSettings>) => ReactNode,
     );
-    await using _tree = { [Symbol.asyncDispose]: () => act(() => renderer.unmount()) };
-    if (userDraft) {
-      const create = renderer.root
-        .findAllByType("button")
-        .find((button) => button.findAll((node) => node.props.children === "New task").length > 0)!;
-      await act(() => create.props.onClick());
-      await act(() =>
-        renderer.root
-          .findByProps({ "aria-label": "Task draft" })
-          .props.onChange({ target: { value: "My draft" } }),
+    using _renderer = { [Symbol.dispose]: () => renderer.dispose() };
+    const render = (taskId = task.id) => renderer.render({ taskId });
+    const editor = (tree: unknown) =>
+      visitElements(
+        tree,
+        (element) =>
+          typeof element.type === "function" && element.type.name === "ScheduledTaskEditorDialog",
       );
+    let tree = render();
+    expect(editor(tree)).toBeNull();
+    if (userDraft) {
+      const create = visitElements(
+        tree,
+        (element) =>
+          elementText(element.props.children) === "New task" &&
+          typeof element.props.onClick === "function",
+      )!;
+      (create.props.onClick as () => void)();
+      tree = render();
+      expect(editor(tree)?.props.task).toBeNull();
     }
+    const draftKey = editor(tree)?.key;
     state.tasks = [task];
-    await act(() => renderer.update(englishUi(<ScheduledTasksSettings taskId={task.id} />)));
-    expect(renderer.root.findByProps({ "aria-label": "Task draft" }).props.value).toBe(
-      userDraft ? "My draft" : task.title,
-    );
-    await act(() =>
-      renderer.root
-        .findAllByType("button")
-        .find((button) => button.children.includes("Close editor"))!
-        .props.onClick(),
-    );
+    tree = render();
+    expect(editor(tree)?.props.task).toEqual(userDraft ? null : task);
+    if (userDraft) expect(editor(tree)?.key).toBe(draftKey);
+    await act(() => (editor(tree)!.props.onClose as () => Promise<void>)());
     const next = {
       ...task,
       id: ScheduledTaskId.make("next-linked-task"),
       title: "Next linked task",
     };
     state.tasks = [task, next];
-    await act(() => renderer.update(englishUi(<ScheduledTasksSettings taskId={next.id} />)));
-    expect(renderer.root.findByProps({ "aria-label": "Task draft" }).props.value).toBe(next.title);
+    tree = render(next.id);
+    expect(editor(tree)?.props.task).toEqual(next);
   },
 );

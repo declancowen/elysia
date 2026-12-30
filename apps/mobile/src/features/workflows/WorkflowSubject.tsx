@@ -4,7 +4,8 @@ import {
   workflowReferencePullRequest,
   workflowReferenceThreadId,
 } from "@elysiatools/client-runtime/workflows";
-import type { EnvironmentId, WorkflowRunSubject } from "@elysiatools/contracts";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { WorkflowRunSubject } from "@elysiatools/contracts/workflow";
 import { StackActions, useNavigation } from "@react-navigation/native";
 
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";

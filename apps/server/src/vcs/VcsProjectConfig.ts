@@ -6,7 +6,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
-import { VcsDriverKind, type VcsDriverKind as VcsDriverKindType } from "@elysiatools/contracts";
+import { VcsDriverKind, type VcsDriverKind as VcsDriverKindType } from "@elysiatools/contracts/vcs";
 import { fromLenientJson } from "@elysiatools/shared/schemaJson";
 
 const ProjectVcsConfig = Schema.Struct({

@@ -1,5 +1,5 @@
 import { act, render as renderUi, type Screen } from "../../test/render";
-import { type EnvironmentId } from "@elysiatools/contracts";
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import { PROJECT_FAVICON_FALLBACK_MARKER } from "@elysiatools/shared/projectFavicon";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { ProjectFavicon, type ProjectFaviconProject } from "./ProjectFavicon";

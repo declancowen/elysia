@@ -1,5 +1,7 @@
-import type { DesktopSshPasswordPromptRequest } from "@elysiatools/contracts";
-import { DesktopSshPasswordPromptResolutionInputSchema } from "@elysiatools/contracts";
+import {
+  type DesktopSshPasswordPromptRequest,
+  DesktopSshPasswordPromptResolutionInputSchema,
+} from "@elysiatools/contracts/ipc";
 import type { SshPasswordRequest } from "@elysiatools/ssh/auth";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";

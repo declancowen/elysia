@@ -1,5 +1,6 @@
-import { type EditorId } from "@elysiatools/contracts";
+import type { EditorId } from "@elysiatools/contracts/editor";
 import { FolderClosedIcon } from "~/icons";
+
 import { isMacPlatform, isWindowsPlatform } from "~/lib/utils";
 import {
   AntigravityIcon,

@@ -1,4 +1,4 @@
-import type { OrchestrationProjectShell } from "@elysiatools/contracts";
+import type { OrchestrationProjectShell } from "@elysiatools/contracts/orchestrationProject";
 import { isScratchProject } from "@elysiatools/client-runtime/state/projects";
 
 /** Scratch chats and persistent agents have conversations, not project Git controls. */

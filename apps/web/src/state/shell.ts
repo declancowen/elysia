@@ -13,10 +13,12 @@ import {
   type EnvironmentCatalogState,
   enabledEnvironmentIds,
 } from "@elysiatools/client-runtime/state/connections";
-import { type EnvironmentId } from "@elysiatools/contracts";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import { useAtomValue } from "@effect/atom-react";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+
 import { environmentCatalog } from "../connection/catalog";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { isHostedStaticApp } from "../hostedPairing";
@@ -67,11 +69,11 @@ export const liveShellEnvironmentIdsAtom = Atom.make((get) => {
 }).pipe(Atom.withLabel("web-live-shell-environment-ids"));
 
 export const allEnvironmentShellsBootstrappedAtom = Atom.make((get) => {
-  const catalog = AsyncResult.value(get(environmentCatalog.catalogAtom));
-  if (Option.isNone(catalog)) {
+  const catalog = get(environmentCatalog.catalogValueAtom);
+  if (!catalog.isReady || !catalogHasExpectedPrimary(catalog, expectsPrimaryEnvironment())) {
     return false;
   }
-  for (const environmentId of enabledEnvironmentIds(catalog.value)) {
+  for (const environmentId of enabledEnvironmentIds(catalog)) {
     if (Option.isSome(get(environmentShell.stateValueAtom(environmentId)).snapshot)) {
       continue;
     }
@@ -79,7 +81,11 @@ export const allEnvironmentShellsBootstrappedAtom = Atom.make((get) => {
       get(environmentCatalog.stateAtom(environmentId)),
       () => AVAILABLE_CONNECTION_STATE,
     );
-    if (connectionProjectionPhase(connection) !== "disconnected") {
+    // An enabled environment only reads as available until its supervisor publishes.
+    if (
+      connection.phase === "available" ||
+      connectionProjectionPhase(connection) !== "disconnected"
+    ) {
       return false;
     }
     if (connection.phase === "backoff" && connection.desired && connection.attempt <= 2) {
@@ -95,6 +101,13 @@ function catalogIsComplete(
   requiresPrimaryEnvironment: boolean,
 ): boolean {
   if (!catalog.isReady || catalog.entries.size === 0) return false;
+  return catalogHasExpectedPrimary(catalog, requiresPrimaryEnvironment);
+}
+
+function catalogHasExpectedPrimary(
+  catalog: EnvironmentCatalogState,
+  requiresPrimaryEnvironment: boolean,
+): boolean {
   return (
     !requiresPrimaryEnvironment ||
     Array.from(catalog.entries.values()).some(

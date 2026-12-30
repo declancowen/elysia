@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- Native launch protection synchronously resolves and inspects the host profile.
 import * as NodePath from "node:path";
 import * as NodeFS from "node:fs";
 import * as NodeChildProcess from "node:child_process";

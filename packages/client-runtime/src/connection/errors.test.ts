@@ -1,4 +1,4 @@
-import { EnvironmentAuthInvalidError } from "@elysiatools/contracts";
+import { EnvironmentAuthInvalidError } from "@elysiatools/contracts/environmentHttp";
 import { RelayEnvironmentConnectNotAuthorizedError } from "@elysiatools/contracts/relay";
 import { describe, expect, it } from "@effect/vitest";
 

@@ -1,28 +1,34 @@
-import { NodeId } from "@elysiatools/contracts";
-import { EventId, RuntimeRequestId, type AssetCreateUrlResult } from "@elysiatools/contracts";
+import {
+  NodeId,
+  EventId,
+  RuntimeRequestId,
+  EnvironmentId,
+  MessageId,
+  ProjectId,
+  RunId,
+  ThreadId,
+  TurnItemId,
+} from "@elysiatools/contracts/baseSchemas";
+
+import type { AssetCreateUrlResult } from "@elysiatools/contracts/assets";
 // An in-process environment for app render scenarios: a fetch stub for its HTTP API and a
 // session that answers the shell, thread and config subscriptions from fixtures. Other RPCs
 // stay pending so nothing retries on timers. Everything above the wire is the app's own.
+import { AuthStandardClientScopes } from "@elysiatools/contracts/auth";
+
 import {
-  AuthStandardClientScopes,
-  EnvironmentId,
   ExecutionEnvironmentDescriptor,
-  MessageId,
-  OrchestrationV2DispatchCommandError,
   ORCHESTRATION_PROTOCOL_VERSION,
+} from "@elysiatools/contracts/environment";
+import type { VcsStatusStreamEvent } from "@elysiatools/contracts/git";
+import type { ResolvedKeybindingsConfig } from "@elysiatools/contracts/keybindings";
+import type { ModelSelection } from "@elysiatools/contracts/modelSelection";
+import type { OrchestrationProjectShell } from "@elysiatools/contracts/orchestrationProject";
+import {
+  OrchestrationV2DispatchCommandError,
   ORCHESTRATION_V2_WS_METHODS,
-  ProjectId,
-  ProviderInstanceId,
-  RunId,
-  ServerConfig,
-  ThreadId,
-  TurnItemId,
-  WS_METHODS,
-  WsRpcGroup,
-  type VcsStatusStreamEvent,
-  type ModelSelection,
-  type OrchestrationProjectShell,
   type OrchestrationV2Command,
+  type OrchestrationV2DomainEvent,
   type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2ProviderThread,
   type OrchestrationV2Run,
@@ -31,16 +37,18 @@ import {
   type OrchestrationV2ThreadShell,
   type OrchestrationV2ThreadStreamItem,
   type OrchestrationV2TurnItem,
-  type TerminalMetadataStreamEvent,
-  type ResolvedKeybindingsConfig,
-} from "@elysiatools/contracts";
-import {
-  type ConnectionAttemptError,
-  type ConnectionCatalogEntry,
-  type EnvironmentConnectionLease,
-  type RouteCheck,
+} from "@elysiatools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import { WS_METHODS, WsRpcGroup } from "@elysiatools/contracts/rpc";
+import { ServerConfig } from "@elysiatools/contracts/server";
+import type { TerminalMetadataStreamEvent } from "@elysiatools/contracts/terminal";
+import type {
+  ConnectionAttemptError,
+  ConnectionCatalogEntry,
+  EnvironmentConnectionLease,
+  RouteCheck,
 } from "@elysiatools/client-runtime/connection";
-import { type WsRpcProtocolClient } from "@elysiatools/client-runtime/rpc";
+import type { WsRpcProtocolClient } from "@elysiatools/client-runtime/rpc";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@elysiatools/shared/keybindings";
 import { APP_VERSION } from "~/branding";
 import * as DateTime from "effect/DateTime";
@@ -50,7 +58,7 @@ import * as Queue from "effect/Queue";
 import type * as Scope from "effect/Scope";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { RpcSchema } from "effect/rpc";
+import * as RpcSchema from "effect/rpc/RpcSchema";
 
 export const ENVIRONMENT_ID = EnvironmentId.make("environment-render");
 export const PROJECT_ID = ProjectId.make("project-render");
@@ -71,8 +79,10 @@ const descriptor = {
     repositoryIdentity: true,
     sideChats: true,
     freshContext: true,
+    worktreeLaunchWithoutBaseRef: true,
     attachmentUploads: true,
     fileAttachments: { maxUploadBytes: 10_000_000 },
+    threadStop: true,
   },
 };
 const auth = {
@@ -189,7 +199,7 @@ function userItem(threadId: ThreadId, runId: RunId, id: string, ordinal: number,
   } satisfies OrchestrationV2TurnItem;
 }
 
-export function assistantItem(
+function assistantItem(
   threadId: ThreadId,
   runId: RunId,
   id: string,
@@ -258,6 +268,8 @@ export interface FakeThread {
   readonly runs: ReadonlyArray<OrchestrationV2Run>;
   readonly items: ReadonlyArray<OrchestrationV2TurnItem>;
   readonly runtimeRequests?: OrchestrationV2ThreadProjection["runtimeRequests"];
+  readonly checkpointScopes?: OrchestrationV2ThreadProjection["checkpointScopes"];
+  readonly checkpoints?: OrchestrationV2ThreadProjection["checkpoints"];
 }
 
 /** A thread of `turns` user prompts, each answered in markdown with a list and inline code. */
@@ -385,8 +397,8 @@ function projectionOf(thread: FakeThread): OrchestrationV2ThreadProjection {
     messages: [],
     plans: [],
     turnItems: [...thread.items],
-    checkpointScopes: [],
-    checkpoints: [],
+    checkpointScopes: [...(thread.checkpointScopes ?? [])],
+    checkpoints: [...(thread.checkpoints ?? [])],
     contextHandoffs: [],
     contextTransfers: [],
     visibleTurnItems,
@@ -458,9 +470,9 @@ const subscribe = <A>(first: ReadonlyArray<A>, register?: (queue: Queue.Queue<A>
     }),
   );
 
+type RpcHandler = (input: never, environmentId: EnvironmentId) => unknown;
 let pendingAssetUrls: Array<Deferred.Deferred<AssetCreateUrlResult>> = [];
-
-const handlers: Record<string, (input: never) => unknown> = {
+const handlers: Record<string, RpcHandler> = {
   [WS_METHODS.assetsCreateUrl]: () =>
     Effect.suspend(() => {
       const reply = Deferred.makeUnsafe<AssetCreateUrlResult>();
@@ -473,12 +485,12 @@ const handlers: Record<string, (input: never) => unknown> = {
     Effect.suspend(() => {
       dispatched.push(command);
       if (acceptCommands && !holdCommand(command)) {
-        if (command.type !== "thread.fork" || !command.sideChat || shellSubscriber === null)
+        if (command.type !== "thread.fork" || shellSubscriber === null)
           return Effect.succeed({ sequence: sequence + 1 });
         const fork: FakeThread = {
           id: command.targetThreadId,
-          title: command.title ?? "Side chat",
-          sideChatOf: command.sourceThreadId,
+          title: command.title ?? (command.sideChat ? "Side chat" : "Fork"),
+          ...(command.sideChat ? { sideChatOf: command.sourceThreadId } : {}),
           runs: [],
           items: [],
         };
@@ -495,17 +507,19 @@ const handlers: Record<string, (input: never) => unknown> = {
       pendingDispatches.push({ command, reply });
       return Deferred.await(reply);
     }),
-  [WS_METHODS.subscribeTerminalMetadata]: () =>
+  [WS_METHODS.subscribeTerminalMetadata]: (_input, environmentId) =>
     subscribe<TerminalMetadataStreamEvent>([{ type: "snapshot", terminals: [] }], (queue) => {
+      if (environmentId !== ENVIRONMENT_ID) return () => {};
       terminalMetadataSubscriber = queue;
       return () => {
         if (terminalMetadataSubscriber === queue) terminalMetadataSubscriber = null;
       };
     }),
-  [ORCHESTRATION_V2_WS_METHODS.subscribeShell]: () =>
+  [ORCHESTRATION_V2_WS_METHODS.subscribeShell]: (_input, environmentId) =>
     subscribe<OrchestrationV2ShellStreamItem>(
       [shellSnapshot(), { kind: "synchronized" }],
       (queue) => {
+        if (environmentId !== ENVIRONMENT_ID) return () => {};
         shellSubscriber = queue;
         return () => {
           if (shellSubscriber === queue) shellSubscriber = null;
@@ -551,17 +565,17 @@ const handlers: Record<string, (input: never) => unknown> = {
 };
 
 // Unanswered calls stay pending, like a server that has not replied yet.
-const client = new Proxy(handlers, {
-  get: (target, method: string) =>
-    target[method] ??
-    (() => {
+const clientOf = (environmentId: EnvironmentId) =>
+  new Proxy(handlers, {
+    get: (target, method: string) => (input: never) => {
+      const handler = target[method];
+      if (handler) return handler(input, environmentId);
       const rpc = WsRpcGroup.requests.get(method);
       return rpc && RpcSchema.isStreamSchema(rpc.successSchema) ? Stream.never : Effect.never;
-    }),
-});
+    },
+  }) as unknown as WsRpcProtocolClient;
 
-const session: EnvironmentConnectionLease["session"] = {
-  client: client as unknown as WsRpcProtocolClient,
+const session: Omit<EnvironmentConnectionLease["session"], "client"> = {
   initialConfig: Effect.sync(serverConfig),
   subscribeServerConfig: subscribeConfig,
   ready: Effect.void,
@@ -571,7 +585,11 @@ const session: EnvironmentConnectionLease["session"] = {
   closed: Effect.never,
 };
 
-/** Stands in for client-runtime's ConnectionDriver: every connection opens the session above. */
+/**
+ * Stands in for client-runtime's ConnectionDriver: every connection opens the session above, so
+ * a second registered machine starts with the same project and threads. Live updates reach only
+ * the first machine.
+ */
 export const fakeDriver = {
   connect: (
     entry: ConnectionCatalogEntry,
@@ -580,14 +598,14 @@ export const fakeDriver = {
     session.ready.pipe(
       Effect.as({
         prepared: {
-          environmentId: ENVIRONMENT_ID,
-          label: descriptor.label,
+          environmentId: entry.target.environmentId,
+          label: entry.target.label,
           httpBaseUrl: window.location.origin,
           socketUrl: window.location.origin.replace(/^http/, "ws"),
           httpAuthorization: null,
           target: entry.target,
         },
-        session,
+        session: { ...session, client: clientOf(entry.target.environmentId) },
         refusedRouteIds: [],
       }),
     ),
@@ -615,13 +633,19 @@ export function installFakeEnvironment(
   fixtures: ReadonlyArray<FakeThread>,
   options?: {
     readonly acceptCommands?: boolean;
+    readonly capabilities?: Partial<ServerConfig["environment"]["capabilities"]>;
     readonly keybindings?: ResolvedKeybindingsConfig;
-    readonly extraProjects?: ReadonlyArray<Pick<OrchestrationProjectShell, "id" | "title">>;
+    readonly extraProjects?: ReadonlyArray<
+      Pick<OrchestrationProjectShell, "id" | "title"> &
+        Partial<Pick<OrchestrationProjectShell, "repositoryIdentity">>
+    >;
     /** Commands left unanswered even when accepting, until `rejectPendingCommand`. */
     readonly holdCommand?: (command: OrchestrationV2Command) => boolean;
     readonly providers?: ReadonlyArray<unknown>;
     readonly settings?: Record<string, unknown>;
     readonly scratchWorkspaceRoot?: string;
+    /** Groups the project with its copy on another machine. */
+    readonly repositoryIdentity?: OrchestrationProjectShell["repositoryIdentity"];
   },
 ): Disposable {
   threads = fixtures;
@@ -635,10 +659,19 @@ export function installFakeEnvironment(
     ),
     keybindings: options?.keybindings ?? DEFAULT_RESOLVED_KEYBINDINGS,
   };
+  if (options?.capabilities) {
+    baseServerConfig = {
+      ...baseServerConfig,
+      environment: {
+        ...baseServerConfig.environment,
+        capabilities: { ...baseServerConfig.environment.capabilities, ...options.capabilities },
+      },
+    };
+  }
   dispatched = [];
   acceptCommands = options?.acceptCommands === true;
   projects = [
-    project,
+    { ...project, repositoryIdentity: options?.repositoryIdentity ?? null },
     ...(options?.extraProjects ?? []).map((extra) => ({
       ...project,
       ...extra,
@@ -682,6 +715,14 @@ export function installFakeEnvironment(
 }
 
 /** Answers the oldest unanswered command with the server's rejection. */
+/** Delivers a live event to the open thread's subscription, as the server streams one. */
+export function pushThreadEvent(event: OrchestrationV2DomainEvent): void {
+  const subscriber = threadSubscribers.get(event.threadId);
+  if (subscriber === undefined) throw new Error(`No subscription to thread ${event.threadId}`);
+  sequence += 1;
+  Effect.runSync(Queue.offer(subscriber, { kind: "event", sequence, event }));
+}
+
 export async function rejectPendingCommand(message: string): Promise<void> {
   const pending = pendingDispatches.shift();
   if (!pending) throw new Error("No pending command");
@@ -703,7 +744,7 @@ export function dispatchedCommands(): ReadonlyArray<OrchestrationV2Command> {
 }
 
 /** Answers one RPC method with `handler` until disposed. */
-export function answerRpc(method: string, handler: (input: never) => unknown): Disposable {
+export function answerRpc(method: string, handler: RpcHandler): Disposable {
   const previous = handlers[method];
   handlers[method] = handler;
   return {

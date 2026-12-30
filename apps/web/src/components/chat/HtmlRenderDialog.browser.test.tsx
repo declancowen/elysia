@@ -3,7 +3,7 @@ import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { htmlRenderTheme, HTML_RENDER_DEFAULT_FONTS } from "@elysiatools/shared/htmlRender";
 import { ELYSIA_DARK_THEME_COLORS } from "@elysiatools/shared/themePalettes";
-import { EnvironmentId, ThreadId } from "@elysiatools/contracts";
+import { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
 import "~/index.css";
 import { HtmlRenderDialog } from "./HtmlRenderDialog";
 import { HtmlRenderFrame } from "./HtmlRenderFrame";
@@ -137,9 +137,15 @@ it("offers only full screen and opens with the inline URL while keeping the inli
   expandButton.focus();
   await click("Open full screen");
   expect(refresh).not.toHaveBeenCalled();
-  expect(document.querySelector('[role="dialog"] iframe')?.getAttribute("src")).toContain(
-    "https://environment.test/original.html?t3-fullscreen=#elysia-theme=",
+  const expandedUrl = new URL(
+    document.querySelector('[role="dialog"] iframe')!.getAttribute("src")!,
   );
+  expect(expandedUrl.origin + expandedUrl.pathname).toBe("https://environment.test/original.html");
+  expect([...expandedUrl.searchParams]).toEqual([
+    ["t3-selection", ""],
+    ["t3-fullscreen", ""],
+  ]);
+  expect(expandedUrl.hash).toMatch(/^#elysia-theme=/);
   expect(inlineFrame.src).toBe(originalSrc);
   await click("Close");
   expect(document.querySelector('[role="dialog"]')).toBeNull();
@@ -159,9 +165,15 @@ it("opens full screen with a fresh URL when the inline one is near expiry", asyn
   refresh.mockResolvedValue("https://environment.test/renewed.html");
   await click("Open full screen");
   expect(refresh).toHaveBeenCalledOnce();
-  expect(document.querySelector('[role="dialog"] iframe')?.getAttribute("src")).toContain(
-    "https://environment.test/renewed.html?t3-fullscreen=#elysia-theme=",
+  const expandedUrl = new URL(
+    document.querySelector('[role="dialog"] iframe')!.getAttribute("src")!,
   );
+  expect(expandedUrl.origin + expandedUrl.pathname).toBe("https://environment.test/renewed.html");
+  expect([...expandedUrl.searchParams]).toEqual([
+    ["t3-selection", ""],
+    ["t3-fullscreen", ""],
+  ]);
+  expect(expandedUrl.hash).toMatch(/^#elysia-theme=/);
 });
 
 it("routes links from the expanded page through its thread", async () => {

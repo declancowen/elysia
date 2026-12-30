@@ -1,4 +1,5 @@
-import { EnvironmentId, ProjectId, ThreadId, type AgentProfile } from "@elysiatools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import { type AgentProfile } from "@elysiatools/contracts/agents";
 import { describe, expect, it } from "vite-plus/test";
 import {
   getAgentConversation,

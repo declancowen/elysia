@@ -1,23 +1,21 @@
+import { ProviderDriverKind, ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
 import {
   type ProviderAuthState,
-  ProviderDriverKind,
   type ProviderInstallState,
-  ProviderInstanceId,
-  type ServerProvider,
-  type ServerSettings,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/providerSetup";
+import { type ServerProvider } from "@elysiatools/contracts/server";
+import { type ServerSettings } from "@elysiatools/contracts/settings";
 import { describe, expect, it, vi } from "vite-plus/test";
-
 import {
+  NO_SETUP_MARKS,
   agentSetupSteps,
   enqueueSetup,
   installOutcome,
-  NO_SETUP_MARKS,
   openSetupAgent,
   setUpInstance,
-  welcomeSetupStep,
   type AgentSetupMarks,
   type WelcomeSetupStep,
+  welcomeSetupStep,
 } from "./welcomeSetup.logic";
 
 const CAN_SET_UP = { canInstall: true, canAuthenticate: true } as const;
@@ -98,10 +96,16 @@ describe("welcomeSetupStep", () => {
     expect(step({ ...notInstalled, setup: { canInstall: false, canAuthenticate: true } })).toBe(
       "done",
     );
-    // A check that timed out on an installed CLI still gets a sign-in.
-    expect(step({ status: "error", auth: { status: "unknown" }, setup: CAN_SET_UP })).toBe(
-      "signIn",
-    );
+    // Claude Code and Codex report a missing sign-in. A failed check may be a working API key, so
+    // it keeps its message; Antigravity verifies credentials only on first use.
+    const unverified = {
+      status: "warning",
+      auth: { status: "unknown" },
+      setup: CAN_SET_UP,
+    } as const;
+    expect(step(unverified)).toBe("done");
+    expect(step({ ...unverified, driver: ProviderDriverKind.make("claudeAgent") })).toBe("done");
+    expect(step({ ...unverified, driver: ProviderDriverKind.make("antigravity") })).toBe("signIn");
     // Signed in from its home files with the binary gone: the installer.
     expect(step({ installed: false, status: "error", setup: CAN_SET_UP })).toBe("install");
   });
@@ -299,7 +303,7 @@ describe("Set up queue", () => {
   });
 });
 
-vi.mock("../../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
-  ...(await original<typeof import("@elysiatools/contracts")>()),
+vi.mock("@elysiatools/contracts/forkPolicy", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts/forkPolicy")>()),
   isEnabledProviderDriver: () => true,
 }));

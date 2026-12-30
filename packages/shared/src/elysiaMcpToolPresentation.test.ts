@@ -140,6 +140,12 @@ describe("resolveElysiaMcpSummaryAction", () => {
     expect(resolveElysiaMcpSummaryAction("elysia_thread_configure", {})).toBe(
       "thread-configuration",
     );
+    expect(
+      resolveElysiaMcpSummaryAction("elysia_thread_configure", {
+        toolName: "elysia_thread_configure",
+        args: { modelSelection: { provider: "claudeAgent", model: "deepseek-v4.1-flash" } },
+      }),
+    ).toBe("thread-configure");
     expect(resolveElysiaMcpSummaryAction("schedule_task", { scheduledTaskId: "task-1" })).toBe(
       "schedule-update",
     );

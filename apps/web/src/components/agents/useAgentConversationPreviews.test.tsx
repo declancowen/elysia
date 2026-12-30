@@ -1,11 +1,7 @@
 import { act } from "../../../test/act";
 import { RegistryContext } from "@effect/atom-react";
-import {
-  EnvironmentId,
-  ProjectId,
-  ThreadId,
-  type AgentConversationPreviewsResult,
-} from "@elysiatools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import { type AgentConversationPreviewsResult } from "@elysiatools/contracts/agents";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterAll, afterEach, expect, it, vi } from "vite-plus/test";
 import { type AgentRosterEntry } from "./useAgents";

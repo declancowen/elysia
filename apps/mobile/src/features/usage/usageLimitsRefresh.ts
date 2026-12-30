@@ -1,7 +1,8 @@
-import { EnvironmentId } from "@elysiatools/contracts";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import { runAtomCommand } from "@elysiatools/client-runtime/state/runtime";
 import { refreshUsageLimits } from "@elysiatools/client-runtime/state/usage";
-import { Atom, type AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import { serverEnvironment } from "../../state/server";
 

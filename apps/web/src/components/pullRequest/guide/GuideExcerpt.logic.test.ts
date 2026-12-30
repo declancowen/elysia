@@ -4,9 +4,10 @@ import {
   fileDiffRows,
   rowsToPatch,
 } from "@elysiatools/client-runtime/review-guide-tour";
-import { EnvironmentId } from "@elysiatools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { expect, it } from "vite-plus/test";
+
 import { createGitDiffFileContentsLoader } from "~/lib/diffFileContents";
 import { getRenderablePatch } from "~/lib/diffRendering";
 import { excerptLoader } from "./GuideExcerpt.logic";

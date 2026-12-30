@@ -1,8 +1,8 @@
+import { useOwnerWindow } from "../../lib/ownerWindow";
 import { T, msg, useGT, useMessages } from "gt-react";
 import { thrownErrorMessage } from "@elysiatools/client-runtime/errors";
-import { m } from "~/i18n/messages";
 import { useStableCallback } from "../../hooks/useStableCallback";
-import { type EnvironmentId } from "@elysiatools/contracts";
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import { type EnvironmentConnectionPresentation } from "@elysiatools/client-runtime/connection";
 import { useAtomValue } from "@effect/atom-react";
 import { useState } from "react";
@@ -14,6 +14,7 @@ import {
 import { WifiOffIcon } from "~/icons";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { environmentCatalog } from "../../connection/catalog";
+import { retryClerkLoad } from "../clerk/clerkLoadFailure";
 import { ConnectionDiagnosisHeadline } from "../settings/ConnectionDiagnosisDetails";
 import { isDesktopLocalConnectionTarget } from "../../connection/desktopLocal";
 import {
@@ -27,7 +28,12 @@ import { ENVIRONMENT_RECONNECT_WARNING_GRACE_MS } from "../ChatView.logic";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
 import {
+  refusedUpdateReason,
+  serverUpdateFailureText,
+} from "@elysiatools/client-runtime/state/server";
+import {
   ServerUpdateAction,
+  ServerUpdateErrorText,
   serverUpdateStageLabel,
   type PendingServerUpdate,
 } from "../ServerUpdateAction";
@@ -77,6 +83,7 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
   const messages = useMessages();
   const navigate = useNavigate();
   const router = useRouter();
+  const onRoute = useOwnerWindow() === window;
   const retryEnvironment = useAtomCommand(environmentCatalog.retryNow, { reportFailure: false });
   const setEnvironmentEnabled = useAtomCommand(environmentCatalog.setEnabled, {
     reportFailure: false,
@@ -104,8 +111,8 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: m(msg("Could not reconnect environment")),
-          description: thrownErrorMessage(error, m) ?? m(msg("Failed to reconnect.")),
+          title: messages(msg("Could not reconnect environment")),
+          description: thrownErrorMessage(error, messages) ?? messages(msg("Failed to reconnect.")),
         }),
       );
     }
@@ -133,15 +140,17 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: m(msg("Could not disconnect server")),
-            description: thrownErrorMessage(error, m) ?? m(msg("Failed to disconnect.")),
+            title: messages(msg("Could not disconnect server")),
+            description:
+              thrownErrorMessage(error, messages) ?? messages(msg("Failed to disconnect.")),
           }),
         );
       }
       return;
     }
     // The disconnect can outlast the user's stay on this thread; leave wherever they went since.
-    if (router.latestLocation.pathname !== pathname) return;
+    // A thread pop-out is off the route, which shows another thread in the main window.
+    if (!onRoute || router.latestLocation.pathname !== pathname) return;
     void navigate({ to: "/", replace: true });
   };
   const handleDisconnectActiveEnvironmentStable = useStableCallback(
@@ -216,6 +225,7 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
       (unavailableConnection.phase === "connecting" ||
         unavailableConnection.phase === "reconnecting");
     const awaitingApproval = unavailableConnection?.awaitingApproval === true;
+    const signInMissing = unavailableConnection?.signInMissing === true;
     const suppressUnavailableBanner =
       environmentReconnecting &&
       !awaitingApproval &&
@@ -232,30 +242,37 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
         icon: <WifiOffIcon />,
         title: awaitingApproval
           ? gt`${{ environment: activeEnvironmentUnavailableState.label }} is waiting to approve this device`
-          : environmentReconnecting
-            ? gt`${{ environment: activeEnvironmentUnavailableState.label }} is reconnecting`
-            : gt`${{ environment: activeEnvironmentUnavailableState.label }} is offline`,
+          : signInMissing
+            ? gt`T3 Connect sign-in did not load`
+            : environmentReconnecting
+              ? gt`${{ environment: activeEnvironmentUnavailableState.label }} is reconnecting`
+              : gt`${{ environment: activeEnvironmentUnavailableState.label }} is offline`,
         description: awaitingApproval ? (
           (unavailableConnection.error ?? undefined)
+        ) : signInMissing ? (
+          gt`Reload to reconnect ${{ environment: activeEnvironmentUnavailableState.label }}.`
         ) : activeEnvironment ? (
           <ConnectionDiagnosisHeadline environment={activeEnvironment} />
         ) : undefined,
+        // Actions are right-aligned, so the retry button stays last and stays mounted: Disconnect
+        // appearing later or an attempt starting must never slide Disconnect under the cursor.
         actions: (
           <>
-            {unavailableConnection.phase !== "connecting" ? (
-              <Button
-                size="xs"
-                variant="ghost"
-                onClick={() =>
-                  void handleReconnectActiveEnvironmentStable(
-                    activeEnvironmentUnavailableState.environmentId,
-                  )
-                }
-              >
-                {environmentReconnecting ? gt`Retry now` : gt`Reconnect`}
-              </Button>
-            ) : null}
             {disconnectAction}
+            <Button
+              size="xs"
+              variant="ghost"
+              disabled={!signInMissing && unavailableConnection.phase === "connecting"}
+              onClick={() =>
+                signInMissing
+                  ? retryClerkLoad()
+                  : void handleReconnectActiveEnvironmentStable(
+                      activeEnvironmentUnavailableState.environmentId,
+                    )
+              }
+            >
+              {signInMissing ? gt`Reload` : environmentReconnecting ? gt`Retry now` : gt`Reconnect`}
+            </Button>
           </>
         ),
       });
@@ -283,12 +300,15 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
               ? gt`Could not update server`
               : gt`Updating server`,
         description:
-          serverUpdateState.status === "failed"
-            ? serverUpdateState.message
-            : serverUpdateStageLabel(serverUpdateState.stage, messages),
+          serverUpdateState.status === "failed" ? (
+            <ServerUpdateErrorText message={serverUpdateFailureText(serverUpdateState, messages)} />
+          ) : (
+            serverUpdateStageLabel(serverUpdateState.stage, messages)
+          ),
         actions: !updateFailed ? (
           disconnectAction
         ) : !versionMismatch ||
+          refusedUpdateReason(serverConfig, versionMismatch.clientVersion) !== null ||
           (versionMismatchSelfUpdate === "desktop-managed" &&
             !versionMismatchDesktopAppUpdate) ? undefined : (
           <ServerUpdateAction

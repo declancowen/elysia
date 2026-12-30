@@ -2,10 +2,10 @@ import { type AtomCommand } from "@elysiatools/client-runtime/state/runtime";
 import {
   AuthOrchestrationOperateScope,
   EnvironmentAuthorizationError,
-  EnvironmentId,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/auth";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { assert, beforeEach, expect, it, vi } from "vite-plus/test";
 import { useOrchestrationCommand } from "./use-orchestration-command";
 
@@ -15,6 +15,10 @@ const state = vi.hoisted(() => ({
   run: vi.fn(),
 }));
 
+vi.mock("gt-react", async (importOriginal) => {
+  const gt = await importOriginal<typeof import("gt-react")>();
+  return { ...gt, useMessages: () => gt.mSource };
+});
 vi.mock("react", () => ({ useCallback: (callback: unknown) => callback }));
 vi.mock("./session", () => ({ readEnvironmentScope: state.readScope }));
 vi.mock("./use-atom-command", () => ({ useAtomCommand: () => state.run }));

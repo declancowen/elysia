@@ -1,4 +1,4 @@
-import { MessageId, RunId } from "@elysiatools/contracts";
+import { MessageId, RunId } from "@elysiatools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 import { observeTimelineRun, resolveDisclosureRevealScrollDelta } from "./timelineScrollAnchoring";
 

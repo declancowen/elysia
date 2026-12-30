@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - exercise installed CommonJS dependencies in Node.
+// oxlint-disable effecttsgo/node-builtin-import -- exercise installed CommonJS dependencies in Node.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeURL from "node:url";
 import { it } from "vite-plus/test";

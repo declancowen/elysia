@@ -1,8 +1,5 @@
-import {
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ModelSelection,
-} from "@elysiatools/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import { type ModelSelection } from "@elysiatools/contracts/modelSelection";
 import { useState } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -172,15 +169,10 @@ it("keeps a docked picker open after a pick and hands focus to that model's effo
   await expect.element(search).not.toBeInTheDocument();
 });
 
-vi.mock("@elysiatools/contracts", async (original) => ({
-  ...(await original<typeof import("@elysiatools/contracts")>()),
+vi.mock("@elysiatools/contracts/forkPolicy", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts/forkPolicy")>()),
   SINGLE_PROVIDER_UI: false,
   isEnabledProviderDriver: () => true,
 }));
 
 // Retained multi-provider behavior; the shipped native policy remains unchanged.
-vi.mock("../../../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
-  ...(await original<typeof import("@elysiatools/contracts")>()),
-  SINGLE_PROVIDER_UI: false,
-  isEnabledProviderDriver: () => true,
-}));

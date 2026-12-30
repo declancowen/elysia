@@ -1,10 +1,7 @@
-import {
-  ProviderOptionDescriptor,
-  type ProviderInstanceId,
-  type ServerProvider,
-  type ServerProviderModel,
-  type ServerSettings,
-} from "@elysiatools/contracts";
+import { ProviderOptionDescriptor } from "@elysiatools/contracts/model";
+import type { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import type { ServerProvider, ServerProviderModel } from "@elysiatools/contracts/server";
+import type { ServerSettings } from "@elysiatools/contracts/settings";
 import { createModelCapabilities } from "@elysiatools/shared/model";
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";

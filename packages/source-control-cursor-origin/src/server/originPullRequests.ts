@@ -7,15 +7,17 @@ import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import type {
-  ChangeRequest,
   PullRequestActor,
   PullRequestCheck,
   PullRequestCheckStatus,
   PullRequestChecksState,
   PullRequestMergeability,
   PullRequestState,
-} from "@elysiatools/contracts";
-import { SourceControlProviderKind } from "@elysiatools/contracts";
+} from "@elysiatools/contracts/pullRequest";
+import {
+  type ChangeRequest,
+  SourceControlProviderKind,
+} from "@elysiatools/contracts/sourceControl";
 import { quoteGitPatchPath } from "@elysiatools/shared/gitPatchPath";
 import { parseChangeRequestUrl } from "../shared/definition.ts";
 

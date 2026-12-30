@@ -1,7 +1,3 @@
-import { msg } from "gt-react";
-import { GENERIC_MIME_TYPES } from "@elysiatools/shared/image";
-import { imageMimeTypeFromBytes } from "@elysiatools/shared/image";
-import { useGT } from "gt-react";
 import { thrownErrorMessage } from "@elysiatools/client-runtime/errors";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import {
@@ -13,29 +9,31 @@ import {
   type MediaReference,
 } from "@elysiatools/client-runtime/media-reference";
 import { resolveAssetUrl } from "@elysiatools/client-runtime/state/assets";
+import { previewFileMimeType } from "@elysiatools/client-runtime/state/attachments";
 import { settlePromise, squashAtomCommandFailure } from "@elysiatools/client-runtime/state/runtime";
+import type { AssetResource } from "@elysiatools/contracts/assets";
 import {
   AuthFilesystemReadScope,
-  type AssetResource,
-  type ContextMenuItem,
-  type EnvironmentId,
   sessionGrantsScope,
   type SessionGrantInput,
-  type ContextMenuSource,
-} from "@elysiatools/contracts";
-import { AsyncResult } from "effect/reactivity";
-
+} from "@elysiatools/contracts/auth";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { ContextMenuItem, ContextMenuSource } from "@elysiatools/contracts/ipc";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import { useMessages, msg } from "gt-react";
 import { useRef, useState, type ReactElement } from "react";
+
 import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
 import { readLocalApi } from "../../localApi";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { assetEnvironment } from "../../state/assets";
 import { useEnvironmentQuery } from "../../state/query";
 import { environmentSession, readPreparedConnection } from "../../state/session";
-import { m } from "../../i18n/messages";
+
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { canCopyFiles, copyFileToClipboard } from "../files/useFileCopy";
 import { downloadMedia, readMediaBlob, readMediaPng } from "./mediaContent";
 import { focusedClipboard } from "../../threadPopoutStore";
 
@@ -66,6 +64,7 @@ function canReadHostMedia(environmentId: EnvironmentId | null): boolean {
 }
 
 export function useMediaActions(source: MediaActionSource) {
+  const m = useMessages();
   const hostEnvironmentId =
     source.asset &&
     (source.asset.resource._tag === "workspace-file" || source.asset.resource._tag === "media-file")
@@ -128,14 +127,31 @@ export function useMediaActions(source: MediaActionSource) {
   };
   const readAttachmentFile = async () => {
     const blob = await readMediaBlob(await actionUrl());
-    const reportedType = blob.type.split(";", 1)[0]?.trim() ?? "";
-    const sniffedType =
-      source.kind === "image" && (!reportedType || GENERIC_MIME_TYPES.has(reportedType))
-        ? imageMimeTypeFromBytes(new Uint8Array(await blob.slice(0, 12).arrayBuffer()))
-        : null;
-    return new File([blob], mediaFileName(source), { type: sniffedType ?? reportedType });
+    const type = previewFileMimeType({
+      kind: source.kind,
+      reportedType: blob.type,
+      head: new Uint8Array(await blob.slice(0, 12).arrayBuffer()),
+    });
+    return new File([blob], mediaFileName(source), { type });
   };
-  return { save, copyImage, readAttachmentFile, canReadMedia, assertCanReadMedia };
+  // The desktop process fetches the file, so bytes held only by this page (blob:, data:) cannot copy.
+  const canCopyFile =
+    canCopyFiles() && (source.asset !== undefined || /^https?:/i.test(source.src ?? ""));
+  const copyFile = () =>
+    copyFileToClipboard(m, source.asset?.environmentId ?? null, async () => ({
+      path: source.reference?.kind === "file" ? source.reference.path : null,
+      url: await actionUrl(),
+      name: mediaFileName(source),
+    }));
+  return {
+    save,
+    copyImage,
+    canCopyFile,
+    copyFile,
+    readAttachmentFile,
+    canReadMedia,
+    assertCanReadMedia,
+  };
 }
 
 export function MediaActions({
@@ -147,8 +163,9 @@ export function MediaActions({
   children: ReactElement;
   showTooltip?: boolean;
 }) {
-  const gt = useGT();
-  const { save, copyImage, canReadMedia, assertCanReadMedia } = useMediaActions(source);
+  const m = useMessages();
+  const { save, copyImage, canCopyFile, copyFile, canReadMedia, assertCanReadMedia } =
+    useMediaActions(source);
   const [tooltipOpen, setTooltipOpen] = useState(false);
   const menuOpen = useRef(false);
   const reference = source.reference;
@@ -157,7 +174,6 @@ export function MediaActions({
   const showMenu = async (position: { x: number; y: number }, menuSource: ContextMenuSource) => {
     const api = readLocalApi();
     if (!api || menuOpen.current) return;
-    menuOpen.current = true;
     setTooltipOpen(false);
     let failureTitle = m(msg("Could not open media menu"));
     let progressToast: ReturnType<typeof toastManager.add> | undefined;
@@ -183,7 +199,7 @@ export function MediaActions({
       if (source.onOpenFile)
         items.push({
           id: "open-file",
-          label: gt`Open in file viewer`,
+          label: m(msg("Open in file viewer")),
           icon: "workspace-page",
           separatorBefore: true,
           disabled: !canReadMedia,
@@ -198,13 +214,19 @@ export function MediaActions({
       if (source.kind === "image") {
         items.push({
           id: "copy-image",
-          label: gt`Copy image`,
+          label: m(msg("Copy image")),
           icon: "copy",
           disabled: unavailable || !canCopyImage,
         });
       }
+      if (canCopyFile) {
+        items.push({ id: "copy-file", label: m(msg("Copy file")), disabled: unavailable });
+      }
 
-      const action = await api.contextMenu.show(items, position, menuSource);
+      menuOpen.current = true;
+      const action = await api.contextMenu.show(items, position, menuSource).finally(() => {
+        menuOpen.current = false;
+      });
       if (!action) return;
       failureTitle =
         action === "copy-full-path"
@@ -250,6 +272,8 @@ export function MediaActions({
       } else if (action === "open-file") {
         assertCanReadMedia();
         source.onOpenFile?.();
+      } else if (action === "copy-file") {
+        void copyFile();
       } else if (action === "save" || action === "copy-image") {
         progressToast = toastManager.add({
           type: "loading",
@@ -274,7 +298,6 @@ export function MediaActions({
       if (progressToast) toastManager.update(progressToast, toast);
       else toastManager.add(toast);
     }
-    menuOpen.current = false;
   };
 
   return (

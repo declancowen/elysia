@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- native profile paths belong to the server host.
+// oxlint-disable effecttsgo/node-builtin-import -- native profile paths belong to the server host.
 import * as NodePath from "node:path";
 import type { Options } from "@anthropic-ai/claude-agent-sdk";
 import * as Effect from "effect/Effect";

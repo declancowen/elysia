@@ -1,8 +1,8 @@
-import {
-  type EnvironmentId,
-  type PullRequestRef,
-  type PullRequestStackMembership,
-} from "@elysiatools/contracts";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type {
+  PullRequestRef,
+  PullRequestStackMembership,
+} from "@elysiatools/contracts/pullRequest";
 import { T, useGT, Var } from "gt-react";
 import { useState } from "react";
 import { usePullRequestStack } from "~/state/usePullRequestStack";

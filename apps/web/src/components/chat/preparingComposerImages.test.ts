@@ -1,5 +1,6 @@
 import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
-import { EnvironmentId, ProviderDriverKind, ThreadId } from "@elysiatools/contracts";
+import { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import { ProviderDriverKind } from "@elysiatools/contracts/providerInstance";
 import { expect, it } from "vite-plus/test";
 import { composerTargetKey, useComposerDraftStore } from "../../composerDraftStore";
 import {

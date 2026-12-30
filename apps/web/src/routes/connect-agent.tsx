@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { CONNECTIONS_ENABLED } from "@elysiatools/contracts";
+import { CONNECTIONS_ENABLED } from "@elysiatools/contracts/forkPolicy";
 import { ConnectAgentSurface } from "../components/auth/ConnectAgentSurface";
 
 export const Route = createFileRoute("/connect-agent")({

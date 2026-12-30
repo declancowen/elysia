@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@elysiatools/contracts";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { writeUsagePrices, type UsagePriceTarget } from "./usagePriceTargets";

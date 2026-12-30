@@ -1,15 +1,16 @@
-import {
-  type EnvironmentId,
-  type PullRequestDetailView,
-  type PullRequestRef,
-  type PullRequestConversationThread,
-} from "@elysiatools/contracts";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type {
+  PullRequestDetailView,
+  PullRequestRef,
+  PullRequestConversationThread,
+} from "@elysiatools/contracts/pullRequest";
 import { canResolvePullRequestThread } from "@elysiatools/client-runtime/pull-request-editing";
-import { msg, useGT } from "gt-react";
+import { useMessages, msg, useGT } from "gt-react";
 import { useState } from "react";
-import { m } from "~/i18n/messages";
+
 import { pullRequestEnvironment } from "~/state/pullRequests";
 import { useAtomCommand } from "~/state/use-atom-command";
+
 import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
 
@@ -30,6 +31,7 @@ export function PullRequestResolveThreadButton({
   thread: Pick<PullRequestConversationThread, "id" | "isResolved" | "canResolve">;
   onRefresh: () => void;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const [pending, setPending] = useState(false);
   const setThreadResolution = useAtomCommand(pullRequestEnvironment.setThreadResolution, {

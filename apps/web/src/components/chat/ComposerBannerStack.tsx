@@ -48,10 +48,9 @@ function bannerPriority(item: ComposerBannerStackEntry) {
 interface ComposerBannerStackProps {
   readonly className?: string;
   readonly items: ReadonlyArray<ComposerBannerStackEntry>;
-  readonly attachedAbove?: ReactNode;
 }
 
-export function ComposerBannerStack({ className, items, attachedAbove }: ComposerBannerStackProps) {
+export function ComposerBannerStack({ className, items }: ComposerBannerStackProps) {
   const gt = useGT();
   const [stackExpanded, setStackExpanded] = useState(false);
   const noticesRef = useRef<HTMLDivElement>(null);
@@ -79,15 +78,7 @@ export function ComposerBannerStack({ className, items, attachedAbove }: Compose
 
   const orderedItems = items.toSorted((a, b) => bannerPriority(a) - bannerPriority(b));
   const frontItem = orderedItems[0];
-  if (!frontItem) {
-    return (
-      <>
-        {null}
-        {attachedAbove}
-        {null}
-      </>
-    );
-  }
+  if (!frontItem) return null;
   const stackedItems = orderedItems.slice(1);
   const hasStack = stackedItems.length > 0;
   const showCollapsedStackCap = hasStack && exitingItemId !== frontItem.id;
@@ -199,7 +190,6 @@ export function ComposerBannerStack({ className, items, attachedAbove }: Compose
           </div>
         </div>
       ) : null}
-      {attachedAbove}
       <ComposerBanner.Attachment
         className={className}
         data-composer-banner-drawer="true"
@@ -261,7 +251,8 @@ export function NoticeText({
       // Ignore the space taken by the details button itself so it cannot
       // sustain its own overflow after the text would otherwise fit.
       const recoveredWidth = detailsRef.current ? detailsRef.current.offsetWidth + 4 : 0;
-      const hidden = getComputedStyle(text).position === "absolute";
+      const hidden =
+        getComputedStyle(text).position === "absolute" && Boolean(text.textContent?.trim());
       const overflowing =
         hidden ||
         [text, ...text.querySelectorAll("*")].some((element) => {

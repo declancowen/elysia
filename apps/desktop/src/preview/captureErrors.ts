@@ -1,4 +1,4 @@
-import { PreviewCaptureFailure } from "@elysiatools/contracts";
+import { PreviewCaptureFailure } from "@elysiatools/contracts/previewCapture";
 import * as Cause from "effect/Cause";
 import type { PreviewManagerError } from "./Manager.ts";
 

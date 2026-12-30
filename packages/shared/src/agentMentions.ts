@@ -1,15 +1,15 @@
 import {
   AgentDelegationActivityPayload,
-  ComposerContextId,
-  ProjectId,
-  ThreadId,
   type OrchestrationMessage,
-  type OrchestrationV2TurnItem,
-  EventId,
   type AgentGetDelegationResult,
   type AgentProfile,
+} from "@elysiatools/contracts/agents";
+import { ComposerContextId } from "@elysiatools/contracts/composerContext";
+import { ProjectId, ThreadId, EventId } from "@elysiatools/contracts/baseSchemas";
+import {
+  type OrchestrationV2TurnItem,
   type OrchestrationV2ProjectedTurnItem,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import {
   collectComposerContextReferences,

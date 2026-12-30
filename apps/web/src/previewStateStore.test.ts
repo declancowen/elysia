@@ -1,10 +1,6 @@
 import { scopedThreadKey, scopeThreadRef } from "@elysiatools/client-runtime/environment";
-import {
-  type EnvironmentId,
-  type PreviewEvent,
-  type PreviewSessionSnapshot,
-  ThreadId,
-} from "@elysiatools/contracts";
+import { type EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import type { PreviewEvent, PreviewSessionSnapshot } from "@elysiatools/contracts/preview";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import {
   applyPreviewDesktopState,

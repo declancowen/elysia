@@ -1,17 +1,18 @@
-import { useEffect } from "react";
-import { useEffectEvent } from "react";
-import { useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
+
 import { APP_VERSION } from "~/branding";
 import { hasCloudPublicConfig } from "~/cloud/publicConfig";
 import { useCloudLinkController } from "~/cloud/useCloudLinkController";
 import { environmentCatalog } from "~/connection/catalog";
-import { useRelayEnvironmentDiscovery } from "~/state/environments";
-import { type EnvironmentPresentation } from "~/state/environments";
+import { useRelayEnvironmentDiscovery, type EnvironmentPresentation } from "~/state/environments";
+
 import { serverEnvironment } from "~/state/server";
-import { readEnvironmentScope } from "~/state/session";
-import { usePreparedConnection } from "~/state/session";
-import { useElysiaConnectTurnOn } from "../../cloud/useElysiaConnectTurnOn";
+import { readEnvironmentScope, usePreparedConnection } from "~/state/session";
+
+import { useElysiaConnectTurnOn } from "~/cloud/useElysiaConnectTurnOn";
 import { managedCapabilityDenial } from "@elysiatools/client-runtime/contract-labels";
+import { thrownErrorMessage } from "@elysiatools/client-runtime/errors";
+
 import { SessionPermissions } from "./SessionPermissions";
 import {
   ChevronRightIcon,
@@ -23,32 +24,27 @@ import {
   RouteIcon,
 } from "~/icons";
 import { useAtomValue } from "@effect/atom-react";
-import {
-  connectionRoutes,
-  connectionStatusText,
-  environmentMcpUrl,
-  hasSavedBearerRoute,
-  connectionErrorText,
-  localEnvironmentMcpUrl,
-} from "@elysiatools/client-runtime/connection";
-import type { ConnectionCatalogEntry } from "@elysiatools/client-runtime/connection";
 
+import { AuthRelayWriteScope } from "@elysiatools/contracts/auth";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import {
-  AuthRelayWriteScope,
-  type EnvironmentId,
   connectReachabilityHelpUrl,
   formatConnectReachable,
-  resolveEnvironmentMachineKind,
-} from "@elysiatools/contracts";
-
+} from "@elysiatools/contracts/environmentHttp";
+import { resolveEnvironmentMachineKind } from "@elysiatools/contracts/server";
+import {
+  connectionRoutes,
+  hasSavedBearerRoute,
+  connectionErrorText,
+  connectionStatusText,
+  environmentMcpUrl,
+  localEnvironmentMcpUrl,
+  type ConnectionCatalogEntry,
+} from "@elysiatools/client-runtime/connection";
 import * as Option from "effect/Option";
-import { msg } from "gt-react";
-import { T } from "gt-react";
-import { useGT } from "gt-react";
-import { useMessages } from "gt-react";
-import { plural } from "gt-react";
-import { part } from "gt-react";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { mSource, msg, T, useGT, useMessages, plural, part } from "gt-react";
+import type { MessageResolver } from "../../i18n/messages";
+
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { cn } from "../../lib/utils";
 import { SettingsRow } from "./settingsLayout";
@@ -76,8 +72,15 @@ import {
   supportsServerUpdateThreadContinuation,
 } from "~/versionSkew";
 
+import {
+  accessSettingTarget,
+  tunnelOffQuestion,
+} from "@elysiatools/client-runtime/access-settings";
+import { requestConfirmDialog } from "~/confirmDialog";
+import { useAccessSettingsEnvironment } from "./AccessSettingsSection";
+
 import { usePrimaryCloudLinkState } from "~/cloud/cloudLinkState";
-import { elysiaConnectMcpUrl } from "~/cloud/elysiaConnectState";
+import { elysiaConnectMcpUrl } from "@elysiatools/client-runtime/elysia-connect-state";
 
 import { isLoopbackHostname } from "~/environments/primary/target";
 
@@ -106,7 +109,7 @@ type SavedBackendListRowProps = {
 
 export function savedBackendStatus(
   environment: EnvironmentPresentation,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): {
   readonly text: string;
   readonly tone: "muted" | "error";
@@ -145,6 +148,7 @@ export function savedBackendStatus(
 }
 
 function useCopyMcpUrl() {
+  const messages = useMessages();
   const gt = useGT();
   return useCopyToClipboard<{ url: string }>({
     target: {
@@ -156,7 +160,7 @@ function useCopyMcpUrl() {
       toastManager.add({
         type: "success",
         title: gt`MCP URL copied`,
-        description: gt`Add it to an agent, e.g. claude mcp add --transport http t3 ${{ url }}`,
+        description: gt`Add it to an agent, e.g. claude mcp add --transport http elysia ${{ url }}`,
       });
     },
     onError: (error) => {
@@ -164,7 +168,7 @@ function useCopyMcpUrl() {
         stackedThreadToast({
           type: "error",
           title: gt`Could not copy MCP URL`,
-          description: error.message,
+          description: thrownErrorMessage(error, messages),
         }),
       );
     },
@@ -204,7 +208,7 @@ export function SavedBackendListRow({
         stackedThreadToast({
           type: "error",
           title: gt`Could not copy trace ID`,
-          description: error.message,
+          description: thrownErrorMessage(error, messages),
         }),
       );
     },
@@ -257,11 +261,13 @@ export function SavedBackendListRow({
       (lastDescriptor === undefined ? null : { environment: lastDescriptor }),
   );
   const routeCount = connectionRoutes(environment.entry).length;
+  const lastKnownVersion =
+    serverVersion === null ? null : gt`Last known host version ${{ version: serverVersion }}`;
   const subtitleText = [
     environmentTransportLabel(environment, connectedTarget, messages),
     // The headline below names the failure in full.
     diagnosis ? null : resumingServerUpdate ? gt`Restarting` : status.text,
-    enabled && versionMismatch ? serverVersion : null,
+    enabled && versionMismatch ? (isConnected ? serverVersion : lastKnownVersion) : null,
   ]
     .filter((value): value is string => value !== null)
     .join(" · ");
@@ -281,7 +287,7 @@ export function SavedBackendListRow({
         : gt`Switched off`
   }${
     versionMismatch
-      ? `\n${gt`Update available: ${{ serverVersion: versionMismatch.serverVersion }} → ${{ clientVersion: versionMismatch.clientVersion }}`}`
+      ? `\n${isConnected ? gt`Update available: ${{ serverVersion: versionMismatch.serverVersion }} → ${{ clientVersion: versionMismatch.clientVersion }}` : lastKnownVersion}`
       : ""
   }`;
 
@@ -388,6 +394,7 @@ export function SavedBackendListRow({
               hostLabel={environment.label}
               diagnosis={diagnosis}
               onRetry={() => void retryNow(environmentId)}
+              reloadsToRetry={environment.connection.signInMissing === true}
               onAddRoute={relayOnly ? () => onAddRoute(environment) : null}
             />
           ) : null}
@@ -418,7 +425,7 @@ export function SavedBackendListRow({
         <OutdatedServerUpdateAction
           environmentId={environmentId}
           serverLabel={gt({
-            context: "names a T3 server inside sentences such as {serverLabel} updated",
+            context: "names an Elysia server inside sentences such as {serverLabel} updated",
           })`${{ label: environment.label }} server`}
           fromVersion={lastDescriptor?.serverVersion}
           targetVersion={APP_VERSION}
@@ -430,7 +437,7 @@ export function SavedBackendListRow({
         <ServerUpdateAction
           environmentId={environmentId}
           serverLabel={gt({
-            context: "names a T3 server inside sentences such as {serverLabel} updated",
+            context: "names an Elysia server inside sentences such as {serverLabel} updated",
           })`${{ label: environment.label }} server`}
           selfUpdate={resolveServerSelfUpdateCapability(environment.serverConfig)}
           installation={environment.serverConfig?.environment.capabilities.serverInstallation}
@@ -658,6 +665,11 @@ function ConfiguredCloudLinkRow({
     messages,
   );
   const turnOn = useElysiaConnectTurnOn(environmentId);
+  const accessSettings = useAccessSettingsEnvironment(environmentId);
+  const tunnelOffBlocked =
+    accessSettings?.connection.throughTunnel === true
+      ? (accessSettingTarget("tunnel", accessSettings)?.blocked.off ?? null)
+      : null;
   // Turning on needs relay configuration permission; turning off works from anywhere.
   const showSwitch = turnOn.kind !== "on-host" || managedTunnelActive;
   const [isUpdating, setIsUpdating] = useState(false);
@@ -727,8 +739,21 @@ function ConfiguredCloudLinkRow({
 
   const updateManagedTunnel = async (enabled: boolean) => {
     if (!readEnvironmentScope(environmentId, AuthRelayWriteScope)) return;
+    const question =
+      enabled || accessSettings === undefined
+        ? null
+        : tunnelOffQuestion([accessSettings], messages);
+    if (question !== null) {
+      const confirmed = await requestConfirmDialog(`${question.title}\n${question.message}`, {
+        variant: "destructive",
+      });
+      if (confirmed !== true) return;
+    }
     setIsUpdating(true);
-    const ok = await reconcileCloudState({ managedTunnel: enabled, publish: publishAgentActivity });
+    const ok = await reconcileCloudState(
+      { managedTunnel: enabled, publish: publishAgentActivity },
+      !enabled && accessSettings?.connection.throughTunnel === true,
+    );
     if (ok) {
       toastManager.add({
         type: "success",
@@ -812,8 +837,19 @@ function ConfiguredCloudLinkRow({
             ) : (
               <CloudLinkSwitch
                 checked={managedTunnelActive}
-                disabled={switchDisabled || tunnelNeedsConfigure}
-                disabledReason={disabledReason ?? (tunnelNeedsConfigure ? configureReason : null)}
+                disabled={
+                  switchDisabled ||
+                  tunnelNeedsConfigure ||
+                  (managedTunnelActive && tunnelOffBlocked !== null)
+                }
+                disabledReason={
+                  disabledReason ??
+                  (tunnelNeedsConfigure
+                    ? configureReason
+                    : managedTunnelActive && tunnelOffBlocked !== null
+                      ? messages(tunnelOffBlocked)
+                      : null)
+                }
                 onCheckedChange={(enabled) => void updateManagedTunnel(enabled)}
               />
             )
@@ -827,7 +863,7 @@ function ConfiguredCloudLinkRow({
       ) : (
         <SettingsRow
           title={setting("t3-connect").title}
-          description={gt`Run \`t3 connect link\` on the host, then restart Elysia there.`}
+          description={gt`Run \`elysia connect link\` on the host, then restart Elysia there.`}
         />
       )}
       {signedOut && showSwitch ? null : (

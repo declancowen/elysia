@@ -1,5 +1,5 @@
 import type { EnvironmentThreadShell } from "@elysiatools/client-runtime/state/shell";
-import type { ThreadPullRequestLink } from "@elysiatools/contracts";
+import type { ThreadPullRequestLink } from "@elysiatools/contracts/threadPullRequest";
 import { sourceControlClients } from "@elysiatools/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 import {

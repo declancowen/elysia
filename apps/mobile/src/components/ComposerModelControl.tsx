@@ -1,4 +1,5 @@
-import type { ModelSelection, ProviderDriverKind } from "@elysiatools/contracts";
+import type { ModelSelection } from "@elysiatools/contracts/modelSelection";
+import type { ProviderDriverKind } from "@elysiatools/contracts/providerInstance";
 import { useGT, useMessages } from "gt-react-native";
 import {
   buildTraitsTriggerDisplay,
@@ -72,6 +73,7 @@ export function ComposerModelControl(props: {
             provider={props.modelOption?.providerDriver}
             displayName={badge.displayName}
             accentColor={badge.accentColor}
+            badgeText={badge.initials}
             showBadge
             surfaceColor={props.surfaceColor}
             size={size}

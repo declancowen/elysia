@@ -1,7 +1,6 @@
-import { StackActions, useNavigation, useRoute, type Route } from "@react-navigation/native";
+import { StackActions, type Route, useNavigation, useRoute } from "@react-navigation/native";
 import { use } from "react";
-import { CONNECTIONS_ENABLED, type EnvironmentId, type ThreadId } from "@elysiatools/contracts";
-
+import { type EnvironmentId, type ThreadId } from "@elysiatools/contracts/baseSchemas";
 import { linkedThreadStep } from "../../lib/android-workspace-navigation";
 import { linkedThreadRouteParams } from "./linkedThreadRoute";
 import {
@@ -9,6 +8,7 @@ import {
   type ThreadInspectorTarget,
   useOpenThreadInspector,
 } from "./thread-inspector-navigation";
+import { CONNECTIONS_ENABLED } from "@elysiatools/contracts/forkPolicy";
 
 export function useOpenLinkedThread() {
   const navigation = useNavigation();

@@ -1,4 +1,5 @@
-import type { ThreadId, WorktreeSetupSnapshot } from "@elysiatools/contracts";
+import type { ThreadId } from "@elysiatools/contracts/baseSchemas";
+import type { WorktreeSetupSnapshot } from "@elysiatools/contracts/worktreeSetup";
 import {
   holdWorktreeSetupSnapshot,
   worktreeSetupSettledTurn,

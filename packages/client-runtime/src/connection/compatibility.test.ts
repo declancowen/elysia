@@ -1,8 +1,8 @@
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import {
-  EnvironmentId,
   ORCHESTRATION_PROTOCOL_VERSION,
   type ExecutionEnvironmentDescriptor,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/environment";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

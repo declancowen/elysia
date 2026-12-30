@@ -6,13 +6,9 @@ import { ComposerContextLabel } from "./ComposerContextLabel";
 import { useAtomValue } from "@effect/atom-react";
 import { shortcutLabelForCommand } from "../keybindings";
 import { primaryServerKeybindingsAtom } from "../state/server";
-import type { EnvironmentId } from "@elysiatools/contracts";
-import { PlusIcon } from "~/icons";
-import { ScaleIcon } from "~/icons";
-import { Fragment } from "react";
-import { memo } from "react";
-import { useState } from "react";
-import { CircleArrowUpIcon } from "~/icons";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { PlusIcon, ScaleIcon, CircleArrowUpIcon } from "~/icons";
+import { Fragment, memo, useState } from "react";
 
 import {
   handleHighlightedPinKeyDown,
@@ -38,6 +34,8 @@ import {
   SelectSeparator,
   SelectValue,
 } from "./ui/select";
+
+import { textDirection } from "~/textDirection";
 
 interface BranchToolbarEnvironmentSelectorProps {
   autoEnvironmentLabel?: string | undefined;
@@ -273,7 +271,9 @@ function EnvironmentSelector({
                     ) : (
                       <EnvironmentMachineIcon kind={env.machine} className="size-3 shrink-0" />
                     )}
-                    <span className="min-w-0 flex-1 truncate">{env.label}</span>
+                    <span className="min-w-0 flex-1 truncate" dir={textDirection(env.label)}>
+                      {env.label}
+                    </span>
                     <ProjectPinButton
                       name={env.label}
                       pinned={env.pinned === true}

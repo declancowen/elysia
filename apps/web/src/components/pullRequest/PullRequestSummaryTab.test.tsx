@@ -1,12 +1,9 @@
 import { GTProvider } from "gt-react";
 import { createElement } from "react";
 import { act } from "../../../test/act";
-import {
-  SourceControlProviderKind,
-  EnvironmentId,
-  ProjectId,
-  type PullRequestDetailView,
-} from "@elysiatools/contracts";
+import { SourceControlProviderKind } from "@elysiatools/contracts/sourceControl";
+import { EnvironmentId, ProjectId } from "@elysiatools/contracts/baseSchemas";
+import { type PullRequestDetailView } from "@elysiatools/contracts/pullRequest";
 import { type ReactNode } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";

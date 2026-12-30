@@ -1,5 +1,5 @@
 import { PROJECT_ICON_COLORS } from "./projectIconColors";
-import { type ProjectIconColor } from "@elysiatools/contracts";
+import type { ProjectIconColor } from "@elysiatools/contracts/project";
 import { projectMonogram } from "@elysiatools/shared/projectMonogram";
 
 export interface ProjectIdentity {

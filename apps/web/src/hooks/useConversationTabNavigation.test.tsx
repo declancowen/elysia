@@ -5,7 +5,9 @@ vi.mock("vite-plus/test/browser", () => ({
 import { render as renderUi, type Screen } from "../../test/render";
 import { act } from "../../test/act";
 import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
-import { EnvironmentId, ProjectId, ThreadId, PageId, WorkTaskId } from "@elysiatools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import { PageId } from "@elysiatools/contracts/page";
+import { WorkTaskId } from "@elysiatools/contracts/workTask";
 import { useLayoutEffect } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { DraftId } from "../composerDraftStore";

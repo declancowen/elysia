@@ -1,7 +1,6 @@
-import { type DevicePlatformAvailability } from "@elysiatools/contracts";
-import { Check, Minus } from "~/icons";
-
+import { type DevicePlatformAvailability } from "@elysiatools/contracts/device";
 import { useGT } from "gt-react";
+import { Check, Minus } from "~/icons";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export function DeviceHostAvailability({

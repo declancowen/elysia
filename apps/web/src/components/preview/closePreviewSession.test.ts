@@ -1,17 +1,17 @@
-import {
-  type EnvironmentId,
-  type PreviewCloseInput,
-  type PreviewSessionSnapshot,
-  type ScopedThreadRef,
-} from "@elysiatools/contracts";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@elysiatools/contracts/environment";
+import type { PreviewCloseInput, PreviewSessionSnapshot } from "@elysiatools/contracts/preview";
 import { scopedThreadKey } from "@elysiatools/client-runtime/environment";
-import { Atom, AsyncResult } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+
 import {
   applyPreviewServerSnapshot,
   readThreadPreviewState,
   resetPreviewStateForTests,
 } from "~/previewStateStore";
+
 import { useClosedViewStore } from "~/closedViewStore";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { appAtomRegistry } from "~/rpc/atomRegistry";

@@ -1,11 +1,11 @@
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
+import { AuthOrchestrationOperateScope } from "@elysiatools/contracts/auth";
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { type ModelSelection } from "@elysiatools/contracts/modelSelection";
 import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
-  type ModelSelection,
   type ProviderInteractionMode,
   type RuntimeMode,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/providerPolicy";
 import { scopeThreadRef, scopedThreadKey } from "@elysiatools/client-runtime/environment";
 import {
   isAtomCommandInterrupted,
@@ -245,6 +245,7 @@ interface ImplementPlanInNewThreadInput extends PlanSendBase {
  * thread is deleted again if it cannot be started or opened.
  */
 export function useImplementPlanInNewThread(input: ImplementPlanInNewThreadInput) {
+  const resolve = useMessages();
   const gt = useGT();
   const {
     environmentId,
@@ -262,7 +263,6 @@ export function useImplementPlanInNewThread(input: ImplementPlanInNewThreadInput
     defaultRuntimeMode,
   } = input;
   const navigate = useNavigate();
-  const createThread = useOrchestrationCommand(threadEnvironment.create, { reportFailure: false });
   const deleteThread = useOrchestrationCommand(threadEnvironment.delete, { reportFailure: false });
   const startThreadTurn = useOrchestrationCommand(threadEnvironment.startTurn, {
     reportFailure: false,
@@ -298,53 +298,47 @@ export function useImplementPlanInNewThread(input: ImplementPlanInNewThreadInput
       effort: sendCtx.selectedPromptEffort,
       text: buildPlanImplementationPrompt(planMarkdown),
     });
-    const nextThreadTitle = truncate(buildPlanImplementationThreadTitle(planMarkdown));
+    const nextThreadTitle = truncate(buildPlanImplementationThreadTitle(planMarkdown, resolve));
     const nextThreadModelSelection: ModelSelection = sendCtx.selectedModelSelection;
 
     sendInFlightRef.current = true;
     beginLocalDispatch({ preparingWorktree: false });
 
-    const createResult = await createThread({
+    const startResult = await startThreadTurn({
       environmentId,
       input: {
         threadId: nextThreadId,
-        projectId: activeProject.id,
-        title: nextThreadTitle,
+        message: {
+          messageId: newMessageId(),
+          role: "user",
+          text: outgoingImplementationPrompt,
+          attachments: [],
+        },
         modelSelection: nextThreadModelSelection,
+        titleSeed: nextThreadTitle,
         runtimeMode: defaultRuntimeMode,
         interactionMode: "default",
-        branch: activeThreadBranch,
-        worktreePath: activeThread.worktreePath,
+        bootstrap: {
+          createThread: {
+            projectId: activeProject.id,
+            title: nextThreadTitle,
+            modelSelection: nextThreadModelSelection,
+            runtimeMode: defaultRuntimeMode,
+            interactionMode: "default",
+            branch: activeThreadBranch,
+            worktreePath: activeThread.worktreePath,
+            createdAt,
+          },
+        },
+        sourceProposedPlan: {
+          threadId: activeThread.id,
+          planId: activeProposedPlan.id,
+        },
         createdAt,
       },
     });
     let failure: AtomCommandResult<unknown, unknown> | null =
-      createResult._tag === "Failure" ? createResult : null;
-
-    if (failure === null) {
-      const startResult = await startThreadTurn({
-        environmentId,
-        input: {
-          threadId: nextThreadId,
-          message: {
-            messageId: newMessageId(),
-            role: "user",
-            text: outgoingImplementationPrompt,
-            attachments: [],
-          },
-          modelSelection: nextThreadModelSelection,
-          titleSeed: nextThreadTitle,
-          runtimeMode: defaultRuntimeMode,
-          interactionMode: "default",
-          sourceProposedPlan: {
-            threadId: activeThread.id,
-            planId: activeProposedPlan.id,
-          },
-          createdAt,
-        },
-      });
-      failure = startResult._tag === "Failure" ? startResult : null;
-    }
+      startResult._tag === "Failure" ? startResult : null;
 
     if (failure === null) {
       const startedResult = await settlePromise(() =>

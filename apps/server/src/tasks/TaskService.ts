@@ -1,13 +1,12 @@
+import { CommandId, MessageId } from "@elysiatools/contracts/baseSchemas";
 import {
-  CommandId,
-  MessageId,
   WorkTask,
   WorkTaskError,
   type WorkTaskListResult,
   type WorkTaskLookupInput,
   type WorkTaskSaveInput,
   type WorkTaskMutationResult,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/workTask";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";

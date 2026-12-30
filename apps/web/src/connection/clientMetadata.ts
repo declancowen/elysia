@@ -1,9 +1,9 @@
-import {
-  type AuthClientMetadataDeviceType,
-  type AuthClientPresentationMetadata,
-  type ClientOs,
-  type DesktopBridge,
-} from "@elysiatools/contracts";
+import type {
+  AuthClientMetadataDeviceType,
+  AuthClientPresentationMetadata,
+} from "@elysiatools/contracts/auth";
+import type { ClientOs } from "@elysiatools/contracts/baseSchemas";
+import type { DesktopBridge } from "@elysiatools/contracts/ipc";
 
 export interface BrowserIdentity {
   readonly userAgent: string;

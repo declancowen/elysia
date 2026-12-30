@@ -1,14 +1,10 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
-import {
-  EventId,
-  ProjectId,
-  ProviderInstanceId,
-  ThreadId,
-  WorkTaskId,
-  PageId,
-  type OrchestrationV2DomainEvent,
-} from "@elysiatools/contracts";
+import { EventId, ProjectId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import { WorkTaskId } from "@elysiatools/contracts/workTask";
+import { PageId } from "@elysiatools/contracts/page";
+import { type OrchestrationV2DomainEvent } from "@elysiatools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

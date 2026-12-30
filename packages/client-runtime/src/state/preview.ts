@@ -1,8 +1,10 @@
-import { HtmlPreviewColor, WS_METHODS, type ScopedThreadRef } from "@elysiatools/contracts";
+import type { ScopedThreadRef } from "@elysiatools/contracts/environment";
+import { HtmlPreviewColor } from "@elysiatools/contracts/preview";
+import { WS_METHODS } from "@elysiatools/contracts/rpc";
 import type { HtmlRenderTheme } from "@elysiatools/shared/htmlRender";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import {

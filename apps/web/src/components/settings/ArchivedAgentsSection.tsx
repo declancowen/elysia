@@ -1,5 +1,5 @@
 import { T, useGT } from "gt-react";
-import { type EnvironmentId } from "@elysiatools/contracts";
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import { settlePromise, squashAtomCommandFailure } from "@elysiatools/client-runtime/state/runtime";
 import { RotateCcwIcon, ChannelIcon } from "~/icons";
 import { useRef, useState } from "react";

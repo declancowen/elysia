@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import * as Schema from "effect/Schema";
-import { ProviderInstanceId } from "@elysiatools/contracts";
+import { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
 import { resolveClaudeCatalogContextWindowTokens } from "./ClaudeModelCatalog.ts";
 import {
   ELYSIA_MODELS,

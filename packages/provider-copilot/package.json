@@ -1,0 +1,24 @@
+{
+  "name": "@elysiatools/provider-copilot",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./client": "./src/client.ts",
+    "./settings": "./src/settings.ts",
+    "./server": "./src/server.ts"
+  },
+  "dependencies": {
+    "@elysiatools/contracts": "workspace:*",
+    "@elysiatools/provider-acp": "workspace:*",
+    "@elysiatools/provider-core": "workspace:*",
+    "@elysiatools/shared": "workspace:*",
+    "@microsoft/copilot-sdk": "2.0.16",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/vitest": "catalog:",
+    "@elysiatools/provider-testing": "workspace:*",
+    "@types/node": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

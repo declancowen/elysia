@@ -1,11 +1,14 @@
 import { useAtomValue } from "@effect/atom-react";
 import { canShareWithGuest } from "@elysiatools/client-runtime/state/guest-share";
+import { threadErrorText } from "@elysiatools/client-runtime/state/threads";
 import {
   isAtomCommandInterrupted,
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@elysiatools/client-runtime/state/runtime";
-import type { EnvironmentId, ScopedThreadRef, ThreadGuestShare } from "@elysiatools/contracts";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@elysiatools/contracts/environment";
+import type { ThreadGuestShare } from "@elysiatools/contracts/guestShare";
 import * as DateTime from "effect/DateTime";
 import { msg } from "gt-i18n";
 import { useEffect, useState } from "react";
@@ -205,7 +208,9 @@ export function ThreadGuestShareScreen() {
                 {!threadLoaded
                   ? threadDeleted
                     ? m(msg("This thread was deleted."))
-                    : (threadLoadError ?? m(msg("Checking for an active link…")))
+                    : threadLoadError !== null
+                      ? threadErrorText(threadLoadError, m)
+                      : m(msg("Checking for an active link…"))
                   : activeShare !== null
                     ? activeShare.guestName !== null
                       ? m(

@@ -1,14 +1,7 @@
-import {
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
-} from "@elysiatools/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import { type ServerProvider } from "@elysiatools/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
-import {
-  getProviderStatusBannerKey,
-  getProviderStatusMessage,
-  shouldShowProviderStatusBanner,
-} from "./ProviderStatusBanner";
+import { getProviderStatusMessage, shouldShowProviderStatusBanner } from "./ProviderStatusBanner";
 
 function warningProvider(): ServerProvider {
   return {
@@ -38,7 +31,7 @@ describe("ProviderStatusBanner", () => {
       message: "Antigravity is installed. Google account access is not checked yet.",
     };
 
-    expect(shouldShowProviderStatusBanner(status, null)).toBe(false);
+    expect(shouldShowProviderStatusBanner(status, false)).toBe(false);
     expect(
       shouldShowProviderStatusBanner(
         {
@@ -46,7 +39,7 @@ describe("ProviderStatusBanner", () => {
           auth: { status: "unauthenticated" },
           message: "Sign in with Google to use Antigravity.",
         },
-        null,
+        false,
       ),
     ).toBe(true);
   });
@@ -58,18 +51,21 @@ describe("ProviderStatusBanner", () => {
       auth: { status: "unknown" },
     };
 
-    expect(shouldShowProviderStatusBanner({ ...status, installed: false }, null)).toBe(true);
-    expect(shouldShowProviderStatusBanner({ ...status, status: "error" }, null)).toBe(true);
+    expect(shouldShowProviderStatusBanner({ ...status, installed: false }, false)).toBe(true);
+    expect(shouldShowProviderStatusBanner({ ...status, status: "error" }, false)).toBe(true);
     expect(
-      shouldShowProviderStatusBanner({ ...status, driver: ProviderDriverKind.make("codex") }, null),
+      shouldShowProviderStatusBanner(
+        { ...status, driver: ProviderDriverKind.make("codex") },
+        false,
+      ),
     ).toBe(true);
   });
 
   it("stays hidden after its current warning is dismissed", () => {
     const status = warningProvider();
 
-    expect(shouldShowProviderStatusBanner(status, null)).toBe(true);
-    expect(shouldShowProviderStatusBanner(status, getProviderStatusBannerKey(status))).toBe(false);
+    expect(shouldShowProviderStatusBanner(status, false)).toBe(true);
+    expect(shouldShowProviderStatusBanner(status, true)).toBe(false);
   });
 });
 

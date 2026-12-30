@@ -6,11 +6,11 @@ import {
   DesktopSnapShotShortcutAvailability,
   DesktopSnapShotState,
   DesktopSnapShotSetupAction,
-  SnapShotShortcut,
   DesktopCaptureConfigRequest,
   DesktopCaptureConfigPreview,
   DesktopCaptureConfigApplied,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/ipc";
+import { SnapShotShortcut } from "@elysiatools/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";

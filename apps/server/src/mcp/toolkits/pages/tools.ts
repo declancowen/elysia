@@ -1,14 +1,15 @@
+import { OrchestratorMcpFailure } from "@elysiatools/contracts/orchestratorMcp";
 import {
-  OrchestratorMcpFailure,
   Page,
   PageListResult,
   PageLookupInput,
   PageMutationResult,
   PageSaveInput,
   PageDeleteResult,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/page";
 import * as Schema from "effect/Schema";
-import { Tool, Toolkit } from "effect/ai";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 import * as PageService from "../../../pages/PageService.ts";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";

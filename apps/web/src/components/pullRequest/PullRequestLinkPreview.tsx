@@ -1,11 +1,12 @@
-import { type PreviewCard as PreviewCardPrimitive } from "@base-ui/react/preview-card";
+import type { PreviewCard as PreviewCardPrimitive } from "@base-ui/react/preview-card";
 import { isAtomCommandInterrupted } from "@elysiatools/client-runtime/state/runtime";
 import { T, useMessages, Var } from "gt-react";
 import {
   parsePullRequestAnchor,
   pullRequestLinkCommit,
 } from "@elysiatools/shared/pullRequestAnchor";
-import { type EnvironmentId, type PullRequestRef } from "@elysiatools/contracts";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { PullRequestRef } from "@elysiatools/contracts/pullRequest";
 import {
   cloneElement,
   useRef,
@@ -15,10 +16,13 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
+
 import { RelativeTime } from "~/components/RelativeTime";
 import { pullRequestEnvironment, useSharedPullRequestSummary } from "~/state/pullRequests";
 import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
 import { useEnvironmentQuery } from "~/state/query";
+import { textDirection } from "~/textDirection";
+
 import { PreviewCard, PreviewCardPopup, PreviewCardTrigger } from "../ui/preview-card";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { pullRequestLinkSubject, pullRequestReviewOutcome } from "./pullRequestDetail.logic";
@@ -169,7 +173,10 @@ export function PullRequestLinkPreview({
                 ) : subject?.kind === "commit" ? (
                   <LinkedCommit commit={subject.commit} />
                 ) : (
-                  <p className="mt-1 text-sm font-medium leading-snug text-foreground text-pretty">
+                  <p
+                    dir={textDirection(card.title)}
+                    className="mt-1 text-sm font-medium leading-snug text-foreground text-pretty"
+                  >
                     {card.title}
                   </p>
                 )}
@@ -224,7 +231,11 @@ function LinkedComment({
         ) : (
           <>
             {author}
-            <PullRequestReviewOutcomeBadge outcome={outcome} className="shrink-0" />
+            <PullRequestReviewOutcomeBadge
+              outcome={outcome}
+              historical={subject.approvalConfirmed === false}
+              className="shrink-0"
+            />
           </>
         )}
         <span aria-hidden>·</span>
@@ -233,7 +244,10 @@ function LinkedComment({
         </span>
       </div>
       {subject.excerpt === null ? null : (
-        <p className="mt-1.5 line-clamp-4 text-xs leading-relaxed text-foreground text-pretty">
+        <p
+          dir={subject.direction}
+          className="mt-1.5 line-clamp-4 text-xs leading-relaxed text-foreground text-pretty"
+        >
           {subject.excerpt}
         </p>
       )}
@@ -249,7 +263,10 @@ function LinkedCommit({
   const author = commit.authors?.[0];
   return (
     <div className="mt-2 min-w-0">
-      <p className="text-sm font-medium leading-snug text-foreground text-pretty">
+      <p
+        dir={textDirection(commit.messageHeadline)}
+        className="text-sm font-medium leading-snug text-foreground text-pretty"
+      >
         {commit.messageHeadline}
       </p>
       <div className="mt-1.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">

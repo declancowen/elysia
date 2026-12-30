@@ -120,10 +120,7 @@ jobs:
         run: vp run --filter @elysiatools/desktop ensure:electron
 
       - name: Check
-        run: vp check
-
-      - name: Typecheck
-        run: vp run --concurrency-limit 2 --filter @elysiatools/desktop... --filter @elysiatools/web... --filter @elysiatools/server... --filter @elysiatools/scripts... typecheck
+        run: vp run check
 
       - name: Test release guards
         run: node --test .github/scripts/check-*-release.test.cjs
@@ -153,11 +150,14 @@ jobs:
           browser_status=0
           vp test run --project browser \
             src/components/ThreadRouteView.browser.test.tsx \
+            src/components/chat/ModelListRow.interaction.browser.test.tsx \
             src/components/sidebar/SidebarUpdatePill.browser.test.tsx \
             src/components/WorkspaceEditorCommands.browser.test.ts \
             src/components/settings/ScheduledTaskPrompt.browser.test.tsx \
             src/components/settings/ProviderSettingsPanel.environment.browser.test.tsx \
             src/components/settings/ProviderSettingsPanel.policy.browser.test.tsx \
+            src/components/settings/ElysiaProviderPackages.browser.test.tsx \
+            src/components/settings/ProviderInstanceDetail.browser.test.tsx \
             src/components/onboarding/WelcomePage.elysia.browser.test.tsx \
             src/components/ThreadNotificationCoordinator.badge.browser.test.ts || browser_status=$?
           vp test run --project browser src/components/ChatMarkdown.browser.test.tsx \
@@ -172,7 +172,7 @@ jobs:
             apps/server/src/provider/ElysiaCli.test.ts \
             apps/server/src/provider/ElysiaQuerySettings.test.ts \
             apps/server/src/provider/ElysiaAgentProtection.test.ts \
-            apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.test.ts \
+            apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.test.ts \
             apps/server/src/orchestration-v2/Adapters/ElysiaAdapterV2.test.ts \
             apps/server/src/textGeneration/ClaudeTextGeneration.test.ts \
             apps/server/src/provider/Drivers/ElysiaDriver.test.ts \
@@ -199,7 +199,9 @@ jobs:
           vp test run --config vite.config.ts \
             apps/server/src/project/ElysiaProjectFileLoader.test.ts \
             packages/shared/src/elysiaProjectFile.test.ts \
-            packages/shared/src/projectIcon.test.ts
+            packages/shared/src/projectIcon.test.ts \
+            packages/client-runtime/src/providerSettingsForm.test.ts \
+            packages/client-runtime/src/providerInstanceSettings.test.ts
 
       - name: Test Elysia client and onboarding
         working-directory: apps/web
@@ -222,8 +224,6 @@ jobs:
             src/components/uploadedSources.test.ts \
             src/components/chat/ModelPickerContent.test.ts \
             src/components/chat/ProviderModelPicker.logic.test.ts \
-            src/components/settings/ProviderSettingsForm.test.ts \
-            src/components/settings/ProviderSettingsPanel.logic.test.ts \
             src/components/settings/settingsWorkspace.test.ts \
             src/components/settings/scheduledTasksSettings.logic.test.ts \
             src/state/desktopUpdate.test.ts \
@@ -250,7 +250,6 @@ jobs:
             src/components/settings/ElysiaSetupSection.test.tsx \
             src/components/settings/ScheduledTaskEditor.test.tsx \
             src/components/settings/SettingsScopeSentence.test.tsx \
-            src/components/chat/ModelListRow.interaction.test.tsx \
             src/components/WorkspaceSideChat.test.tsx \
             src/components/WorkspaceCollectionView.test.tsx \
             src/components/WorkspaceRichTextEditor.test.tsx \
@@ -317,7 +316,7 @@ jobs:
             packages/provider-core/src/server/runtimeInstructions.test.ts \
             apps/server/src/orchestration-v2/Adapters/ElysiaAdapterV2.test.ts \
             apps/server/src/orchestration-v2/CheckpointCaptureService.test.ts \
-            apps/server/src/orchestration-v2/CheckpointRollbackService.test.ts \
+            apps/server/src/orchestration-v2/CheckpointRollbackService.taskFolder.test.ts \
             apps/server/src/orchestration-v2/CheckpointRestoreSafety.test.ts \
             packages/client-runtime/src/userMessage.test.ts \
             packages/client-runtime/src/state/threadWorkflows.test.ts

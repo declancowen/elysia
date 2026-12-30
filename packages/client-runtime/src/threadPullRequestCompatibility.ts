@@ -1,8 +1,6 @@
-import type {
-  ExecutionEnvironmentCapabilities,
-  ThreadId,
-  ThreadPullRequestKey,
-} from "@elysiatools/contracts";
+import type { ThreadId } from "@elysiatools/contracts/baseSchemas";
+import type { ExecutionEnvironmentCapabilities } from "@elysiatools/contracts/environment";
+import type { ThreadPullRequestKey } from "@elysiatools/contracts/threadPullRequest";
 import type { EnvironmentThreadShell } from "./state/models.ts";
 import { normalizeThreadPullRequestKey } from "./threadPullRequests.ts";
 

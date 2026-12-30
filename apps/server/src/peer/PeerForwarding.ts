@@ -1,16 +1,16 @@
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   OrchestratorMcpFailure,
-  type OrchestratorMcpEnvironmentLinksResult,
   OrchestratorMcpThreadInterruptInput,
   OrchestratorMcpThreadInterruptResult,
   OrchestratorMcpThreadReadInput,
   OrchestratorMcpThreadReadResult,
   OrchestratorMcpThreadWaitInput,
   OrchestratorMcpThreadWaitResult,
-  type PeerLinkError,
-  RuntimeMode,
-} from "@elysiatools/contracts";
+  type OrchestratorMcpEnvironmentLinksResult,
+} from "@elysiatools/contracts/orchestratorMcp";
+import { type PeerLinkError } from "@elysiatools/contracts/peerLink";
+import { RuntimeMode } from "@elysiatools/contracts/providerPolicy";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as DateTime from "effect/DateTime";
@@ -20,21 +20,20 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import type * as Tool from "effect/ai/Tool";
-
 import { runtimeModeRank } from "../mcp/delegatedTaskModes.ts";
 import { assertNotLinked } from "../mcp/linkOrigin.ts";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
-import { readCaller, unavailable } from "../mcp/threadAccess.ts";
+import {
+  DEFAULT_WAIT_TIMEOUT_MS,
+  MAX_WAIT_TIMEOUT_MS,
+  readCaller,
+  unavailable,
+  validateThreadWaitTimeoutMs,
+} from "../mcp/threadAccess.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as PeerLinks from "./PeerLinks.ts";
 import * as PeerMcpClient from "./PeerMcpClient.ts";
-
-// Match local waits: return before MCP client timeouts and T3 Connect's ~100 s idle drop.
-const DEFAULT_WAIT_TIMEOUT_MS = 30_000;
-const MAX_WAIT_TIMEOUT_MS = 45_000;
-
 type Scope = McpInvocationContext.McpInvocationScope;
-
 /**
  * Runs T3 MCP tools in a linked environment for an agent here. The tool's own
  * declaration checks the agent here first; the linked environment then holds
@@ -71,6 +70,7 @@ export class PeerForwarding extends Context.Service<
       scope: Scope,
       environmentId: EnvironmentId,
       input: OrchestratorMcpThreadWaitInput,
+      questionCursor?: string,
     ) => Effect.Effect<OrchestratorMcpThreadWaitResult, OrchestratorMcpFailure>;
     /** The environments this one links to, as an agent sees them. */
     readonly links: (
@@ -78,29 +78,25 @@ export class PeerForwarding extends Context.Service<
     ) => Effect.Effect<OrchestratorMcpEnvironmentLinksResult, OrchestratorMcpFailure>;
   }
 >()("@elysiatools/server/peer/PeerForwarding") {}
-
-/** What an agent hears when it names another machine while the beta is off here. */
+/** What an agent hears when it names another machine while a managed policy turns links off. */
 export const linkedEnvironmentsOff = new OrchestratorMcpFailure({
   code: "capability_denied",
   message:
-    "Linked environments is off on this machine, so no tool can act on another machine. Leave out environmentId to work here; the user can turn it on in Settings → Labs.",
+    "Linked environments is turned off on this machine by its organization's policy, so no tool can act on another machine. Leave out environmentId to work here.",
 });
-
 const isRuntimeMode = Schema.is(RuntimeMode);
-
 const linkStorageFailure = (error: PeerLinkError) =>
   new OrchestratorMcpFailure({ code: "orchestration_error", message: error.message });
-
 /** The linked environment a call names, or nothing when it names this one. */
 export const remoteTarget = (scope: Scope, environmentId: EnvironmentId | undefined) =>
   environmentId === scope.environmentId ? undefined : environmentId;
-
 // Older peers reject beforePosition during parameter validation.
 const BEFORE_POSITION_REFUSAL =
-  /^Invalid parameters for tool 'elysia_thread_read': Unknown arguments? (?:"[^"]+", )*"beforePosition"(?:, "[^"]+")*\. Accepted arguments: /;
-const refusesBeforePosition = (failure: { readonly code: string; readonly message: string }) =>
-  failure.code === "invalid_request" && BEFORE_POSITION_REFUSAL.test(failure.message);
-
+  /^Invalid parameters for tool 'elysia_thread_read': (?:Unknown arguments? (?:"[^"]+", )*"beforePosition"(?:, "[^"]+")*\. Accepted arguments: |Expected no excess property\s+at \["beforePosition"\])/;
+export const refusesBeforePosition = (failure: {
+  readonly code: string;
+  readonly message: string;
+}) => failure.code === "invalid_request" && BEFORE_POSITION_REFUSAL.test(failure.message);
 /** A newest-page read, retried as the peer always served it when the peer refuses the cursor. */
 const readNewestOrRetry = Effect.fn("PeerForwarding.readNewestOrRetry")(function* <A>(
   read: (args: unknown) => Effect.Effect<A, OrchestratorMcpFailure>,
@@ -109,13 +105,11 @@ const readNewestOrRetry = Effect.fn("PeerForwarding.readNewestOrRetry")(function
 ) {
   return yield* read(newest).pipe(Effect.catchIf(refusesBeforePosition, () => read(params)));
 });
-
 const make = Effect.gen(function* () {
   const peers = yield* PeerMcpClient.PeerMcpClient;
   const links = yield* PeerLinks.PeerLinks;
   const crypto = yield* Digest.Digest;
   const threads = yield* ThreadManagement.ThreadManagementService;
-
   /**
    * The caller's own limits and thread, which travel with every forwarded call: the peer sees only the
    * link's credential, so a caller that may not control threads here is refused here. Work a
@@ -128,7 +122,6 @@ const make = Effect.gen(function* () {
       Effect.provideService(McpInvocationContext.McpInvocationContext, scope),
       Effect.provideService(ThreadManagement.ThreadManagementService, threads),
     );
-
   /**
    * Every caller here reaches the peer as the one link session, so a retry
    * key is scoped to its caller before it leaves: two agents here reusing a
@@ -139,7 +132,6 @@ const make = Effect.gen(function* () {
       Effect.map((digest) => `fwd:${Hex.encode(digest)}`),
       Effect.orDie,
     );
-
   /**
    * The linked environment refuses a mode above the link's access too, but as
    * "broader than parent mode", which misleads when the parent here is broader.
@@ -161,7 +153,6 @@ const make = Effect.gen(function* () {
       message: `Linked environment "${label}" was linked with ${access} access, so work there cannot run in ${requested}. Omit runtimeMode to run it at a mode up to ${access}, or link it again with broader access.`,
     });
   });
-
   /** Tool and contract schemas are plain data: they encode and decode without services. */
   const forward = Effect.fn("PeerForwarding.forward")(function* <A>(
     scope: Scope,
@@ -170,6 +161,7 @@ const make = Effect.gen(function* () {
     success: Schema.Top,
     environmentId: EnvironmentId,
     params: unknown,
+    questionCursor?: string,
   ) {
     const { caller, limits } = yield* forwardingCaller(scope);
     const encoded = (yield* Schema.encodeUnknownEffect(parameters as Schema.Encoder<unknown>)(
@@ -199,13 +191,13 @@ const make = Effect.gen(function* () {
     return yield* peers.call({
       environmentId,
       tool: toolName,
+      questionCursor,
       arguments: args,
       limits,
       ...(sender === undefined ? {} : { sender }),
       success: success as Schema.Decoder<A>,
     });
   });
-
   const readThread: PeerForwarding["Service"]["readThread"] = (scope, environmentId, input) =>
     forward<OrchestratorMcpThreadReadResult>(
       scope,
@@ -215,7 +207,6 @@ const make = Effect.gen(function* () {
       environmentId,
       input,
     );
-
   const interruptThread: PeerForwarding["Service"]["interruptThread"] = (
     scope,
     environmentId,
@@ -229,8 +220,12 @@ const make = Effect.gen(function* () {
       environmentId,
       input,
     );
-
-  const waitForThread: PeerForwarding["Service"]["waitForThread"] = (scope, environmentId, input) =>
+  const waitForThread: PeerForwarding["Service"]["waitForThread"] = (
+    scope,
+    environmentId,
+    input,
+    questionCursor,
+  ) =>
     forward<OrchestratorMcpThreadWaitResult>(
       scope,
       "elysia_thread_wait",
@@ -244,14 +239,12 @@ const make = Effect.gen(function* () {
           Math.max(1, input.timeoutMs ?? DEFAULT_WAIT_TIMEOUT_MS),
         ),
       },
+      questionCursor,
     );
-
-  // While the beta is off, agents start nothing over links. Tasks already running there keep
-  // following through readThread, waitForThread and interruptThread, so they still finish.
-  const requireEnabled = links.enabled.pipe(
-    Effect.flatMap((enabled) => (enabled ? Effect.void : Effect.fail(linkedEnvironmentsOff))),
-  );
-
+  // While a policy turns links off, agents start nothing over them. Tasks already running there
+  // keep following through readThread, waitForThread and interruptThread, so they still finish.
+  const requireEnabled =
+    links.disabled === undefined ? Effect.void : Effect.fail(linkedEnvironmentsOff);
   // Older peers page some cursorless reads forward; ask for the newest page, as a read here gets.
   const newestPage = (toolName: string, params: unknown) => {
     if (toolName !== "elysia_thread_read") return undefined;
@@ -260,7 +253,6 @@ const make = Effect.gen(function* () {
       ? { ...input, beforePosition: Number.MAX_SAFE_INTEGER }
       : undefined;
   };
-
   const call: PeerForwarding["Service"]["call"] = (scope, tool, environmentId, params) => {
     const forwardTool = (
       args: unknown,
@@ -271,24 +263,25 @@ const make = Effect.gen(function* () {
       Tool.Success<typeof tool>,
       OrchestratorMcpFailure
     > = tool.name === "elysia_thread_wait"
-      ? (waitForThread(
-          scope,
-          environmentId,
-          params as OrchestratorMcpThreadWaitInput,
+      ? (validateThreadWaitTimeoutMs((params as OrchestratorMcpThreadWaitInput).timeoutMs).pipe(
+          Effect.flatMap((timeoutMs) =>
+            waitForThread(scope, environmentId, {
+              ...(params as OrchestratorMcpThreadWaitInput),
+              timeoutMs,
+            }),
+          ),
         ) as Effect.Effect<Tool.Success<typeof tool>, OrchestratorMcpFailure>)
       : newest === undefined
         ? forwardTool(params)
         : readNewestOrRetry(forwardTool, newest, params);
     return Effect.andThen(requireEnabled, forwarded);
   };
-
   /**
    * The next step for an agent whose machine is not linked: without it, an
    * empty list reads as a dead end and agents go looking elsewhere.
    */
   const NOT_LISTED =
     "Not listed: not linked yet. Call elysia_environment_link with a hint from the user's words.";
-
   const listLinks: PeerForwarding["Service"]["links"] = Effect.fn("PeerForwarding.listLinks")(
     function* (scope) {
       yield* forwardingCaller(scope);
@@ -308,7 +301,6 @@ const make = Effect.gen(function* () {
       };
     },
   );
-
   return PeerForwarding.of({
     call,
     readThread,
@@ -317,5 +309,4 @@ const make = Effect.gen(function* () {
     links: listLinks,
   });
 });
-
 export const layer = Layer.effect(PeerForwarding, make);

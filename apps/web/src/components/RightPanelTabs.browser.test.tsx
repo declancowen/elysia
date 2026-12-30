@@ -1,22 +1,20 @@
-import { commands } from "vite-plus/test/browser";
-import { dismissContextMenu } from "~/contextMenuFallback";
-import { showContextMenuFallback } from "~/contextMenuFallback";
-import { stubGlobal } from "../../test/render";
+import { commands, page, userEvent } from "vite-plus/test/browser";
+import { dismissContextMenu, showContextMenuFallback } from "~/contextMenuFallback";
+
+import { stubGlobal, act, render } from "../../test/render";
 import { HistorySwipeNavigation } from "./HistorySwipeNavigation";
 import "~/index.css";
 
-import {
-  type DesktopPreviewFavicon,
-  type PreviewSessionSnapshot,
-  EnvironmentId,
-} from "@elysiatools/contracts";
+import { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@elysiatools/shared/keybindings";
+import type { DesktopPreviewFavicon } from "@elysiatools/contracts/ipc";
+import type { PreviewSessionSnapshot } from "@elysiatools/contracts/preview";
+
 import { describe, expect, it, vi } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
 
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
 import type { RightPanelSurface } from "~/rightPanelStore";
-import { act, render } from "../../test/render";
+
 import { RightPanelTabs, type RightPanelTabsProps } from "./RightPanelTabs";
 import { subscribePreviewAction } from "./preview/previewActionBus";
 function trackpad() {
@@ -82,84 +80,22 @@ vi.mock(import("../localApi"), async (original) => ({
   readLocalApi: () => ({ contextMenu: { show: showContextMenu } }) as never,
 }));
 
-describe("RightPanelTabs", () => {
-  it("a flick that scrolls the tab strip to its left edge keeps the thread, and so does a swipe from the edge", async () => {
-    navigateHistory.mockReset();
-    const { bridge, scroll } = trackpad();
-    using _bridge = stubGlobal("desktopBridge", bridge);
-    using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
-    const panel = document.createElement("div");
-    panel.style.cssText = "width: 320px; height: 200px; display: flex";
-    const noop = () => {};
-    await using screen = await render(
-      <>
-        <HistorySwipeNavigation />
-        <RightPanelTabs
-          mode="embedded"
-          keybindings={[]}
-          getShortcutContext={() => ({
-            terminalFocus: false,
-            terminalOpen: false,
-            previewFocus: false,
-            previewOpen: false,
-            isWeb: true,
-            isDesktop: false,
-          })}
-          surfaces={surfaces}
-          environmentId={null}
-          activeSurfaceId={null}
-          pendingSurfaceIds={new Set()}
-          previewSessions={{}}
-          desktopByTabId={{}}
-          terminalLabelsById={new Map(surfaces.map((surface) => [surface.id, "Terminal"]))}
-          onActivate={noop}
-          onCloseSurface={noop}
-          onCloseSelectedSurfaces={noop}
-          onCloseOtherSurfaces={noop}
-          onCloseSurfacesToRight={noop}
-          onCloseAllSurfaces={noop}
-          onCopyFilePath={noop}
-          onAddBrowser={noop}
-          onAddBrowserInProfile={noop}
-          onAddTerminal={noop}
-          onAddDiff={noop}
-          onAddFiles={noop}
-          onAddPullRequest={noop}
-          onAddPullRequests={noop}
-          onAddAgents={noop}
-          agentsAvailable={false}
-          liveAgentCount={0}
-          onAddDevice={noop}
-          browserAvailable={false}
-          terminalAvailable
-          diffAvailable={false}
-          filesAvailable={false}
-          pullRequestAvailable={false}
-          pullRequestsAvailable={false}
-          deviceAvailable={false}
-        >
-          {null}
-        </RightPanelTabs>
-      </>,
-      { container: panel },
-    );
-    const viewport = screen.container.querySelector<HTMLElement>(
-      '[data-right-panel-tab-list] [data-slot="scroll-area-viewport"]',
-    )!;
-    expect(viewport.scrollWidth - viewport.clientWidth).toBeGreaterThan(120);
-    viewport.scrollLeft = 120;
-
-    const momentum = Array.from({ length: 24 }, (_, index) => -60 * 0.85 ** index);
-    scroll(viewport.querySelector("[data-active-tab]")!, [-10, -20, -30, ...momentum]);
-
-    expect(viewport.scrollLeft).toBe(0);
-    expect(navigateHistory).not.toHaveBeenCalled();
-
-    viewport.scrollLeft = 0;
-    scroll(viewport.querySelector("[data-active-tab]")!, [-40, -40, -40, -40, -40]);
-
-    expect(navigateHistory).not.toHaveBeenCalled();
-  });
+const SIDE_CHAT_TITLE = "مراجعة صفحة الإعدادات قبل إطلاق النسخة الجديدة (v2)";
+vi.mock(import("../state/threads"), async (original) => {
+  const { Atom: EffectAtom } = await import("effect/reactivity");
+  const sideChatShellAtom = EffectAtom.make(() => ({
+    title: SIDE_CHAT_TITLE,
+    lineage: { sideChat: true },
+    runtime: null,
+  }));
+  const emptyShellAtom = EffectAtom.make(null);
+  return {
+    ...(await original()),
+    environmentThreadShells: {
+      quietThreadShellAtom: (ref: { readonly threadId: string }) =>
+        ref.threadId === "side-chat-1" ? sideChatShellAtom : emptyShellAtom,
+    } as never,
+  };
 });
 
 const BROWSER_SURFACE: RightPanelSurface = {
@@ -169,7 +105,11 @@ const BROWSER_SURFACE: RightPanelSurface = {
 };
 const DIFF_SURFACE: RightPanelSurface = { id: "diff", kind: "diff" };
 
-function panel(activeSurface: RightPanelSurface) {
+function panel(
+  activeSurface: RightPanelSurface,
+  surfaces: RightPanelSurface[] = [BROWSER_SURFACE, DIFF_SURFACE],
+  overrides: Partial<RightPanelTabsProps> = {},
+) {
   const noop = () => {};
   const props: RightPanelTabsProps = {
     mode: "inline",
@@ -182,7 +122,7 @@ function panel(activeSurface: RightPanelSurface) {
       isWeb: true,
       isDesktop: false,
     }),
-    surfaces: [BROWSER_SURFACE, DIFF_SURFACE],
+    surfaces,
     environmentId: EnvironmentId.make("environment-local"),
     activeSurfaceId: activeSurface.id,
     pendingSurfaceIds: new Set(),
@@ -225,7 +165,7 @@ function panel(activeSurface: RightPanelSurface) {
       </div>
     ),
   };
-  return <RightPanelTabs {...props} />;
+  return <RightPanelTabs {...props} {...overrides} />;
 }
 
 it("drags a Shift-clicked range and closes it from a selected tab's menu", async () => {
@@ -651,5 +591,133 @@ describe("preview file tab context menu", () => {
     });
     const keptItems = showContextMenu.mock.calls[1]?.[0] as Array<{ id: string; label: string }>;
     expect(keptItems.some((item) => item.id === "keep-open")).toBe(false);
+  });
+});
+
+describe("side chat tab", () => {
+  it("lays a right-to-left title out right to left in its tooltip", async () => {
+    const sideChat: RightPanelSurface = {
+      id: "thread:side-chat-1",
+      kind: "thread",
+      threadId: ThreadId.make("side-chat-1"),
+    };
+    await using screen = await render(panel(sideChat, [sideChat, DIFF_SURFACE]));
+    await screen.getByText(SIDE_CHAT_TITLE, { exact: true }).hover();
+    await vi.waitFor(() => {
+      expect(page.getByText(SIDE_CHAT_TITLE, { exact: true }).all()).toHaveLength(2);
+    });
+    const tooltipTitle = page.getByText(SIDE_CHAT_TITLE, { exact: true }).last();
+    await expect.element(tooltipTitle).toBeVisible();
+    expect(tooltipTitle.element().closest("button")).toBeNull();
+    expect(tooltipTitle.element().getAttribute("dir")).toBe("rtl");
+  });
+});
+
+// regression: #19079
+it("closes the tab even when the pointer moves past the drag threshold", async () => {
+  const onCloseSurface = vi.fn();
+  const onMoveSurfaces = vi.fn();
+  await using screen = await render(
+    panel(BROWSER_SURFACE, undefined, { onCloseSurface, onMoveSurfaces }),
+  );
+  const close = screen.getByRole("button", { name: "Close Diff" }).element();
+  const pointer = (type: string, clientX: number) =>
+    close.dispatchEvent(
+      new PointerEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        isPrimary: true,
+        pointerType: "mouse",
+        buttons: type === "pointerup" ? 0 : 1,
+        clientX,
+      }),
+    );
+  await act(() => {
+    pointer("pointerdown", 100);
+    pointer("pointermove", 20);
+    pointer("pointerup", 20);
+    close.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+  });
+  expect(onMoveSurfaces).not.toHaveBeenCalled();
+  expect(onCloseSurface).toHaveBeenCalledExactlyOnceWith(DIFF_SURFACE);
+});
+
+describe("RightPanelTabs", () => {
+  it("a flick that scrolls the tab strip to its left edge keeps the thread, and so does a swipe from the edge", async () => {
+    navigateHistory.mockReset();
+    const { bridge, scroll } = trackpad();
+    using _bridge = stubGlobal("desktopBridge", bridge);
+    using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
+    const panel = document.createElement("div");
+    panel.style.cssText = "width: 320px; height: 200px; display: flex";
+    const noop = () => {};
+    await using screen = await render(
+      <>
+        <HistorySwipeNavigation />
+        <RightPanelTabs
+          mode="embedded"
+          keybindings={[]}
+          getShortcutContext={() => ({
+            terminalFocus: false,
+            terminalOpen: false,
+            previewFocus: false,
+            previewOpen: false,
+            isWeb: true,
+            isDesktop: false,
+          })}
+          surfaces={surfaces}
+          environmentId={null}
+          activeSurfaceId={null}
+          pendingSurfaceIds={new Set()}
+          previewSessions={{}}
+          desktopByTabId={{}}
+          terminalLabelsById={new Map(surfaces.map((surface) => [surface.id, "Terminal"]))}
+          onActivate={noop}
+          onCloseSurface={noop}
+          onCloseSelectedSurfaces={noop}
+          onCloseOtherSurfaces={noop}
+          onCloseSurfacesToRight={noop}
+          onCloseAllSurfaces={noop}
+          onCopyFilePath={noop}
+          onAddBrowser={noop}
+          onAddBrowserInProfile={noop}
+          onAddTerminal={noop}
+          onAddDiff={noop}
+          onAddFiles={noop}
+          onAddPullRequest={noop}
+          onAddPullRequests={noop}
+          onAddAgents={noop}
+          agentsAvailable={false}
+          liveAgentCount={0}
+          onAddDevice={noop}
+          browserAvailable={false}
+          terminalAvailable
+          diffAvailable={false}
+          filesAvailable={false}
+          pullRequestAvailable={false}
+          pullRequestsAvailable={false}
+          deviceAvailable={false}
+        >
+          {null}
+        </RightPanelTabs>
+      </>,
+      { container: panel },
+    );
+    const viewport = screen.container.querySelector<HTMLElement>(
+      '[data-right-panel-tab-list] [data-slot="scroll-area-viewport"]',
+    )!;
+    expect(viewport.scrollWidth - viewport.clientWidth).toBeGreaterThan(120);
+    viewport.scrollLeft = 120;
+
+    const momentum = Array.from({ length: 24 }, (_, index) => -60 * 0.85 ** index);
+    scroll(viewport.querySelector("[data-active-tab]")!, [-10, -20, -30, ...momentum]);
+
+    expect(viewport.scrollLeft).toBe(0);
+    expect(navigateHistory).not.toHaveBeenCalled();
+
+    viewport.scrollLeft = 0;
+    scroll(viewport.querySelector("[data-active-tab]")!, [-40, -40, -40, -40, -40]);
+
+    expect(navigateHistory).not.toHaveBeenCalled();
   });
 });

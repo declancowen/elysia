@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest";
-import { AgentProfile, CommandId, EventId, ProjectId, ThreadId } from "@elysiatools/contracts";
+import { AgentProfile } from "@elysiatools/contracts/agents";
+import { CommandId, EventId, ProjectId, ThreadId } from "@elysiatools/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

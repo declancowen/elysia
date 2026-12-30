@@ -1,5 +1,6 @@
-import { EnvironmentId } from "@elysiatools/contracts";
-import type { ResolvedKeybindingsConfig, ScopedThreadRef } from "@elysiatools/contracts";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@elysiatools/contracts/environment";
+import type { ResolvedKeybindingsConfig } from "@elysiatools/contracts/keybindings";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@elysiatools/shared/keybindings";
 import {
   createMemoryHistory,
@@ -10,7 +11,8 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import * as Cause from "effect/Cause";
-import { AsyncResult, type Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import type * as Atom from "effect/reactivity/Atom";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { act, render } from "../../test/render";
 import { useClosedViewStore } from "../closedViewStore";
@@ -282,5 +284,14 @@ describe("root reopen shortcut", () => {
       selectedHost: "github.com",
       selectedEnvironmentId: "remote",
     });
+  });
+
+  it("forwards thread.copyReference to the desktop preview bridge", async () => {
+    setup();
+    await using _view = await renderShortcut();
+
+    expect(state.setShortcuts).toHaveBeenCalledWith(
+      expect.arrayContaining([expect.objectContaining({ command: "thread.copyReference" })]),
+    );
   });
 });

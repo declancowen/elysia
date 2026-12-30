@@ -1,4 +1,4 @@
-import type { PullRequestState } from "@elysiatools/contracts";
+import type { PullRequestState } from "@elysiatools/contracts/pullRequest";
 
 interface ObservedPullRequest {
   readonly state: PullRequestState;

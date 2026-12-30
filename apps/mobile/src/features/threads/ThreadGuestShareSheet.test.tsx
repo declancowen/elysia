@@ -1,9 +1,5 @@
-import {
-  EnvironmentId,
-  GuestShareId,
-  ThreadId,
-  type ThreadGuestShare,
-} from "@elysiatools/contracts";
+import { EnvironmentId, GuestShareId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import type { ThreadGuestShare } from "@elysiatools/contracts/guestShare";
 import * as DateTime from "effect/DateTime";
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";

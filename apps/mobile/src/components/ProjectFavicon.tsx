@@ -5,7 +5,8 @@ import { Image } from "expo-image";
 import { memo, useLayoutEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 import type { EnvironmentProject } from "@elysiatools/client-runtime/state/models";
-import type { EnvironmentId, ProjectIconOverride } from "@elysiatools/contracts";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { ProjectIconOverride } from "@elysiatools/contracts/project";
 import {
   getProjectFaviconCacheKey,
   getProjectFaviconResourceKey,
@@ -16,7 +17,7 @@ import {
   type AutomaticProjectIconName,
 } from "@elysiatools/shared/projectIcon";
 import { useAtomValue } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
 import { projectFaviconUrlAtom } from "../state/assets";
 import {
@@ -152,7 +153,10 @@ function FallbackProjectFavicon(props: {
   );
 }
 
-function ProjectIconGlyphView(props: { readonly glyph: ProjectIconGlyph; readonly size: number }) {
+export function ProjectIconGlyphView(props: {
+  readonly glyph: ProjectIconGlyph;
+  readonly size: number;
+}) {
   const { glyph, size } = props;
   if (glyph.kind === "emoji") {
     return (

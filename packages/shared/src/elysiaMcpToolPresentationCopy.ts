@@ -1,5 +1,4 @@
-import { mFallback, msg } from "gt-i18n";
-import type { M } from "gt-i18n";
+import { mSource, msg, type M } from "gt-i18n";
 
 import {
   resolveElysiaMcpToolDefinition,
@@ -134,7 +133,7 @@ const DISPLAY_NAMES: ReadonlyMap<string, string> = new Map([
 export function resolveElysiaMcpToolPresentation(
   toolName: string | null | undefined,
   input?: unknown,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): ElysiaMcpToolPresentation | null {
   const definition = resolveElysiaMcpToolDefinition(toolName, input);
   if (definition === null) return null;

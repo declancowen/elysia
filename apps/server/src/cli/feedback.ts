@@ -1,4 +1,3 @@
-import { UPSTREAM_ANALYTICS_ENABLED } from "@elysiatools/contracts";
 import * as NodeSqliteClient from "@elysiatools/shared/nodeSqliteClient";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
@@ -7,13 +6,13 @@ import * as Layer from "effect/Layer";
 import * as References from "effect/References";
 import * as Runtime from "effect/Runtime";
 import * as Schema from "effect/Schema";
-import { Command, Flag, GlobalFlag } from "effect/cli";
-
+import * as Command from "effect/cli/Command";
+import * as Flag from "effect/cli/Flag";
+import * as GlobalFlag from "effect/cli/GlobalFlag";
 import * as ServerConfig from "../config.ts";
 import { readFeedbackReports } from "../feedback/FeedbackList.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ServerSettings from "../serverSettings.ts";
-
 import {
   FEEDBACK_CLI_CLIENT_LABEL,
   FEEDBACK_OFF_MESSAGE,
@@ -23,37 +22,43 @@ import {
 } from "../feedback/FeedbackReport.ts";
 import {
   authLocationFlags,
-  type CliAuthLocationFlags,
   projectLocationFlags,
   resolveCliAuthConfig,
+  type CliAuthLocationFlags,
 } from "./config.ts";
 import {
+  ThreadToolFailedError,
   jsonFlag,
   printJson,
   reportThreadErrors,
-  ThreadToolFailedError,
   withThreadTools,
 } from "./thread.ts";
-
+import { UPSTREAM_ANALYTICS_ENABLED } from "@elysiatools/contracts/forkPolicy";
 /** The server hides the feedback tools from every session while the setting is off. */
 const feedbackOff = ({ tool }: { readonly tool: string }) =>
   Effect.fail(new ThreadToolFailedError({ tool, detail: FEEDBACK_OFF_MESSAGE }));
-
 class FeedbackListError extends Schema.TaggedError<FeedbackListError>()("FeedbackListError", {
-  detail: Schema.String,
+  cause: Schema.Defect(),
 }) {
   override readonly [Runtime.errorReported] = false;
   override get message(): string {
-    return this.detail;
+    return "Could not list this machine's feedback reports.";
   }
 }
-
+const causeText = (value: unknown, depth = 0): string | undefined => {
+  if (typeof value === "string") return value.trim() || undefined;
+  if (typeof value !== "object" || value === null || depth >= 8) return undefined;
+  const inner = "cause" in value ? causeText(value.cause, depth + 1) : undefined;
+  if (inner) return inner;
+  return "message" in value && typeof value.message === "string"
+    ? value.message.trim() || undefined
+    : undefined;
+};
 const firstLine = (error: { readonly _tag: string; readonly message?: unknown }) =>
   (typeof error.message === "string" && error.message.trim() !== ""
     ? error.message
     : error._tag
   ).split("\n")[0];
-
 /** Reads this machine's database and settings directly, whether or not its server runs. */
 const listReports = Effect.fn("cli.feedback.listReports")(function* (flags: CliAuthLocationFlags) {
   const config = yield* resolveCliAuthConfig(flags, yield* GlobalFlag.LogLevel, {
@@ -76,7 +81,6 @@ const listReports = Effect.fn("cli.feedback.listReports")(function* (flags: CliA
     Effect.provideService(References.MinimumLogLevel, "Error"),
   );
 });
-
 const feedbackListCommand = Command.make("list", { ...authLocationFlags, json: jsonFlag }).pipe(
   Command.withDescription("List recent feedback reports saved on this machine, newest first."),
   Command.withHandler(
@@ -110,18 +114,21 @@ const feedbackListCommand = Command.make("list", { ...authLocationFlags, json: j
       },
       // Every failure is one line on stderr; the runtime does not log it again.
       Effect.catch((error) => {
+        const failure =
+          error._tag === "FeedbackStorageError"
+            ? { _tag: error._tag, message: causeText(error.cause) }
+            : error;
         const detail =
           error._tag === "FeedbackOffError"
             ? error.message
-            : `Could not read this machine's feedback reports: ${firstLine(error)}`;
+            : `Could not read this machine's feedback reports: ${firstLine(failure)}`;
         return Console.error(detail).pipe(
-          Effect.andThen(Effect.fail(new FeedbackListError({ detail }))),
+          Effect.andThen(Effect.fail(new FeedbackListError({ cause: error }))),
         );
       }),
     ),
   ),
 );
-
 export const feedbackCommand = Command.make("feedback", {
   ...projectLocationFlags,
   kind: Flag.Literals("kind", FeedbackInput.fields.kind.literals).pipe(
@@ -140,7 +147,7 @@ export const feedbackCommand = Command.make("feedback", {
   ),
 }).pipe(
   Command.withDescription(
-    "Send feedback about Elysia to the Elysia team. Needs Agent feedback set to Automatic in Settings > Labs; to approve a report first, ask your agent in a thread.",
+    "Send feedback about Elysia to the Elysia team. Set Agent feedback to Automatic in Settings > Maintenance to send from the CLI. To review a report first, ask your agent in a thread.",
   ),
   Command.withHandler(({ baseDir, kind, subject, expected, actual, workaround }) =>
     withThreadTools(

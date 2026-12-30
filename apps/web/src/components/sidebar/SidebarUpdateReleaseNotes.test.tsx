@@ -1,5 +1,5 @@
 import { createElementTreeRenderer } from "../../test/reactElementTree";
-import { type DesktopUpdateState } from "@elysiatools/contracts";
+import { type DesktopUpdateState } from "@elysiatools/contracts/ipc";
 import { isValidElement, type MouseEvent, type ReactElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { SidebarUpdateReleaseNotes } from "./SidebarUpdateReleaseNotes";

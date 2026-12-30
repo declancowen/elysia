@@ -1,10 +1,8 @@
+import "../../test/upstreamUiPolicy";
 import { createMemoryHistory } from "@tanstack/react-router";
-import {
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ProviderThreadId,
-  type OrchestrationV2ProviderThread,
-} from "@elysiatools/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import { ProviderThreadId } from "@elysiatools/contracts/baseSchemas";
+import { type OrchestrationV2ProviderThread } from "@elysiatools/contracts/orchestrationV2";
 import { DEFAULT_CLIENT_SETTINGS } from "@elysiatools/contracts/settings";
 import type * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -37,11 +35,6 @@ vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (i
   ]);
   return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
 });
-
-vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
-  ...(await original()),
-  trackRpcRequestSent: () => {},
-}));
 
 const CLAUDE = ProviderInstanceId.make("claudeAgent");
 const CLAUDE_DRIVER = ProviderDriverKind.make("claudeAgent");
@@ -128,10 +121,3 @@ it("sends a Codex follow-up on a cold Claude thread without compacting first", a
   await vi.waitFor(() => expect(messages()).toContainEqual(sent));
   expect(messages()).toEqual([sent]);
 });
-
-// Retained multi-provider behavior; the shipped native policy remains unchanged.
-vi.mock("../../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
-  ...(await original<typeof import("@elysiatools/contracts")>()),
-  SINGLE_PROVIDER_UI: false,
-  isEnabledProviderDriver: () => true,
-}));

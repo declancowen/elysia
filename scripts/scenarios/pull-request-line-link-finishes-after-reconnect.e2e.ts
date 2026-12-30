@@ -1,16 +1,16 @@
 /// <reference lib="dom" />
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- The scenario computes GitHub's file anchor digest.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- The scenario computes GitHub's file anchor digest.
 import * as NodeCrypto from "node:crypto";
-import {
-  EnvironmentHttpApi,
-  SourceControlProviderKind,
-  type PullRequestActivity,
-  type PullRequestDetail,
-  type PullRequestDiffResult,
-} from "@elysiatools/contracts";
+import { EnvironmentHttpApi } from "@elysiatools/contracts/environmentHttp";
+import type {
+  PullRequestActivity,
+  PullRequestDetail,
+  PullRequestDiffResult,
+} from "@elysiatools/contracts/pullRequest";
+import { SourceControlProviderKind } from "@elysiatools/contracts/sourceControl";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
-import { FetchHttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpApiClient from "effect/http-api/HttpApiClient";
 
 import { T3_HOME } from "../e2e.config.ts";

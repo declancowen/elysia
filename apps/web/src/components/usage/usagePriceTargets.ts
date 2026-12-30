@@ -1,10 +1,6 @@
-import {
-  type EnvironmentId,
-  type ServerSettingsPatch,
-  type UsageModelPriceOverride,
-} from "@elysiatools/contracts";
-import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { ServerSettingsPatch, UsageModelPriceOverride } from "@elysiatools/contracts/settings";
+import { getMessages, msg } from "gt-react";
 
 export interface UsagePriceTarget {
   readonly environmentId: EnvironmentId;
@@ -35,6 +31,7 @@ export async function writeUsagePrices(input: {
 }) {
   await Promise.all(
     input.targets.map(async (target) => {
+      const m = await getMessages();
       let result: UsagePriceWriteResult;
       const changes = input.changes.get(target.environmentId) ?? [];
       const prices = changes.flatMap((change) =>

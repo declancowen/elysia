@@ -1,29 +1,29 @@
 import { useAtomCommand } from "~/state/use-atom-command";
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   type PullRequestRef,
   type PullRequestReviewerCandidate,
-} from "@elysiatools/contracts";
-import { CheckIcon, UserPlusIcon } from "~/icons";
+} from "@elysiatools/contracts/pullRequest";
 import {
   hostReviewerQuery,
   reviewerCandidateView,
   type ReviewerTruncation,
 } from "@elysiatools/client-runtime/pull-request-reviewers";
 import {
+  changeBatches,
   emptySelection,
   isSelected,
-  changeBatches,
   selectionChanges,
   toggleSelection,
 } from "@elysiatools/client-runtime/pull-request-selection";
+import { CheckIcon, UserPlusIcon } from "~/icons";
 import { msg, useGT, useMessages } from "gt-react";
 import { useState } from "react";
-import { m, type MessageResolver } from "~/i18n/messages";
+import { type MessageResolver } from "~/i18n/messages";
 import { pullRequestEnvironment } from "~/state/pullRequests";
 import { useEnvironmentQuery } from "~/state/query";
-import { squashAtomCommandFailure } from "@elysiatools/client-runtime/state/runtime";
 import { useDebouncedValue } from "~/state/queries";
+import { squashAtomCommandFailure } from "@elysiatools/client-runtime/state/runtime";
 import { toastManager } from "../ui/toast";
 import { PullRequestCandidatePicker } from "./PullRequestCandidatePicker";
 import { PullRequestActorLabel } from "./pullRequestPresentation";
@@ -113,11 +113,11 @@ export function PullRequestReviewerPicker({
     toastManager.add({
       type: "error",
       title: requested
-        ? m(msg`Could not ask ${{ logins }} for a review`)
-        : m(msg`Could not take back the review request to ${{ logins }}`),
+        ? resolve(msg`Could not ask ${{ logins }} for a review`)
+        : resolve(msg`Could not take back the review request to ${{ logins }}`),
       description: readableFailure(
         squashAtomCommandFailure(result),
-        m(
+        resolve(
           msg(
             "The host refused it. Check that you have write access on this repository, and that they still have access to it.",
           ),

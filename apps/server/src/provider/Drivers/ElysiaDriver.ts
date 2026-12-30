@@ -1,16 +1,18 @@
 /** Elysia configures Claude Code; keep its existing agent protocol and routing IDs. */
+import { ClaudeSettings } from "@elysiatools/contracts/settings";
 import {
-  ClaudeSettings,
   ELYSIA_CHANGE_CREDENTIALS_METHOD,
   ELYSIA_DISABLE_COMPRESSION_METHOD,
   ELYSIA_ENABLE_COMPRESSION_METHOD,
   ELYSIA_RETRY_COMPRESSION_METHOD,
   type ProviderAuthMethod,
+  ProviderSetupError,
+} from "@elysiatools/contracts/providerSetup";
+import {
   ProviderDriverKind,
   type ProviderInstanceId,
-  ProviderSetupError,
-  TextGenerationError,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/providerInstance";
+import { TextGenerationError } from "@elysiatools/contracts/git";
 import * as Cache from "effect/Cache";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
@@ -20,8 +22,8 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
-import { HttpClient } from "effect/http";
-import { ChildProcessSpawner } from "effect/process";
+import * as HttpClient from "effect/http/HttpClient";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { makeClaudeTextGeneration } from "../../textGeneration/ClaudeTextGeneration.ts";
 import * as BackgroundPolicy from "../../background/BackgroundPolicy.ts";
 import * as ProviderInstallationGate from "../ProviderInstallationGate.ts";
@@ -30,10 +32,10 @@ import { expandHomePath } from "@elysiatools/provider-core/server/pathExpansion"
 import { ServerSettingsService } from "../../serverSettings.ts";
 import { ProviderDriverError } from "../Errors.ts";
 import {
-  makeClaudeAdapterV2,
+  makeClaudeAdapter,
   ClaudeAgentSdkQueryRunner,
-  type ClaudeAdapterV2DriverEnv,
-} from "../../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
+  type ClaudeAdapterDriverEnv,
+} from "../../orchestration-v2/Adapters/ClaudeAdapter.ts";
 import { IdAllocatorV2 } from "@elysiatools/provider-core/server/IdAllocator";
 import { ProviderContinuationRequests } from "@elysiatools/provider-core/server/ProviderContinuationRequests";
 import { makeClaudeScopedLimitNames } from "../claudeUsageLimits.ts";
@@ -203,8 +205,9 @@ const requestElysiaCredentials = Effect.fn("ElysiaDriver.requestCredentials")(fu
             : null,
         ).pipe(
           Effect.mapError(
-            () =>
+            (cause) =>
               new ProviderSetupError({
+                cause,
                 instanceId,
                 operation: "respond",
                 detail: "Enter valid workspace, config and user IDs, and an API key.",
@@ -218,7 +221,7 @@ const requestElysiaCredentials = Effect.fn("ElysiaDriver.requestCredentials")(fu
 });
 
 export type ElysiaDriverEnv =
-  | ClaudeAdapterV2DriverEnv
+  | ClaudeAdapterDriverEnv
   | ClaudeAgentSdkQueryRunner
   | IdAllocatorV2
   | BackgroundPolicy.BackgroundPolicy
@@ -356,7 +359,7 @@ export const ElysiaDriver: ProviderDriver<ClaudeSettings, ElysiaDriverEnv> = {
         });
     });
     const installationGate = yield* ProviderInstallationGate.ProviderInstallationGate;
-    const orchestrationAdapter = yield* makeClaudeAdapterV2({
+    const orchestrationAdapter = yield* makeClaudeAdapter({
       installationGate,
       instanceId,
       settings: effectiveConfig,

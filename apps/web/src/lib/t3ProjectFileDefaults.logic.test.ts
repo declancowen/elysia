@@ -1,7 +1,8 @@
-import { EnvironmentId, type ProjectReadFileResult } from "@elysiatools/contracts";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { ProjectReadFileResult } from "@elysiatools/contracts/project";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 const projectFile = vi.hoisted(async () => {
@@ -55,9 +56,18 @@ describe("readElysiaProjectFile", () => {
 
   it.each([
     [
+      "retries a settled read failure instead of keeping stale defaults",
+      AsyncResult.success(t3Json('{"defaultThreadEnvMode":"local"}')),
+      { defaultThreadEnvMode: "local" },
+      AsyncResult.failure<ProjectReadFileResult, never>(Cause.die("disconnected"), {
+        previousSuccess: Option.some(AsyncResult.success(cached)),
+      }),
+    ],
+    [
       "takes a refresh that finds no file",
       AsyncResult.success({ ...cached, contents: "", exists: false }),
       null,
+      undefined,
     ],
     [
       "keeps the last file when a refresh fails",
@@ -65,10 +75,11 @@ describe("readElysiaProjectFile", () => {
         previousSuccess: Option.some(AsyncResult.success(cached)),
       }),
       { defaultThreadEnvMode: "worktree" },
+      undefined,
     ],
-  ])("%s", async (_, settled, expected) => {
+  ])("%s", async (_, settled, expected, initial) => {
     const { query } = await projectFile;
-    appAtomRegistry.set(query, AsyncResult.waiting(AsyncResult.success(cached)));
+    appAtomRegistry.set(query, initial ?? AsyncResult.waiting(AsyncResult.success(cached)));
     const read = readElysiaProjectFile(environmentId, "/repo");
     appAtomRegistry.set(query, settled);
     await expect(read).resolves.toEqual(expected);

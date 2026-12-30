@@ -1,12 +1,11 @@
-import {
-  AuthPreviewOperateScope,
-  type BrowserLinkTarget,
-  type ScopedThreadRef,
-} from "@elysiatools/contracts";
+import { AuthPreviewOperateScope } from "@elysiatools/contracts/auth";
+import type { ScopedThreadRef } from "@elysiatools/contracts/environment";
+import type { BrowserLinkTarget } from "@elysiatools/contracts/settings";
+
 import { ensureClientSettingsHydrated, getClientSettings } from "~/hooks/useSettings";
 import { readEnvironmentScope } from "~/state/session";
 import { isPreviewAvailableFor } from "./previewRuntime";
-import { isWebUrl } from "./webUrl";
+import { isWebUrl } from "@elysiatools/shared/url";
 
 export { isWebUrl };
 

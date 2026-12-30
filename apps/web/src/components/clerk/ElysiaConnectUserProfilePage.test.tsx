@@ -1,4 +1,4 @@
-import { type EnvironmentId } from "@elysiatools/contracts";
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import { type RelayClientEnvironmentRecord } from "@elysiatools/contracts/relay";
 import { renderEnglishMarkup as renderToStaticMarkup } from "../../test/englishUi";
 import { describe, expect, it, vi } from "vite-plus/test";

@@ -1,18 +1,15 @@
+import "../testUtils/upstreamReleaseFixture.ts";
 import "../testUtils/upstreamForkPolicy.ts";
 import * as Schema from "effect/Schema";
 import bundledManifest from "./model-manifest.json" with { type: "json" };
-import "../testUtils/upstreamReleaseFixture.ts";
 
 import { assert, describe, it } from "@effect/vitest";
-import {
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
-} from "@elysiatools/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import type { ServerProvider } from "@elysiatools/contracts/server";
 import * as ModelManifest from "./ModelManifest.ts";
 import {
-  applyProviderCompatibility,
   ProviderCompatibilityPolicy,
+  applyProviderCompatibility,
   resolveProviderCompatibility,
 } from "./providerCompatibility.ts";
 const decodeCompatibilityPolicies = Schema.decodeUnknownSync(

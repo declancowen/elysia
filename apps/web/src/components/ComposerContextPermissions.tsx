@@ -1,11 +1,10 @@
-import {
-  type EnvironmentId,
-  type ProviderInstanceId,
-  type RuntimeMode,
-} from "@elysiatools/contracts";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import type { RuntimeMode } from "@elysiatools/contracts/providerPolicy";
 import { useAtomValue } from "@effect/atom-react";
 import { use } from "react";
 import { T, useGT, useMessages } from "gt-react";
+
 import { shortcutLabelForCommand } from "../keybindings";
 import { useManagedPolicy } from "../state/managedPolicy";
 import {

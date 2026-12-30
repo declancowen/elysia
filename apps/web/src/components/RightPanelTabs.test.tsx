@@ -1,11 +1,12 @@
+// @vitest-environment jsdom
 import { describe } from "vite-plus/test";
 import { expect } from "vite-plus/test";
 import { it } from "vite-plus/test";
 import { surfaceShortcutActionForKey } from "./RightPanelTabs";
 import { GTProvider } from "gt-react";
 import { createElement } from "react";
-import type { DesktopPreviewFavicon } from "@elysiatools/contracts";
-import type { PreviewSessionSnapshot } from "@elysiatools/contracts";
+import type { DesktopPreviewFavicon } from "@elysiatools/contracts/ipc";
+import type { PreviewSessionSnapshot } from "@elysiatools/contracts/preview";
 import { renderToStaticMarkup } from "react-dom/server";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@elysiatools/shared/keybindings";
 import { RightPanelTabs } from "./RightPanelTabs";

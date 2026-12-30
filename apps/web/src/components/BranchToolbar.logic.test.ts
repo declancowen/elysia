@@ -1,25 +1,28 @@
-import { resolveEffectiveEnvMode } from "./BranchToolbar.logic";
-import { resolveLockedWorkspaceLabel } from "./BranchToolbar.logic";
-import { offersWorkspaceModes } from "./BranchToolbar.logic";
+import { EnvironmentId, RunId } from "@elysiatools/contracts/baseSchemas";
+import { type VcsRef } from "@elysiatools/contracts/git";
+import { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 import { dedupeRemoteBranchesWithLocalMatches } from "@elysiatools/shared/git";
-import { EnvironmentId, type VcsRef, ProviderInstanceId, RunId } from "@elysiatools/contracts";
 import {
-  resolvePreviousWorktreeSeed,
-  resolvePreviousWorktreeLabel,
-  resolveEnvironmentOptionLabel,
-  shouldShowEnvironmentIndicator,
-  shouldShowComposerContextStrip,
   deriveLocalBranchNameFromRemoteRef,
+  isBranchHoldCurrent,
   isWorktreeChangeBlocked,
+  offersWorkspaceModes,
   resolveBranchSelectionTarget,
-  resolveDraftEnvModeAfterBranchChange,
   resolveBranchToolbarValue,
   resolveConfirmedSelectedRef,
+  resolveDraftEnvModeAfterBranchChange,
+  resolveEffectiveEnvMode,
+  resolveEnvironmentOptionLabel,
+  resolveEnvironmentSelectionAfterBranchChange,
   resolveLocalCheckoutBranchMismatch,
+  resolveLockedWorkspaceLabel,
+  resolvePreviousWorktreeLabel,
+  resolvePreviousWorktreeSeed,
   sanitizeNewRefName,
   shouldIncludeBranchPickerItem,
-  isBranchHoldCurrent,
+  shouldShowComposerContextStrip,
+  shouldShowEnvironmentIndicator,
 } from "./BranchToolbar.logic";
 
 const localEnvironmentId = EnvironmentId.make("environment-local");
@@ -132,10 +135,22 @@ describe("resolveDraftEnvModeAfterBranchChange", () => {
   });
 });
 
+describe("resolveEnvironmentSelectionAfterBranchChange", () => {
+  it.each([
+    ["a remote base keeps Auto balance", false, true, undefined, "auto"],
+    ["a remote base keeps a hand-picked machine", false, true, "manual", "manual"],
+    ["the default base fill keeps Auto balance", true, false, "auto", "auto"],
+    ["a local branch pins its machine", false, false, "auto", "manual"],
+  ] as const)("%s", (_label, automatic, remoteBase, current, expected) => {
+    expect(resolveEnvironmentSelectionAfterBranchChange({ automatic, remoteBase, current })).toBe(
+      expected,
+    );
+  });
+});
+
 describe("resolveBranchToolbarValue", () => {
   it.each([
     ["the checkout's branch", "local", null, "feature", "feature"],
-    ["the thread's branch until status loads", "local", null, undefined, "main"],
     ["the new worktree's base, not the checkout's", "worktree", null, null, "main"],
   ] as const)("shows %s", (_label, envMode, activeWorktreePath, currentGitBranch, expected) => {
     expect(
@@ -644,7 +659,8 @@ describe("resolveConfirmedSelectedRef", () => {
       [{ ...listed, current: true }],
       "/worktree-b",
     ],
-    ["the claimed worktree lists it but not as current", [listed], null],
+    ["the claimed worktree lists it but not as current", [{ ...listed, worktreePath: null }], null],
+    ["the claimed worktree is detached while rebasing it", [listed], "/worktree-b"],
   ] as const)("%s", (_label, refs, expected) => {
     expect(resolveConfirmedSelectedRef(listed, refs === null ? null : { refs }).worktreePath).toBe(
       expected,

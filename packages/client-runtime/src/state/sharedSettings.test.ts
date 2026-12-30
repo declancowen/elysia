@@ -1,85 +1,55 @@
-import {
-  DEFAULT_SERVER_SETTINGS,
-  ProviderDriverKind,
-  ProviderInstanceId,
-} from "@elysiatools/contracts";
 import { describe, expect, it } from "@effect/vitest";
-import { beforeEach, vi } from "vite-plus/test";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 
-// Retain upstream provider-sync fixtures without changing the production fork policy.
-const forkPolicy = vi.hoisted(() => ({ elysia: false }));
-vi.mock("../../../contracts/src/forkPolicy.ts", async (importOriginal) => ({
-  ...(await importOriginal<
-    Pick<typeof import("@elysiatools/contracts"), "isEnabledProviderDriver">
-  >()),
-  isEnabledProviderDriver: (driver: string) => !forkPolicy.elysia || driver === "claudeAgent",
-}));
-beforeEach(() => {
-  forkPolicy.elysia = false;
+import type { ProjectGroup } from "./projectGrouping.ts";
+import { isSettingsConfigPending, isSettingsScopeConfigPending } from "./sharedSettings.ts";
+
+const ready = { connection: { phase: "connected" as const }, serverConfig: {} };
+const awaitingConfig = { connection: { phase: "connected" as const }, serverConfig: null };
+const connecting = { connection: { phase: "connecting" as const }, serverConfig: null };
+const offline = { connection: { phase: "offline" as const }, serverConfig: null };
+
+describe("isSettingsConfigPending", () => {
+  it("waits while an environment is connecting or its config is arriving, unless one is ready", () => {
+    expect(isSettingsConfigPending([offline, connecting])).toBe(true);
+    expect(isSettingsConfigPending([awaitingConfig])).toBe(true);
+    expect(isSettingsConfigPending([connecting, ready])).toBe(false);
+    expect(isSettingsConfigPending([offline])).toBe(false);
+  });
 });
 
-import { filterSharedServerPatch } from "./sharedSettings.ts";
+describe("isSettingsScopeConfigPending", () => {
+  const local = EnvironmentId.make("local");
+  const remote = EnvironmentId.make("remote");
+  const environments = [
+    [local, connecting],
+    [remote, ready],
+  ] as const;
+  const projectGroups = [
+    { key: "app", members: [{ project: { environmentId: local } }] },
+  ] as unknown as ProjectGroup[];
 
-describe("filterSharedServerPatch", () => {
-  it("keeps disabled upstream providers out of Elysia sync while sharing its native model", () => {
-    forkPolicy.elysia = true;
-    const codexSelection = {
-      instanceId: ProviderInstanceId.make("codex_personal"),
-      model: "gpt-5.6-luna",
-    };
-    const settings = {
-      ...DEFAULT_SERVER_SETTINGS,
-      providerInstances: {
-        codex_personal: { driver: ProviderDriverKind.make("codex"), enabled: true, config: {} },
-        claudeAgent: { driver: ProviderDriverKind.make("claudeAgent"), enabled: true, config: {} },
-      },
-      textGenerationModelSelection: codexSelection,
-    };
+  it("a selected project waits for its own environments even when another is ready", () => {
     expect(
-      filterSharedServerPatch(
-        { sidebarAutoSettleAfterDays: 7, textGenerationModelSelection: codexSelection },
-        settings,
-      ),
-    ).toEqual({ sidebarAutoSettleAfterDays: 7 });
-    const nativeSelection = {
-      instanceId: ProviderInstanceId.make("claudeAgent"),
-      model: "native-model",
-    };
+      isSettingsScopeConfigPending(environments, {
+        selectedIds: null,
+        selectedProjectKey: null,
+        projectGroups,
+      }),
+    ).toBe(false);
     expect(
-      filterSharedServerPatch({ textGenerationModelSelection: nativeSelection }, settings),
-    ).toEqual({ textGenerationModelSelection: nativeSelection });
+      isSettingsScopeConfigPending(environments, {
+        selectedIds: null,
+        selectedProjectKey: "app",
+        projectGroups,
+      }),
+    ).toBe(true);
+    expect(
+      isSettingsScopeConfigPending(environments, {
+        selectedIds: new Set([remote]),
+        selectedProjectKey: "app",
+        projectGroups,
+      }),
+    ).toBe(false);
   });
-
-  it.each(["missing", "disabled", "different-driver", "enabled"] as const)(
-    "shares a custom model only when its target provider is enabled (%s)",
-    (availability) => {
-      const instanceId = ProviderInstanceId.make("codex_personal");
-      const selection = {
-        instanceId,
-        model: "gpt-5.6-luna",
-        options: [{ id: "reasoningEffort", value: "low" }],
-      };
-      const instance = {
-        driver: ProviderDriverKind.make(
-          availability === "different-driver" ? "claudeAgent" : "codex",
-        ),
-        enabled: availability !== "disabled",
-        config: {},
-      };
-      const settings = {
-        ...DEFAULT_SERVER_SETTINGS,
-        providerInstances: availability === "missing" ? {} : { [instanceId]: instance },
-      };
-      const patch = { sidebarAutoSettleAfterDays: 7, textGenerationModelSelection: selection };
-      const sourceSettings = {
-        ...settings,
-        providerInstances: {
-          [instanceId]: { ...instance, driver: ProviderDriverKind.make("codex"), enabled: true },
-        },
-      };
-      expect(filterSharedServerPatch(patch, settings, sourceSettings)).toEqual(
-        availability === "enabled" ? patch : { sidebarAutoSettleAfterDays: 7 },
-      );
-    },
-  );
 });

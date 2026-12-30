@@ -1,15 +1,17 @@
+import { type AssetImageDimensions, type AssetResource } from "@elysiatools/contracts/assets";
+import { type ThreadId } from "@elysiatools/contracts/baseSchemas";
 import {
   isOrchestrationV2WorkActive,
+  type OrchestrationV2TurnItem,
+} from "@elysiatools/contracts/orchestrationV2";
+import {
   isToolLifecycleItemType,
-  type AssetResource,
   type RuntimeItemStatus,
+  type ToolActivityIcon,
   type ToolActivitySource,
   type ToolActivitySurface,
-  type ToolActivityIcon,
-  type OrchestrationV2TurnItem,
-  type ThreadId,
-} from "@elysiatools/contracts";
-import type { ToolCallVisibility } from "@elysiatools/contracts/settings";
+} from "@elysiatools/contracts/providerRuntime";
+import { type ToolCallVisibility } from "@elysiatools/contracts/settings";
 import {
   resolveElysiaMcpSummaryAction,
   resolveElysiaMcpToolDefinition,
@@ -17,29 +19,28 @@ import {
   type ElysiaMcpToolSummaryAction,
 } from "@elysiatools/shared/elysiaMcpToolPresentation";
 import { classifyMarkdownImageSource } from "@elysiatools/client-runtime/markdown-images";
+import { formatConjunctionList } from "@elysiatools/client-runtime/list-format";
 import { resolveMediaSource } from "@elysiatools/client-runtime/media-source";
 import { sourceControlClients } from "@elysiatools/client-runtime/source-control-clients";
+import { viewedImageMarkdownSource } from "@elysiatools/shared/markdownLinks";
 import { viewedImagePreviewPath } from "@elysiatools/shared/mediaPreview";
 import { formatTokens } from "@elysiatools/shared/usageFormat";
 import {
   classifyToolActivity,
   collectToolFilePaths,
+  fileChangeOperation,
   formatSearchToolLabel,
 } from "@elysiatools/shared/toolActivity";
 import { toolOutputIndicatesFailure } from "@elysiatools/shared/toolOutput";
-
 import {
-  summarizeElysiaToolCalls,
   elysiaToolOutcomeLabel,
   elysiaToolResultIndicatesFailure,
+  summarizeElysiaToolCalls,
   type ElysiaToolSummaryCall,
 } from "@elysiatools/client-runtime/elysiaToolSummary";
-import { mFallback, msg, plural, part } from "gt-i18n";
+import { mSource, msg, part, plural, type M } from "gt-i18n";
 import { elysiaToolSentence } from "./elysiaToolSentences.ts";
-import type { M } from "gt-i18n";
-
 export type WorkLogToolLifecycleStatus = RuntimeItemStatus | "stopped" | "idle";
-
 export function toolItemForDisplay(item: OrchestrationV2TurnItem): OrchestrationV2TurnItem {
   switch (item.type) {
     case "command_execution":
@@ -58,15 +59,22 @@ export function toolItemForDisplay(item: OrchestrationV2TurnItem): Orchestration
       return item;
   }
 }
-
 type CompactionLabelItem = Pick<
-  Extract<OrchestrationV2TurnItem, { type: "compaction" }>,
+  Extract<
+    OrchestrationV2TurnItem,
+    {
+      type: "compaction";
+    }
+  >,
   "status" | "beforeTokenCount" | "afterTokenCount"
 >;
-
 export function contextCompactionTokenCounts(
   item: CompactionLabelItem,
-): { readonly before: string; readonly after: string } | null {
+  locale?: string,
+): {
+  readonly before: string;
+  readonly after: string;
+} | null {
   if (
     item.status === "running" ||
     item.beforeTokenCount === undefined ||
@@ -74,24 +82,101 @@ export function contextCompactionTokenCounts(
   ) {
     return null;
   }
-  return { before: formatTokens(item.beforeTokenCount), after: formatTokens(item.afterTokenCount) };
+  return {
+    before: formatTokens(item.beforeTokenCount, locale),
+    after: formatTokens(item.afterTokenCount, locale),
+  };
 }
-
-export function contextCompactionLabel(item: CompactionLabelItem, resolve: M = mFallback): string {
+export function contextCompactionLabel(
+  item: CompactionLabelItem,
+  resolve: M = mSource,
+  locale?: string,
+): string {
   if (item.status === "failed") return resolve(msg("Context compaction failed"));
   if (item.status === "cancelled" || item.status === "interrupted")
     return resolve(msg("Context compaction stopped"));
   if (isOrchestrationV2WorkActive(item.status)) return resolve(msg("Compacting context"));
-  const tokens = contextCompactionTokenCounts(item);
+  const tokens = contextCompactionTokenCounts(item, locale);
   return tokens
     ? resolve(
         msg`Context compacted ${{ before: tokens.before }} → ${{ after: tokens.after }} tokens`,
       )
     : resolve(msg("Context compacted"));
 }
-
+export function providerErrorPresentation(
+  item: Extract<
+    OrchestrationV2TurnItem,
+    {
+      readonly type: "error";
+    }
+  >,
+  resolve: M = mSource,
+  locale?: string,
+): {
+  readonly label: string;
+  readonly detail: string;
+} {
+  if (item.retry === undefined) {
+    return {
+      label:
+        item.failure.class === "usage_limit"
+          ? resolve(msg("Usage limit reached"))
+          : item.title?.trim() || resolve(msg("Provider error")),
+      detail: item.failure.message,
+    };
+  }
+  const progress =
+    item.retry.maxAttempts === null
+      ? `${item.retry.attempt}`
+      : `${item.retry.attempt}/${item.retry.maxAttempts}`;
+  const counts = { progress, attempt: item.retry.attempt };
+  const label =
+    item.status === "running"
+      ? resolve(msg`Retrying provider (${{ progress }})`)
+      : item.status === "completed"
+        ? resolve(
+            msg`${plural(
+              { attempt: counts.attempt },
+              {
+                one: part`Provider recovered (${{ progress: counts.progress }} retry)`,
+                other: part`Provider recovered (${{ progress: counts.progress }} retries)`,
+              },
+            )}`,
+          )
+        : item.status === "failed"
+          ? item.failure.class === "usage_limit"
+            ? resolve(
+                msg`${plural(
+                  { attempt: counts.attempt },
+                  {
+                    one: part`Usage limit reached after ${{ progress: counts.progress }} retry`,
+                    other: part`Usage limit reached after ${{ progress: counts.progress }} retries`,
+                  },
+                )}`,
+              )
+            : resolve(
+                msg`${plural(
+                  { attempt: counts.attempt },
+                  {
+                    one: part`Provider error after ${{ progress: counts.progress }} retry`,
+                    other: part`Provider error after ${{ progress: counts.progress }} retries`,
+                  },
+                )}`,
+              )
+          : resolve(msg`Provider retry stopped (${{ progress }})`);
+  const retryDelay =
+    item.status === "running" && item.retry.retryDelayMs !== null && item.retry.retryDelayMs > 0
+      ? item.retry.retryDelayMs < 1000
+        ? ` ${resolve(msg`Waiting ${{ delay: item.retry.retryDelayMs }}ms before retry.`)}`
+        : ` ${resolve(msg`Waiting ${{ delay: new Intl.NumberFormat(locale ?? "en-US", { maximumFractionDigits: 1, useGrouping: false }).format(item.retry.retryDelayMs / 1000) }}s before retry.`)}`
+      : "";
+  return {
+    label,
+    detail: `${item.failure.message}${retryDelay}`,
+  };
+}
 export interface WorkLogPresentationEntry {
-  readonly questionAnswer?: import("@elysiatools/contracts").UserInputAttachmentAnswerPayload;
+  readonly questionAnswer?: import("@elysiatools/contracts/providerPolicy").UserInputAttachmentAnswerPayload;
   readonly id: string;
   readonly createdAt: string;
   readonly label: string;
@@ -111,7 +196,6 @@ export interface WorkLogPresentationEntry {
   readonly toolSurface?: ToolActivitySurface;
   readonly toolIcon?: ToolActivityIcon;
 }
-
 export type ToolGroupAction =
   | "link-pr"
   | "unlink-pr"
@@ -129,7 +213,6 @@ export type ToolGroupAction =
   | "search"
   | "other"
   | "update";
-
 export type ToolGroupSummaryKind =
   | "pull-request"
   | ToolGroupAction
@@ -138,11 +221,9 @@ export type ToolGroupSummaryKind =
   | "agent-tool"
   | "tone-tool"
   | "mixed";
-
 export function normalizeCompactToolLabel(value: string): string {
   return value.replace(/\s+(?:complete|completed)\s*$/i, "").trim();
 }
-
 function workEntryToolName(
   entry: Pick<WorkLogPresentationEntry, "label" | "toolTitle" | "toolData" | "structuredPayload">,
 ): string | undefined {
@@ -155,7 +236,6 @@ function workEntryToolName(
   if (typeof data?.toolName === "string") return data.toolName;
   return resolveElysiaMcpToolDefinition(entry.toolTitle) ? entry.toolTitle : entry.label;
 }
-
 function workEntryToolInput(
   entry: Pick<WorkLogPresentationEntry, "toolData" | "structuredPayload">,
 ): unknown {
@@ -165,7 +245,6 @@ function workEntryToolInput(
     ? item.input
     : (data?.arguments ?? data?.input ?? data?.rawInput);
 }
-
 function workEntryToolOutput(
   entry: Pick<WorkLogPresentationEntry, "toolData" | "structuredPayload">,
 ): unknown {
@@ -175,7 +254,6 @@ function workEntryToolOutput(
     ? item.output
     : (data?.output ?? data?.result ?? data?.rawOutput ?? data?.content);
 }
-
 function elysiaToolStatusKey(status: string | undefined) {
   return status === "inProgress" ||
     status === "completed" ||
@@ -185,16 +263,15 @@ function elysiaToolStatusKey(status: string | undefined) {
     ? status
     : "other";
 }
-
 function resolveElysiaMcpToolPresentation(
   definition: ElysiaMcpToolDefinition | null,
   status: string | undefined,
   data: unknown,
+  call: ElysiaToolSummaryCall,
   resolve: M,
 ) {
   if (!definition) return null;
   const detail = definition.labels[3];
-
   const actionKind =
     definition.summaryAction === "link-pr" ||
     definition.summaryAction === "unlink-pr" ||
@@ -235,8 +312,18 @@ function resolveElysiaMcpToolPresentation(
             : status === "stopped"
               ? `Stopped ${running.toLowerCase()}`
               : running;
+  const outcomeLabel =
+    status === "completed"
+      ? elysiaToolOutcomeLabel(
+          definition.summaryAction,
+          call,
+          resolve,
+          pullRequestNumber === null ? undefined : { label: shortLabel, number: pullRequestNumber },
+        )
+      : undefined;
   const displayName =
-    sentence === undefined
+    outcomeLabel ??
+    (sentence === undefined
       ? `${fallbackVerb} ${pullRequestNumber === null ? detail : `${shortLabel} #${pullRequestNumber}`}`
       : pullRequestNumber !== null && sentence.changeRequest !== undefined
         ? resolve(
@@ -246,25 +333,41 @@ function resolveElysiaMcpToolPresentation(
               number: String(pullRequestNumber),
             }),
           )
-        : resolve(sentence.detail({ status: statusKey }));
+        : resolve(sentence.detail({ status: statusKey })));
   return {
     displayName,
     icon: definition.icon,
     ...(actionKind === undefined ? {} : { action: actionKind }),
   };
 }
-
 export function liveActivityToolStatus(status: string | undefined, presentTense: boolean) {
-  if (status === "failed" || status === "declined" || status === "stopped" || status === "idle") {
+  if (
+    status === "completed" ||
+    status === "failed" ||
+    status === "declined" ||
+    status === "stopped" ||
+    status === "idle"
+  ) {
     return status;
   }
   if (presentTense || status === "inProgress") return "inProgress";
   return "completed";
 }
-
+export function workEntryCommandDescription(entry: WorkLogPresentationEntry, resolve: M) {
+  const item = entry.structuredPayload;
+  if (item?.type !== "command_execution") return undefined;
+  const label = item.description?.trim();
+  if (!label) return undefined;
+  const status = entry.toolLifecycleStatus;
+  if (status === "declined") return resolve(msg`Declined · ${{ label }}`);
+  if (status === "stopped") return resolve(msg`Stopped · ${{ label }}`);
+  if (status === "inProgress") return resolve(msg`Running · ${{ label }}`);
+  if (workEntryDisplayIndicatesToolFailure(entry)) return resolve(msg`Failed · ${{ label }}`);
+  return label;
+}
 export function genericCommandStatusLabel(
   status: ReturnType<typeof liveActivityToolStatus>,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ) {
   return resolve(
     status === "inProgress"
@@ -278,16 +381,14 @@ export function genericCommandStatusLabel(
             : msg("Ran command"),
   );
 }
-
 const GENERIC_COMMAND_TITLES = new Set(["Ran command", "Run command", "Command"]);
-
 export function commandlessCommandLabel(
   entry: Pick<
     WorkLogPresentationEntry,
     "itemType" | "command" | "toolTitle" | "label" | "structuredPayload"
   >,
   status: ReturnType<typeof liveActivityToolStatus>,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | null {
   if (entry.itemType !== "command_execution" || entry.command?.trim()) return null;
   // The provider's own title, before a client substitutes its translated fallback.
@@ -298,14 +399,13 @@ export function commandlessCommandLabel(
     ? genericCommandStatusLabel(status, resolve)
     : null;
 }
-
 export function resolveWorkEntryToolPresentation(
   entry: Pick<
     WorkLogPresentationEntry,
     "label" | "toolTitle" | "toolData" | "toolLifecycleStatus" | "structuredPayload"
   >,
   fallbackStatus?: "inProgress" | "completed",
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ) {
   const definition = resolveElysiaMcpToolDefinition(
     workEntryToolName(entry),
@@ -314,36 +414,25 @@ export function resolveWorkEntryToolPresentation(
   const output = workEntryToolOutput(entry);
   const failed = definition !== null && elysiaToolResultIndicatesFailure(output);
   const status = entry.toolLifecycleStatus ?? fallbackStatus;
-  const presentation = resolveElysiaMcpToolPresentation(
+  return resolveElysiaMcpToolPresentation(
     definition,
     failed ? "failed" : status,
     entry.toolData,
-    resolve,
-  );
-  if (definition === null || presentation === null || failed || status !== "completed") {
-    return presentation;
-  }
-  const outcomeLabel = elysiaToolOutcomeLabel(
-    definition.summaryAction,
     { input: workEntryToolInput(entry), output, outcome: "completed" },
     resolve,
   );
-  return outcomeLabel === undefined ? presentation : { ...presentation, displayName: outcomeLabel };
 }
-
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null;
 }
-
 function workLogEntryIsToolLike(entry: WorkLogPresentationEntry): boolean {
   if (entry.tone === "tool" || entry.tone === "thinking" || entry.tone === "error") return true;
   if (entry.command !== undefined && entry.command.trim().length > 0) return true;
   if (entry.requestKind !== undefined) return true;
   return entry.itemType !== undefined && isToolLifecycleItemType(entry.itemType);
 }
-
 function workEntryIndicatesToolFailureFromOutput(
   entry: WorkLogPresentationEntry,
   includeCommand: boolean,
@@ -370,7 +459,7 @@ function workEntryIndicatesToolFailureFromOutput(
     // The exit code outranks text in the output or the command itself.
     if (item.exitCode !== undefined) return item.exitCode !== 0;
     if (item.outputIndicatesFailure) return true;
-    if (item.output && toolOutputIndicatesFailure(item.output.slice(0, 32_768))) {
+    if (item.output && toolOutputIndicatesFailure(item.output.slice(0, 32768))) {
       return true;
     }
   }
@@ -379,14 +468,16 @@ function workEntryIndicatesToolFailureFromOutput(
     : (entry.detail ?? "");
   return output.length > 0 && toolOutputIndicatesFailure(output);
 }
-
 // Rows are re-derived on every timeline update but entries are reused while
 // their item is unchanged, so these per-entry checks are computed once.
 const entryChecks = new WeakMap<
   WorkLogPresentationEntry,
-  { failure?: boolean; displayFailure?: boolean; action?: ToolGroupAction }
+  {
+    failure?: boolean;
+    displayFailure?: boolean;
+    action?: ToolGroupAction;
+  }
 >();
-
 function checksFor(entry: WorkLogPresentationEntry) {
   let checks = entryChecks.get(entry);
   if (!checks) {
@@ -395,22 +486,23 @@ function checksFor(entry: WorkLogPresentationEntry) {
   }
   return checks;
 }
-
 export function workEntryIndicatesToolFailure(entry: WorkLogPresentationEntry): boolean {
   return (checksFor(entry).failure ??= workEntryIndicatesToolFailureFromOutput(entry, true));
 }
-
 export function workEntryDisplayIndicatesToolFailure(entry: WorkLogPresentationEntry): boolean {
   return (checksFor(entry).displayFailure ??= workEntryIndicatesToolFailureFromOutput(
     entry,
     false,
   ));
 }
-
+export function isCommandCompletion(item: OrchestrationV2TurnItem | undefined): boolean {
+  return (
+    item?.type === "notification" && item.source.kind === "command" && item.outcome === "completed"
+  );
+}
 export function workEntryIsFoldableTrailingActivity(entry: WorkLogPresentationEntry): boolean {
   return entry.toolLifecycleStatus !== "inProgress" && !workEntryDisplayIndicatesToolFailure(entry);
 }
-
 const HIDEABLE_TOOL_CALL_ITEM_TYPES: ReadonlySet<WorkLogPresentationEntry["itemType"]> = new Set([
   "command_execution",
   "file_change",
@@ -418,7 +510,6 @@ const HIDEABLE_TOOL_CALL_ITEM_TYPES: ReadonlySet<WorkLogPresentationEntry["itemT
   "web_search",
   "dynamic_tool",
 ]);
-
 export function workEntryHiddenByToolCallVisibility(
   entry: WorkLogPresentationEntry,
   visibility: ToolCallVisibility,
@@ -427,7 +518,6 @@ export function workEntryHiddenByToolCallVisibility(
   if (visibility !== "hideSuccessful") return true;
   return entry.toolLifecycleStatus === "completed" && !workEntryDisplayIndicatesToolFailure(entry);
 }
-
 function workLogEntryIsLocalCodeSearch(entry: WorkLogPresentationEntry): boolean {
   return (
     entry.itemType === "file_search" ||
@@ -435,11 +525,64 @@ function workLogEntryIsLocalCodeSearch(entry: WorkLogPresentationEntry): boolean
       /\bgrep\b/i.test(normalizeCompactToolLabel(entry.toolTitle ?? entry.label)))
   );
 }
-
+export function workEntryFileAction(entry: WorkLogPresentationEntry) {
+  const item = entry.structuredPayload;
+  if (item?.type !== "file_change") return undefined;
+  const action = fileChangeOperation(item);
+  return action === "create" || action === "edit" ? action : undefined;
+}
+export function workEntryFileLabel(
+  entry: WorkLogPresentationEntry,
+  resolve: M,
+  label = entry.changedFiles?.[0],
+): string | undefined {
+  const action = workEntryFileAction(entry);
+  if (!action || !label) return undefined;
+  const status = entry.toolLifecycleStatus;
+  if (status === "declined") return resolve(msg`Declined · ${{ path: label }}`);
+  if (status === "stopped") return resolve(msg`Stopped · ${{ path: label }}`);
+  if (status === "failed")
+    return action === "create"
+      ? resolve(msg`Failed to create ${{ label }}`)
+      : resolve(msg`Failed to edit ${{ label }}`);
+  if (status === "inProgress")
+    return action === "create"
+      ? resolve(msg`Creating ${{ label }}`)
+      : resolve(msg`Editing ${{ label }}`);
+  if (status === "completed")
+    return action === "create"
+      ? resolve(msg`Created ${{ label }}`)
+      : resolve(msg`Edited ${{ label }}`);
+  return undefined;
+}
 export function toolGroupAction(entry: WorkLogPresentationEntry): ToolGroupAction {
   return (checksFor(entry).action ??= computeToolGroupAction(entry));
 }
-
+/**
+ * The entry a live row names: the latest running one. A provider can mark a whole batch of calls
+ * running at once, and a file read or search ends almost as soon as it starts, so one that still
+ * looks running beside another running tool is waiting for it and gives way.
+ */
+export function latestRunningWork<T>(
+  items: ReadonlyArray<T>,
+  runningEntryOf: (item: T) => WorkLogPresentationEntry | null,
+): T | undefined {
+  let latest: T | undefined;
+  for (let index = items.length - 1; index >= 0; index -= 1) {
+    const item = items[index]!;
+    const entry = runningEntryOf(item);
+    if (entry === null) continue;
+    const action = toolGroupAction(entry);
+    const lookup = action === "read" || action === "file-search" || action === "code-search";
+    if (latest === undefined) {
+      if (!lookup) return item;
+      latest = item;
+    } else if (!lookup && action !== "update") {
+      return item;
+    }
+  }
+  return latest;
+}
 function computeToolGroupAction(entry: WorkLogPresentationEntry): ToolGroupAction {
   if (entry.itemType === "thread_created") return "thread-create";
   const presentation = resolveWorkEntryToolPresentation(entry);
@@ -495,14 +638,19 @@ function computeToolGroupAction(entry: WorkLogPresentationEntry): ToolGroupActio
   if ((entry.changedFiles?.length ?? 0) > 0) return "edit";
   return workLogEntryIsToolLike(entry) ? "other" : "update";
 }
-
 export function workEntryViewedImagePath(entry: WorkLogPresentationEntry): string | null {
   // The file may not exist until the call runs, and an open row never retries a failed asset URL.
   return entry.toolLifecycleStatus === "failed" || entry.toolLifecycleStatus === "inProgress"
     ? null
     : viewedImagePathOf(entry);
 }
-
+/** The size the image's tool call recorded, used until the asset URL brings the file's own. */
+export function workEntryViewedImageDimensions(
+  entry: WorkLogPresentationEntry,
+): AssetImageDimensions | undefined {
+  const item = entry.structuredPayload;
+  return item?.type === "dynamic_tool" ? item.viewedImageDimensions : undefined;
+}
 function viewedImagePathOf(entry: WorkLogPresentationEntry): string | null {
   return (
     viewedImagePreviewPath(entry.viewedImagePath) ??
@@ -510,49 +658,48 @@ function viewedImagePathOf(entry: WorkLogPresentationEntry): string | null {
     null
   );
 }
-
 /** Distinct images the agent opened across a tool group, in viewing order. */
 export function workEntriesViewedImagePaths(
   entries: ReadonlyArray<WorkLogPresentationEntry>,
 ): string[] {
   return workEntriesViewedImages(entries).flatMap(({ path, pending }) => (pending ? [] : path));
 }
-
 export interface ViewedImage {
   readonly path: string;
   /** Only running Reads opened it, so its file may not exist yet; show a placeholder, not a request. */
   readonly pending: boolean;
+  readonly dimensions?: AssetImageDimensions;
 }
-
 /** {@link workEntriesViewedImagePaths}, plus the images a running Read is opening. */
 export function workEntriesViewedImages(
   entries: ReadonlyArray<WorkLogPresentationEntry>,
 ): ViewedImage[] {
-  const pendingByPath = new Map<string, boolean>();
+  const imagesByPath = new Map<string, ViewedImage>();
   for (const entry of entries) {
     if (entry.toolLifecycleStatus === "failed") continue;
     const path = viewedImagePathOf(entry);
     if (path === null) continue;
     const pending = entry.toolLifecycleStatus === "inProgress";
-    pendingByPath.set(path, (pendingByPath.get(path) ?? true) && pending);
+    const earlier = imagesByPath.get(path);
+    const dimensions = workEntryViewedImageDimensions(entry) ?? earlier?.dimensions;
+    imagesByPath.set(path, {
+      path,
+      pending: (earlier?.pending ?? true) && pending,
+      ...(dimensions ? { dimensions } : {}),
+    });
   }
-  return [...pendingByPath].map(([path, pending]) => ({ path, pending }));
+  return [...imagesByPath.values()];
 }
-
 export interface ViewedImageAsset {
-  readonly resource: Extract<AssetResource, { readonly _tag: "media-file" }>;
+  readonly resource: Extract<
+    AssetResource,
+    {
+      readonly _tag: "media-file";
+    }
+  >;
   readonly alt: string;
   readonly srcFragment: string;
 }
-
-/**
- * A tool reports the literal path it read, not a markdown destination. Escape what markdown
- * resolution would decode or split off, so a name like Grok's `sessions/%2FUsers...` survives.
- */
-export function viewedImageMarkdownSource(path: string): string {
-  return /^file:/i.test(path) ? path : path.replace(/[%#?]/g, encodeURIComponent);
-}
-
 export function resolveViewedImageAsset(
   path: string,
   input: {
@@ -567,7 +714,6 @@ export function resolveViewedImageAsset(
     input.workspaceRoot == null && imageSource.path.startsWith("./")
       ? imageSource.path.slice(2)
       : imageSource.path;
-
   const media = resolveMediaSource(source, {
     threadId: input.threadId,
     workspaceRoot: input.workspaceRoot,
@@ -576,7 +722,6 @@ export function resolveViewedImageAsset(
   if (media === null || media.access !== "environment") return null;
   return { resource: media.resource, alt: media.name, srcFragment: media.srcFragment };
 }
-
 function toolGroupEntryFiles(
   action: "edit" | "read",
   entry: WorkLogPresentationEntry,
@@ -587,7 +732,6 @@ function toolGroupEntryFiles(
     item?.type === "dynamic_tool" ? { input: item.input } : entry.toolData,
   );
 }
-
 function toolGroupActionCount(
   action: ToolGroupAction,
   entries: ReadonlyArray<WorkLogPresentationEntry>,
@@ -605,7 +749,49 @@ function toolGroupActionCount(
   }
   return files.size + entriesWithoutFiles;
 }
-
+/** A command that exits with an error still ran, so only a declined one counts as not happening. */
+function toolGroupStepDidNotHappen(
+  action: "edit" | "command",
+  entry: WorkLogPresentationEntry,
+): boolean {
+  if (entry.toolLifecycleStatus === "declined") return true;
+  if (entry.toolLifecycleStatus !== "failed") return false;
+  // Claude reports a declined call as failed and marks it as never executed.
+  return action === "edit" || entry.structuredPayload?.toolNonExecutionKind !== undefined;
+}
+function summarizeToolGroupAction(
+  action: ToolGroupAction,
+  entries: ReadonlyArray<WorkLogPresentationEntry>,
+  resolve: M,
+): string {
+  if (action !== "edit" && action !== "command") {
+    return toolGroupActionLabel(action, toolGroupActionCount(action, entries), resolve);
+  }
+  const happened = entries.filter((entry) => !toolGroupStepDidNotHappen(action, entry));
+  if (happened.length > 0) {
+    return toolGroupActionLabel(action, toolGroupActionCount(action, happened), resolve);
+  }
+  const count = toolGroupActionCount(action, entries);
+  return action === "edit"
+    ? resolve(
+        msg`${plural(
+          { count },
+          {
+            one: part`Tried to change ${{ count }} file`,
+            other: part`Tried to change ${{ count }} files`,
+          },
+        )}`,
+      )
+    : resolve(
+        msg`${plural(
+          { count },
+          {
+            one: part`Tried to run ${{ count }} command`,
+            other: part`Tried to run ${{ count }} commands`,
+          },
+        )}`,
+      );
+}
 function toolGroupActionLabel(action: ToolGroupAction, count: number, resolve: M): string {
   switch (action) {
     case "link-pr":
@@ -762,15 +948,12 @@ function toolGroupActionLabel(action: ToolGroupAction, count: number, resolve: M
       );
   }
 }
-
-function joinClauses(items: ReadonlyArray<string>, resolve: M): string {
-  if (items.length < 2) return items[0] ?? "";
+function joinClauses(items: ReadonlyArray<string>, resolve: M, locale = "en"): string {
   if (items.length === 2) {
     return resolve(msg`${{ first: items[0]! }} and ${{ second: items[1]! }}`);
   }
-  return resolve(msg`${{ items: items.slice(0, -1).join(", ") }}, and ${{ last: items.at(-1)! }}`);
+  return formatConjunctionList(items, locale, resolve);
 }
-
 function elysiaToolSummaryCall(entry: WorkLogPresentationEntry): ElysiaToolSummaryCall {
   return {
     input: workEntryToolInput(entry),
@@ -785,7 +968,6 @@ function elysiaToolSummaryCall(entry: WorkLogPresentationEntry): ElysiaToolSumma
           : "unfinished",
   };
 }
-
 function summaryActionPriority(action: ToolGroupAction | ElysiaMcpToolSummaryAction): number {
   switch (action) {
     case "command":
@@ -818,6 +1000,8 @@ function summaryActionPriority(action: ToolGroupAction | ElysiaMcpToolSummaryAct
     case "project-clone":
     case "environment-update":
     case "theme-set":
+    case "widget-set":
+    case "widget-delete":
     case "mcp-server-update":
     case "mcp-server-remove":
     case "attachment-prepare":
@@ -826,23 +1010,25 @@ function summaryActionPriority(action: ToolGroupAction | ElysiaMcpToolSummaryAct
       return 0;
     case "other":
     case "update":
+    case "tool-search":
       return 2;
     default:
       return 1;
   }
 }
-
-// An approval answers another step in the group; counting it would add a phantom "used 1 tool".
+// Approvals and completion notices report on other steps, so counting them inflates the total.
 function summarizedSteps(
   entries: ReadonlyArray<WorkLogPresentationEntry>,
 ): ReadonlyArray<WorkLogPresentationEntry> {
-  const steps = entries.filter((entry) => entry.itemType !== "approval_request");
+  const steps = entries.filter(
+    (entry) => entry.itemType !== "approval_request" && entry.itemType !== "notification",
+  );
   return steps.length > 0 ? steps : entries;
 }
-
 export function summarizeToolGroup(
   entries: ReadonlyArray<WorkLogPresentationEntry>,
-  resolve: M = mFallback,
+  resolve: M = mSource,
+  locale?: string,
 ): {
   summary: string;
   hasFailure: boolean;
@@ -889,11 +1075,7 @@ export function summarizeToolGroup(
     ...(group.t3Action
       ? summarizeElysiaToolCalls(group.t3Action, group.entries.map(elysiaToolSummaryCall), resolve)
       : {
-          label: toolGroupActionLabel(
-            group.action,
-            toolGroupActionCount(group.action, group.entries),
-            resolve,
-          ),
+          label: summarizeToolGroupAction(group.action, group.entries, resolve),
           failedCount: group.entries.filter(workEntryDisplayIndicatesToolFailure).length,
         }),
   }));
@@ -905,7 +1087,7 @@ export function summarizeToolGroup(
   if (sources.size > 0) {
     const sourceValues = [...sources.values()];
     const sourceNames = [...new Set(sourceValues.map((source) => source.name))];
-    const names = joinClauses(sourceNames, resolve);
+    const names = joinClauses(sourceNames, resolve, locale);
     const allIntegrations = sourceValues.every((source) => source.kind === "integration");
     labels.unshift(
       allIntegrations
@@ -941,13 +1123,19 @@ export function summarizeToolGroup(
       ),
     );
   }
+  // German capitalizes nouns mid-sentence, so only the non-noun starts in the German
+  // catalog's summary labels are lowercased; keep this list in step with that catalog.
+  const isGerman = /^de(?:-|$)/i.test(locale ?? "");
+  const lowercaseGermanLead =
+    /^(?:An|Auf|Nach|Beobachtet|Eingereihte|Geplante|Offene|Verknüpft(?:e)?|Versucht|Set up)\b/u;
   const sentenceLabels = labels.map((label, index) =>
-    index === 0 ? label : label.charAt(0).toLowerCase() + label.slice(1),
+    index === 0 || (isGerman && !lowercaseGermanLead.test(label))
+      ? label
+      : label.charAt(0).toLowerCase() + label.slice(1),
   );
-  const summary = joinClauses(sentenceLabels, resolve);
+  const summary = joinClauses(sentenceLabels, resolve, locale);
   return { summary, hasFailure: summaries.some((group) => group.failedCount > 0) };
 }
-
 export function toolGroupSummaryKind(
   entries: ReadonlyArray<WorkLogPresentationEntry>,
 ): ToolGroupSummaryKind {
@@ -974,20 +1162,20 @@ export function toolGroupSummaryKind(
   );
   return fallbackKinds.size === 1 ? fallbackKinds.values().next().value! : "mixed";
 }
-
 const isBlank = (char: string) => char === "" || /\s/.test(char);
 const isPunctuation = (char: string) => /[\p{P}\p{S}]/u.test(char);
 const isPathSeparator = (char: string) => char === "/" || char === "\\";
-
+const codeSpanPattern = /(?<!`)(`+)(?!`)[^]*?(?<!`)\1(?!`)/g;
 // Removes the `**` pairs Markdown reads as bold and keeps code spans, exponents (`2**3`) and
 // globstars (`src/**`). A pair whose ends could both be literal is bold around one word, or around
 // a path with no other asterisk in it (`**/my dir/**`), unless its paragraph has another globstar:
 // `**/*.ts, **/foo/** and dist/**` is three globs.
 function stripBoldMarkers(text: string): string {
   if (!text.includes("**")) return text;
-  const codeSpans = [...text.matchAll(/(?<!`)(`+)(?!`)[^]*?(?<!`)\1(?!`)/g)].map(
+  const codeSpans = [...text.matchAll(codeSpanPattern)].map(
     (match) => [match.index, match.index + match[0].length] as const,
   );
+  let codeSpan = 0;
   const removed = new Set<number>();
   let pathPairs: number[] = [];
   let pathRuns: number[] = [];
@@ -1012,7 +1200,8 @@ function stripBoldMarkers(text: string): string {
   for (const match of text.matchAll(/(?<!\*)\*{2,3}(?!\*)/g)) {
     const index = match.index;
     const end = index + match[0].length;
-    if (codeSpans.some(([start, stop]) => index > start && index < stop)) continue;
+    while (codeSpan < codeSpans.length && codeSpans[codeSpan]![1] <= index) codeSpan++;
+    if (codeSpan < codeSpans.length && index > codeSpans[codeSpan]![0]) continue;
     if (/\n[ \t]*\n/.test(text.slice(scanned, index))) endParagraph();
     scanned = end;
     const prev = text[index - 1] ?? "";
@@ -1055,21 +1244,92 @@ function stripBoldMarkers(text: string): string {
   }
   return stripped + text.slice(from);
 }
-
-export function liveThoughtLine(markdown: string): string {
-  const heading = /^\s*\*\*([^*\r\n]+)\*\*[ \t]*\r?(?:\n|$)/.exec(markdown)?.[1];
-  const text = stripBoldMarkers(
-    (heading ?? markdown)
-      .replace(/!?\[([^\]]*)\]\((?:\\.|[^\\()]|\((?:\\.|[^\\()])*\))*\)/g, "$1")
-      .replace(/^[ \t]*(?:#{1,6}|[-*+]|\d+\.)[ \t]+/gm, ""),
-  )
+// Every `[` before the same `]` fails alike, so brackets that are no link are matched and kept whole:
+// retrying from each one is quadratic.
+const unlinkedText = (markdown: string) =>
+  markdown
+    .replace(
+      /!?\[([^\]]*)(?:$|\](\((?:\\.|[^\\()]|\((?:\\.|[^\\()])*\))*\))?)/g,
+      (match, label: string, destination?: string) => (destination === undefined ? match : label),
+    )
+    .replace(/^[ \t]*(?:#{1,6}|[-*+]|\d+\.)[ \t]+/gm, "");
+const plainText = (unlinked: string) =>
+  stripBoldMarkers(unlinked)
     .replace(/`+|~~/g, "")
     .replace(/(^|[^\w*])\*(?!\s)([^*\n]+)(?<!\s)\*(?![\w*])/g, "$1$2")
     .replace(/(^|\W)_(?![\s_])((?:[^_\n]|(?<=\w)_(?=\w))+)(?<![\s_])_(?!\w)/g, "$1$2")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (heading !== undefined) return text;
+    .replace(/\s+/g, " ");
+const maxThoughtPrefix = 1024;
+function firstSentence(text: string): string | undefined {
   // CJK sentences end in full-width marks with no space after them.
   const end = /[.?!]["'”’)]?(?=\s)|[。！？]["'”’）」』]?/.exec(text);
-  return end ? text.slice(0, end.index + end[0].length) : text;
+  return end ? text.slice(0, end.index + end[0].length) : undefined;
+}
+const leadingHeadingPattern = /^\s*\*\*([^*\r\n]+)\*\*[ \t]*\r?(?:\n|$)/;
+const headingLinePattern = /^ {0,3}\*\*([^*\r\n]+)\*\*[ \t]*\r?$/;
+const fenceLinePattern = /^( {0,3}(?:(?:[-+*]|\d{1,9}[.)])[ \t]{1,4})+)? {0,3}(`{3,}|~{3,})/;
+// Some providers concatenate every `**Heading**` section of a thought into one reasoning item;
+// track the newest completed heading outside fenced code blocks.
+function latestThoughtHeading(markdown: string): string | undefined {
+  let heading = leadingHeadingPattern.exec(markdown)?.[1];
+  if (heading === undefined) return undefined;
+  let fence:
+    | {
+        marker: string;
+        indent: number;
+      }
+    | undefined;
+  let lineStart = 0;
+  let lineEnd = markdown.indexOf("\n");
+  // Skip the final unterminated line: it may still be streaming (`**Note:**` before ` more text`).
+  while (lineEnd !== -1) {
+    const line = markdown.slice(lineStart, lineEnd);
+    // A list item's fence ends when a nonblank line leaves the item.
+    if (fence?.indent && line.slice(0, fence.indent).trim()) fence = undefined;
+    const content = line.slice(fence?.indent ?? 0);
+    const match = fenceLinePattern.exec(content);
+    if (match) {
+      const marker = match[2]!;
+      const indent = match[1]?.length ?? 0;
+      const info = content.slice(match[0].length);
+      if (!fence) {
+        if (marker[0] === "~" || !info.includes("`")) fence = { marker, indent };
+      } else if (!indent && marker.startsWith(fence.marker) && info.trim() === "") {
+        fence = undefined;
+      }
+    } else if (!fence) {
+      heading = headingLinePattern.exec(line)?.[1] ?? heading;
+    }
+    lineStart = lineEnd + 1;
+    lineEnd = markdown.indexOf("\n", lineStart);
+  }
+  return heading;
+}
+export function liveThoughtLine(detail: string, sliceSource?: (text: string) => string): string {
+  const heading = latestThoughtHeading(detail);
+  const source = heading ?? detail;
+  const markdown = sliceSource ? sliceSource(source) : source;
+  if (heading !== undefined) return plainText(unlinkedText(markdown)).trim();
+  // Streaming thoughts grow without bound, so read prefixes ending at a blank line, doubling in
+  // length, until one shows the first sentence. Only links and code spans reach across a blank
+  // line, so a prefix with none left open reads the same as the whole text up to its end. A prefix
+  // that fails this costs a full parse on top, so prefixes stay short enough for that to be cheap.
+  const blankLine = /\n[ \t]*\n/g;
+  while (
+    blankLine.exec(markdown) &&
+    blankLine.lastIndex <= maxThoughtPrefix &&
+    blankLine.lastIndex * 2 < markdown.length
+  ) {
+    const prefix = markdown.slice(0, blankLine.lastIndex);
+    blankLine.lastIndex *= 2;
+    if (!/[.?!][^\s\p{L}\p{N}.?!]*\s|[。！？]/u.test(prefix)) continue;
+    const unlinked = unlinkedText(prefix);
+    if (unlinked.includes("[")) continue;
+    // Code spans only decide which `**` are kept, so they matter only when the prefix has some.
+    if (unlinked.includes("**") && unlinked.replace(codeSpanPattern, "").includes("`")) continue;
+    const sentence = firstSentence(plainText(unlinked).trimStart());
+    if (sentence !== undefined) return sentence;
+  }
+  const text = plainText(unlinkedText(markdown)).trim();
+  return firstSentence(text) ?? text;
 }

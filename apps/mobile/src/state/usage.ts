@@ -1,13 +1,17 @@
+import { AuthProvidersManageScope, AuthDiagnosticsReadScope } from "@elysiatools/contracts/auth";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import {
-  AuthProvidersManageScope,
-  AuthDiagnosticsReadScope,
   USAGE_CONTRACT_VERSION,
-  type EnvironmentId,
   type UsageAccessRequest,
+  type UsageProviderKind,
   type UsageSummary,
   type UsageSummaryInput,
-} from "@elysiatools/contracts";
-import { refreshUsage, usageSummaryInput } from "@elysiatools/client-runtime/state/usage";
+} from "@elysiatools/contracts/usage";
+import {
+  refreshUsage,
+  usageSummaryInput,
+  withoutUsageProviders,
+} from "@elysiatools/client-runtime/state/usage";
 import {
   resolveUsageAccess,
   unansweredUsageAccessRequests,
@@ -17,8 +21,9 @@ import {
   type EnvironmentUsage,
   type MergedUsage,
 } from "@elysiatools/shared/usageMerge";
-import { AsyncResult, Atom } from "effect/reactivity";
-import { mFallback, msg, useMessages } from "gt-react-native";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import { mSource, msg, useMessages } from "gt-react-native";
 import { use, useCallback, useMemo } from "react";
 
 import { useAtomValueWhileVisible } from "../features/home/home-route-visibility";
@@ -55,7 +60,7 @@ const usageByWindowAtom = Atom.family((windowKey: string) =>
           hasSessionError: sessionResult._tag === "Failure",
         },
         // English: the screen resolves it, and this atom outlives a language switch.
-        mFallback,
+        mSource,
       );
       if (!access.canReadDiagnostics) {
         statuses.push({
@@ -127,7 +132,8 @@ export interface UsageView {
 
 export function useUsage(
   input: UsageSummaryInput,
-  selectedEnvironmentIds: ReadonlySet<EnvironmentId> | null = null,
+  selectedEnvironmentIds: ReadonlySet<EnvironmentId> | null,
+  hiddenProviders: ReadonlySet<UsageProviderKind>,
   /** Off, it lists the environments without loading their usage. */
   load = true,
 ): UsageView {
@@ -168,10 +174,13 @@ export function useUsage(
   );
   const selectedEnvironments = useMemo(
     () =>
-      selectedEnvironmentIds === null
-        ? environments
-        : environments.filter(({ environmentId }) => selectedEnvironmentIds.has(environmentId)),
-    [environments, selectedEnvironmentIds],
+      withoutUsageProviders(
+        selectedEnvironmentIds === null
+          ? environments
+          : environments.filter(({ environmentId }) => selectedEnvironmentIds.has(environmentId)),
+        hiddenProviders,
+      ),
+    [environments, selectedEnvironmentIds, hiddenProviders],
   );
 
   const refresh = useCallback(

@@ -1,5 +1,5 @@
 import { type ConnectionCatalogEntry, hasRelayRoute } from "@elysiatools/client-runtime/connection";
-import { type EnvironmentId } from "@elysiatools/contracts";
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 
 interface OnboardingEnvironment {
   readonly environmentId: EnvironmentId;

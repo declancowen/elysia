@@ -1,4 +1,5 @@
-import { ProviderDriverKind, type ServerProvider } from "@elysiatools/contracts";
+import { ProviderDriverKind } from "@elysiatools/contracts/providerInstance";
+import type { ServerProvider } from "@elysiatools/contracts/server";
 import { MuseSettings } from "../settings.ts";
 import * as HostProcess from "@elysiatools/shared/HostProcess";
 import * as Effect from "effect/Effect";
@@ -13,10 +14,14 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as ProviderLatestVersions from "@elysiatools/provider-core/server/ProviderLatestVersions";
 import * as ProviderHost from "@elysiatools/provider-core/server/ProviderHost";
 import * as McpProviderSessions from "@elysiatools/provider-core/server/McpProviderSessions";
+import {
+  makeLazyProviderAdapter,
+  makeLazyProviderTextGeneration,
+} from "@elysiatools/provider-core/server/lazyAdapter";
+import { turnScopedSelectionTransition } from "@elysiatools/provider-core/server/selectionTransition";
 import { expandHomePath } from "@elysiatools/provider-core/server/pathExpansion";
-import { makeMuseTextGeneration } from "./textGeneration.ts";
 import { ProviderDriverError } from "@elysiatools/provider-core/server/errors";
-import { makeMuseAdapterV2 } from "./adapter.ts";
+import { makeMuseEnvironment, MuseProviderCapabilities } from "./capabilities.ts";
 import * as IdAllocator from "@elysiatools/provider-core/server/IdAllocator";
 import * as ProviderContinuationRequests from "@elysiatools/provider-core/server/ProviderContinuationRequests";
 import { checkMuseProviderStatus, makePendingMuseProvider } from "./status.ts";
@@ -25,7 +30,6 @@ import { makeManagedServerProvider } from "@elysiatools/provider-core/server/man
 import type { ProviderUsageLimitsReport } from "@elysiatools/provider-core/server/snapshot";
 import { makeUsageLimits } from "@elysiatools/provider-core/server/usageLimits";
 import { enrichMuseSnapshot, latestMuseVersion, museMaintenance } from "./maintenance.ts";
-import { makeMuseEnvironment } from "./sdk.ts";
 import { museUsageReader } from "./usage.ts";
 import type * as MuseUsageHome from "./MuseUsageHome.ts";
 import {
@@ -205,26 +209,42 @@ export const MuseDriver: ProviderDriver<
       ),
     );
     const modelCatalog = snapshot.getSnapshot.pipe(Effect.map((current) => current.models));
-    const orchestrationAdapter = yield* makeMuseAdapterV2({
+    const orchestrationAdapter = yield* makeLazyProviderAdapter({
       instanceId,
-      settings: effectiveConfig,
-      environment: processEnvironment,
-      modelCatalog,
-      ...(eventLoggers.native ? { nativeEventLogger: eventLoggers.native } : {}),
-      continuationRequests,
-      onUsageLimits: (report) =>
-        usagePermit.withPermits(1)(
-          Effect.gen(function* () {
-            const previous = yield* Ref.get(latestUsage);
-            if (previous && Date.parse(report.checkedAt) < Date.parse(previous.checkedAt)) return;
-            yield* Ref.set(latestUsage, report);
-            yield* snapshot.applyUsageLimits({ ...report, complete: true });
+      driver: DRIVER_KIND,
+      getCapabilities: () => Effect.succeed(MuseProviderCapabilities),
+      planSelectionTransition: () => Effect.succeed(turnScopedSelectionTransition()),
+      loadModule: () => import("./adapter.ts"),
+      create: ({ makeMuseAdapter }) =>
+        makeMuseAdapter({
+          instanceId,
+          settings: effectiveConfig,
+          environment: processEnvironment,
+          modelCatalog,
+          ...(eventLoggers.native ? { nativeEventLogger: eventLoggers.native } : {}),
+          continuationRequests,
+          onUsageLimits: (report) =>
+            usagePermit.withPermits(1)(
+              Effect.gen(function* () {
+                const previous = yield* Ref.get(latestUsage);
+                if (previous && Date.parse(report.checkedAt) < Date.parse(previous.checkedAt))
+                  return;
+                yield* Ref.set(latestUsage, report);
+                yield* snapshot.applyUsageLimits({ ...report, complete: true });
+              }),
+            ),
+        }),
+    });
+    const textGeneration = yield* makeLazyProviderTextGeneration({
+      driver: DRIVER_KIND,
+      load: Effect.promise(() => import("./textGeneration.ts")).pipe(
+        Effect.flatMap(({ makeMuseTextGeneration }) =>
+          makeMuseTextGeneration(effectiveConfig, {
+            environment: processEnvironment,
+            modelCatalog,
           }),
         ),
-    });
-    const textGeneration = yield* makeMuseTextGeneration(effectiveConfig, {
-      environment: processEnvironment,
-      modelCatalog,
+      ),
     });
     return {
       instanceId,

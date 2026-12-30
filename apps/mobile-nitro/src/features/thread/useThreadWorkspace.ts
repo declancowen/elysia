@@ -1,7 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentThreadShell } from "@elysiatools/client-runtime/state/shell";
-import { missingWorkspacePath, type EnvironmentId } from "@elysiatools/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { missingWorkspacePath } from "@elysiatools/contracts/orchestrationV2";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import { filesystemEnvironment } from "../../state/filesystem.ts";
 import { projectEnvironment } from "../../state/projects.ts";

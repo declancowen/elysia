@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@elysiatools/contracts";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";

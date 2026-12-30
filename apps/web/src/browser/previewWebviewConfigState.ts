@@ -1,14 +1,14 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  type DesktopPreviewBridge,
-  type DesktopPreviewWebviewConfig,
-  type EnvironmentId,
-} from "@elysiatools/contracts";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { DesktopPreviewBridge, DesktopPreviewWebviewConfig } from "@elysiatools/contracts/ipc";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+
 import { previewBridge } from "~/components/preview/previewBridge";
 import { environmentCatalog } from "~/connection/catalog";
+
 import { tunnelsEnvironmentLoopback } from "./browserTargetResolver";
 
 const PREVIEW_CONFIG_STALE_TIME_MS = 5 * 60_000;

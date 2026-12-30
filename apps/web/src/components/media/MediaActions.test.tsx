@@ -1,9 +1,8 @@
-import { AuthFilesystemReadScope } from "@elysiatools/contracts";
-import { EnvironmentId } from "@elysiatools/contracts";
-import { ThreadId } from "@elysiatools/contracts";
-import type { AuthSessionState } from "@elysiatools/contracts";
+import { type AuthSessionState, AuthFilesystemReadScope } from "@elysiatools/contracts/auth";
+import { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+
 import { mediaFileReference } from "@elysiatools/client-runtime/media-reference";
-import { AsyncResult } from "effect/reactivity";
 import { createElement, isValidElement, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { MediaActions, useMediaActions, type MediaActionSource } from "./MediaActions";
@@ -35,6 +34,16 @@ const state = vi.hoisted(() => ({
   menuFinished: null as (() => void) | null,
 }));
 
+vi.mock("gt-react", async (importOriginal) => {
+  const gt = await importOriginal<typeof import("gt-react")>();
+  return { ...gt, useMessages: () => gt.mSource };
+});
+vi.mock("react", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("react")>()),
+  useCallback: <A,>(callback: A) => callback,
+  useRef: <A,>(current: A) => ({ current }),
+  useState: <A,>(initial: A) => [initial, () => {}],
+}));
 vi.mock("../../hooks/useCopyToClipboard", () => ({ writeTextToClipboard: state.copyText }));
 vi.mock("../../localApi", () => ({
   readLocalApi: () => ({ contextMenu: { show: state.showMenu } }),
@@ -132,7 +141,7 @@ function openMenu(source: MediaActionSource) {
   mediaRenderer.dispose();
   const handler = find(mediaRenderer.render({ source }));
   if (!handler) throw new Error("Media menu handler missing");
-  handler({
+  const event = {
     defaultPrevented: false,
     preventDefault() {},
     stopPropagation() {},
@@ -141,7 +150,9 @@ function openMenu(source: MediaActionSource) {
     button: 2,
     clientX: 1,
     clientY: 1,
-  });
+  };
+  handler(event);
+  return () => handler(event);
 }
 
 beforeEach(() => {
@@ -336,3 +347,16 @@ it.each(["workspace-file"] as const)(
     expect(state.clipboard).not.toHaveBeenCalled();
   },
 );
+
+it("opens again after a failed menu and while a save is still running", async () => {
+  state.showMenu.mockRejectedValueOnce(new Error("menu unavailable")).mockResolvedValue("save");
+  state.download.mockReturnValue(new Promise(() => {}));
+  const failed = new Promise<void>((resolve) => (state.menuFinished = resolve));
+
+  const open = openMenu({ kind: "image", name: "a.png", src: "https://host.test/a.png" });
+  await failed;
+  open();
+  await vi.waitFor(() => expect(state.download).toHaveBeenCalledTimes(1));
+  open();
+  await vi.waitFor(() => expect(state.download).toHaveBeenCalledTimes(2));
+});

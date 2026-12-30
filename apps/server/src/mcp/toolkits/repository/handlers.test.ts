@@ -1,25 +1,28 @@
 import * as RepositoryInitialization from "../../../project/RepositoryInitialization.ts";
 import * as DateTime from "effect/DateTime";
 import * as Context from "effect/Context";
-import { ClaudeProviderCapabilitiesV2 } from "../../../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
+import { ClaudeProviderCapabilities } from "../../../orchestration-v2/Adapters/ClaudeAdapter.ts";
 import * as ProjectionStore from "../../../orchestration-v2/ProjectionStore.ts";
 import * as ProjectStore from "../../../orchestration-v2/ProjectStore.ts";
 import {
   EnvironmentId,
-  GitManagerError,
   ProjectId,
-  ProviderInstanceId,
   ThreadId,
-  VcsProcessExitError,
-  type OrchestrationProjectShell,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2ProviderSession,
   ProviderSessionId,
-  ProviderDriverKind,
   EventId,
+} from "@elysiatools/contracts/baseSchemas";
+import {
+  GitManagerError,
   type VcsInitInput,
   type VcsStatusResult,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/git";
+import { ProviderInstanceId, ProviderDriverKind } from "@elysiatools/contracts/providerInstance";
+import { VcsProcessExitError } from "@elysiatools/contracts/vcs";
+import { type OrchestrationProjectShell } from "@elysiatools/contracts/orchestrationProject";
+import {
+  type OrchestrationV2AppThread,
+  type OrchestrationV2ProviderSession,
+} from "@elysiatools/contracts/orchestrationV2";
 import { describe, expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -27,7 +30,8 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
-import { McpSchema, McpServer } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as McpServer from "effect/ai/McpServer";
 import { ServerConfig } from "../../../config.ts";
 import { layerTest as configLayerTest } from "../../../config.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -99,7 +103,7 @@ const thread: OrchestrationV2AppThread & { session: OrchestrationV2ProviderSessi
     status: "running",
     cwd: project.workspaceRoot,
     model: "kimi-k3",
-    capabilities: ClaudeProviderCapabilitiesV2,
+    capabilities: ClaudeProviderCapabilities,
     createdAt: timestamp,
     updatedAt: timestamp,
     lastError: null,

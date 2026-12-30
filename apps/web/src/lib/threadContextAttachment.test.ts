@@ -1,4 +1,4 @@
-import { EnvironmentId, ThreadId, TurnItemId } from "@elysiatools/contracts";
+import { EnvironmentId, ThreadId, TurnItemId } from "@elysiatools/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 import { makeThreadProjectionFixture } from "../test-fixtures";

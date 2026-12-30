@@ -1,9 +1,8 @@
+import type { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   OrchestrationGetFullThreadDiffResult,
   OrchestrationGetTurnDiffResult,
-  ThreadId,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/checkpointDiff";
 
 export type CheckpointDiffResult =
   | OrchestrationGetTurnDiffResult

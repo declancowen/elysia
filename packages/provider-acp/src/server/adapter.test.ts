@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { EnvironmentId, McpServerName, ProviderInstanceId, ThreadId } from "@elysiatools/contracts";
+import { McpServerName } from "@elysiatools/contracts/agentTools";
+import { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
 
 import { acpMcpContext, acpUnnamedTextEndsInsideCode } from "./adapter.ts";
 
@@ -40,8 +42,8 @@ describe("acpMcpContext", () => {
     expect(bridged).toMatchObject({
       command: "/usr/bin/t3",
       env: expect.arrayContaining([
-        { name: "T3_ACP_MCP_ENDPOINT", value: `${endpoint}/up/notes` },
-        { name: "T3_ACP_MCP_AUTHORIZATION", value: "Bearer session" },
+        { name: "ELYSIA_ACP_MCP_ENDPOINT", value: `${endpoint}/up/notes` },
+        { name: "ELYSIA_ACP_MCP_AUTHORIZATION", value: "Bearer session" },
       ]),
     });
     // An agent that takes HTTP gets the gateway address directly.

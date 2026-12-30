@@ -1,5 +1,6 @@
+import "../../test/upstreamUiPolicy";
 import { createMemoryHistory } from "@tanstack/react-router";
-import { ProviderInstanceId } from "@elysiatools/contracts";
+import { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
 import { DEFAULT_CLIENT_SETTINGS } from "@elysiatools/contracts/settings";
 import type * as Context from "effect/Context";
 import { expect, it, vi } from "vite-plus/test";
@@ -29,11 +30,6 @@ vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (i
   ]);
   return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
 });
-
-vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
-  ...(await original()),
-  trackRpcRequestSent: () => {},
-}));
 
 // Its own file: the app's shell subscription outlives a test, and it must list this thread.
 it("a model picked for an existing thread reaches the server before any message is sent", async () => {
@@ -88,10 +84,3 @@ it("a model picked for an existing thread reaches the server before any message 
     ),
   );
 });
-
-// Retained multi-provider behavior; the shipped native policy remains unchanged.
-vi.mock("../../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
-  ...(await original<typeof import("@elysiatools/contracts")>()),
-  SINGLE_PROVIDER_UI: false,
-  isEnabledProviderDriver: () => true,
-}));

@@ -1,5 +1,5 @@
 import { assert, it } from "@effect/vitest";
-import { ProviderInstanceId } from "@elysiatools/contracts";
+import { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeSqliteClient from "@elysiatools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";

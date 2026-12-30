@@ -1,10 +1,9 @@
+import { useAtomValue } from "@effect/atom-react";
 import { T, useGT } from "gt-react";
-import {
-  DEFAULT_SERVER_SETTINGS,
-  type AgentProfile,
-  type ModelSelection,
-  type ScopedProjectRef,
-} from "@elysiatools/contracts";
+import { DEFAULT_SERVER_SETTINGS } from "@elysiatools/contracts/settings";
+import { type AgentProfile } from "@elysiatools/contracts/agents";
+import { type ModelSelection } from "@elysiatools/contracts/modelSelection";
+import { type ScopedProjectRef } from "@elysiatools/contracts/environment";
 import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
 import { settlePromise, squashAtomCommandFailure } from "@elysiatools/client-runtime/state/runtime";
 import { createModelSelection } from "@elysiatools/shared/model";
@@ -24,14 +23,10 @@ import {
   useEnvironmentProviders,
   usePrimaryEnvironmentId,
 } from "../../state/environments";
-import {
-  useAllEnvironmentShellsBootstrapped,
-  useProject,
-  useThreadShells,
-} from "../../state/entities";
+import { useAllEnvironmentShellsBootstrapped, useProject } from "../../state/entities";
 import { projectEnvironment } from "../../state/projects";
 import { serverEnvironment } from "../../state/server";
-import { threadEnvironment } from "../../state/threads";
+import { environmentThreadShells, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { type Project } from "../../types";
@@ -242,7 +237,7 @@ function AgentEditor({ project }: { project: Project | null }) {
     newAgentBrowserAccess,
     modelOverride,
   ]);
-  const threads = useThreadShells();
+  const threads = useAtomValue(environmentThreadShells.threadShellsAtom);
   const conversationModel = project ? getAgentConversation(project, threads)?.modelSelection : null;
   // Native defaults may arrive after a direct editor route. Explicit picker
   // choices stay local to this edit and survive subsequent catalog refreshes.

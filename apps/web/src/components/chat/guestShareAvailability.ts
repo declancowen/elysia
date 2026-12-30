@@ -1,8 +1,9 @@
 import { managedCapabilityDenial } from "@elysiatools/client-runtime/contract-labels";
-import { CONNECTIONS_ENABLED, type EnvironmentId } from "@elysiatools/contracts";
-import { Atom } from "effect/reactivity";
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 import { environmentPresentations } from "~/state/presentation";
 import { serverEnvironment } from "~/state/server";
+import { CONNECTIONS_ENABLED } from "@elysiatools/contracts/forkPolicy";
 
 /**
  * Whether this environment offers "Share with guest": the user may create links there, and its

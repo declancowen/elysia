@@ -1,4 +1,4 @@
-import { TRIAGE_PROMPT_FILE_NAME } from "@elysiatools/contracts";
+import { TRIAGE_PROMPT_FILE_NAME } from "@elysiatools/contracts/server";
 
 const PLAYBOOK_LINK_START = `[${TRIAGE_PROMPT_FILE_NAME}](`;
 

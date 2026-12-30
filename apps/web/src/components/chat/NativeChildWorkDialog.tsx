@@ -1,13 +1,13 @@
-import {
-  type EnvironmentId,
-  type OrchestrationV2GetNativeChildWorkResult,
-  type OrchestrationV2NativeChildStep,
-  type OrchestrationV2NativeChildWork,
-  type ThreadId,
-} from "@elysiatools/contracts";
+import type { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import type {
+  OrchestrationV2GetNativeChildWorkResult,
+  OrchestrationV2NativeChildStep,
+  OrchestrationV2NativeChildWork,
+} from "@elysiatools/contracts/orchestrationV2";
 import { T, useGT } from "gt-react";
 import { ListTreeIcon } from "~/icons";
 import { useState } from "react";
+
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { useEnvironmentQuery } from "../../state/query";
 import { Button } from "../ui/button";

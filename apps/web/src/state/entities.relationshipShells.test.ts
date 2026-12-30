@@ -1,8 +1,9 @@
-import {
-  type OrchestrationV2ThreadProjection,
-  type OrchestrationV2ThreadShell,
-} from "@elysiatools/contracts";
+import type {
+  OrchestrationV2ThreadProjection,
+  OrchestrationV2ThreadShell,
+} from "@elysiatools/contracts/orchestrationV2";
 import { describe, expect, it } from "vite-plus/test";
+
 import { selectThreadRelationshipShells } from "./entities";
 
 const shell = (id: string, parentThreadId: string | null = null) =>

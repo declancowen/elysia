@@ -1,9 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeProjectRef } from "@elysiatools/client-runtime/environment";
-import { type ScopedThreadRef } from "@elysiatools/contracts";
+import { type ScopedThreadRef } from "@elysiatools/contracts/environment";
 import { isAgentDelegationActive, type DelegatedAgent } from "@elysiatools/shared/agentMentions";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { useEffect, useRef } from "react";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { useProjects, useThreadShellsForProjectRefs } from "../../state/entities";

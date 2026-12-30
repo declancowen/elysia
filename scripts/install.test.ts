@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Exercises disabled installers as real commands.
+// oxlint-disable effecttsgo/node-builtin-import -- Exercises disabled installers as real commands.
 import {
   ExecutablePath as HostProcessExecutablePath,
   Platform as HostProcessPlatform,

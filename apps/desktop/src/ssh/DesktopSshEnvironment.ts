@@ -3,7 +3,7 @@ import type {
   DesktopSshEnvironmentBootstrap,
   DesktopSshEnvironmentTarget,
   DesktopSshEnvironmentEnsureOptions,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/ipc";
 import { CLI_RELEASE_BASE_URL_ENV } from "@elysiatools/shared/cliRelease";
 import * as NetService from "@elysiatools/shared/Net";
 import * as SshAuth from "@elysiatools/ssh/auth";

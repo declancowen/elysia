@@ -5,14 +5,10 @@ vi.mock("vite-plus/test/browser", () => ({
 import { render as renderUi, type Screen } from "../../../test/render";
 import { act } from "../../../test/act";
 import { makeThreadFixture } from "../../test-fixtures";
-import {
-  DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
-  ThreadId,
-  type AgentCreateResult,
-} from "@elysiatools/contracts";
+import { DEFAULT_SERVER_SETTINGS } from "@elysiatools/contracts/settings";
+import { EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import { type AgentCreateResult } from "@elysiatools/contracts/agents";
 import { scopeProjectRef } from "@elysiatools/client-runtime/environment";
 import { type AtomCommandResult } from "@elysiatools/client-runtime/state/runtime";
 import {
@@ -24,7 +20,11 @@ import {
   RouterProvider,
   useSearch,
 } from "@tanstack/react-router";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import { RegistryContext } from "@effect/atom-react";
+import { appAtomRegistry } from "../../rpc/atomRegistry";
+import { environmentThreadShells } from "../../state/threads";
 import * as Cause from "effect/Cause";
 import { useSyncExternalStore, type ReactNode } from "react";
 import { expect, it, vi } from "vite-plus/test";
@@ -141,6 +141,7 @@ vi.mock("../../state/projects", () => ({
   projectEnvironment: { createAgent: "create", update: "update" },
 }));
 vi.mock("../../state/threads", () => ({
+  environmentThreadShells: { threadShellsAtom: Atom.make<ReadonlyArray<SidebarThreadSummary>>([]) },
   threadEnvironment: {
     stopSession: "stop",
     updateMetadata: "updateThread",
@@ -267,7 +268,17 @@ async function render(initialEntry = "/settings/general?section=appearance") {
   router = makeRouter(initialEntry);
   await act(async () => {
     await router.load();
-    root.rerender(<RouterProvider router={router} />);
+    appAtomRegistry.set(
+      environmentThreadShells.threadShellsAtom as Atom.Writable<
+        ReadonlyArray<SidebarThreadSummary>
+      >,
+      state.threads,
+    );
+    await root.rerender(
+      <RegistryContext value={appAtomRegistry}>
+        <RouterProvider router={router} />
+      </RegistryContext>,
+    );
   });
 }
 function button(text: string) {

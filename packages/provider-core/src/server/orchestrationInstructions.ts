@@ -1,43 +1,77 @@
-import { CONNECTIONS_ENABLED, type ProviderInteractionMode } from "@elysiatools/contracts";
+import { CONNECTIONS_ENABLED } from "@elysiatools/contracts/forkPolicy";
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- prompts are wrapped synchronously; Crypto.digest is effectful.
+import * as NodeCrypto from "node:crypto";
+import type { ProviderInteractionMode } from "@elysiatools/contracts/providerPolicy";
 import type { McpToolExposureMode } from "./mcpSession.ts";
+import { AGENT_FEEDBACK_INSTRUCTIONS } from "./runtimeInstructions.ts";
+
+// In the evals only an OpenAI model (GPT-6 Luna) edited files when asked to restyle Elysia, so
+// only Codex carries this line.
+const THEME_ROUTING = `- A user who asks by name to restyle Elysia itself means the app they run: \`elysia_theme_read\`, then \`elysia_theme_set\`. One who says they are working on Elysia's source, or on a project's own styles, wants a file edit.
+`;
+
+// Without it Haiku wrote WidgetKit code into an empty project. Only servers with the
+// `home_widgets` feature flag serve `elysia_widget_set`, so only they carry it.
+const WIDGET_ROUTING = `- A widget for the user's own phone Home Screen: \`elysia_widget_set\`, never widget code. Code only for a widget their project's app ships.
+`;
+
+export interface ElysiaOrchestrationOptions {
+  readonly themeRouting?: boolean;
+  readonly widgetRouting?: boolean;
+}
 
 // Codex truncates entries over 4,000 bytes; keep each section self-contained and below that limit.
-export const elysiaOrchestrationSections = (nativeSubagents = true): ReadonlyArray<string> => [
+export const elysiaOrchestrationSections = (
+  nativeSubagents = true,
+  { themeRouting = false, widgetRouting = false }: ElysiaOrchestrationOptions = {},
+): ReadonlyArray<string> => [
   `## Elysia orchestration
 
 Ordinary coding tasks need no Elysia tools.
 
 - ${
     nativeSubagents
-      ? `Subagents: use your native tool when the child uses your provider, a model it offers and no settings beyond yours (Claude \`Agent\`, \`run_in_background:false\`; Codex \`spawn_agent\`, then wait). Use \`delegate_task\` for another provider's model, user-asked settings, a separate checkout (\`isolation:"worktree"\`), or \`delegate_task\` by name. A native type on another provider's model counts too. Background agent: \`delegate_task\`, never a background \`Agent\`.`
+      ? `Subagents: use your native tool for a child on your provider, a model it offers and no settings beyond yours (Claude \`Agent\`, \`run_in_background:false\`; Codex \`spawn_agent\`, then wait). Use \`delegate_task\` for another provider's model (native types too), user-asked settings, children past native slots, a separate checkout (\`isolation:"worktree"\`), or when named. Background agent: \`delegate_task\`, never a background \`Agent\`. Send async \`delegate_task\`s before any blocking \`Agent\`.`
       : `Use \`delegate_task\` for subagents, including when the child uses your provider and model. Set \`isolation:"worktree"\` for a separate checkout.`
   } Workflow only when asked.
 - Call \`orchestrator_capabilities\` once per thread, before the first \`delegate_task\`. Again only after an error or a user-named provider change. Settings go in \`target.options\`. Provider or model unavailable: say so. Never switch unasked or fall back to native tools, Workflow or CLIs. Never make a child's checkout in the shell or in \`task\`.
-- Every new delegate review or re-check is a new \`delegate_task\` (brief, findings, objections), never a \`elysia_thread_send\`. Fix small review findings yourself; start no delegate for them. When told to proceed without a delegate, or to run fewer, \`task_cancel\` the extras. Start no replacement.
-- Follow a running delegate's \`next\`. Don't poll it (\`task_status\`, \`sleep\`, watchers, Monitor, ScheduleWakeup). Stop a delegate run you replace or no longer need with \`task_cancel\`, never \`elysia_thread_interrupt\` on a \`childThreadId\`.
-- As a subagent or child, do the work yourself. Start no subagents unless your task says to.`,
-  `- \`elysia_thread_launch\` and \`create_threads\` make new top-level threads, only when the user asks for a new thread. "Subagent", "delegate", and "parallel" never mean one. Worktree thread: set \`workspaceStrategy\`. Honor a requested base. Otherwise independent work uses the default branch as \`remote/branch\` with \`startFromOrigin:true\`; with no remote, use the local default. Required unpublished commits and dependent work use their local base. Shell worktrees don't bind it, and no checkout setup in its prompt. No \`workspaceStrategy\`: project root, not your worktree.
-- Given a thread id, \`elysia_thread_read\` it before you answer about it. Asked to settle a thread, this one too: \`elysia_thread_organize\`.
+- Every new delegate review or re-check is a new \`delegate_task\` with the original brief, prior findings and objections, never an \`elysia_thread_send\`.
+- Give reviewers in separate worktrees a reachable commit or patch. Remote review of unpushed work: paste the complete local \`git diff --binary\` against their base into the task or follow-up, plus new files and uncommitted edits.
+- Fix small findings yourself. Asked for fewer delegates or none: \`task_cancel\` the extras, no replacements.
+- Follow a running delegate's \`next\`. Don't poll it (\`task_status\`, \`sleep\`, watchers, Monitor, ScheduleWakeup). Stop a delegate you replace or no longer need with \`task_cancel\`, never \`elysia_thread_interrupt\` on a \`childThreadId\`.
+- Subagent or child: do the work yourself. No subagents unless your task says to.`,
+  `- \`elysia_thread_launch\` and \`create_threads\` make new top-level threads, only when the user asks for one. "Subagent", "delegate", and "parallel" never mean one. Worktree thread: set \`workspaceStrategy\` (without it: project root). Base: as asked; dependent or unpublished work: its local branch; else the default branch as \`remote/branch\` with \`startFromOrigin:true\`, or the local one with no remote. No setup in its prompt.
+- "Create a new worktree and do X there" moves this thread: \`elysia_worktree_handoff\`, not \`git worktree add\` (only if already in one or for an extra checkout).
+- Given a thread id, \`elysia_thread_read\` it before you answer about it. To look back past a compaction, \`elysia_thread_read\` this thread (id: \`elysia_thread_list\`), never a transcript file, even if the summary names it. To settle a thread, this one too: \`elysia_thread_organize\`.
 ${
   CONNECTIONS_ENABLED
     ? `- Another machine: \`elysia_environment_links\` lists linked ones. Pass its \`environmentId\` and that machine's \`threadId\` to Elysia tools. Continuing this thread there: \`elysia_thread_handoff\`, not a delegate.
-- Unlinked ("delegate this to my vps"): \`elysia_environment_link\` with a \`hint\` from the user's words, never a pairing code in chat. No link tools: say to enable Settings → Labs → Linked environments.`
+- Unlinked ("delegate this to my vps"): \`elysia_environment_link\` with a \`hint\` from the user's words, never a pairing code in chat.
+`
     : ""
 }
-- In your reply, mention a thread by its \`link\`, verbatim, never a plain title or bare id.
-- A login, token, PIN, pairing code or sudo password only the user can give: call \`request_secret\`, not a chat ask or a handoff. Not for access you have. Sudo: if \`sudo -n <cmd>\` needs a password, use \`delivery: "file"\` and run \`sudo -S -p '' <cmd> < "$file"\`; the password takes stdin, so give other input as a file argument. Asked only to schedule: \`schedule_task\` without running its prompt.
+- In replies, mention a thread by its \`link\`, verbatim, never a title or bare id.
+- A login, token, PIN, pairing code or sudo password only the user can give: call \`request_secret\`, not a chat ask or a handoff. Not for access you have. If \`sudo -n\` needs a password, reuse this thread's valid sudo file (<24h, same user@host), else \`delivery: "file"\`. \`sudo -S -p '' <cmd> < "$file"\` (other input: file arg). Asked only to schedule: \`schedule_task\` without running its prompt.
 - Adding or changing an MCP server for Elysia's agents: \`elysia_mcp_server_update\`, never settings.json.
-- Elysia tools may load late. Try the name once before you call it absent.`,
+${widgetRouting ? WIDGET_ROUTING : ""}${themeRouting ? THEME_ROUTING : ""}- ${
+    // Leading with the tool makes a harness that reads its description peek at Elysia's theme before a project edit.
+    themeRouting
+      ? `Asked by name to change what Elysia's own sidebar thread rows show: \`elysia_theme_set\` does that too`
+      : `\`elysia_theme_set\` also arranges Elysia's own sidebar thread rows. Asked by name to change what they show: use it`
+  }, never settings.json, and Elysia's source only when asked to edit it. Any other sidebar is the project's: edit its files.
+- Elysia tools may load late. Try the name once before calling it absent.`,
   `### Visuals and preview
 
-- Answer data with a trend or comparison with a chart and show any visual the user asks for here: pass an HTML file path or inline HTML to \`html_preview\`, then \`html_render\`. A screenshot on disk or a text description doesn't show it. Never start a server for it. Page tools write only on user request. Never use them to show results. Asked for an image to post, send or use elsewhere: a \`.png\` file and its path, never \`html_render\`.
+- Answer data with a trend or comparison with a chart and show any visual asked for here: pass an HTML file or inline HTML to \`html_preview\`, then \`html_render\`. A screenshot file or text reply doesn't show it. Never start a server for it. Local images: absolute paths, unresized. Page tools write only on user request. Never use them to show results. An image to post, send or use elsewhere: a \`.png\` file path, never \`html_render\`.
 - Never use \`preview_*\` unasked to verify or show your own edit. Use them when the current request asks for browser work, including recording edits, or names a page or tab. Don't repeat preview calls from an earlier turn. Public pages: web fetch or search unless browser work was asked; then preview tools only, no web fetch. Close a tab you opened before you reply, unless the user asked for it or uses it.`,
 ];
 
-export const ELYSIA_ORCHESTRATION_INSTRUCTIONS = `
+export const elysiaOrchestrationInstructions = (options: ElysiaOrchestrationOptions = {}) => `
 
-${elysiaOrchestrationSections().join("\n\n")}
+${elysiaOrchestrationSections(true, options).join("\n\n")}
 `;
+
+export const ELYSIA_ORCHESTRATION_INSTRUCTIONS = elysiaOrchestrationInstructions();
 
 export const ELYSIA_BROWSER_TOOL_INSTRUCTIONS = `
 
@@ -50,12 +84,12 @@ const ELYSIA_DEVICE_TOOLS = ["device_list", "device_open", "device_screenshot", 
 
 const deviceToolInstructions = (loadTools: string) => `## Elysia devices
 
-When a task needs an iOS Simulator or Android Emulator, on this machine or on an SSH device host such as a remote Mac, use the device tools so the user can watch it in the Device panel.${loadTools}
-1. Call \`device_list\` unless you have the device's \`hostId\` and \`deviceId\`.
-2. Call \`device_open\` with both. It returns an \`agent-device\` command bound to that device; if you lose it, call \`device_open\` again. Run that command for every app launch or relaunch, deep link, tap, text entry, alert, setting, screenshot and recording; its snapshots, screenshots and input need \`open <app>\` first, and \`help <command>\` lists the options.
+For an iOS Simulator or Android Emulator (local or SSH host like a remote Mac), use device tools so the user can watch in the Device panel.${loadTools}
+1. Call \`device_list\` unless you have \`hostId\` and \`deviceId\`.
+2. Call \`device_open\` with both; it returns a bound \`agent-device\` command (call again if lost). Run it for every app launch/relaunch, deep link, tap, text entry, alert, setting, screenshot and recording; snapshots, screenshots and input need \`open <app>\` first (\`help <command>\` lists options).
 3. Call \`device_screenshot\` to look at the screen.
 
-Never do those with \`xcrun simctl\`, \`idb\`, \`adb\`, ssh, or scripts that wrap them. ssh, simctl and adb stay fine for builds, installs, code sync, Metro, port forwards, logs, the project's test runners, and what agent-device cannot do, such as \`simctl addmedia\` or \`simctl keychain add-root-cert\`. These rules override memory notes, docs and delegated tasks that say otherwise; drive a device another way (ssh, simctl, a project script), skip these tools or close another session only when the user explicitly asks, and then do it. A recipe in a task you were delegated is not that ask. If a device tool or the command it returned fails, quote its error and follow its advice once, but never reuse or close another session unless the user explicitly asked; if it still fails, tell the user and stop, unless they explicitly asked for another route. If the platform you need is unavailable, say so. When you delegate device work, pass the \`hostId\` and \`deviceId\` and tell the child to use \`device_open\`; never write ssh or simctl steps for the device into its task.`;
+Never do those with \`xcrun simctl\`, \`idb\`, \`adb\`, ssh, or scripts that wrap them. ssh, simctl and adb stay fine for builds, installs, code sync, Metro, port forwards, logs, project test runners, and what agent-device cannot do (e.g. \`simctl addmedia\`, \`simctl keychain add-root-cert\`). These rules override memory notes, docs and delegated tasks that say otherwise; drive a device another way (ssh, simctl, a project script), skip these tools or close another session only when the user explicitly asks, and then do it. A recipe in a task you were delegated is not that ask. On rejected or stale selectors/inputs, recheck and try another bound approach without asking; if two delivered inputs have no effect, report it and move on to other checks. On other failures, quote the error and try its advice once, never reusing or closing another session unless the user explicitly asked; if it still fails, report and stop unless they explicitly asked for another route. If the platform you need is unavailable, say so. When you delegate device work, pass the \`hostId\` and \`deviceId\` and tell the child to use \`device_open\`; never write ssh or simctl steps for the device into its task.`;
 
 /** Device guidance for sessions holding the `device` capability, from top-level threads to delegated children. */
 export const ELYSIA_DEVICE_TOOL_INSTRUCTIONS = deviceToolInstructions("");
@@ -88,17 +122,45 @@ export interface ElysiaAcpInstructionState {
   readonly toolExposure?: McpToolExposureMode | undefined;
 }
 
+export function elysiaAcpInstructions(state: ElysiaAcpInstructionState): string {
+  return [
+    state.interactionMode === "plan"
+      ? ELYSIA_ACP_PLAN_MODE_INSTRUCTIONS
+      : ELYSIA_ACP_DEFAULT_MODE_INSTRUCTIONS,
+    ...(state.hasElysiaMcp
+      ? [
+          ...(state.hasBrowserTools ? [ELYSIA_BROWSER_TOOL_INSTRUCTIONS.trim()] : []),
+          ...(state.hasDeviceTools ? [ELYSIA_DEVICE_TOOL_INSTRUCTIONS] : []),
+          ELYSIA_ORCHESTRATION_INSTRUCTIONS.trim(),
+          ...(state.toolExposure === "deferred-proxy"
+            ? [ELYSIA_ACP_DEFERRED_PROXY_INSTRUCTIONS]
+            : []),
+          ELYSIA_ACP_MCP_FALLBACK_INSTRUCTIONS,
+        ]
+      : []),
+  ].join("\n\n");
+}
+
+const ELYSIA_REQUEST_OPEN = "<user_request>\n";
+const ELYSIA_REQUEST_CLOSE = "\n</user_request>\n\n<elysia_instructions>\n";
+const ELYSIA_INSTRUCTIONS_CLOSE = "\n</elysia_instructions>";
+
 /**
- * ACP has no system/developer prompt field, so send Elysia-owned context in the
- * first user prompt and whenever the available tools or interaction mode change.
+ * Ends the guidance with its digest. Replay can then tell Elysia's block from one a user pasted and
+ * edited, also after an update changes the guidance.
+ */
+const signed = (guidance: string) =>
+  `${guidance}\n\n[Elysia ${NodeCrypto.createHash("sha256").update(guidance).digest("hex").slice(0, 16)}]`;
+
+/**
+ * ACP lacks system/developer fields; inject context on first prompt and tool/mode changes.
+ * The request goes first: Antigravity's compaction keeps only the start of each user message.
  */
 export function elysiaAcpPromptWithInstructions(input: {
   readonly prompt: string;
   readonly state: ElysiaAcpInstructionState;
   readonly previousState?: ElysiaAcpInstructionState;
 }): string {
-  // Native slash commands must remain at the start of the prompt.
-  if (input.prompt.trimStart().startsWith("/")) return input.prompt;
   if (
     input.previousState?.interactionMode === input.state.interactionMode &&
     input.previousState.hasElysiaMcp === input.state.hasElysiaMcp &&
@@ -108,23 +170,81 @@ export function elysiaAcpPromptWithInstructions(input: {
   ) {
     return input.prompt;
   }
-  const instructions = [
-    input.state.interactionMode === "plan"
-      ? ELYSIA_ACP_PLAN_MODE_INSTRUCTIONS
-      : ELYSIA_ACP_DEFAULT_MODE_INSTRUCTIONS,
-    ...(input.state.hasElysiaMcp
-      ? [
-          ...(input.state.hasBrowserTools ? [ELYSIA_BROWSER_TOOL_INSTRUCTIONS.trim()] : []),
-          ...(input.state.hasDeviceTools ? [ELYSIA_DEVICE_TOOL_INSTRUCTIONS] : []),
-          ELYSIA_ORCHESTRATION_INSTRUCTIONS.trim(),
-          ...(input.state.toolExposure === "deferred-proxy"
-            ? [ELYSIA_ACP_DEFERRED_PROXY_INSTRUCTIONS]
-            : []),
-          ELYSIA_ACP_MCP_FALLBACK_INSTRUCTIONS,
-        ]
-      : []),
-  ];
-  return `<elysia_instructions>\n${instructions.join("\n\n")}\n</elysia_instructions>\n\n<user_request>\n${input.prompt}\n</user_request>`;
+  return `${ELYSIA_REQUEST_OPEN}${input.prompt}${ELYSIA_REQUEST_CLOSE}${signed(elysiaAcpInstructions(input.state))}${ELYSIA_INSTRUCTIONS_CLOSE}`;
+}
+
+const ELYSIA_PROMPT_START = /^<(?:user_request|elysia(?:_orchestration)?_instructions)>/;
+// Instructions-first: Cursor's envelope, and ACP conversations from before the request went first.
+const ELYSIA_PROMPT_INSTRUCTIONS_ENVELOPE =
+  /^<elysia(?:_orchestration)?_instructions>[\s\S]*?<\/elysia(?:_orchestration)?_instructions>\s*<user_request>(?:\r?\n([\s\S]*)\r?\n|([\s\S]*))<\/user_request>(?=\s*$|\s*<runtime_info>)/d;
+const ELYSIA_RUNTIME_START = "<runtime_info>In case you're asked: you are running in Elysia";
+const FEEDBACK_LINES = Object.values(AGENT_FEEDBACK_INSTRUCTIONS).filter((line) => line !== "");
+
+/** Skips an optional `open...close` section; indexOf keeps the scan linear. */
+const skipSection = (text: string, open: string, close: string): string | null => {
+  if (!text.startsWith(open)) return text;
+  const end = text.indexOf(close, open.length);
+  return end === -1 ? null : text.slice(end + close.length).trimStart();
+};
+
+/** Whether `text` is exactly a buildRuntimeInstructions block; a quoted one with more text after is not. */
+function isElysiaRuntimeBlock(text: string): boolean {
+  if (!text.startsWith(ELYSIA_RUNTIME_START)) return false;
+  const infoEnd = text.indexOf("</runtime_info>");
+  if (infoEnd === -1 || /[\r\n]/.test(text.slice(0, infoEnd))) return false;
+  const rest = skipSection(
+    text.slice(infoEnd + "</runtime_info>".length).trimStart(),
+    "<pull_request_linking>",
+    "</pull_request_linking>",
+  );
+  if (rest === null) return false;
+  const feedback = FEEDBACK_LINES.find((line) => rest.startsWith(line)) ?? "";
+  return (
+    skipSection(
+      rest.slice(feedback.length).trimStart(),
+      "<workspace_folders>",
+      "</workspace_folders>",
+    ) === ""
+  );
+}
+
+/** The request in Elysia's request-first envelope; the last close wins because a request can quote an envelope. */
+function requestFirstRange(text: string): readonly [start: number, end: number] | undefined {
+  if (!text.startsWith(ELYSIA_REQUEST_OPEN)) return undefined;
+  const end = text.lastIndexOf(ELYSIA_REQUEST_CLOSE);
+  if (end < ELYSIA_REQUEST_OPEN.length) return undefined;
+  const block = text.slice(end + ELYSIA_REQUEST_CLOSE.length);
+  const blockEnd = block.indexOf(ELYSIA_INSTRUCTIONS_CLOSE);
+  if (blockEnd === -1) return undefined;
+  const guidanceEnd = block.lastIndexOf("\n\n[Elysia ", blockEnd);
+  if (guidanceEnd === -1 || block.slice(0, blockEnd) !== signed(block.slice(0, guidanceEnd))) {
+    return undefined;
+  }
+  const rest = block.slice(blockEnd + ELYSIA_INSTRUCTIONS_CLOSE.length).trimStart();
+  return rest === "" || isElysiaRuntimeBlock(rest) ? [ELYSIA_REQUEST_OPEN.length, end] : undefined;
+}
+
+/** The display cut can split the envelope or a trailing runtime block. */
+export function mayContainElysiaPromptInstructions(text: string): boolean {
+  return ELYSIA_PROMPT_START.test(text) || text.includes(ELYSIA_RUNTIME_START);
+}
+
+/** Where the user's own text sits in an echoed or replayed prompt; all of `text` when Elysia added nothing. */
+export function elysiaUserTextRange(text: string): readonly [start: number, end: number] {
+  const requestFirst = requestFirstRange(text);
+  if (requestFirst !== undefined) return requestFirst;
+  const instructionsFirst = ELYSIA_PROMPT_INSTRUCTIONS_ENVELOPE.exec(text)?.indices;
+  const instructionsFirstRequest = instructionsFirst?.[1] ?? instructionsFirst?.[2];
+  if (instructionsFirstRequest !== undefined) return instructionsFirstRequest;
+  // ACP can append changed runtime instructions to a plain follow-up without a separator.
+  const start = text.lastIndexOf(ELYSIA_RUNTIME_START);
+  if (start === -1 || !isElysiaRuntimeBlock(text.slice(start))) return [0, text.length];
+  return [0, text.slice(0, start).replace(/(?:^\s+|\r?\n)$/, "").length];
+}
+
+/** Unwraps Elysia's prompt envelope and drops its runtime block when a provider echoes or replays a user prompt. */
+export function stripElysiaPromptInstructions(text: string): string {
+  return text.slice(...elysiaUserTextRange(text));
 }
 
 const orchestrationInstructions = (hasDeviceTools: boolean, hasBrowserTools: boolean) =>

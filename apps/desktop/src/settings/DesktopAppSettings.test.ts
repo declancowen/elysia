@@ -460,6 +460,23 @@ describe("DesktopSettings", () => {
     ),
   );
 
+  it.effect("keeps Elysia's stable channel when a nightly build requests Nightly", () =>
+    withSettings(
+      Effect.gen(function* () {
+        const environment = yield* DesktopEnvironment.DesktopEnvironment;
+        const fileSystem = yield* FileSystem.FileSystem;
+        const settings = yield* DesktopAppSettings.DesktopAppSettings;
+        assert.isFalse((yield* settings.setUpdateChannel("latest")).changed);
+        const requested = yield* settings.setUpdateChannel("nightly");
+        assert.isFalse(requested.changed);
+        assert.equal(requested.settings.updateChannel, "latest");
+        assert.isFalse(requested.settings.updateChannelConfiguredByUser);
+        assert.isFalse(yield* fileSystem.exists(environment.desktopSettingsPath));
+      }),
+      { appVersion: "0.1.16-nightly.20261211.6081" },
+    ),
+  );
+
   it.effect("persists wsl backend toggle and normalizes invalid distro names", () =>
     withSettings(
       Effect.gen(function* () {

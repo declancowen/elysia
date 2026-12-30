@@ -1,9 +1,13 @@
+import { RegistryProvider } from "@effect/atom-react";
+import { formatComposerModelMention } from "@elysiatools/client-runtime/composer-model-mentions";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import { useRef, useState } from "react";
 import { expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { act, render } from "../../../test/render";
 import { Dialog, DialogPopup } from "../ui/dialog";
-import { ComposerStashMenu } from "./ComposerStashMenu";
+import { ComposerStashMenu, stashEntrySnippet } from "./ComposerStashMenu";
+import { modelMentionKey, modelMentionKeysAtom } from "./ModelMentionChip";
 
 function Composer({
   dialog = false,
@@ -132,4 +136,139 @@ it("ignores Shift and Alt on Mod+Backspace while still deleting on plain Mod+Bac
 
   await press("{Meta>}{Backspace}{/Meta}");
   await expect.element(stash()).not.toBeInTheDocument();
+});
+
+it("keeps a stashed Arabic prompt right-to-left when it holds a tilde-fenced code block", () => {
+  const snippet = stashEntrySnippet({
+    id: "arabic",
+    createdAt: "2026-10-01T00:00:00.000Z",
+    prompt:
+      "تحقق:\n~~~\nconst total = items.map(x => x.price).filter(Boolean);\nconsole.log(total)\n~~~\nهل يعمل؟",
+    attachments: [],
+    droppedImageNames: [],
+  });
+  expect(snippet.text).toMatch(/^تحقق: ~~~ const total/);
+  expect(snippet.direction).toBe("rtl");
+});
+
+it("shows a listed model mention in a stashed prompt as its slug and leaves other text alone", async () => {
+  const environmentId = EnvironmentId.make("stash-models");
+  await using _screen = await render(
+    <RegistryProvider
+      initialValues={[
+        [
+          modelMentionKeysAtom(environmentId),
+          new Set([
+            modelMentionKey("codex", "gpt-6.1"),
+            modelMentionKey("opencode", "anthropic/opus"),
+          ]),
+        ],
+      ]}
+    >
+      <ComposerStashMenu
+        environmentId={environmentId}
+        composerFormRef={{ current: null }}
+        entries={[
+          {
+            id: "models",
+            createdAt: "2026-10-01T00:00:00.000Z",
+            prompt: `Compare ${formatComposerModelMention("codex", "gpt-6.1")} with (${formatComposerModelMention("opencode", "anthropic/opus")}). on data model:a/b`,
+            attachments: [],
+            droppedImageNames: [],
+          },
+        ]}
+        stashShortcutLabel={null}
+        onRestore={() => {}}
+        onDelete={() => {}}
+        onClose={() => {}}
+      />
+    </RegistryProvider>,
+  );
+  await expect
+    .element(stash().getByRole("button", { name: /Compare/ }))
+    .toHaveTextContent("Compare gpt-6.1 with (anthropic/opus). on data model:a/b");
+});
+
+it("shows saved image thumbnails and incomplete image states", async () => {
+  await using screen = await render(
+    <ComposerStashMenu
+      composerFormRef={{ current: null }}
+      entries={[
+        {
+          id: "with-images",
+          createdAt: new Date(0).toISOString(),
+          prompt: "Compare these screenshots",
+          attachments: [
+            {
+              id: "image-one",
+              name: "before.png",
+              mimeType: "image/png",
+              sizeBytes: 128,
+              dataUrl: "data:image/png;base64,AA==",
+            },
+          ],
+          droppedImageNames: ["after.png"],
+          unreadableImageNames: [],
+          pendingImageCount: 0,
+        },
+        {
+          id: "saving-images",
+          createdAt: new Date(0).toISOString(),
+          prompt: "Save this image",
+          attachments: [],
+          droppedImageNames: [],
+          unreadableImageNames: [],
+          pendingImageCount: 1,
+        },
+      ]}
+      stashShortcutLabel="Ctrl+S"
+      onRestore={() => {}}
+      onDelete={() => {}}
+      onClose={() => {}}
+    />,
+  );
+  expect(screen.container.querySelector('img[src="data:image/png;base64,AA=="]')).not.toBeNull();
+  await expect.element(screen.getByText("1 image dropped")).toBeInTheDocument();
+  await expect.element(screen.getByText(/saving 1 image/)).toBeInTheDocument();
+});
+
+it("labels mixed file and image stashes without treating images as files", async () => {
+  await using screen = await render(
+    <ComposerStashMenu
+      composerFormRef={{ current: null }}
+      entries={[
+        {
+          id: "mixed-attachments",
+          createdAt: new Date(0).toISOString(),
+          prompt: "",
+          attachments: [
+            {
+              id: "image-one",
+              name: "before.png",
+              mimeType: "image/png",
+              sizeBytes: 128,
+              dataUrl: "data:image/png;base64,AA==",
+            },
+          ],
+          files: [
+            {
+              id: "file-one",
+              name: "report.pdf",
+              mimeType: "application/pdf",
+              sizeBytes: 42,
+              attachmentId: "pending-report-pdf",
+              environmentId: EnvironmentId.make("environment-1"),
+            },
+          ],
+          droppedImageNames: [],
+        },
+      ]}
+      stashShortcutLabel={null}
+      onRestore={() => {}}
+      onDelete={() => {}}
+      onClose={() => {}}
+    />,
+  );
+  expect(screen.container.textContent).toContain("(2 attachments)");
+  expect(screen.container.textContent).not.toContain("(2 files)");
 });

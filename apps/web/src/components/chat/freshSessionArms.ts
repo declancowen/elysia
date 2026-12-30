@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 
 /** Threads whose next message starts a fresh provider session, keyed by thread, valued by when it was armed. */

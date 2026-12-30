@@ -1,4 +1,5 @@
-import { EnvironmentId, ProjectId, SourceControlProviderKind } from "@elysiatools/contracts";
+import { EnvironmentId, ProjectId } from "@elysiatools/contracts/baseSchemas";
+import { SourceControlProviderKind } from "@elysiatools/contracts/sourceControl";
 import { describe, expect, it } from "vite-plus/test";
 import { nativePullRequestDestination as destination } from "../../lib/pullRequestNavigation";
 

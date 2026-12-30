@@ -1,11 +1,9 @@
+import { EnvironmentId, MessageId, ThreadId } from "@elysiatools/contracts/baseSchemas";
 import {
   ComposerContextId,
-  EnvironmentId,
-  MessageId,
-  ThreadId,
   type OrchestrationMessageContext,
-  type ServerProviderSkill,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/composerContext";
+import type { ServerProviderSkill } from "@elysiatools/contracts/server";
 import { collectComposerInlineTokens } from "@elysiatools/shared/composerInlineTokens";
 import { markdownMathRanges } from "@elysiatools/shared/markdownMath";
 import { serializeAssistantCitation } from "@elysiatools/shared/assistantCitations";

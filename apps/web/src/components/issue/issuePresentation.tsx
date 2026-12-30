@@ -1,9 +1,11 @@
-import { type IssueState, type IssueTrackerKind } from "@elysiatools/contracts";
+import type { IssueState, IssueTrackerKind } from "@elysiatools/contracts/issue";
 import { sourceControlClients } from "@elysiatools/client-runtime/source-control-clients";
 import { CircleCheckIcon, CircleDotIcon, CircleSlashIcon, TicketIcon } from "~/icons";
+
 import { cn } from "~/lib/utils";
 import { JiraIcon, LinearIcon, type Icon } from "~/components/Icons";
 import { getSourceControlPresentationForKind } from "~/sourceControlPresentation";
+
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { PULL_REQUEST_STATE_PRESENTATION } from "../pullRequest/pullRequestIcons";
 

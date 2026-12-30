@@ -1,31 +1,24 @@
-import { useGT, useMessages } from "gt-react";
-import { threadEnvironment } from "../../state/threads";
-import { useOrchestrationCommand } from "../../state/use-orchestration-command";
-import { squashAtomCommandFailure } from "@elysiatools/client-runtime/state/runtime";
 import { type EnvironmentThreadShell } from "@elysiatools/client-runtime/state/shell";
-import { ProviderInstanceId, RuntimeMode } from "@elysiatools/contracts";
-import type {
-  UnifiedSettings,
-  EnvironmentId,
-  ModelSelection,
-  ServerProvider,
-  ThreadId,
-  ProviderInteractionMode,
-} from "@elysiatools/contracts";
-
+import { type EnvironmentId, type ThreadId } from "@elysiatools/contracts/baseSchemas";
+import { type ModelSelection } from "@elysiatools/contracts/modelSelection";
+import { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import { RuntimeMode } from "@elysiatools/contracts/providerPolicy";
+import { type ServerProvider } from "@elysiatools/contracts/server";
+import { type UnifiedSettings } from "@elysiatools/contracts/settings";
+import { createModelSelection, normalizeSelectionOptions } from "@elysiatools/shared/model";
+import { useGT, useMessages } from "gt-react";
 import { type Dispatch, type SetStateAction } from "react";
 import {
+  composerTargetKey,
+  isSameModel,
   type ComposerThreadTarget,
   type DraftSessionState,
-  composerTargetKey,
   type DraftThreadEnvMode,
-  isSameModel,
   useComposerDraftStore,
 } from "../../composerDraftStore";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { useApplyThreadModelPick } from "./useApplyThreadModelPick";
 import { type deriveThreadStructureRuntime } from "@elysiatools/client-runtime/state/thread-execution";
-
 import { useNavigate } from "@tanstack/react-router";
 import { toastManager } from "../ui/toast";
 import { resolveAppModelSelectionForInstance } from "../../modelSelection";
@@ -36,11 +29,14 @@ import {
 } from "../../lib/chatThreadActions";
 import { cancelHeldComposerSend } from "./preparingComposerImages";
 import {
-  getStartedThreadModelChangeBlockReason,
   deriveLockedProvider,
+  getStartedThreadModelChangeBlockReason,
   makeModelDisabledReason,
 } from "../ChatView.logic";
-
+import { threadEnvironment } from "../../state/threads";
+import { useOrchestrationCommand } from "../../state/use-orchestration-command";
+import { squashAtomCommandFailure } from "@elysiatools/client-runtime/state/runtime";
+import { type ProviderInteractionMode } from "@elysiatools/contracts/providerPolicy";
 interface ComposerSelectionInput {
   readonly environmentId: EnvironmentId;
   readonly persistentAgent: boolean;
@@ -50,7 +46,9 @@ interface ComposerSelectionInput {
   readonly activeThread: EnvironmentThreadShell | undefined;
   readonly activeRuntime: ReturnType<typeof deriveThreadStructureRuntime>;
   readonly activeProjectSettings: {
-    readonly settings: { readonly newWorktreesStartFromOrigin: boolean };
+    readonly settings: {
+      readonly newWorktreesStartFromOrigin: boolean;
+    };
   };
   readonly settings: UnifiedSettings;
   readonly providerStatuses: ReadonlyArray<ServerProvider>;
@@ -63,14 +61,19 @@ interface ComposerSelectionInput {
   readonly isLocalDraftThread: boolean;
   readonly canOverrideServerThreadEnvMode: boolean;
   readonly setPendingServerThreadEnvModeEntry: Dispatch<
-    SetStateAction<{ readonly threadId: ThreadId; readonly mode: DraftThreadEnvMode } | null>
+    SetStateAction<{
+      readonly threadId: ThreadId;
+      readonly mode: DraftThreadEnvMode;
+    } | null>
   >;
   readonly setPendingServerThreadStartFromOriginByThreadId: Dispatch<
     SetStateAction<Record<string, boolean>>
   >;
   readonly scheduleComposerFocus: () => void;
 }
-
+export function rememberedModelOptions(instanceId: ProviderInstanceId, model: string) {
+  return useComposerDraftStore.getState().stickyOptionsByModelByProvider[instanceId]?.[model];
+}
 /**
  * The composer's choices for the next turn: provider and model, runtime mode,
  * and where a new thread runs (local or a new worktree, from the remote's tip or not).
@@ -115,7 +118,6 @@ export function useComposerSelection(input: ComposerSelectionInput) {
     (store) => store.setInteractionMode,
   );
   const applyThreadModelPick = useApplyThreadModelPick();
-
   const handleRuntimeModeChange = (mode: RuntimeMode) => {
     if (mode === runtimeMode) return;
     cancelHeldComposerSend(composerTargetKey(composerDraftTarget));
@@ -126,7 +128,6 @@ export function useComposerSelection(input: ComposerSelectionInput) {
     scheduleComposerFocus();
   };
   const handleRuntimeModeChangeStable = useStableCallback(handleRuntimeModeChange);
-
   const handleInteractionModeChange = (mode: ProviderInteractionMode) => {
     if ((mode === "plan" && !interactionModeEnabled) || mode === interactionMode) return;
     cancelHeldComposerSend(composerTargetKey(composerDraftTarget));
@@ -139,7 +140,6 @@ export function useComposerSelection(input: ComposerSelectionInput) {
     if (interactionModeEnabled)
       handleInteractionModeChange(interactionMode === "plan" ? "default" : "plan");
   });
-
   const openProviderSetup = (instanceId: ProviderInstanceId) => {
     void navigate({
       to: "/settings/providers",
@@ -147,7 +147,6 @@ export function useComposerSelection(input: ComposerSelectionInput) {
     });
   };
   const openProviderSetupStable = useStableCallback(openProviderSetup);
-
   // Keyed on the fields it reads: the thread and runtime objects change with
   // every streamed event, and a new function re-renders the whole model picker.
   const hasStartedSession = activeRuntime !== null;
@@ -166,11 +165,12 @@ export function useComposerSelection(input: ComposerSelectionInput) {
       : null,
     messages,
   );
-
   const onProviderModelSelect = (
     instanceId: ProviderInstanceId,
     model: string,
-    options?: { focusComposer?: boolean },
+    options?: {
+      focusComposer?: boolean;
+    },
   ) => {
     if (!activeThread) return;
     cancelHeldComposerSend(composerTargetKey(composerDraftTarget));
@@ -202,13 +202,19 @@ export function useComposerSelection(input: ComposerSelectionInput) {
         return;
       }
     }
-    // The picker lists an unavailable model only as the active selection, so re-picking keeps it.
+    // The picker lists an unavailable or hidden model only as the active selection, so re-picking keeps it.
     const resolvedModel = resolveAppModelSelectionForInstance(
       instanceId,
       settings,
       providerStatuses,
       model,
-      { preserveUnavailableSelection: true },
+      {
+        preserveUnavailableSelection: true,
+        preserveHiddenSelection:
+          threadHasStarted(activeThread) &&
+          activeThread.modelSelection.instanceId === instanceId &&
+          activeThread.modelSelection.model === model,
+      },
     );
     const storedDraft = useComposerDraftStore.getState().getComposerDraft(composerDraftTarget);
     const draft = draftModelSelectionApplies(storedDraft, threadHasStarted(activeThread))
@@ -231,8 +237,7 @@ export function useComposerSelection(input: ComposerSelectionInput) {
       if (options?.focusComposer !== false) scheduleComposerFocus();
       return;
     }
-    const rememberedOptions =
-      useComposerDraftStore.getState().stickyOptionsByModelByProvider[instanceId]?.[resolvedModel];
+    const rememberedOptions = rememberedModelOptions(instanceId, resolvedModel);
     const threadSelection = activeThread.modelSelection;
     // This pick replaces the stored options, so the thread's own model carries them over.
     const pickOptions =
@@ -247,19 +252,23 @@ export function useComposerSelection(input: ComposerSelectionInput) {
             )
           ? threadSelection.options
           : undefined;
-    const nextModelSelection: ModelSelection =
-      pickOptions !== undefined && pickOptions.length > 0
-        ? { instanceId, model: resolvedModel, options: [...pickOptions] }
-        : { instanceId, model: resolvedModel };
-    const modelChangeBlockReason = getStartedThreadModelChangeBlockReason({
-      providers: providerStatuses,
-      hasStartedSession: activeRuntime !== null,
-      persistentAgent,
-      supportsProviderSwitchingViaHandoff,
-      currentModelSelection: activeThread.modelSelection,
-      currentProviderInstanceId: activeRuntime?.providerInstanceId ?? null,
-      nextModelSelection,
-    });
+    const nextModelSelection = normalizeSelectionOptions(
+      createModelSelection(instanceId, resolvedModel, pickOptions),
+      entry?.driver,
+      entry?.models.find((candidate) => candidate.slug === resolvedModel)?.capabilities,
+    );
+    const modelChangeBlockReason = getStartedThreadModelChangeBlockReason(
+      {
+        providers: providerStatuses,
+        hasStartedSession: activeRuntime !== null,
+        persistentAgent,
+        supportsProviderSwitchingViaHandoff,
+        currentModelSelection: activeThread.modelSelection,
+        currentProviderInstanceId: activeRuntime?.providerInstanceId ?? null,
+        nextModelSelection,
+      },
+      messages,
+    );
     if (modelChangeBlockReason) {
       toastManager.add({
         type: "warning",
@@ -316,7 +325,6 @@ export function useComposerSelection(input: ComposerSelectionInput) {
     scheduleComposerFocus();
   };
   const onEnvModeChangeStable = useStableCallback(onEnvModeChange);
-
   // Reads only the id: the shell changes on every streamed event, and a new handler
   // re-renders the branch toolbar and thread details panel with it.
   const activeThreadId = activeThread?.id;

@@ -1,10 +1,8 @@
-import {
-  type UsageProviderKind,
-  PROVIDER_DISPLAY_NAMES,
-  ProviderDriverKind,
-  SINGLE_PROVIDER_UI,
-} from "@elysiatools/contracts";
-import type { UsageMetric } from "./usageShortcuts";
+import { PROVIDER_DISPLAY_NAMES } from "@elysiatools/contracts/model";
+import { ProviderDriverKind } from "@elysiatools/contracts/providerInstance";
+import { type UsageProviderKind } from "@elysiatools/contracts/usage";
+import { type UsageMetric } from "./usageShortcuts";
+import { SINGLE_PROVIDER_UI } from "@elysiatools/contracts/forkPolicy";
 
 type UsageProviderPresentation = {
   readonly label: string;
@@ -47,6 +45,11 @@ export const PROVIDER_PRESENTATION = {
     label: "Pi",
     color: "#4d9f8a",
     driverKind: ProviderDriverKind.make("pi"),
+  },
+  githubCopilot: {
+    label: "GitHub Copilot",
+    color: "#be62bb",
+    driverKind: ProviderDriverKind.make("githubCopilot"),
   },
   muse: {
     label: "Muse Code",

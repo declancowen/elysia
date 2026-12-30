@@ -1,3 +1,4 @@
+import { SINGLE_PROVIDER_UI } from "@elysiatools/contracts/forkPolicy";
 import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
 import { ThreadRouteView } from "../components/ThreadRouteView";
 import { GlobalVoiceInputIndicator } from "../components/chat/GlobalVoiceInputIndicator";
@@ -19,7 +20,7 @@ function ChatRouteLayout() {
       {shownTarget ? (
         <ThreadRouteView target={shownTarget} background={modalOpen} />
       ) : modalOpen ? (
-        <SidebarInset className="h-dvh" />
+        !SINGLE_PROVIDER_UI && <SidebarInset className="h-dvh" />
       ) : (
         <Outlet />
       )}

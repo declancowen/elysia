@@ -1,16 +1,20 @@
 import {
   AuthOrchestrationReadScope,
   AuthSettingsWriteScope,
-  DEFAULT_CLIENT_SETTINGS,
-  DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
   type AuthEnvironmentScope,
   type AuthSessionState,
+} from "@elysiatools/contracts/auth";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import {
+  DEFAULT_CLIENT_SETTINGS,
+  DEFAULT_SERVER_SETTINGS,
   type ClientSettings,
   type ServerSettings,
   type ServerSettingsPatch,
-} from "@elysiatools/contracts";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+} from "@elysiatools/contracts/settings";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { type toastManager } from "./ui/toast";
 const click = (props: unknown) =>
@@ -152,7 +156,7 @@ vi.mock("../state/server", () => ({
   },
 }));
 vi.mock("../state/session", async () => {
-  const { sessionGrantsScope } = await import("@elysiatools/contracts");
+  const { sessionGrantsScope } = await import("@elysiatools/contracts/auth");
   return {
     environmentSession: {
       sessionStateAtom: (environmentId: EnvironmentId) => getSessionAtom(environmentId),
@@ -235,8 +239,8 @@ vi.mock("@elysiatools/client-runtime/state/runtime", () => ({
 }));
 
 const forkPolicy = vi.hoisted(() => ({ elysia: false }));
-vi.mock("@elysiatools/contracts", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@elysiatools/contracts")>()),
+vi.mock("@elysiatools/contracts/forkPolicy", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts/forkPolicy")>()),
   get SINGLE_PROVIDER_UI() {
     return forkPolicy.elysia;
   },
@@ -433,7 +437,7 @@ describe("recordPromptSent", () => {
     await (await startSession()).send();
     click(add.mock.lastCall?.[0].actionProps);
     await vi.advanceTimersByTimeAsync(0);
-    expect(openExternal).toHaveBeenCalledWith("https://github.com/declancowen/elysia");
+    expect(openExternal).toHaveBeenCalledWith("https://github.com/pingdotgg/t3code");
     expect(update.mock.lastCall?.[1]).not.toMatchObject({
       actionProps: { children: "Open GitHub" },
     });

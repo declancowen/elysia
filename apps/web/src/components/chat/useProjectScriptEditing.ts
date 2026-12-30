@@ -1,16 +1,10 @@
-import { msg } from "gt-react";
+import { msg, useMessages } from "gt-react";
 import { thrownErrorMessage } from "@elysiatools/client-runtime/errors";
-import { m } from "~/i18n/messages";
-import {
-  type KeybindingCommand,
-  type ProjectId,
-  type ProjectScript,
-  type EnvironmentId,
-  AuthSettingsWriteScope,
-  EnvironmentAuthorizationError,
-  type ServerSettings,
-} from "@elysiatools/contracts";
-import { type UnifiedSettings } from "@elysiatools/contracts/settings";
+import { AuthSettingsWriteScope, EnvironmentAuthorizationError } from "@elysiatools/contracts/auth";
+import { type EnvironmentId, type ProjectId } from "@elysiatools/contracts/baseSchemas";
+import { type KeybindingCommand } from "@elysiatools/contracts/keybindings";
+import { type ProjectScript } from "@elysiatools/contracts/project";
+import { type ServerSettings, type UnifiedSettings } from "@elysiatools/contracts/settings";
 import {
   isAtomCommandInterrupted,
   mapAtomCommandResult,
@@ -20,7 +14,7 @@ import {
 import { type EnvironmentProject } from "@elysiatools/client-runtime/state/shell";
 import { resolveProjectScripts } from "@elysiatools/shared/projectScripts";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useRef } from "react";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import {
@@ -49,6 +43,7 @@ export function useProjectScriptEditing(input: {
   readonly project: EnvironmentProject | null;
   readonly settings: UnifiedSettings;
 }) {
+  const m = useMessages();
   const { environmentId, project } = input;
   const allProjects = useProjects();
   const queue = useRef<Promise<unknown>>(Promise.resolve());

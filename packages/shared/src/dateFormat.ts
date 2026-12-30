@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off -- Intl calendar labels use the viewer's local zone and accept native Date values.
+// oxlint-disable effecttsgo/global-date -- Intl calendar labels use the viewer's local zone and accept native Date values.
 const calendarDateOptions = {
   day: "2-digit",
   month: "2-digit",

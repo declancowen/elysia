@@ -1,31 +1,46 @@
 import { useEnvironmentsWithScope } from "~/state/session";
+import { useAtomSet } from "@effect/atom-react";
+import * as Atom from "effect/reactivity/Atom";
+import { thrownErrorMessage } from "@elysiatools/client-runtime/errors";
+import { AuthProvidersManageScope } from "@elysiatools/contracts/auth";
+
 import {
   settlePromise,
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@elysiatools/client-runtime/state/runtime";
-import { m } from "../i18n/messages";
-import { thrownErrorMessage } from "@elysiatools/client-runtime/errors";
-import { AuthProvidersManageScope } from "@elysiatools/contracts";
+
 import { useRef, useState } from "react";
-import { T, useGT } from "gt-react";
-import { useEnvironmentProviders, useEnvironments } from "~/state/environments";
+import { useMessages, T, useGT } from "gt-react";
+
+import {
+  useEnvironments,
+  useProviderUpdateCandidates,
+  useUncheckedProviders,
+} from "~/state/environments";
 import { serverEnvironment } from "~/state/server";
 import { useAtomCommand } from "~/state/use-atom-command";
 import {
-  canOneClickUpdateProviderCandidate,
-  collectProviderUpdateCandidates,
   getProviderUpdateRunToastView,
   providerUpdateTargetName,
   type ProviderUpdateRun,
-} from "./ProviderUpdateLaunchNotification.logic";
+  uncheckedProviderNames,
+  uncheckedProvidersNote,
+  updateProvidersOn,
+} from "@elysiatools/client-runtime/provider-update-all";
 import { Button } from "./ui/button";
 import { stackedThreadToast, toastManager } from "./ui/toast";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 
+export const providerUpdateCheckFailedAtom = Atom.make(false).pipe(
+  Atom.keepAlive,
+  Atom.withLabel("provider-update-check-failed"),
+);
+
 // `refreshModels` always drops the server's hour-long latest-version cache. `modelCatalogOnly`
 // drops it only when the model manifest changed.
 export function useCheckProviderUpdates() {
+  const m = useMessages();
   const gt = useGT();
   const { environments } = useEnvironments();
   const manageableIds = useEnvironmentsWithScope(environments, AuthProvidersManageScope);
@@ -33,9 +48,10 @@ export function useCheckProviderUpdates() {
     reportFailure: false,
   });
   const inFlight = useRef<Promise<void> | null>(null);
+  const setCheckFailed = useAtomSet(providerUpdateCheckFailedAtom);
 
   const check = async (quiet: boolean) => {
-    const failures = await Promise.all(
+    const results = await Promise.all(
       environments
         .filter(
           (environment) =>
@@ -43,19 +59,35 @@ export function useCheckProviderUpdates() {
             manageableIds.has(environment.environmentId),
         )
         .map(async ({ environmentId, label }) => {
-          const result = await refreshProviders({ environmentId, input: { refreshModels: true } });
-          if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return [];
+          const result = await refreshProviders({
+            environmentId,
+            // The pushed state lags this reply, so a check that reports failures reads the reply.
+            input: { refreshModels: true, ...(quiet ? {} : { omitProviders: false }) },
+          });
+          if (result._tag !== "Failure") {
+            const names = quiet ? "" : uncheckedProviderNames(result.value.providers);
+            return { failed: [], unchecked: names === "" ? [] : [`${label}: ${names}`] };
+          }
+          if (isAtomCommandInterrupted(result)) return null;
           const error = squashAtomCommandFailure(result);
-          return [`${label}: ${thrownErrorMessage(error, m) ?? gt`Refresh failed.`}`];
+          return {
+            failed: [`${label}: ${thrownErrorMessage(error, m) ?? gt`Refresh failed.`}`],
+            unchecked: [],
+          };
         }),
     );
-    const lines = failures.flat();
+    const failed = results.flatMap((result) => result?.failed ?? []);
+    if (failed.length > 0 || (results.length > 0 && !results.includes(null))) {
+      setCheckFailed(failed.length > 0);
+    }
+    const lines = [...failed, ...results.flatMap((result) => result?.unchecked ?? [])];
     if (quiet || lines.length === 0) return;
     toastManager.add(
       stackedThreadToast({
         type: "error",
         title: gt`Could not check provider updates`,
         description: <span className="whitespace-pre-line">{lines.join("\n")}</span>,
+        data: { copyText: lines.join("\n") },
       }),
     );
   };
@@ -72,55 +104,44 @@ export function useCheckProviderUpdates() {
 }
 
 export function useProviderUpdates() {
+  const m = useMessages();
   const { environments } = useEnvironments();
   const manageableIds = useEnvironmentsWithScope(environments, AuthProvidersManageScope);
-  const providersByEnvironment = useEnvironmentProviders();
+  const candidatesByEnvironment = useProviderUpdateCandidates();
   const updateProvider = useAtomCommand(serverEnvironment.updateProvider, {
     reportFailure: false,
   });
   const machines = environments.flatMap((environment) => {
-    const providers = providersByEnvironment.get(environment.environmentId) ?? [];
     if (
       environment.connection.phase !== "connected" ||
       !manageableIds.has(environment.environmentId)
     ) {
       return [];
     }
-    const candidates = collectProviderUpdateCandidates(providers).filter((candidate) =>
-      canOneClickUpdateProviderCandidate(candidate, providers),
-    );
+    const candidates = candidatesByEnvironment.get(environment.environmentId) ?? [];
     return candidates.length > 0
       ? [{ environmentId: environment.environmentId, label: environment.label, candidates }]
       : [];
   });
 
-  const updateAll = async ({ quiet = false }: { readonly quiet?: boolean } = {}) => {
-    const runs = await Promise.all(
-      machines.flatMap(({ environmentId, label, candidates }) =>
-        candidates.map(async (candidate): Promise<ProviderUpdateRun> => ({
-          environmentId,
-          machineLabel: label,
-          driver: candidate.driver,
-          instanceId: candidate.instanceId,
-          ...(candidate.updateTarget ? { updateTarget: candidate.updateTarget } : {}),
-          result: await updateProvider({
-            environmentId,
-            input: {
-              provider: candidate.driver,
-              instanceId: candidate.instanceId,
-              ...(candidate.updateTarget ? { updateTarget: candidate.updateTarget } : {}),
-            },
-          }),
-        })),
-      ),
-    );
-    const view = quiet ? null : getProviderUpdateRunToastView(runs);
+  const updateAll = async ({
+    quiet = false,
+    onMachineFinished,
+  }: {
+    readonly quiet?: boolean;
+    readonly onMachineFinished?: (
+      environmentId: ProviderUpdateRun["environmentId"],
+      runs: readonly ProviderUpdateRun[],
+    ) => void;
+  } = {}) => {
+    const runs = await updateProvidersOn(machines, updateProvider, onMachineFinished);
+    const view = quiet ? null : getProviderUpdateRunToastView(runs, m);
     if (view) {
       toastManager.add(
         stackedThreadToast({
           ...view,
-          data: { position: "bottom-right" },
           description: <span className="whitespace-pre-line">{view.description}</span>,
+          data: { position: "bottom-right", copyText: view.description },
         }),
       );
     }
@@ -128,6 +149,27 @@ export function useProviderUpdates() {
   };
 
   return { machines, updateAll };
+}
+
+/** Names the machines whose provider versions could not be checked, or null. */
+export function useUncheckedProvidersNote() {
+  const m = useMessages();
+  const { environments } = useEnvironments();
+  const manageableIds = useEnvironmentsWithScope(environments, AuthProvidersManageScope);
+  const uncheckedByEnvironment = useUncheckedProviders();
+  return uncheckedProvidersNote(
+    environments.flatMap(({ environmentId, label, connection }) =>
+      connection.phase === "connected" && manageableIds.has(environmentId)
+        ? [{ label, names: uncheckedByEnvironment.get(environmentId) ?? "" }]
+        : [],
+    ),
+    m,
+  );
+}
+
+export function UncheckedProvidersNote() {
+  const note = useUncheckedProvidersNote();
+  return note === null ? null : <span className="wrap-anywhere">{note}</span>;
 }
 
 export function ProviderUpdatesAction() {

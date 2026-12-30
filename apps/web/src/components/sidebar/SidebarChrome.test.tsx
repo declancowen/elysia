@@ -4,7 +4,7 @@ vi.mock("vite-plus/test/browser", () => ({
 }));
 import { render as renderUi } from "../../../test/render";
 import { act } from "../../../test/act";
-import { EnvironmentId } from "@elysiatools/contracts";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import { GTProvider, initializeGT } from "gt-react";
 import { useRef, useState, useSyncExternalStore } from "react";
 import { expect, it, vi } from "vite-plus/test";
@@ -22,6 +22,7 @@ import { useUiStateStore } from "~/uiStateStore";
 import { useAgentSidebarStore } from "../agents/agentSidebarStore";
 import { CommandDialog } from "../ui/command";
 import { SidebarThreadSearch } from "./SidebarThreadHeader";
+import { createSearchHighlight } from "./SidebarSearchResults";
 
 // @vitest-environment jsdom
 
@@ -159,8 +160,8 @@ it("navigates rail pages and keeps the thread switcher in Workspace", async () =
     await act(async () => button("Projects").click());
     expect(state.navigate).toHaveBeenLastCalledWith({ to: "/projects" });
     await act(async () => button("MCP").click());
-    expect(state.navigate).toHaveBeenLastCalledWith({ to: "/mcp" });
-    state.pathname = "/mcp";
+    expect(state.navigate).toHaveBeenLastCalledWith({ to: "/integrations/mcp" });
+    state.pathname = "/integrations/mcp";
     await act(async () => render());
     expect(button("MCP").getAttribute("aria-current")).toBe("page");
     expect(button("Settings").getAttribute("aria-current")).toBeNull();
@@ -389,6 +390,7 @@ it("opens search from its icon in each view and keeps the command shortcut avail
   function Search() {
     const input = useRef<HTMLInputElement>(null);
     const [query, setQuery] = useState("");
+    const [highlight] = useState(createSearchHighlight);
     return (
       <SidebarThreadSearch
         searchResultsId="search-results"
@@ -398,8 +400,9 @@ it("opens search from its icon in each view and keeps the command shortcut avail
         onSearchQueryChange={setQuery}
         onSearchKeyDown={keyDown}
         isSearching={query.length > 0}
-        searchResultCount={0}
-        activeSearchResultIndex={0}
+        onSearchFocus={() => {}}
+        searchResultKeys={[]}
+        searchHighlight={highlight}
         onClearSearch={() => setQuery("")}
       />
     );

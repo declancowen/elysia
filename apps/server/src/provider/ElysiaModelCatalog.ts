@@ -1,5 +1,5 @@
 import * as Schema from "effect/Schema";
-import type { ModelCapabilities } from "@elysiatools/contracts";
+import type { ModelCapabilities } from "@elysiatools/contracts/model";
 import { BUNDLED_CLAUDE_MODEL_CATALOG, type ClaudeModelCatalog } from "./ClaudeModelCatalog.ts";
 
 // Bootstrap choices only; the installed CLI owns availability, routing and metadata.

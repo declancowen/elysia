@@ -28,6 +28,6 @@ it.effect("derives direct Clerk OAuth endpoints from statically injected public 
 
 // Preserve parser coverage independently of the production fork policy below.
 vi.mock("../../../../packages/contracts/src/forkPolicy.ts", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@elysiatools/contracts")>()),
+  ...(await importOriginal<typeof import("@elysiatools/contracts/forkPolicy")>()),
   UPSTREAM_ANALYTICS_ENABLED: true,
 }));

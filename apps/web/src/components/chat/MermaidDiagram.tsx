@@ -1,8 +1,9 @@
 import DOMPurify from "dompurify";
-import { type DiagramType, type MathResolver } from "pele/lazy";
+import type { DiagramType, MathResolver } from "pele/lazy";
 import { T, useGT, Var } from "gt-react";
 import { use, useState } from "react";
-import { serializeCodeBlockToMarkdown } from "../../markdown-clipboard";
+
+import { serializeCodeBlockToMarkdown } from "@elysiatools/shared/markdownClipboard";
 import { Button } from "../ui/button";
 
 type Pele = typeof import("pele/lazy");
@@ -158,29 +159,33 @@ let purifier: ReturnType<typeof DOMPurify> | null = null;
 // could navigate, run script, or fetch remote content.
 function sanitizeDiagramSvg(svg: string): Node {
   purifier ??= DOMPurify(window);
-  return purifier.sanitize(svg, {
-    FORBID_ATTR: ["href", "xlink:href", "src", "srcset"],
-    FORBID_TAGS: ["a", "image", "foreignObject", "style"],
-    USE_PROFILES: { svg: true, svgFilters: true },
-    RETURN_DOM_FRAGMENT: true,
-  });
+  return (
+    purifier.sanitize(svg, {
+      FORBID_ATTR: ["href", "xlink:href", "src", "srcset"],
+      FORBID_TAGS: ["a", "image", "foreignObject", "style"],
+      USE_PROFILES: { svg: true, svgFilters: true },
+      RETURN_DOM_FRAGMENT: true,
+    }) ?? document.createDocumentFragment()
+  );
 }
 
 // Pele puts MathML labels in a <foreignObject> with an HTML <div> around them.
 function sanitizeMathDiagramSvg(svg: string): Node {
   purifier ??= DOMPurify(window);
-  return purifier.sanitize(svg, {
-    // DOMPurify still only accepts <math> under an HTML parent and checks every
-    // MathML child's namespace.
-    ADD_TAGS: ["foreignObject", ...KATEX_MATHML_TAGS],
-    ADD_ATTR: (attribute, tagName) =>
-      KATEX_MATHML_TAGS.has(tagName) && KATEX_MATHML_ATTRIBUTES.has(attribute),
-    HTML_INTEGRATION_POINTS: { foreignobject: true },
-    FORBID_ATTR: ["href", "xlink:href", "src", "srcset"],
-    FORBID_TAGS: ["a", "img", "image", "script", "style"],
-    USE_PROFILES: { svg: true, svgFilters: true, html: true },
-    RETURN_DOM_FRAGMENT: true,
-  });
+  return (
+    purifier.sanitize(svg, {
+      // DOMPurify still only accepts <math> under an HTML parent and checks every
+      // MathML child's namespace.
+      ADD_TAGS: ["foreignObject", ...KATEX_MATHML_TAGS],
+      ADD_ATTR: (attribute, tagName) =>
+        KATEX_MATHML_TAGS.has(tagName) && KATEX_MATHML_ATTRIBUTES.has(attribute),
+      HTML_INTEGRATION_POINTS: { foreignobject: true },
+      FORBID_ATTR: ["href", "xlink:href", "src", "srcset"],
+      FORBID_TAGS: ["a", "img", "image", "script", "style"],
+      USE_PROFILES: { svg: true, svgFilters: true, html: true },
+      RETURN_DOM_FRAGMENT: true,
+    }) ?? document.createDocumentFragment()
+  );
 }
 
 // Pele colors diagrams through these, which a standalone image cannot inherit.

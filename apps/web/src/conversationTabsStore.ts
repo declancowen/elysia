@@ -1,7 +1,9 @@
 import { scopedThreadKey } from "@elysiatools/client-runtime/environment";
 import { type ThreadRouteTarget } from "./threadRoutes";
 import { type PullRequestRowTarget } from "./components/pullRequest/PullRequestRow";
-import { type EnvironmentId, type PageId, type WorkTaskId } from "@elysiatools/contracts";
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { type PageId } from "@elysiatools/contracts/page";
+import { type WorkTaskId } from "@elysiatools/contracts/workTask";
 import { scheduledTabKey, type ScheduledTabTarget } from "./scheduledTabsStore";
 import { type SettingsPath } from "./components/settings/settingsSearch";
 import { type SettingsScopeSearch } from "./components/settings/settingsScope";
@@ -14,7 +16,7 @@ export type WorkspaceItemTabTarget =
 
 export type SurfaceTabTarget = {
   kind: "surface";
-  path: SettingsPath | "/projects" | "/usage" | "/agents" | "/mcp";
+  path: SettingsPath | "/projects" | "/usage" | "/agents" | "/integrations/mcp";
   title: string;
   search?: SettingsScopeSearch;
 };

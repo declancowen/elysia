@@ -3,12 +3,9 @@ import {
   openRouterIcon,
   xaiIcon,
 } from "@elysiatools/client-runtime/provider-clients";
-import {
-  CLOUD_SPEECH_LABELS,
-  ProviderDriverKind,
-  type CloudSpeechProvider,
-  type ReadAloudSettings,
-} from "@elysiatools/contracts";
+import { ProviderDriverKind } from "@elysiatools/contracts/providerInstance";
+import type { ReadAloudSettings } from "@elysiatools/contracts/readAloud";
+import { CLOUD_SPEECH_LABELS, type CloudSpeechProvider } from "@elysiatools/contracts/speech";
 import { CpuIcon, Volume2Icon, VolumeXIcon } from "~/icons";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { ProviderPackageIcon } from "../chat/ProviderPackageIcon";

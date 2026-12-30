@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
-import { DEFAULT_TERMINAL_ID, TERMINAL_WRITE_MAX_LENGTH, ThreadId } from "@elysiatools/contracts";
+import { ThreadId } from "@elysiatools/contracts/baseSchemas";
+import { DEFAULT_TERMINAL_ID, TERMINAL_WRITE_MAX_LENGTH } from "@elysiatools/contracts/terminal";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

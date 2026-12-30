@@ -1,5 +1,4 @@
-import { useMessages, msg, T, useGT } from "gt-react";
-import { m } from "~/i18n/messages";
+import { useMessages, msg, T, useGT, getMessages } from "gt-react";
 
 import { createPortal } from "react-dom";
 import { formatComposerContextReference } from "@elysiatools/shared/composerContextReferences";
@@ -22,16 +21,15 @@ import { reconcileTaskSave } from "./taskEditorDraft";
 import { useTaskCardLayout } from "./useTaskCardLayout";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useBlocker, useNavigate, useSearch } from "@tanstack/react-router";
-import {
-  ComposerContextId,
-  type WorkTaskId,
-  type WorkTask,
-  type WorkTaskSummary,
-  type WorkTaskSaveInput,
-  type WorkTaskStatus,
-  type ProjectId,
-  type EnvironmentId,
-} from "@elysiatools/contracts";
+import { ComposerContextId } from "@elysiatools/contracts/composerContext";
+import type {
+  WorkTaskId,
+  WorkTask,
+  WorkTaskSummary,
+  WorkTaskSaveInput,
+  WorkTaskStatus,
+} from "@elysiatools/contracts/workTask";
+import type { ProjectId, EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import { squashAtomCommandFailure } from "@elysiatools/client-runtime/state/runtime";
 import { usePrimaryEnvironment, usePrimaryEnvironmentId } from "../../state/environments";
 import { useStableCallback } from "../../hooks/useStableCallback";
@@ -217,7 +215,8 @@ const GROUPING_OPTION_LABELS = [
   { value: "project", label: msg("Project") },
   { value: "parent", label: msg("Parent") },
 ];
-function report(error: unknown) {
+async function report(error: unknown) {
+  const m = await getMessages();
   toastManager.add(
     stackedThreadToast({
       type: "error",

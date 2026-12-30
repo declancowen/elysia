@@ -1,9 +1,9 @@
 import { elementText } from "../test/reactElementTree";
 import { englishUi } from "../test/englishUi";
 import { act } from "../../test/act";
-import { EnvironmentId } from "@elysiatools/contracts";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { StrictMode, type ReactNode } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -67,7 +67,19 @@ function editor(nextRequest: ProjectScriptEditorRequest) {
       <ProjectScriptEditorDialog
         environmentId={EnvironmentId.make("test")}
         request={nextRequest}
-        scripts={[]}
+        scripts={
+          nextRequest.scriptId === null
+            ? []
+            : [
+                {
+                  id: nextRequest.scriptId,
+                  name: nextRequest.initial.name,
+                  command: nextRequest.initial.command,
+                  icon: nextRequest.initial.icon,
+                  runOnWorktreeCreate: nextRequest.initial.runOnWorktreeCreate,
+                },
+              ]
+        }
         onSubmit={onSubmit}
         onClose={onClose}
         onDelete={onDelete}
@@ -193,7 +205,9 @@ describe("project action editor save lifecycle", () => {
         await completion;
       });
 
-      const messages = renderer!.root.findAllByType("p").flatMap((paragraph) => paragraph.children);
+      const messages = renderer!.root
+        .findAllByType("p")
+        .map((paragraph) => elementText(paragraph.props.children));
       expect(messages).toContain("New request error");
       expect(messages).not.toContain("Old save error");
       expect(saveButton().props.disabled).toBe(false);
@@ -209,9 +223,9 @@ describe("project action editor save lifecycle", () => {
     await act(async () => {
       await submit();
     });
-    expect(renderer!.root.findAllByType("p").flatMap((paragraph) => paragraph.children)).toContain(
-      "Save failed",
-    );
+    expect(
+      renderer!.root.findAllByType("p").map((paragraph) => elementText(paragraph.props.children)),
+    ).toContain("Save failed");
     expect(saveButton().props.disabled).toBe(false);
     expect(renderer!.root.findByType("fieldset").props.disabled).toBe(false);
     expect(onClose).not.toHaveBeenCalled();

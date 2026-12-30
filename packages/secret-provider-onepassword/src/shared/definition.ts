@@ -1,4 +1,4 @@
-import { SecretProviderKind } from "@elysiatools/contracts";
+import { SecretProviderKind } from "@elysiatools/contracts/settings";
 import { defineSecretProvider } from "@elysiatools/secret-provider-core/shared/definition";
 import * as Schema from "effect/Schema";
 

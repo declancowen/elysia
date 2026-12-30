@@ -8,8 +8,8 @@ Elysia negotiates ACP v2 preview when supported and falls back to ACP v1 automat
 
 ## Add an agent
 
-- **From the ACP Registry**: Open **Settings → Providers → Add provider → Show more**, search for an agent compatible with your server, click **Add**, and complete sign-in. Registry agents are third-party code—review an agent's source and license before adding it.
-- **Local ACP command**: Under **Show more → Local ACP command**, enter the executable path/name, literal arguments (one per row—no shell expansion; e.g., `dsh` with `--profile` and `acp`), and a display name.
+- **From the ACP Registry**: Open **Settings → Providers → Add provider**, search under **More agents** for an agent compatible with your server, click **Choose**, then **Add provider**. Elysia then opens its settings, where you sign in. Registry agents are third-party code—review an agent's source and license before adding it. On mobile, choose **Add provider → ACP Registry**; the agent is downloaded onto each environment you chose when you add it.
+- **Local ACP command**: Choose **Add provider → Set up manually → Run a local command**, then enter the command, its literal arguments (one per row—no shell expansion; e.g., `dsh` with `--profile` and `acp`), and a display name. On mobile, choose **Add provider → Enter manually** and set **Agent source** to **Local command**.
 
 ## Installation and updates
 
@@ -21,7 +21,7 @@ Open the agent's account section in **Settings → Providers** and click **Sign 
 
 - **Browser sign-in**: Opens the auth URL on your device while the agent runs on the server.
 - **Terminal sign-in**: Runs in an in-app terminal on the server (or uses a response field on mobile).
-- **API keys**: Add required variables in the instance's **Environment** settings.
+- **API keys**: Add required variables in the instance's **Environment variables**.
 
 Credentials stay in the agent's own store; changing a shared login stops running threads for that agent on the server while keeping history.
 
@@ -41,6 +41,10 @@ Registry agents enforce their own sandbox and approval rules (switchable via the
 - **Auto** and **Full access**: Approves automatically.
 
 File reads and searches never wait for approval. Devin runs commands in Elysia terminals; other agents run their own terminals and report output/exit status.
+
+## Token usage
+
+Elysia records per-turn token usage from any ACP agent that returns standard `PromptResponse.usage` counters (leaving turns as unavailable when an agent omits `usage`). Older agents that report cumulative session totals instead of per-turn counters can inflate recorded turn totals until fixed upstream.
 
 ## Checkpoints
 

@@ -1,23 +1,29 @@
-import { type ScopedThreadRef } from "@elysiatools/contracts";
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { type ScopedThreadRef } from "@elysiatools/contracts/environment";
+import { Link } from "@tanstack/react-router";
 import { useOpenLink } from "~/browser/useOpenLink";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
-import { ExternalLinkIcon } from "~/icons";
 import { T, useGT } from "gt-react";
+import { ExternalLinkIcon } from "~/icons";
+import { type ReactNode } from "react";
 import { Button } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
 import { PullRequestGlyph } from "./pullRequestIcons";
-
 export function PullRequestsUnavailableState({
+  icon,
   title,
   error,
   onRetry,
   refreshing = false,
   host,
+  settingsEnvironmentId,
 }: {
+  icon?: ReactNode;
   title?: string;
   error: string;
   onRetry?: () => void;
   refreshing?: boolean;
+  settingsEnvironmentId?: EnvironmentId;
   host?: {
     readonly url: string;
     readonly openLabel: string;
@@ -28,15 +34,24 @@ export function PullRequestsUnavailableState({
   const openLink = useOpenLink(host?.threadRef);
   return (
     <Empty className="scrollbar-gutter-both min-h-0 justify-center-safe overflow-y-auto [&>*]:shrink-0">
-      <EmptyMedia variant="illustration">
-        <PullRequestGlyph.pullRequest />
-      </EmptyMedia>
+      <EmptyMedia variant="illustration">{icon ?? <PullRequestGlyph.pullRequest />}</EmptyMedia>
       <EmptyHeader>
         <EmptyTitle>{title ?? gt`Could not load pull requests`}</EmptyTitle>
         <EmptyDescription>{error}</EmptyDescription>
       </EmptyHeader>
-      {onRetry || host ? (
+      {onRetry || host || settingsEnvironmentId ? (
         <div className="flex flex-wrap justify-center gap-2">
+          {settingsEnvironmentId ? (
+            <Button
+              size="sm"
+              variant="outline"
+              render={
+                <Link to="/settings/source-control" search={{ machine: settingsEnvironmentId }} />
+              }
+            >
+              {gt`Open settings`}
+            </Button>
+          ) : null}
           {onRetry ? (
             <Button
               size="sm"

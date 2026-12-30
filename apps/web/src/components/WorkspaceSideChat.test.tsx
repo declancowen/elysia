@@ -5,13 +5,9 @@ vi.mock("vite-plus/test/browser", () => ({
 import { render as renderUi } from "../../test/render";
 import { act } from "../../test/act";
 import { beforeEach, expect, it, vi } from "vite-plus/test";
-import {
-  EnvironmentId,
-  ProjectId,
-  WorkTaskId,
-  PageId,
-  type ThreadId,
-} from "@elysiatools/contracts";
+import { EnvironmentId, ProjectId, type ThreadId } from "@elysiatools/contracts/baseSchemas";
+import { WorkTaskId } from "@elysiatools/contracts/workTask";
+import { PageId } from "@elysiatools/contracts/page";
 import { useWorkspaceSideChat } from "./WorkspaceSideChat";
 import { useComposerDraftStore } from "../composerDraftStore";
 
@@ -19,6 +15,7 @@ import { useComposerDraftStore } from "../composerDraftStore";
 
 const state = vi.hoisted(() => ({
   linked: [] as string[],
+  threadShellsAtom: {},
   shells: [] as {
     id: string;
     title: string;
@@ -35,7 +32,9 @@ const state = vi.hoisted(() => ({
   scratch: vi.fn(async () => ({ _tag: "Success", value: { projectId: "scratch" } })),
   create: vi.fn(),
 }));
-vi.mock("@effect/atom-react", () => ({ useAtomValue: () => new Map() }));
+vi.mock("@effect/atom-react", () => ({
+  useAtomValue: (atom: unknown) => (atom === state.threadShellsAtom ? state.shells : new Map()),
+}));
 vi.mock("../hooks/useRegularProjects", () => ({ useRegularProjects: () => state.projects }));
 vi.mock("../state/entities", () => ({
   useThreadShells: () => state.shells,
@@ -46,9 +45,13 @@ vi.mock("../state/entities", () => ({
 vi.mock("../state/server", () => ({
   serverEnvironment: { workspaceChats: () => ({}), linkWorkspaceChat: state.link },
   environmentServerConfigsAtom: {},
+  providersByEnvironmentIgnoringCheckedAtAtom: {},
 }));
 vi.mock("../state/projects", () => ({ projectEnvironment: { ensureScratch: state.scratch } }));
-vi.mock("../state/threads", () => ({ threadEnvironment: { create: state.create } }));
+vi.mock("../state/threads", () => ({
+  threadEnvironment: { create: state.create },
+  environmentThreadShells: { threadShellsAtom: state.threadShellsAtom },
+}));
 vi.mock("../state/use-atom-command", () => ({ useAtomCommand: (command: unknown) => command }));
 vi.mock("../state/query", () => ({
   useEnvironmentQuery: () => ({

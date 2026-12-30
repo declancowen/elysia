@@ -1,0 +1,24 @@
+{
+  "name": "@elysiatools/source-control-bitbucket-data-center",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./shared/definition": "./src/shared/definition.ts",
+    "./server/driver": "./src/server/driver.ts"
+  },
+  "dependencies": {
+    "@elysiatools/contracts": "workspace:*",
+    "@elysiatools/provider-core": "workspace:*",
+    "@elysiatools/shared": "workspace:*",
+    "@elysiatools/source-control-bitbucket": "workspace:*",
+    "@elysiatools/source-control-core": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@elysiatools/source-control-testing": "workspace:*",
+    "@types/node": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

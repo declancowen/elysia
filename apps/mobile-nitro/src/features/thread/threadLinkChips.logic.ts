@@ -1,4 +1,5 @@
-import type { EnvironmentId, ScopedThreadRef } from "@elysiatools/contracts";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@elysiatools/contracts/environment";
 import { normalizeMarkdownLinkDestination } from "@elysiatools/shared/markdownLinks";
 import {
   flattenThemeColor,

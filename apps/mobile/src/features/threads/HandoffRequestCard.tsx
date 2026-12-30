@@ -3,8 +3,8 @@ import {
   HANDOFF_LINK_DEFAULT_ACCESS,
   handoffLinkCandidates,
   handoffRequestDisplay,
-  type HandoffRequestItem,
   handoffRequestTarget,
+  type HandoffRequestItem,
 } from "@elysiatools/client-runtime/handoff-request";
 import {
   linkRequestFailureMessage,
@@ -14,19 +14,13 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@elysiatools/client-runtime/state/runtime";
-import {
-  CONNECTIONS_ENABLED,
-  AuthAccessWriteScope,
-  type AuthMcpClientAccess,
-  type EnvironmentId,
-  type OrchestrationV2ProjectedTurnItem,
-  type ProjectId,
-} from "@elysiatools/contracts";
+import { AuthAccessWriteScope, type AuthMcpClientAccess } from "@elysiatools/contracts/auth";
+import { type EnvironmentId, type ProjectId } from "@elysiatools/contracts/baseSchemas";
+import { type OrchestrationV2ProjectedTurnItem } from "@elysiatools/contracts/orchestrationV2";
 import * as Result from "effect/Result";
 import { T, msg, useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";
 import { View, type ColorValue } from "react-native";
-
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
@@ -42,6 +36,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { threadHasQueuedMessages, useQueuedThreadKeys } from "../../state/use-thread-outbox";
 import { useHandoffProject } from "./useHandoffProject";
 import { LINK_ACCESS_CHOICES } from "./LinkRequestCard";
+import { CONNECTIONS_ENABLED } from "@elysiatools/contracts/forkPolicy";
 
 const TITLE = msg("Move this thread");
 const LOCK_SYMBOL: AppSymbolName = { ios: "lock", android: "lock" };
@@ -123,7 +118,9 @@ function PendingHandoffRequest(props: {
     target?.environmentId === item.environmentId ? item.projectId : undefined;
   const needsProject =
     suggestedProject === undefined &&
-    (toLink !== undefined || chosen?.projectSelectionRequired === true);
+    (toLink !== undefined
+      ? targets.data?.scratch !== true
+      : chosen?.projectSelectionRequired === true);
   const project = useHandoffProject(
     { environmentId: props.environmentId, threadId: item.threadId },
     target?.environmentId,

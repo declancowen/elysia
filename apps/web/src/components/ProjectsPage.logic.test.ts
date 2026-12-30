@@ -1,5 +1,6 @@
 import { scopedThreadKey, scopeThreadRef } from "@elysiatools/client-runtime/environment";
-import { EnvironmentId, ProjectId, ProviderInstanceId, ThreadId } from "@elysiatools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 import { buildSidebarProjectSnapshots } from "../sidebarProjectGrouping";
 import { makeThreadFixture } from "../test-fixtures";

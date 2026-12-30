@@ -19,7 +19,6 @@ const SETTINGS_SEARCH_ITEMS = filterAvailableSettingsSearchItems({
   hasAgentFeedbackEnvironment: true,
   hasTextGeneratorsEnvironment: true,
   hasSecretProvidersEnvironment: true,
-  hasMcpGatewayEnvironment: true,
 });
 
 describe("workspace settings visibility", () => {

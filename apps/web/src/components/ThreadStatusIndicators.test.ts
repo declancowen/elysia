@@ -1,8 +1,6 @@
-import { type PullRequestSummary } from "@elysiatools/contracts";
-import { newestPullRequestSummary } from "../state/pullRequests";
-import { SourceControlProviderKind } from "@elysiatools/contracts";
-import { ProjectId } from "@elysiatools/contracts";
-import type { VcsStatusResult } from "@elysiatools/contracts";
+import { ProjectId } from "@elysiatools/contracts/baseSchemas";
+import { type VcsStatusResult } from "@elysiatools/contracts/git";
+import { SourceControlProviderKind } from "@elysiatools/contracts/sourceControl";
 import { describe, expect, it } from "@effect/vitest";
 import {
   resolveDisplayedThreadPr,
@@ -10,6 +8,8 @@ import {
   resolveThreadPr,
   type ThreadChangeRequestSnapshot,
 } from "./ThreadStatusIndicators";
+import { type PullRequestSummary } from "@elysiatools/contracts/pullRequest";
+import { newestPullRequestSummary } from "../state/pullRequests";
 
 function status(overrides: Partial<VcsStatusResult> = {}): VcsStatusResult {
   return {

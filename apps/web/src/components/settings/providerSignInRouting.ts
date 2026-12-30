@@ -1,5 +1,5 @@
 import type { PreparedConnection } from "@elysiatools/client-runtime/connection";
-import type { EnvironmentId } from "@elysiatools/contracts";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import { isLoopbackHost } from "@elysiatools/shared/preview";
 
 import { appAtomRegistry } from "../../rpc/atomRegistry";

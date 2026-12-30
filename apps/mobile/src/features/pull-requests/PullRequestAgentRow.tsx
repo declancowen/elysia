@@ -1,4 +1,4 @@
-import type { PullRequestDetail } from "@elysiatools/contracts";
+import type { PullRequestDetail } from "@elysiatools/contracts/pullRequest";
 import { Menu } from "../../components/ui/Menu";
 import { PullRequestCardRow } from "./PullRequestControls";
 import type { PullRequestAgentTask } from "@elysiatools/client-runtime/pull-request-agent-tasks";

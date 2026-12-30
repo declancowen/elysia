@@ -1,7 +1,10 @@
 import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
 
-import { ElysiaProjectFile, ELYSIA_PROJECT_FILE_SCHEMA_URL } from "@elysiatools/contracts";
+import {
+  ElysiaProjectFile,
+  ELYSIA_PROJECT_FILE_SCHEMA_URL,
+} from "@elysiatools/contracts/elysiaProjectFile";
 
 import { fromLenientJson } from "./schemaJson.ts";
 

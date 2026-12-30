@@ -1,4 +1,5 @@
-import type { EnvironmentId, ProjectId, ServerSettings } from "@elysiatools/contracts";
+import type { EnvironmentId, ProjectId } from "@elysiatools/contracts/baseSchemas";
+import type { ServerSettings } from "@elysiatools/contracts/settings";
 
 export type AutoSettleSettings = Pick<
   ServerSettings,

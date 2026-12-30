@@ -7,8 +7,9 @@ import { ComposerBanner } from "./ComposerBanner";
 import { AgentAvatar } from "../agents/AgentAvatar";
 import { useProject, useThreadShell } from "~/state/entities";
 import { scopeProjectRef, scopeThreadRef } from "@elysiatools/client-runtime/environment";
-import { type ProjectId, type ScopedThreadRef } from "@elysiatools/contracts";
-import { stripInlineContextReferences } from "~/lib/composerContextReferences";
+import { type ProjectId } from "@elysiatools/contracts/baseSchemas";
+import { type ScopedThreadRef } from "@elysiatools/contracts/environment";
+import { stripInlineContextReferences } from "@elysiatools/client-runtime/composer-editor/inline-context-references";
 import { type ChatMessage } from "~/types";
 
 export function ChannelReplyPreview({

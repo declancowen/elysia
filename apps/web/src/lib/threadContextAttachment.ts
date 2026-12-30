@@ -1,4 +1,5 @@
-import { type EnvironmentId, type OrchestrationV2ThreadTranscript } from "@elysiatools/contracts";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadTranscript } from "@elysiatools/contracts/orchestrationV2";
 import { splitsSurrogatePair } from "@elysiatools/shared/assistantCitations";
 import { toKindScopedComposerContextId } from "@elysiatools/shared/composerContextReferences";
 import { threadTranscriptHeader } from "@elysiatools/shared/threadTranscript";

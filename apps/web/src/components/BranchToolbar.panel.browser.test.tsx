@@ -1,5 +1,5 @@
 import { act, render as renderUi } from "../../test/render";
-import { EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts/baseSchemas";
 import { type ComponentProps } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -73,12 +73,13 @@ async function setup() {
   return Object.assign(screen, { render });
 }
 
-it("keeps machine choices usable when the combined row's workspace is locked", async () => {
+it("keeps machine choices usable when the separate workspace row is locked", async () => {
   await using fixture = await setup();
   const { container, render } = fixture;
 
   const onEnvironmentChange = vi.fn();
   await render({
+    panelSection: "all",
     onEnvironmentChange,
     availableEnvironments: ["local", "remote"].map((id) => ({
       environmentId: EnvironmentId.make(id),
@@ -91,6 +92,9 @@ it("keeps machine choices usable when the combined row's workspace is locked", a
   const trigger = container.querySelector("button")!;
   expect(trigger.textContent).toBe("local");
   expect(container.querySelectorAll("button")).toHaveLength(1);
+  const workspace = container.querySelector('[aria-label="Run context: worktree"]')!;
+  expect(workspace.tagName).toBe("SPAN");
+  expect(workspace.textContent).toBe("worktree");
 
   // A ctrl-click is a macOS secondary click; it must not open the menu.
   await act(async () => {
@@ -99,9 +103,7 @@ it("keeps machine choices usable when the combined row's workspace is locked", a
   expect(document.querySelector('[role="menu"]')).toBeNull();
 
   await userEvent.click(trigger);
-  await expect
-    .element(page.getByRole("menuitemradio", { name: "New worktree" }))
-    .toHaveAttribute("aria-disabled", "true");
+  expect(document.querySelector('[role="menu"]')!.textContent).not.toContain("New worktree");
   await userEvent.click(page.getByRole("menuitemradio", { name: "remote" }));
   expect(onEnvironmentChange).toHaveBeenCalledWith("remote");
 });
@@ -201,8 +203,9 @@ it.each([
     const chip = page.getByRole("button", { name: "Download Elysia update Build box" });
     await expect.element(chip).toBeVisible();
     await userEvent.hover(chip);
-    await expect.element(page.getByRole("tooltip")).toMatchTextContent("0.0.30");
-    await expect.element(page.getByRole("tooltip")).toMatchTextContent("0.0.31");
+    await expect
+      .element(chip)
+      .toHaveAccessibleDescription("Build box 0.0.30 → 0.0.31. Download Elysia update");
     await userEvent.click(chip);
     await vi.waitFor(() =>
       expect(state.openLink).toHaveBeenCalledWith(

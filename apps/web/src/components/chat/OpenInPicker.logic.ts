@@ -1,4 +1,4 @@
-import { type EnvironmentId } from "@elysiatools/contracts";
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import { type RemoteOpenMode } from "../../remoteOpen";
 
 /** Marks the visible picker button for the global open-favorite shortcut. */

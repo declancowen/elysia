@@ -1,6 +1,7 @@
 import { T, useGT } from "gt-react";
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, ProjectId, ScopedThreadRef } from "@elysiatools/contracts";
+import type { EnvironmentId, ProjectId } from "@elysiatools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@elysiatools/contracts/environment";
 import {
   vcsEnvironment,
   workingTreeTotalsAtom,

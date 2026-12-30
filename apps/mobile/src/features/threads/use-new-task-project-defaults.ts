@@ -1,32 +1,31 @@
-import { useMemo } from "react";
-import { Atom } from "effect/reactivity";
-import * as Cause from "effect/Cause";
 import { resolveFilesystemReadAccess } from "@elysiatools/client-runtime/state/filesystem";
 import { isScratchProject } from "@elysiatools/client-runtime/state/projects";
 import type { EnvironmentProject } from "@elysiatools/client-runtime/state/shell";
-import type { ProjectReadFileResult } from "@elysiatools/contracts";
+import type { ProjectReadFileResult } from "@elysiatools/contracts/project";
+import { DEFAULT_SERVER_SETTINGS } from "@elysiatools/contracts/settings";
 import {
-  DEFAULT_SERVER_SETTINGS,
   ELYSIA_PROJECT_FILE_NAME,
   LEGACY_PROJECT_FILE_NAME,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/elysiaProjectFile";
 import {
   resolveNewThreadEnvMode,
   resolveProjectSettings,
 } from "@elysiatools/shared/projectSettings";
-import {
-  isMissingProjectFileError,
-  parseElysiaProjectFile,
-} from "@elysiatools/shared/elysiaProjectFile";
-
-import { m } from "../../i18n/messages";
+import { useMessages } from "gt-react-native";
 import { useEnvironmentServerConfig } from "../../state/entities";
-import { useEnvironmentPresentation } from "../../state/presentation";
+import { useEnvironmentConnection } from "../../state/presentation";
 import { useProjectHasThreads } from "../../state/project-has-threads";
 import { projectEnvironment } from "../../state/projects";
 import { useEnvironmentQuery } from "../../state/query";
 import { environmentSession } from "../../state/session";
+import { useMemo } from "react";
+import * as Atom from "effect/reactivity/Atom";
+import * as Cause from "effect/Cause";
 
+import {
+  isMissingProjectFileError,
+  parseElysiaProjectFile,
+} from "@elysiatools/shared/elysiaProjectFile";
 /**
  * A project's new-task defaults: server settings merged with its elysia.json. The
  * new-task flow and the home pending-drafts list both read the default
@@ -34,6 +33,7 @@ import { environmentSession } from "../../state/session";
  * Every read is a shared per-environment or per-project atom.
  */
 export function useNewTaskProjectDefaults(project: EnvironmentProject | null) {
+  const m = useMessages();
   const serverConfig = useEnvironmentServerConfig(project?.environmentId ?? null);
   const isScratch =
     project !== null && isScratchProject(project, serverConfig?.scratchWorkspaceRoot);
@@ -41,11 +41,11 @@ export function useNewTaskProjectDefaults(project: EnvironmentProject | null) {
   const fileAccessSession = useEnvironmentQuery(
     hasWorkspace ? environmentSession.sessionStateAtom(project.environmentId) : null,
   );
-  const fileEnvironment = useEnvironmentPresentation(project?.environmentId ?? null);
+  const fileEnvironment = useEnvironmentConnection(project?.environmentId ?? null);
   const fileAccess = resolveFilesystemReadAccess(
     {
       isCatalogReady: fileEnvironment.isReady,
-      connection: fileEnvironment.presentation?.connection ?? null,
+      connection: fileEnvironment.connection,
       session: fileAccessSession.data,
       sessionError: fileAccessSession.error,
     },
@@ -101,11 +101,17 @@ export function useNewTaskProjectDefaults(project: EnvironmentProject | null) {
   const defaultWorkspaceModeSettled =
     projectSettings.sources.defaultThreadEnvMode !== "environment" ||
     (!elysiaProjectFileQuery.isPending && !fileAccessPending);
+  const retryFailedProjectFile = () => {
+    if (elysiaProjectFileQuery.error !== null && !elysiaProjectFileQuery.isPending) {
+      elysiaProjectFileQuery.refresh();
+    }
+  };
   return {
     serverConfig,
     isScratch,
     projectSettings,
     defaultWorkspaceMode,
     defaultWorkspaceModeSettled,
+    retryFailedProjectFile,
   };
 }

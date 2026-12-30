@@ -1,16 +1,18 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
+import { AgentResetInput } from "@elysiatools/contracts/agents";
 import {
-  AgentResetInput,
   CommandId,
-  OrchestrationV2AppThread,
-  OrchestrationV2ThreadProjection,
-  Project,
   ProjectId,
   ProviderSessionId,
   ThreadId,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/baseSchemas";
+import {
+  OrchestrationV2AppThread,
+  OrchestrationV2ThreadProjection,
+} from "@elysiatools/contracts/orchestrationV2";
+import { Project } from "@elysiatools/contracts/project";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -27,7 +29,7 @@ import * as Projects from "../project/ProjectService.ts";
 import * as Threads from "./ThreadManagementService.ts";
 import * as Store from "./ProjectStore.ts";
 import * as Sessions from "./ProviderSessionManager.ts";
-import { CodexProviderCapabilitiesV2 } from "./Adapters/CodexAdapterV2.ts";
+import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
 import * as PersistentAgents from "./PersistentAgents.ts";
 
 const decodeProject = Schema.decodeUnknownEffect(Project);
@@ -129,7 +131,7 @@ it.effect.each(["agent", "channel", "linked-memory", "failed-detach", "failed-li
             status: "running",
             cwd: workspace,
             model: "deepseek-v4.1-flash",
-            capabilities: CodexProviderCapabilitiesV2,
+            capabilities: CodexProviderCapabilities,
             createdAt: at,
             updatedAt: at,
             lastError: null,

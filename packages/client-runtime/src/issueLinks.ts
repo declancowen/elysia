@@ -1,10 +1,10 @@
+import type { RepositoryIdentity } from "@elysiatools/contracts/environment";
 import {
   IssueTrackerKind,
   issueTrackerBindingScopes,
   type IssueRef,
   type IssueTrackerConnectionList,
-  type RepositoryIdentity,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/issue";
 import {
   LINEAR_HOST,
   LINEAR_KIND,

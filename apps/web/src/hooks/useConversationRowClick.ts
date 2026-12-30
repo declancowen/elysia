@@ -1,4 +1,4 @@
-import { SINGLE_PROVIDER_UI } from "@elysiatools/contracts";
+import { SINGLE_PROVIDER_UI } from "@elysiatools/contracts/forkPolicy";
 import { useEffect, useRef, type MouseEvent } from "react";
 
 /** A double-click opens a new tab without first replacing the tab already on screen. */

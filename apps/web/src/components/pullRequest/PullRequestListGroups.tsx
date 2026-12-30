@@ -1,18 +1,17 @@
-import {
-  type EnvironmentId,
-  type PullRequestAction,
-  SINGLE_PROVIDER_UI,
-} from "@elysiatools/contracts";
-import { type RefCallback, useDeferredValue } from "react";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { PullRequestAction } from "@elysiatools/contracts/pullRequest";
+import type { EnvironmentPullRequestEntry } from "@elysiatools/client-runtime/pull-request-list-merge";
 import { EyeIcon, LayersIcon, PenLineIcon, UsersIcon, type LucideIcon } from "~/icons";
-import { PullRequestSidebarGroup } from "./PullRequestSidebarGroup";
 import { useMessages } from "gt-react";
+import { useDeferredValue, type RefCallback } from "react";
+
+import { SINGLE_PROVIDER_UI } from "@elysiatools/contracts/forkPolicy";
+import { PullRequestSidebarGroup } from "./PullRequestSidebarGroup";
 import { cn } from "~/lib/utils";
 import { Separator } from "../ui/separator";
 import {
   pullRequestEntryKey,
   scorePullRequestMatch,
-  type EnvironmentPullRequestEntry,
   type PullRequestGroup,
 } from "./pullRequestList.logic";
 import { PullRequestRow, type PullRequestRowTarget } from "./PullRequestRow";

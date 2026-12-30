@@ -1,5 +1,6 @@
-import { type DeviceServiceState } from "@elysiatools/contracts";
+import type { DeviceServiceState } from "@elysiatools/contracts/device";
 import { describe, expect, it } from "vite-plus/test";
+
 import { deviceHubReadiness, platformSetupStatus } from "./DeviceSetup";
 
 const deviceState = (overrides: Partial<DeviceServiceState> = {}): DeviceServiceState => ({

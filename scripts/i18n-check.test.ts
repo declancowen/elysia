@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Runs the catalog check against isolated generator fixtures.
+// oxlint-disable effecttsgo/node-builtin-import -- Runs the catalog check against isolated generator fixtures.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
@@ -24,6 +24,11 @@ ${parseError ? 'console.error("ERROR: Error parsing file src/App.tsx: Identifier
 `;
     try {
       write("package.json", JSON.stringify({ type: "module" }));
+      NodeFS.symlinkSync(
+        NodePath.join(import.meta.dirname, "../apps/server/node_modules"),
+        NodePath.join(root, "node_modules"),
+        NodeProcess.platform === "win32" ? "junction" : "dir",
+      );
       write(
         "scripts/i18n-check.ts",
         NodeFS.readFileSync(NodePath.join(import.meta.dirname, "i18n-check.ts"), "utf8"),

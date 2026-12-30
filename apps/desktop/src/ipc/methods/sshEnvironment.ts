@@ -5,8 +5,16 @@ import {
   type RemoteEnvironmentAuthError,
 } from "@elysiatools/client-runtime/authorization";
 import { fetchRemoteEnvironmentDescriptor } from "@elysiatools/client-runtime/environment";
+import { AuthAccessTokenResult, AuthSessionState } from "@elysiatools/contracts/auth";
+import { ExecutionEnvironmentDescriptor } from "@elysiatools/contracts/environment";
+import { EnvironmentScopeRequiredError } from "@elysiatools/contracts/environmentConnectHttp";
 import {
   EnvironmentAuthInvalidError,
+  EnvironmentInternalError,
+  EnvironmentOperationForbiddenError,
+  EnvironmentRequestInvalidError,
+} from "@elysiatools/contracts/environmentHttp";
+import {
   DesktopDiscoveredSshHostSchema,
   DesktopSshBearerBootstrapInputSchema,
   DesktopSshBearerRequestInputSchema,
@@ -16,14 +24,7 @@ import {
   DesktopSshHttpBaseUrlInputSchema,
   DesktopSshPasswordPromptCancelledType,
   DesktopSshPasswordPromptResolutionInputSchema,
-  ExecutionEnvironmentDescriptor,
-  EnvironmentInternalError,
-  EnvironmentOperationForbiddenError,
-  EnvironmentRequestInvalidError,
-  EnvironmentScopeRequiredError,
-  AuthAccessTokenResult,
-  AuthSessionState,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/ipc";
 import { SshHttpBridgeError } from "@elysiatools/ssh/errors";
 import { resolveLoopbackSshHttpBaseUrl } from "@elysiatools/ssh/tunnel";
 import * as Effect from "effect/Effect";

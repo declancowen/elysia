@@ -1,7 +1,7 @@
-import { AuthFilesystemReadScope } from "@elysiatools/contracts";
+import { AuthFilesystemReadScope } from "@elysiatools/contracts/auth";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import { readEnvironmentScope } from "../../state/session";
 import { executeAtomQuery } from "@elysiatools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@elysiatools/contracts";
 import {
   isWorkspaceBrowserPreviewPath,
   isWorkspaceImagePreviewPath,

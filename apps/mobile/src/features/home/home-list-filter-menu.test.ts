@@ -1,4 +1,5 @@
-import { EnvironmentId } from "@elysiatools/contracts";
+import { MACHINE_SYMBOLS } from "@elysiatools/client-runtime/machine-symbols";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import { expect, it, vi } from "vite-plus/test";
 
 import { findAppBarMenuItem } from "../../components/ui/menuActionItems";
@@ -25,14 +26,29 @@ function environment(
 
 it("offers only switched-on environments, sorted by label", () => {
   expect(
-    homeListFilterEnvironments([
-      environment("env-studio", "Studio", true),
-      environment("env-laptop", "Laptop", false),
-      environment("env-desk", "Desk", true),
-    ]),
+    homeListFilterEnvironments(
+      [
+        environment("env-studio", "Studio", true),
+        environment("env-laptop", "Laptop", false),
+        environment("env-desk", "Desk", true),
+      ],
+      new Map(),
+    ),
   ).toEqual([
-    { environmentId: "env-desk", label: "Desk", connectionState: "connected", isPinned: false },
-    { environmentId: "env-studio", label: "Studio", connectionState: "connected", isPinned: false },
+    {
+      environmentId: "env-desk",
+      label: "Desk",
+      icon: MACHINE_SYMBOLS.server,
+      connectionState: "connected",
+      isPinned: false,
+    },
+    {
+      environmentId: "env-studio",
+      label: "Studio",
+      icon: MACHINE_SYMBOLS.server,
+      connectionState: "connected",
+      isPinned: false,
+    },
   ]);
 });
 
@@ -43,8 +59,8 @@ it("keeps equally named choices distinct, including selection and reset", () => 
   const onProjectChange = vi.fn();
   const menu = buildHomeListFilterMenuItems({
     environments: [
-      { environmentId: first, label: "Computer" },
-      { environmentId: second, label: "Computer" },
+      { environmentId: first, label: "Computer", icon: MACHINE_SYMBOLS.server },
+      { environmentId: second, label: "Computer", icon: MACHINE_SYMBOLS.server },
     ],
     projects: [
       { key: "first-project", label: "App" },
@@ -79,7 +95,9 @@ it("keeps equally named choices distinct, including selection and reset", () => 
 it("filters to an environment whose ID is all instead of resetting on Android", () => {
   const changes: (EnvironmentId | null)[] = [];
   const items = buildHomeListFilterMenuItems({
-    environments: [{ environmentId: "all" as EnvironmentId, label: "Alpha" }],
+    environments: [
+      { environmentId: "all" as EnvironmentId, label: "Alpha", icon: MACHINE_SYMBOLS.server },
+    ],
     projects: [],
     selectedEnvironmentId: null,
     selectedProjectKey: null,

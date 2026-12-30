@@ -1,18 +1,18 @@
-import { getDesktopUpdateReleaseHistoryUrl } from "./desktopUpdate.logic";
-import { getDesktopUpdateReleaseUrl } from "./desktopUpdate.logic";
 import {
-  shouldToastDesktopUpdateActionResult,
-  shouldShowArm64IntelBuildWarning,
-  getArm64IntelBuildWarningDescription,
-  getDesktopUpdateInstallConfirmationMessage,
   canCheckForUpdate,
-  getDesktopUpdateButtonTooltip,
+  getArm64IntelBuildWarningDescription,
   getDesktopUpdateActionError,
+  getDesktopUpdateButtonTooltip,
+  getDesktopUpdateInstallConfirmationMessage,
+  getDesktopUpdateReleaseHistoryUrl,
+  getDesktopUpdateReleaseUrl,
   installDesktopUpdate,
   resolveDesktopUpdateButtonAction,
+  shouldShowArm64IntelBuildWarning,
 } from "./desktopUpdate.logic";
+
 import { describe, expect, it } from "vite-plus/test";
-import { type DesktopUpdateState } from "@elysiatools/contracts";
+import type { DesktopUpdateState } from "@elysiatools/contracts/ipc";
 
 const baseState: DesktopUpdateState = {
   enabled: true,
@@ -34,6 +34,17 @@ const baseState: DesktopUpdateState = {
 };
 
 describe("desktop update button state", () => {
+  it("explains a restart refused because the downloaded version changed", () => {
+    const result = {
+      accepted: false,
+      completed: false,
+      state: { ...baseState, status: "downloaded" as const, downloadedVersion: "1.2.0" },
+    };
+    expect(getDesktopUpdateActionError(result, "1.1.0")).toContain("1.2.0");
+    expect(getDesktopUpdateActionError(result, "1.2.0")).toBeNull();
+    expect(getDesktopUpdateActionError(result)).toBeNull();
+  });
+
   it("keeps retry action available after a download error", () => {
     const state: DesktopUpdateState = {
       ...baseState,
@@ -161,26 +172,26 @@ describe("desktop update UI helpers", () => {
 
   it("toasts only for actionable updater errors", () => {
     expect(
-      shouldToastDesktopUpdateActionResult({
+      getDesktopUpdateActionError({
         accepted: true,
         completed: false,
         state: { ...baseState, message: "checksum mismatch" },
       }),
-    ).toBe(true);
+    ).toBe("checksum mismatch");
     expect(
-      shouldToastDesktopUpdateActionResult({
+      getDesktopUpdateActionError({
         accepted: true,
         completed: false,
         state: { ...baseState, message: null },
       }),
-    ).toBe(false);
+    ).toBeNull();
     expect(
-      shouldToastDesktopUpdateActionResult({
+      getDesktopUpdateActionError({
         accepted: true,
         completed: true,
         state: { ...baseState, message: "checksum mismatch" },
       }),
-    ).toBe(false);
+    ).toBeNull();
   });
 
   it("shows an Apple Silicon warning for Intel builds under Rosetta", () => {

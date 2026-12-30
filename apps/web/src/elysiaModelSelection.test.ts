@@ -1,8 +1,5 @@
-import {
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
-} from "@elysiatools/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import { type ServerProvider } from "@elysiatools/contracts/server";
 import { DEFAULT_UNIFIED_SETTINGS, type UnifiedSettings } from "@elysiatools/contracts/settings";
 import { createModelSelection } from "@elysiatools/shared/model";
 import { describe, expect, it } from "vite-plus/test";
@@ -13,7 +10,10 @@ import {
   resolveAppModelSelectionForInstance,
   resolveAppModelSelectionState,
 } from "./modelSelection";
-import { providerModelKey, sortProviderModelItems } from "./modelOrdering";
+import {
+  providerModelKey,
+  sortProviderModelItems,
+} from "@elysiatools/client-runtime/model-ordering";
 import { deriveProviderInstanceEntries, NO_PROVIDER_MODEL_SELECTION } from "./providerInstances";
 
 const elysiaId = ProviderInstanceId.make("claudeAgent");

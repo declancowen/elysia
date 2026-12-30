@@ -1,7 +1,7 @@
 import {
   DESKTOP_UPDATE_IN_PROGRESS_MARKER_FILE,
   DESKTOP_UPDATE_IN_PROGRESS_TTL_MS,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/desktopBootstrap";
 import * as NetService from "@elysiatools/shared/Net";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -19,11 +19,9 @@ import * as Scope from "effect/Scope";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as SynchronizedRef from "effect/SynchronizedRef";
 import { msg } from "gt-i18n";
-
 import * as FileSystem from "effect/FileSystem";
-import { HttpClient } from "effect/http";
-import { ChildProcessSpawner } from "effect/process";
-
+import * as HttpClient from "effect/http/HttpClient";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as DesktopBackendConfiguration from "./DesktopBackendConfiguration.ts";
 import * as DesktopBackendManager from "./DesktopBackendManager.ts";
 import * as DesktopBackendRecoveryProcess from "./DesktopBackendRecoveryProcess.ts";
@@ -39,10 +37,8 @@ import * as DesktopWslEnvironment from "../wsl/DesktopWslEnvironment.ts";
 import * as ElectronDialog from "../electron/ElectronDialog.ts";
 import * as ElectronApp from "../electron/ElectronApp.ts";
 import { m } from "../i18n/messages.ts";
-
 const { logInfo: logBackendPoolInfo, logWarning: logBackendPoolWarning } =
   DesktopObservability.makeComponentLogger("desktop-backend-pool");
-
 const makeRecovery = Effect.gen(function* () {
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
   const supported =
@@ -59,23 +55,19 @@ const makeRecovery = Effect.gen(function* () {
       runFork(logBackendPoolWarning("desktop backend recovery failed", { operation })),
   });
 });
-
 export const recoverLocalBackend = makeRecovery.pipe(
   Effect.flatMap((recovery) =>
     recovery === undefined ? Effect.void : Effect.promise((signal) => recovery.recover(signal)),
   ),
 );
-
 const decodeServerRuntime = Schema.decodeUnknownEffect(
   Schema.fromJsonString(Schema.Struct({ pid: Schema.Number, port: Schema.Number })),
 );
-
 export type BackendInstanceId = DesktopBackendManager.BackendInstanceId;
 export const BackendInstanceId = DesktopBackendManager.BackendInstanceId;
 export const PRIMARY_INSTANCE_ID = DesktopBackendManager.PRIMARY_INSTANCE_ID;
 export type DesktopBackendInstance = DesktopBackendManager.DesktopBackendInstance;
 export type BackendInstanceSpec = DesktopBackendManager.BackendInstanceSpec;
-
 export class DesktopBackendPoolInstanceAlreadyRegisteredError extends Schema.TaggedError<DesktopBackendPoolInstanceAlreadyRegisteredError>()(
   "DesktopBackendPoolInstanceAlreadyRegisteredError",
   {
@@ -86,7 +78,6 @@ export class DesktopBackendPoolInstanceAlreadyRegisteredError extends Schema.Tag
     return `Backend instance "${this.id}" is already registered in the pool.`;
   }
 }
-
 export class DesktopBackendPoolCannotUnregisterPrimaryError extends Schema.TaggedError<DesktopBackendPoolCannotUnregisterPrimaryError>()(
   "DesktopBackendPoolCannotUnregisterPrimaryError",
   {},
@@ -95,7 +86,6 @@ export class DesktopBackendPoolCannotUnregisterPrimaryError extends Schema.Tagge
     return "Refusing to unregister the primary backend from the pool.";
   }
 }
-
 export class DesktopBackendPool extends Context.Service<
   DesktopBackendPool,
   {
@@ -110,7 +100,6 @@ export class DesktopBackendPool extends Context.Service<
     ) => Effect.Effect<void, DesktopBackendPoolCannotUnregisterPrimaryError>;
   }
 >()("@elysiatools/desktop/backend/DesktopBackendPool") {}
-
 export type BackendInstanceFactoryRequirements =
   | FileSystem.FileSystem
   | ChildProcessSpawner.ChildProcessSpawner
@@ -120,29 +109,37 @@ export type BackendInstanceFactoryRequirements =
   | DesktopTelemetryPublisher.DesktopTelemetryPublisher
   | DesktopBrowserHost.DesktopBrowserHost
   | DesktopWslEnvironment.DesktopWslEnvironment;
-
 interface ActiveRegisteredInstance {
   readonly _tag: "Active";
   readonly instance: DesktopBackendInstance;
   readonly scope: Option.Option<Scope.Closeable>;
 }
-
 interface ClosingRegisteredInstance {
   readonly _tag: "Closing";
   readonly done: Deferred.Deferred<void>;
 }
-
 type RegisteredInstance = ActiveRegisteredInstance | ClosingRegisteredInstance;
-
 type RegisterAction =
-  | { readonly _tag: "Registered"; readonly instance: DesktopBackendInstance }
-  | { readonly _tag: "Wait"; readonly done: Deferred.Deferred<void> };
-
+  | {
+      readonly _tag: "Registered";
+      readonly instance: DesktopBackendInstance;
+    }
+  | {
+      readonly _tag: "Wait";
+      readonly done: Deferred.Deferred<void>;
+    };
 type UnregisterAction =
-  | { readonly _tag: "Absent" }
-  | { readonly _tag: "Wait"; readonly done: Deferred.Deferred<void> }
-  | { readonly _tag: "Close"; readonly entry: ActiveRegisteredInstance };
-
+  | {
+      readonly _tag: "Absent";
+    }
+  | {
+      readonly _tag: "Wait";
+      readonly done: Deferred.Deferred<void>;
+    }
+  | {
+      readonly _tag: "Close";
+      readonly entry: ActiveRegisteredInstance;
+    };
 export const layer = Layer.effect(
   DesktopBackendPool,
   Effect.gen(function* () {
@@ -161,7 +158,6 @@ export const layer = Layer.effect(
     const homeOwnerContext = yield* Effect.context<
       FileSystem.FileSystem | Path.Path | DesktopEnvironment.DesktopEnvironment
     >();
-
     const updateMarkerPath = environment.path.join(
       environment.baseDir,
       "runtime",
@@ -196,7 +192,6 @@ export const layer = Layer.effect(
     });
     // One wait at a time: each run's shutdown or readiness ends the previous run's wait.
     const updateMarkerWait = yield* FiberHandle.make<void>();
-
     // The main window loads during startup and reads the primary endpoint once; a Windows fallback
     // before the first readiness replaces the WSL endpoint it read.
     let primaryWasReady = false;
@@ -207,7 +202,6 @@ export const layer = Layer.effect(
       reloadMainOnReady = false;
       return desktopWindow.runMainContentsCommand("reload");
     });
-
     // Persist fatal Windows fallbacks; transient transport failures must preserve the user's WSL preference.
     const handlePrimaryPreflightFailure = Effect.fn("desktop.backendPool.primaryPreflightFailed")(
       function* (failure: DesktopBackendManager.PreflightFailure) {
@@ -222,10 +216,9 @@ export const layer = Layer.effect(
             m(msg("WSL backend is still unavailable")),
             `${reason}\n\n${m(msg("Elysia will use the Windows backend for this launch and retry WSL the next time the app starts."))}`,
           );
-          yield* appSettings.applyWslWindowsFallbackInMemory;
+          yield* appSettings.useWindowsForLaunch;
           return true;
         }
-
         yield* logBackendPoolWarning("primary WSL preflight failed; falling back to Windows", {
           reason,
         });
@@ -234,7 +227,7 @@ export const layer = Layer.effect(
           `${reason}\n\n${m(msg("Falling back to the Windows backend so Elysia can open. Re-enable the WSL backend from Settings > Sharing & access once the WSL distro is fixed."))}`,
         );
         // Clear wslOnly too so enabling WSL cannot restore a failed mode.
-        // Keep the in-memory fallback if persistence fails.
+        // If this write fails, include the permanent fallback in the next settings save.
         yield* appSettings.applyWslWindowsFallback.pipe(
           Effect.catch((error) =>
             logBackendPoolWarning(
@@ -248,7 +241,6 @@ export const layer = Layer.effect(
         return true;
       },
     );
-
     const primary = yield* DesktopBackendManager.makeBackendInstance({
       id: DesktopBackendManager.PRIMARY_INSTANCE_ID,
       // Resolve lazily: startup loads persisted settings after pool initialization.
@@ -285,19 +277,21 @@ export const layer = Layer.effect(
           Effect.andThen(desktopWindow.handleBackendNotReady),
         ),
       onPreflightFailed: handlePrimaryPreflightFailure,
-      onStateDirOwned: () =>
-        DesktopHomeOwner.readLiveHomeOwner().pipe(
-          Effect.flatMap((owner) =>
-            electronDialog.showErrorBox(
-              m(msg("This Elysia home is unavailable")),
-              DesktopHomeOwner.homeOwnedMessage(owner),
-            ),
+      onStateDirOwned: (run) =>
+        // A WSL primary owns the distro's home, so the desktop home's owner record says nothing about it.
+        (run.runningDistro === undefined
+          ? DesktopHomeOwner.readLiveHomeOwner().pipe(
+              Effect.map((owner) => DesktopHomeOwner.homeOwnedMessage(owner, environment.baseDir)),
+              Effect.provideContext(homeOwnerContext),
+            )
+          : Effect.succeed(DesktopHomeOwner.unknownHomeOwnerMessage(run.wslElysiaHome ?? null))
+        ).pipe(
+          Effect.flatMap((message) =>
+            electronDialog.showErrorBox(m(msg("This Elysia home is unavailable")), message),
           ),
-          Effect.provideContext(homeOwnerContext),
           Effect.andThen(electronApp.quit),
         ),
     });
-
     const instancesRef = yield* SynchronizedRef.make<
       ReadonlyMap<BackendInstanceId, RegisteredInstance>
     >(
@@ -308,7 +302,6 @@ export const layer = Layer.effect(
         ],
       ]),
     );
-
     const register: DesktopBackendPool["Service"]["register"] = (spec) =>
       Effect.suspend(() =>
         SynchronizedRef.modifyEffect(
@@ -358,7 +351,6 @@ export const layer = Layer.effect(
           ),
         ),
       );
-
     const unregister: DesktopBackendPool["Service"]["unregister"] = Effect.fn(
       "DesktopBackendPool.unregister",
     )(function* (id) {
@@ -388,13 +380,11 @@ export const layer = Layer.effect(
           ] as const);
         },
       );
-
       if (action._tag === "Absent") return;
       if (action._tag === "Wait") {
         yield* Deferred.await(action.done);
         return;
       }
-
       const finish = SynchronizedRef.modifyEffect(instancesRef, (current) => {
         const closing = current.get(id);
         if (closing?._tag !== "Closing" || closing.done !== done) {
@@ -412,7 +402,6 @@ export const layer = Layer.effect(
         onSome: (scope) => Scope.close(scope, Exit.void).pipe(Effect.ignore),
       }).pipe(Effect.ensuring(finish));
     });
-
     return DesktopBackendPool.of({
       get: Effect.fn("DesktopBackendPool.get")(function (id) {
         return SynchronizedRef.get(instancesRef).pipe(
@@ -435,7 +424,6 @@ export const layer = Layer.effect(
     });
   }),
 );
-
 export const layerTest = (
   instances: readonly DesktopBackendInstance[],
 ): Layer.Layer<DesktopBackendPool> =>

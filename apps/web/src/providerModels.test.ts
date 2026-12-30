@@ -1,8 +1,6 @@
-import {
-  ProviderDriverKind,
-  type ModelCapabilities,
-  type ServerProviderModel,
-} from "@elysiatools/contracts";
+import type { ModelCapabilities } from "@elysiatools/contracts/model";
+import { ProviderDriverKind } from "@elysiatools/contracts/providerInstance";
+import type { ServerProviderModel } from "@elysiatools/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
 import { getProviderModelCapabilities } from "./providerModels";
 

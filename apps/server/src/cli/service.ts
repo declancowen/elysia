@@ -1,30 +1,39 @@
 import * as NodeUtil from "node:util";
-
 import * as HostProcess from "@elysiatools/shared/HostProcess";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import { Command, Flag, GlobalFlag, Prompt } from "effect/cli";
-import { FetchHttpClient } from "effect/http";
-
+import * as Command from "effect/cli/Command";
+import * as Flag from "effect/cli/Flag";
+import * as GlobalFlag from "effect/cli/GlobalFlag";
+import * as Prompt from "effect/cli/Prompt";
 import packageJson from "../../package.json" with { type: "json" };
 import * as BootService from "../cloud/bootService.ts";
+import type { PinnedRuntimeProgress } from "../cloud/pinnedRuntime.ts";
 import * as ServiceProtection from "../cloud/serviceProtection.ts";
-import { compareExactServiceVersions, SERVICE_ENV_FILE } from "../cloud/serviceProtocol.ts";
+import { SERVICE_ENV_FILE, compareExactServiceVersions } from "../cloud/serviceProtocol.ts";
 import * as ServerConfig from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
 import { resolveEntryPath, resolveHostCliHint } from "./invocation.ts";
-
+import { createUpdateProgress } from "./updateProgress.ts";
 export const layer = (config: ServerConfig.ServerConfig["Service"]) =>
-  BootService.layer({
-    baseDir: config.baseDir,
-    logsDir: config.logsDir,
-    cliVersion: packageJson.version,
-  }).pipe(Layer.provide(ProcessRunner.layer), Layer.provide(FetchHttpClient.layer));
-
+  Layer.unwrap(
+    Effect.map(Effect.serviceOption(BootService.BootService), (existing) =>
+      Option.match(existing, {
+        onSome: (service) => Layer.succeed(BootService.BootService, service),
+        onNone: () =>
+          BootService.layer({
+            baseDir: config.baseDir,
+            logsDir: config.logsDir,
+            cliVersion: packageJson.version,
+          }).pipe(Layer.provide(ProcessRunner.layer)),
+      }),
+    ),
+  );
 export type ServiceReconcileResult =
   | {
       readonly changed: false;
@@ -35,9 +44,9 @@ export type ServiceReconcileResult =
       readonly previouslyInstalled: boolean;
       readonly plan: BootService.BootServicePlan;
     };
-
-const SERVICE_ENV_KEY = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/u;
-
+// util.parseEnv takes any text before `=` as the key, so match it the same way
+// or a quoted multiline value under an unusual key is read as separate lines.
+const SERVICE_ENV_KEY = /^\s*(?:export\s+)?([^\s#=][^=]*)=/u;
 /**
  * Sets or removes (`undefined`) entries in `service.env` text and keeps every
  * other line, including comments, as the user wrote it.
@@ -68,7 +77,7 @@ export const upsertServiceEnv = (
     const span = source.slice(index, end);
     offset += span.reduce((length, part) => length + part.length + 1, 0);
     index = end;
-    const key = match?.[1];
+    const key = match?.[1]?.trimEnd();
     if (key === undefined || !Object.hasOwn(entries, key)) {
       lines.push(span.join("\n"));
       continue;
@@ -84,7 +93,6 @@ export const upsertServiceEnv = (
   }
   return lines.length === 0 ? "" : `${lines.join("\n")}\n`;
 };
-
 /** `service.env` under `baseDir`, parsed as the service launcher parses it. */
 export const readServiceEnv = Effect.fn("cli.service.read_env")(function* (baseDir: string) {
   const fs = yield* FileSystem.FileSystem;
@@ -95,7 +103,6 @@ export const readServiceEnv = Effect.fn("cli.service.read_env")(function* (baseD
   );
   return { path, contents, entries: Object.fromEntries(entries) };
 });
-
 export const writeServiceEnv = Effect.fn("cli.service.write_env")(function* (
   baseDir: string,
   entries: Readonly<Record<string, string | undefined>>,
@@ -107,10 +114,10 @@ export const writeServiceEnv = Effect.fn("cli.service.write_env")(function* (
   yield* fs.makeDirectory(baseDir, { recursive: true });
   yield* fs.writeFileString(current.path, next);
 });
-
 export const reconcileService = Effect.fn("cli.service.reconcile")(function* (options?: {
   readonly allowDowngrade?: boolean;
   readonly start?: boolean;
+  readonly onProgress?: (progress: PinnedRuntimeProgress) => void;
 }) {
   const { baseDir } = yield* ServerConfig.ServerConfig;
   const service = yield* BootService.BootService;
@@ -149,19 +156,21 @@ export const reconcileService = Effect.fn("cli.service.reconcile")(function* (op
     plan,
   } satisfies ServiceReconcileResult;
 });
-
 export function formatServiceChange(
-  result: Extract<ServiceReconcileResult, { readonly changed: true }>,
+  result: Extract<
+    ServiceReconcileResult,
+    {
+      readonly changed: true;
+    }
+  >,
 ): string {
   if (result.plan.handedOff === true) {
     return `Service update to elysia@${packageJson.version} queued. This session will disconnect.\nLog: ${result.plan.logPath}`;
   }
   return `Service ${result.previouslyInstalled ? "updated" : "installed"} · elysia@${packageJson.version}\nLog: ${result.plan.logPath}`;
 }
-
 const MEMORY_CONTROLLER_DISABLED =
   "the kernel's memory cgroup controller is disabled. Add `cgroup_enable=memory` to the kernel command line and reboot.";
-
 function formatProtection(
   protection: ServiceProtection.ServiceProtectionState | undefined,
 ): ReadonlyArray<string> {
@@ -175,11 +184,14 @@ function formatProtection(
     ...(protection.oomScoreAdj === undefined ? [] : [`  OOM score: ${protection.oomScoreAdj}`]),
   ];
 }
-
 function formatServiceStatus(
   status: BootService.BootServiceStatus,
   cliVersion: string,
-  commands: { readonly install: string; readonly restart: string; readonly update: string },
+  commands: {
+    readonly install: string;
+    readonly restart: string;
+    readonly update: string;
+  },
   protection?: ServiceProtection.ServiceProtectionState,
 ): string {
   if (!status.supported) {
@@ -225,16 +237,16 @@ function formatServiceStatus(
     ...(status.current ? [] : [`  Next: Run \`${commands.install}\` to repair it.`]),
   ].join("\n");
 }
-
 const runServiceCommand = Effect.fn("cli.service.run")(function* <A, E, R>(
-  flags: { readonly baseDir: Parameters<typeof resolveCliAuthConfig>[0]["baseDir"] },
+  flags: {
+    readonly baseDir: Parameters<typeof resolveCliAuthConfig>[0]["baseDir"];
+  },
   run: Effect.Effect<A, E, R>,
 ) {
   const logLevel = yield* GlobalFlag.LogLevel;
   const config = yield* resolveCliAuthConfig(flags, logLevel);
   return yield* run.pipe(Effect.provide(Layer.merge(layer(config), ServerConfig.layer(config))));
 });
-
 const serviceReconcileFlags = {
   ...projectLocationFlags,
   allowDowngrade: Flag.Boolean("allow-downgrade").pipe(
@@ -242,7 +254,6 @@ const serviceReconcileFlags = {
     Flag.withDefault(false),
   ),
 };
-
 const serviceInstallCommand = Command.make("install", serviceReconcileFlags).pipe(
   Command.withDescription(
     "Install Elysia as a background service for this user. `elysia up` also chooses how your other devices reach it.",
@@ -251,7 +262,11 @@ const serviceInstallCommand = Command.make("install", serviceReconcileFlags).pip
     runServiceCommand(
       flags,
       Effect.gen(function* () {
-        const result = yield* reconcileService({ allowDowngrade: flags.allowDowngrade });
+        const progress = createUpdateProgress();
+        const result = yield* reconcileService({
+          allowDowngrade: flags.allowDowngrade,
+          onProgress: progress.report,
+        }).pipe(Effect.ensuring(Effect.sync(progress.finish)));
         if (!result.changed) {
           yield* Console.log(
             `Elysia service is already installed with Elysia@${packageJson.version} (${yield* resolveEntryPath}).`,
@@ -267,7 +282,6 @@ const serviceInstallCommand = Command.make("install", serviceReconcileFlags).pip
     ),
   ),
 );
-
 const serviceUpdateCommand = Command.make("update", serviceReconcileFlags).pipe(
   Command.withDescription("Deprecated. Run `elysia update` to move to a newer release."),
   Command.unlisted,
@@ -290,7 +304,6 @@ const serviceUpdateCommand = Command.make("update", serviceReconcileFlags).pipe(
     ),
   ),
 );
-
 const serviceRestartCommand = Command.make("restart", projectLocationFlags).pipe(
   Command.withDescription(
     "Restart the background service. Picks up a version installed by `elysia update` that was not restarted at the time.",
@@ -319,7 +332,6 @@ const serviceRestartCommand = Command.make("restart", projectLocationFlags).pipe
     ),
   ),
 );
-
 const serviceUninstallCommand = Command.make("uninstall", projectLocationFlags).pipe(
   Command.withDescription("Stop and remove the Elysia background service."),
   Command.withHandler((flags) =>
@@ -346,7 +358,6 @@ const serviceUninstallCommand = Command.make("uninstall", projectLocationFlags).
     ),
   ),
 );
-
 const serviceStatusCommand = Command.make("status", projectLocationFlags).pipe(
   Command.withDescription("Show whether the Elysia background service is installed."),
   Command.withHandler((flags) =>
@@ -374,15 +385,12 @@ const serviceStatusCommand = Command.make("status", projectLocationFlags).pipe(
     ),
   ),
 );
-
 const formatDropIns = (dropIns: ReadonlyArray<ServiceProtection.DropIn>) =>
   dropIns.map(
     ({ path, contents }) => `  ${path}: ${contents.trimEnd().split("\n").slice(1).join(" ")}`,
   );
-
 const confirm = (yes: boolean, message: string) =>
   yes ? Effect.succeed(true) : Prompt.run(Prompt.Confirm({ message, initial: false }));
-
 const serviceProtectCommand = Command.make("protect", {
   ...projectLocationFlags,
   undo: Flag.Boolean("undo").pipe(
@@ -417,7 +425,7 @@ const serviceProtectCommand = Command.make("protect", {
             return yield* Console.log(unsupported);
           }
           const userUnitDir = (yield* Path.Path).dirname(unitPath);
-
+          const restart = yield* resolveHostCliHint("service restart", flags.baseDir);
           if (flags.undo) {
             const installed = yield* ServiceProtection.installedProtection(
               ServiceProtection.protectionPlan({
@@ -441,10 +449,9 @@ const serviceProtectCommand = Command.make("protect", {
             if (!(yield* confirm(flags.yes, "Remove Elysia service protection?"))) return;
             yield* ServiceProtection.removeProtection(installed);
             return yield* Console.log(
-              "Removed Elysia service protection. The server's OOM score returns to normal after `elysia service restart`.",
+              `Removed Elysia service protection. The server's OOM score returns to normal after \`${restart}\`.`,
             );
           }
-
           yield* Console.log(
             [
               "Keeps Elysia running when agents fill this machine's memory:",
@@ -481,15 +488,14 @@ const serviceProtectCommand = Command.make("protect", {
           yield* ServiceProtection.applyProtection(plan);
           yield* Console.log(
             memoryController
-              ? "Protected Elysia. Memory protection applies now; the server takes its OOM score after `elysia service restart`. Undo with `elysia service protect --undo`."
-              : "Protected Elysia's OOM score; the server takes it after `elysia service restart`. Memory protection applies once the kernel's memory controller is enabled. Undo with `elysia service protect --undo`.",
+              ? `Protected Elysia. Memory protection applies now; the server takes its OOM score after \`${restart}\`. Undo with \`elysia service protect --undo\`.`
+              : `Protected Elysia's OOM score; the server takes it after \`${restart}\`. Memory protection applies once the kernel's memory controller is enabled. Undo with \`elysia service protect --undo\`.`,
           );
         }).pipe(Effect.provide(ProcessRunner.layer)),
       );
     }),
   ),
 );
-
 export const serviceCommand = Command.make("service").pipe(
   Command.withDescription("Manage the Elysia background service."),
   Command.withSubcommands([

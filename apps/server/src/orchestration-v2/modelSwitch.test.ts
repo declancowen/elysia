@@ -1,8 +1,6 @@
-import {
-  MessageId,
-  ProviderInstanceId,
-  type OrchestrationV2ThreadProjection,
-} from "@elysiatools/contracts";
+import { MessageId } from "@elysiatools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadProjection } from "@elysiatools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 
 import { modelSwitchSince } from "./modelSwitch.ts";

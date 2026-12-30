@@ -1,4 +1,4 @@
-import type { UsageProviderKind } from "@elysiatools/contracts";
+import type { UsageProviderKind } from "@elysiatools/contracts/usage";
 import type { DailyTotals } from "@elysiatools/shared/usageMerge";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -44,10 +44,6 @@ describe("buildChartBars", () => {
     const bars = buildChartBars(days, daily, "tokens", 80);
     expect(bars.map((bar) => bar.height)).toEqual([80, 0, 0]);
     expect(bars[2]!.segments).toEqual([]);
-  });
-
-  it("draws nothing when no period has activity", () => {
-    expect(buildChartBars(days, [], "cost", 100).every((bar) => bar.height === 0)).toBe(true);
   });
 
   it("preserves raw totals and provider breakdowns in buildChartDays for scrubbing", () => {

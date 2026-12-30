@@ -1,4 +1,4 @@
-import { msg, useMessages, mFallback, type Msg } from "gt-react";
+import { msg, useMessages, mSource, type Msg } from "gt-react";
 import { HOSTED_APP_CHANNEL } from "~/branding";
 import { BUILT_IN_THEMES, DEFAULT_THEME, ELYSIA_THEMES } from "@elysiatools/shared/themePalettes";
 import { isElectron } from "~/env";
@@ -7,11 +7,14 @@ import {
   CONNECTIONS_ENABLED,
   SINGLE_PROVIDER_UI,
   UPSTREAM_ANALYTICS_ENABLED,
+} from "@elysiatools/contracts/forkPolicy";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import {
   STATIC_KEYBINDING_COMMANDS,
   type KeybindingCommand,
-  type EnvironmentId,
-} from "@elysiatools/contracts";
-import { type EnvironmentConnectionPhase } from "@elysiatools/client-runtime/connection";
+} from "@elysiatools/contracts/keybindings";
+import { languageSearchTerms } from "@elysiatools/client-runtime/locales";
+import type { EnvironmentConnectionPhase } from "@elysiatools/client-runtime/connection";
 import {
   sourceControlClients,
   type SourceControlDefinition,
@@ -20,7 +23,8 @@ import { DEFAULT_KEYBINDINGS } from "@elysiatools/shared/keybindings";
 import * as Schema from "effect/Schema";
 import { TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "../../appearanceFonts";
 import { writeLocalStorageValue } from "../../hooks/useLocalStorage";
-import { type MessageResolver } from "../../i18n/messages";
+import { SUPPORTED_LOCALES } from "../../i18n/locales";
+import type { MessageResolver } from "../../i18n/messages";
 import { commandLabel } from "./KeybindingsSettings.logic";
 import {
   validateSettingsScopeSearch,
@@ -68,15 +72,15 @@ export interface SettingsSearchItem {
   readonly title: string | Msg;
   readonly to: SettingsPath;
   readonly targetId?: string;
-  readonly searchTerms?: ReadonlyArray<string>;
+  readonly keybindingCommand?: KeybindingCommand;
+  readonly searchTerms?: ReadonlyArray<string | Msg>;
   readonly scope?: SettingsSearchScope;
   readonly desktopOnly?: boolean;
   readonly macOnly?: boolean;
+  readonly nonMacOnly?: boolean;
   readonly windowsOnly?: boolean;
   readonly releaseChannelOnly?: boolean;
   readonly secretProvidersOnly?: boolean;
-  /** Shown only where the Labs MCP gateway is on. */
-  readonly mcpGatewayOnly?: boolean;
   readonly cloudOnly?: boolean;
   readonly environmentOnly?: boolean;
   readonly providerSettingsOnly?: boolean;
@@ -87,6 +91,7 @@ export interface SettingsSearchItem {
   readonly managedTunnelOnly?: boolean;
   readonly peerLinksOnly?: boolean;
   readonly fastWorktreeCheckoutOnly?: boolean;
+  readonly deleteOldToolCallsOnly?: boolean;
   readonly agentFeedbackOnly?: boolean;
   readonly textGeneratorsOnly?: boolean;
   readonly secondary?: boolean;
@@ -104,15 +109,15 @@ export interface SettingsSearchAvailability {
   readonly managedTunnelActive?: boolean;
   readonly hasPeerLinkHost?: boolean;
   readonly hasFastWorktreeCheckoutEnvironment?: boolean;
+  readonly hasDeleteOldToolCallsEnvironment?: boolean;
   readonly hasAgentFeedbackEnvironment?: boolean;
   /** An environment without a provider allow-list, which hides text generators. */
   readonly hasTextGeneratorsEnvironment?: boolean;
   readonly hasPrimaryEnvironment?: boolean;
   readonly hasSecretProvidersEnvironment?: boolean;
-  readonly hasMcpGatewayEnvironment?: boolean;
 }
 
-export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
+export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string | Msg>> = {
   "/settings/diagnostics": msg("Diagnostics"),
   "/settings/projects": msg("Projects"),
   "/settings/general": msg("General"),
@@ -137,7 +142,9 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/labs": msg("Labs"),
   "/settings/about": msg("About"),
   "/settings/voice": msg("Voice"),
-  "/settings/archived": msg("Archive"),
+  "/settings/archived": msg({
+    context: "noun, settings page of archived threads",
+  })`Archive`,
 };
 
 /** Sidebar labels; an entry of its own lets a translator shorten one below its page title. */
@@ -145,81 +152,6 @@ export const SETTINGS_NAV_LABELS: Readonly<Record<SettingsPath, string | Msg>> =
   ...SETTINGS_SECTION_LABELS,
   "/settings/source-control": msg({ context: "settings navigation item" })`Source control & issues`,
   "/settings/access": msg({ context: "settings navigation item" })`Sharing & access`,
-};
-
-type SettingsNavGroup = {
-  readonly heading: string;
-  readonly headingHidden?: true;
-  readonly paths: ReadonlyArray<SettingsPath>;
-};
-
-/** Sidebar order. A group with a hidden heading is set apart on screen by space alone. */
-const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
-  {
-    heading: msg("Preferences"),
-    headingHidden: true,
-    paths: [
-      "/settings/general",
-      "/settings/appearance",
-      "/settings/chat",
-      "/settings/diffs",
-      "/settings/keybindings",
-      "/settings/voice",
-      "/settings/snap-shot",
-    ],
-  },
-  {
-    heading: msg("Agents"),
-    paths: [
-      "/settings/providers",
-      "/settings/mcp",
-      "/settings/tools",
-      "/settings/threads",
-      "/settings/browser",
-      "/settings/devices",
-      "/settings/scheduled-tasks",
-    ],
-  },
-  {
-    heading: msg("Code"),
-    paths: ["/settings/projects", "/settings/source-control", "/settings/worktrees"],
-  },
-  {
-    heading: msg("Connections"),
-    paths: ["/settings/connections", "/settings/access", "/settings/secrets"],
-  },
-  {
-    heading: msg("More"),
-    headingHidden: true,
-    paths: ["/settings/maintenance", "/settings/labs", "/settings/about", "/settings/archived"],
-  },
-];
-
-/**
- * Sidebar groups. Secrets shows only when some environment's server enables secret providers, and
- * Tools only when some environment has the Labs MCP gateway on.
- */
-export function settingsNavGroups(
-  hasSecretProvidersEnvironment: boolean,
-  hasMcpGatewayEnvironment: boolean,
-) {
-  return NAV_GROUPS_BY_AVAILABILITY[
-    `${hasSecretProvidersEnvironment ? 1 : 0}${hasMcpGatewayEnvironment ? 1 : 0}`
-  ]!;
-}
-
-const navGroupsWithout = (hidden: ReadonlySet<string>) =>
-  ALL_SETTINGS_NAV_GROUPS.map((group) => ({
-    ...group,
-    paths: group.paths.filter((path) => !hidden.has(path)),
-  }));
-
-/** Built once per combination, so the sidebar gets a stable list. */
-const NAV_GROUPS_BY_AVAILABILITY: Readonly<Record<string, ReturnType<typeof navGroupsWithout>>> = {
-  "11": navGroupsWithout(new Set()),
-  "10": navGroupsWithout(new Set(["/settings/tools"])),
-  "01": navGroupsWithout(new Set(["/settings/secrets"])),
-  "00": navGroupsWithout(new Set(["/settings/secrets", "/settings/tools"])),
 };
 
 export function keybindingSearchAnchorId<Command extends KeybindingCommand>(command: Command) {
@@ -238,9 +170,9 @@ const KEYBINDING_SEARCH_ITEMS = STATIC_KEYBINDING_COMMANDS.toSorted((left, right
     id: keybindingSearchAnchorId(command),
     title: commandLabel(command, untranslated),
     to: "/settings/keybindings" as const,
+    keybindingCommand: command,
     searchTerms: [command, ...defaultKeys],
     secondary: true,
-    ...(defaultKeys.length === 0 ? { targetId: "keybindings" } : {}),
   };
 });
 
@@ -267,7 +199,7 @@ function sourceControlHostSearchItems(
         to: "/settings/source-control" as const,
         searchTerms: [
           credentials
-            ? `${names} ${credentials.cliName} account login user host switch multiple accounts disable sign in token personal access token pat api key credential`
+            ? `${names} ${credentials.cliName} account login user host switch multiple accounts disable sign in token personal access token pat api key credential${credentials.accountRules ? " owner organization org work company per repository" : ""}`
             : `${names} ${Object.keys(definition.settings.fields).join(" ")} token credentials sign in`,
         ],
         environmentOnly: true,
@@ -285,7 +217,7 @@ const SOURCE_CONTROL_HOST_TERMS = sourceControlClients.definitions
   .flatMap((definition) => [definition.label, ...(definition.searchKeywords ?? [])])
   .join(" ");
 
-const SETTINGS_SEARCH_ITEMS = [
+const SETTINGS_ROWS = [
   {
     id: "storage-worktree-keep-when",
     targetId: "storage-worktrees",
@@ -311,7 +243,12 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/worktrees",
     scope: "project-defaults",
     searchTerms: [
+      msg("Automatic worktree cleanup"),
       msg("Delete worktrees with deleted threads"),
+      msg("Delete merged worktrees"),
+      msg("Delete inactive worktrees"),
+      msg("Delete settled worktrees"),
+      msg("Delete unchanged worktrees"),
       msg(
         "disk storage automatic delete deleted archived threads old inactive merged settled unchanged worktrees retention days project inherit off custom",
       ),
@@ -322,7 +259,10 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Worktree location"),
     to: "/settings/worktrees",
     scope: "environment-defaults",
-    searchTerms: [msg("worktree location folder directory path drive external disk")],
+    searchTerms: [
+      msg({ context: "settings section about creating worktrees" })`Creation`,
+      msg("worktree location folder directory path drive external disk"),
+    ],
   },
   {
     id: "storage-artifacts",
@@ -330,6 +270,8 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/maintenance",
     scope: "environment-defaults",
     searchTerms: [
+      msg("Delete old browser artifacts"),
+      msg("Delete old rotated logs"),
       msg(
         "disk storage delete old browser artifacts screenshots captures rotated logs cleanup retention",
       ),
@@ -347,6 +289,10 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Project overview"),
     to: "/settings/projects",
     searchTerms: [
+      msg("Project icon"),
+      msg("Checkouts"),
+      msg("Archive"),
+      msg({ context: "verb, archives a project" })`Archive`,
       msg("Pin"),
       msg("Pinned projects come first in project pickers."),
       msg("name icon emoji image checkout remove delete"),
@@ -428,16 +374,6 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("wide full width inline page render chart dashboard artifact centered")],
   },
   {
-    id: "thread-details-items",
-    title: msg("Thread details"),
-    to: "/settings/appearance",
-    searchTerms: [
-      msg(
-        "customize show hide panel card environment editor scripts branch pull request git changes servers automations lineage usage limits 5 hour weekly quota tokens context window",
-      ),
-    ],
-  },
-  {
     id: "sidebar-row-layout",
     title: msg("Sidebar thread rows"),
     to: "/settings/appearance",
@@ -469,7 +405,6 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Environment identification"),
     to: "/settings/appearance",
     searchTerms: [msg("dev nightly latest channel artwork pill label hide none")],
-    targetId: "appearance-interface",
   },
   {
     id: "interface-font",
@@ -487,7 +422,10 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "code-font",
     title: msg("Code font"),
     to: "/settings/appearance",
-    searchTerms: [msg("typography family size monospace code blocks diffs file previews")],
+    searchTerms: [
+      msg("Monospace font"),
+      msg("typography family size monospace code blocks diffs file previews"),
+    ],
   },
   {
     id: "terminal-font",
@@ -518,6 +456,12 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "composer-context",
     title: msg("Composer context"),
     to: "/settings/appearance",
+  },
+  {
+    id: "shared-panel-width",
+    title: msg("Shared panel width"),
+    to: "/settings/appearance",
+    searchTerms: [msg("right side panel diff changes browser resize size every all threads")],
   },
   {
     id: "project-grouping",
@@ -574,7 +518,17 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Thread groups"),
     to: "/settings/labs",
     scope: "environment-defaults",
-    searchTerms: [msg("beta group related threads sidebar machines")],
+    searchTerms: [
+      msg(
+        "beta group related threads sidebar machines add to group move to group organize by topic projects forks subagents",
+      ),
+    ],
+  },
+  {
+    id: "thread-group-tint",
+    title: msg("Group color background"),
+    to: "/settings/labs",
+    searchTerms: [msg("beta thread group tint colour background highlight sidebar")],
   },
   {
     id: "boring-sidebar-multiline",
@@ -585,13 +539,34 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("beta boring sidebar folder rows multiline branch pull request details")],
   },
   {
+    id: "broadcast-mode",
+    title: msg("Broadcast mode"),
+    to: "/settings/labs",
+    searchTerms: [msg("streaming screen sharing privacy secrets")],
+  },
+  {
     id: "thread-popout-windows",
     title: msg("Thread pop-out windows"),
     to: "/settings/labs",
     searchTerms: [msg("beta popout pop out detach floating standalone thread window")],
     desktopOnly: true,
   },
+  {
+    id: "fold-background-updates",
+    title: msg("Fold background updates"),
+    to: "/settings/labs",
+    searchTerms: [msg("beta collapse hide subagent review pull request watch status replies chat")],
+  },
 
+  {
+    id: "open-threads-at-last-user-message",
+    title: msg("Open threads at your last message"),
+    to: "/settings/chat",
+    searchTerms: [
+      msg("Opening threads"),
+      msg("scroll position anchor jump bottom end last message reply start reading"),
+    ],
+  },
   {
     id: "tool-call-visibility",
     title: msg("Tool calls in chat"),
@@ -630,11 +605,10 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("beta share guest invite link teammate watch t3 connect tunnel")],
   },
   {
-    id: "linked-environments-beta",
-    title: msg("Linked environments"),
-    to: "/settings/labs",
-    scope: "environment-defaults",
-    searchTerms: [msg("beta link another machine vps peer agents work there delegate")],
+    id: "shared-threads",
+    title: msg("Shared threads"),
+    to: "/settings/access",
+    searchTerms: [msg("guest link stop sharing revoke end access")],
   },
   {
     id: "workflows-beta",
@@ -653,26 +627,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("workflow history retention delete old skipped runs webhook")],
   },
   {
-    id: "prompt-suggestions-beta",
-    title: msg("Suggest next prompt"),
-    to: "/settings/labs",
-    scope: "environment-defaults",
-    searchTerms: [msg("beta tab autocomplete predict next message claude codex ghost text")],
-  },
-  {
-    id: "mcp-gateway-beta",
-    title: msg("MCP gateway"),
-    to: "/settings/labs",
-    scope: "environment-defaults",
-    searchTerms: [msg("beta mcp server gateway sign in oauth token claude codex connector proxy")],
-  },
-  {
-    id: "simlock-hosts",
-    title: msg("Simlock device hosts (alpha)"),
+    id: "background-compaction-beta",
+    title: msg("Background compaction"),
     to: "/settings/labs",
     scope: "environment-defaults",
     searchTerms: [
-      msg("beta alpha simlock callstack simulator emulator ios android pool lease gateway"),
+      msg("beta compact compaction context window summarize pause codex claude pi opencode"),
     ],
   },
   {
@@ -682,6 +642,14 @@ const SETTINGS_SEARCH_ITEMS = [
     scope: "environment",
     fastWorktreeCheckoutOnly: true,
     searchTerms: [msg("beta fast worktree checkout clone apfs copy-on-write cache macos speed")],
+  },
+  {
+    id: "delete-old-tool-calls",
+    title: msg("Delete old tool calls"),
+    to: "/settings/labs",
+    scope: "environment-defaults",
+    deleteOldToolCallsOnly: true,
+    searchTerms: [msg("beta database size disk storage cleanup retention tool output reasoning")],
   },
   {
     id: "voice-transcription-destination",
@@ -699,6 +667,13 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/voice",
     searchTerms: [
       msg("tts text to speech speak read aloud Grok OpenRouter ElevenLabs voice playback"),
+      msg("Speech provider"),
+      msg("Models"),
+      msg({ context: "text-to-speech model setting" })`Model`,
+      msg("Speed"),
+      msg("Skip code blocks"),
+      msg({ context: "noun, a sample of the voice" })`Preview`,
+      msg("Word timing"),
     ],
   },
   {
@@ -718,6 +693,11 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Transcription language"),
     to: "/settings/voice",
     searchTerms: [msg("speech voice translate english auto detect")],
+  },
+  {
+    id: "speech-translate-to-english",
+    title: msg("Translate to English"),
+    to: "/settings/voice",
   },
   {
     id: "speech-dictionary",
@@ -773,6 +753,14 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "voice-raw-audio",
+    title: msg("Raw audio"),
+    to: "/settings/voice",
+    searchTerms: [
+      msg("Attach a recording instead of transcribing it when the model supports audio."),
+    ],
+  },
+  {
     id: "speech-models",
     title: msg("Transcription models"),
     to: "/settings/voice",
@@ -786,7 +774,12 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "speech-hardware",
     title: msg("Transcription hardware and model unloading"),
     to: "/settings/voice",
-    searchTerms: [msg("speech voice stt advanced gpu cpu acceleration memory unload idle")],
+    searchTerms: [
+      msg("Unload model"),
+      msg("Model memory"),
+      msg("Unload now"),
+      msg("speech voice stt advanced gpu cpu acceleration memory unload idle"),
+    ],
   },
   {
     id: "speech-streaming",
@@ -807,6 +800,16 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Test model"),
     to: "/settings/voice",
     searchTerms: [msg("test voice speech model transcription recognition")],
+  },
+  {
+    id: "keep-running-in-tray",
+    title: msg("Keep running in tray"),
+    to: "/settings/labs",
+    searchTerms: [
+      msg("beta system tray background close window minimize hide server agents remote"),
+    ],
+    desktopOnly: true,
+    nonMacOnly: true,
   },
   {
     id: "auto-settle-inactive-threads",
@@ -856,10 +859,34 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("notification sound alert completion input approval desktop")],
   },
   {
+    id: "notifications-only-when-needed",
+    title: msg("Only when a thread needs you"),
+    to: "/settings/general",
+    searchTerms: [msg("notification sound quiet completion finished approval input failure")],
+  },
+  {
+    id: "host-request-notifications",
+    title: msg("T3 Connect join requests"),
+    to: "/settings/general",
+    desktopOnly: true,
+    searchTerms: [msg("Add machine")],
+  },
+  {
     id: "in-app-notifications",
     title: msg("In-app notifications"),
     to: "/settings/general",
     searchTerms: [msg("notification toast popup completion input approval failure")],
+  },
+  {
+    id: "telemetry",
+    title: msg("Telemetry"),
+    to: "/settings/general",
+    searchTerms: [
+      msg("Privacy & telemetry"),
+      msg(
+        "privacy analytics usage data tracking opt out diagnostics crash reports off minimal full",
+      ),
+    ],
   },
   {
     id: "language",
@@ -869,13 +896,25 @@ const SETTINGS_SEARCH_ITEMS = [
       msg(
         "locale translation english deutsch german español spanish français french português portuguese brasil brazilian chinese 中文 japanese 日本語 korean 한국어 russian русский swedish svenska sprache idioma langue 语言 言語 언어 язык",
       ),
+      ...languageSearchTerms(SUPPORTED_LOCALES),
     ],
+  },
+  {
+    id: "usage-limits-show-used",
+    title: msg("Show usage consumed"),
+    to: "/settings/general",
+    searchTerms: [msg("usage limits bars direction used remaining quota percent")],
   },
   {
     id: "time-format",
     title: msg("Time format"),
     to: "/settings/general",
-    searchTerms: [msg("timestamp clock locale system browser os 12 hour 24 hour")],
+    searchTerms: [
+      msg("timestamp clock locale system browser os 12 hour 24 hour"),
+      msg("System default"),
+      msg("12-hour"),
+      msg("24-hour"),
+    ],
   },
   {
     id: "response-streaming",
@@ -931,27 +970,47 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("enter return command ctrl multiline prompt new line composer")],
   },
   {
+    id: "resize-image-attachments",
+    title: msg("Resize image attachments"),
+    to: "/settings/chat",
+    searchTerms: [
+      msg("downscale scale 2000px original full resolution photo screenshot upload composer"),
+    ],
+  },
+  {
     id: "follow-up-behavior",
     title: msg("Follow-up behavior"),
     to: "/settings/chat",
-    searchTerms: [msg("queue steer running turn send default behavior composer")],
+    searchTerms: [
+      msg("Follow-ups"),
+      msg("queue steer running turn send default behavior composer"),
+    ],
   },
   {
     id: "side-thread-open-target",
     title: msg("Open subagents and side chats in"),
     to: "/settings/chat",
     searchTerms: [
+      msg("Subagents and side chats"),
       msg(
         "subagent side chat linked thread click right panel side panel main view command ctrl middle click",
       ),
     ],
   },
   {
+    id: "file-link-open-target",
+    title: msg("Open file links in"),
+    to: "/settings/chat",
+    searchTerms: [msg("click file path chip preview dialog popup modal right panel side panel")],
+  },
+  {
     id: "provider-update-checks",
     title: msg("Provider update checks"),
     to: "/settings/maintenance",
     searchTerms: [
-      msg("installed cli versions newer available codex claude cursor grok fx kiro opencode"),
+      msg(
+        "installed cli versions newer available codex claude cursor grok fx kiro opencode copilot",
+      ),
     ],
     scope: "environment-defaults",
   },
@@ -996,14 +1055,20 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Submodules"),
     to: "/settings/worktrees",
     scope: "project-defaults",
-    searchTerms: [msg("git submodule init recursive top-level none worktree elysia.json")],
+    searchTerms: [
+      msg({ context: "settings section about creating worktrees" })`Creation`,
+      msg("git submodule init recursive top-level none worktree elysia.json"),
+    ],
   },
   {
     id: "start-from-origin",
     title: msg("Start from remote"),
     to: "/settings/worktrees",
     scope: "project-defaults",
-    searchTerms: [msg("new worktrees start remote origin latest fetched branch local")],
+    searchTerms: [
+      msg({ context: "settings section about creating worktrees" })`Creation`,
+      msg("new worktrees start remote origin latest fetched branch local"),
+    ],
   },
   {
     id: "add-project-starts-in",
@@ -1058,6 +1123,17 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("generated thread titles source control content default provider")],
   },
   {
+    id: "prompt-suggestions",
+    title: msg("Suggest next prompt"),
+    to: "/settings/threads",
+    scope: "environment-defaults",
+    searchTerms: [
+      msg(
+        "tab complete autocomplete completion predict next prompt message claude codex ghost text",
+      ),
+    ],
+  },
+  {
     id: "thread-title-instructions",
     title: msg("Thread title instructions"),
     to: "/settings/threads",
@@ -1101,7 +1177,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "privacy-policy",
     title: msg("Privacy and diagnostics"),
     to: "/settings/about",
-    searchTerms: [msg("telemetry analytics usage data tracking legal opt out")],
+    searchTerms: [msg("Legal"), msg("telemetry analytics usage data tracking legal opt out")],
   },
   {
     id: "telemetry-export",
@@ -1116,29 +1192,36 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Diagnostics"),
     to: "/settings/maintenance",
     searchTerms: [
+      msg("Trace Diagnostics"),
+      msg("Span Logs"),
       msg("logs traces processes resource history failures spans cpu memory"),
       msg("Live Processes"),
       msg("Latest Failures"),
       msg("Most Common Failures"),
       msg("Slowest Spans"),
       msg("Top Span Names"),
+      msg("Resource monitor"),
+      msg("Host & collection"),
+      msg("Resource timeline"),
+      msg("Live process tree"),
+      msg("Instrumented application I/O"),
     ],
   },
   {
     id: "agent-feedback",
     title: msg("Agent feedback"),
-    to: "/settings/labs",
+    to: "/settings/maintenance",
     scope: "environment-defaults",
     agentFeedbackOnly: true,
     searchTerms: [
-      msg("report bug problem t3 team send feedback agents tools automatic when i ask"),
+      msg("report bug problem Elysia team send feedback agents tools automatic when i ask"),
     ],
   },
   {
     id: "open-source-licenses",
     title: msg("Open source licenses"),
     to: "/settings/about",
-    searchTerms: [msg("Third-party notices")],
+    searchTerms: [msg("Legal"), msg("Third-party notices")],
   },
   {
     id: "keybindings",
@@ -1207,11 +1290,11 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "usage-providers",
-    title: msg("Usage providers"),
+    title: msg("Usage sources"),
     to: "/settings/providers",
     searchTerms: [
       msg(
-        "usage sources CLIProxyAPI CLI proxy hub quota subscription limits management key add remove",
+        "usage providers CLIProxyAPI CLI proxy hub HTTP quota subscription limits management key bearer token add edit remove",
       ),
     ],
     providerSettingsOnly: true,
@@ -1227,6 +1310,12 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
     providerSettingsOnly: true,
     textGeneratorsOnly: true,
+  },
+  {
+    id: "provider-auto-update",
+    title: msg("Automatically update provider CLIs"),
+    to: "/settings/providers",
+    providerSettingsOnly: true,
   },
   {
     id: "provider-health-check-interval",
@@ -1247,9 +1336,9 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("MCP servers"),
     to: "/settings/tools",
     scope: "environment",
-    mcpGatewayOnly: true,
     // One entry: Found in your agents is hidden from connections that can't add servers.
     searchTerms: [
+      msg("Found in your agents"),
       msg("tools mcp server add edit remove sign in sign out oauth gateway connector token revoke"),
       SINGLE_PROVIDER_UI
         ? msg("import mcp servers claude config")
@@ -1261,7 +1350,10 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Agent browser access"),
     to: "/settings/browser",
     scope: "project-defaults",
-    searchTerms: [msg("allow disable enable open drive preview tools sessions project override")],
+    searchTerms: [
+      msg("Agent access"),
+      msg("allow disable enable open drive preview tools sessions project override"),
+    ],
   },
   {
     id: "device-sources",
@@ -1351,7 +1443,10 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "browser-search-engine",
     title: msg("Search engine"),
     to: "/settings/browser",
-    searchTerms: [msg("address bar duckduckgo google bing brave kagi ecosia custom url")],
+    searchTerms: [
+      msg("Custom search URL"),
+      msg("address bar duckduckgo google bing brave kagi ecosia custom url"),
+    ],
   },
   {
     id: "pull-request-links-open-in-app",
@@ -1403,6 +1498,7 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/source-control",
     scope: "environment-defaults",
     searchTerms: [
+      msg("Source control providers"),
       msg("Version Control"),
       msg("Server environment"),
       `version control git ${SOURCE_CONTROL_HOST_TERMS} hosting integrations credentials scan server environment`,
@@ -1423,7 +1519,12 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "worktree-branch-naming",
     title: msg("Worktree branch naming"),
     to: "/settings/worktrees",
-    searchTerms: [msg("static semantic prefix custom prompt instructions feat fix refactor chore")],
+    searchTerms: [
+      msg("Branch prefix"),
+      msg("Branch naming instructions"),
+      msg("Branches"),
+      msg("static semantic prefix custom prompt instructions feat fix refactor chore"),
+    ],
     environmentOnly: true,
     scope: "project-defaults",
   },
@@ -1502,6 +1603,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("tracked folders multi repo workspace code-workspace rescan add folder")],
   },
   {
+    id: "all-clients",
+    title: msg("Clients on every environment"),
+    to: "/settings/access",
+    searchTerms: [msg("devices browsers sessions access revoke last connected everywhere")],
+  },
+  {
     id: "environment-icon",
     title: msg("Environment icon"),
     to: "/settings/access",
@@ -1551,7 +1658,7 @@ const SETTINGS_SEARCH_ITEMS = [
     localEnvironmentOnly: true,
     title: msg("Connections"),
     to: "/settings/access",
-    targetId: "connections-environment",
+    targetId: "access-settings",
     searchTerms: [msg("managed tunnel cloud other devices remote tunnels limit t3 chat")],
     desktopOnly: true,
     cloudOnly: true,
@@ -1568,7 +1675,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "connect-device-approval",
     title: msg("Require approval for new devices"),
     to: "/settings/access",
-    targetId: "connections-environment",
+    targetId: "access-settings",
     searchTerms: [
       msg("t3 connect devices approve deny trust revoke pairing code security account"),
     ],
@@ -1580,7 +1687,7 @@ const SETTINGS_SEARCH_ITEMS = [
     localEnvironmentOnly: true,
     title: msg("Hold webhooks while offline"),
     to: "/settings/access",
-    targetId: "connections-environment",
+    targetId: "access-settings",
     searchTerms: [msg("webhook automations offline queue mailbox t3 connect")],
     cloudOnly: true,
     managedTunnelOnly: true,
@@ -1590,7 +1697,7 @@ const SETTINGS_SEARCH_ITEMS = [
     localEnvironmentOnly: true,
     title: msg("Publish agent activity"),
     to: "/settings/access",
-    targetId: "connections-environment",
+    targetId: "access-settings",
     searchTerms: [msg("mobile push notifications live activities cloud tunnel")],
     cloudOnly: true,
   },
@@ -1598,7 +1705,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "preview-tunnel",
     title: msg("Preview tunnel"),
     to: "/settings/access",
-    targetId: "connections-environment",
+    targetId: "access-settings",
     searchTerms: [
       msg("localhost loopback port forwarding open on this device browser tabs stream security"),
     ],
@@ -1704,7 +1811,234 @@ const SETTINGS_SEARCH_ITEMS = [
   },
 ] as const satisfies ReadonlyArray<SettingsSearchItem>;
 
-export type SettingsSearchItemId = (typeof SETTINGS_SEARCH_ITEMS)[number]["id"];
+export type SettingsSearchItemId = (typeof SETTINGS_ROWS)[number]["id"];
+
+// Panels take their section headings from here, so search finds each row by the heading shown above it.
+const SETTINGS_SUBSECTIONS = {
+  notifications: {
+    title: msg("Notifications"),
+    rows: [
+      "thread-notifications",
+      "notifications-only-when-needed",
+      "in-app-notifications",
+      "host-request-notifications",
+    ],
+  },
+  sidebar: {
+    title: msg("Sidebar"),
+    rows: ["navigation-entries", "project-grouping", "project-order", "working-shelf"],
+  },
+  confirmations: {
+    title: msg("Confirmations"),
+    rows: [
+      "unpin-confirmation",
+      "archive-confirmation",
+      "delete-confirmation",
+      "terminal-close-confirmation",
+      "quit-confirmation",
+    ],
+  },
+  display: { title: msg("Display"), rows: ["usage-limits-show-used", "language", "time-format"] },
+  composer: {
+    title: msg("Composer"),
+    rows: [
+      "composer-rich-text",
+      "send-shortcut",
+      "resize-image-attachments",
+      "skills-in-slash-menu",
+    ],
+  },
+  "file-links": { title: msg("File links"), rows: ["file-link-open-target"] },
+  activity: { title: msg("Activity"), rows: ["tool-call-visibility"] },
+  "screen-reader": {
+    title: msg("Screen reader"),
+    rows: ["screen-reader-announcements", "screen-reader-window-title"],
+  },
+  "new-projects": {
+    title: msg("New projects"),
+    rows: ["add-project-starts-in", "ghq-clone-layout"],
+  },
+  "usage-limits": {
+    title: msg("Usage limits"),
+    rows: ["auto-resume-limited-threads", "snooze-limited-threads"],
+  },
+  "auto-settle": {
+    title: msg("Auto-settle"),
+    rows: [
+      "auto-settle-merged-threads",
+      "auto-settle-inactive-threads",
+      "days-before-auto-settle",
+      "keep-threads-with-pull-requests",
+    ],
+  },
+  "text-generation": {
+    title: msg("Text generation"),
+    rows: [
+      "text-generation-model",
+      "prompt-suggestions",
+      "thread-title-instructions",
+      "response-streaming",
+    ],
+  },
+  updates: {
+    title: msg("Updates"),
+    rows: ["provider-update-checks", "continue-threads-after-server-update"],
+  },
+  background: {
+    title: msg("Background activity"),
+    rows: ["background-activity", "keep-awake-while-agents-work", "git-fetch-interval"],
+  },
+  "diagnostics-section": { title: msg("Diagnostics"), rows: ["agent-feedback", "diagnostics"] },
+  browser: {
+    title: msg("Browsing"),
+    rows: [
+      "browser-profiles",
+      "browser-default-profile",
+      "browser-link-target",
+      "browser-auto-show-floating-preview",
+      "browser-search-engine",
+      "browser-default-viewport",
+      "browser-default-zoom",
+      "browser-default-appearance",
+    ],
+  },
+  "browser-recordings": {
+    title: msg("Recordings"),
+    rows: [
+      "browser-recording-frame-rate",
+      "browser-recording-key-presses",
+      "browser-recording-mouse-presses",
+    ],
+  },
+  "source-control-text-generation": {
+    title: msg("Commits & pull requests"),
+    rows: [
+      "source-control-writing-style",
+      "review-guides",
+      "review-guide-model",
+      "review-guide-instructions",
+      "follow-change-request-templates",
+      "source-control-writer-model",
+    ],
+  },
+  "source-control-defaults": {
+    title: msg("Repositories"),
+    rows: ["automatic-pull", "remove-agent-credits-on-merge", "pull-request-merge-method"],
+  },
+  "project-defaults": {
+    title: msg("New threads"),
+    rows: [
+      "project-defaults",
+      "default-model",
+      "fallback-model",
+      "new-threads",
+      "default-permissions",
+    ],
+  },
+  "providers-advanced": {
+    title: msg("Advanced"),
+    rows: ["provider-auto-update", "provider-health-check-interval", "compact-idle-threads"],
+  },
+  "device-sources": {
+    title: msg("Device sources"),
+    rows: ["device-sources", "device-platform-support"],
+  },
+  appearance: { title: msg("Colors & themes"), rows: ["color-scheme", "theme"] },
+  "appearance-interface": {
+    title: msg("Interface"),
+    rows: [
+      "setting-appearance-contrast",
+      "setting-glass-opacity",
+      "shared-panel-width",
+      "chat-width",
+      "html-preview-width",
+      "sidebar-row-layout",
+      "effort-display",
+      "math-rendering",
+      "panel-animations",
+      "environment-identification",
+      "composer-context",
+    ],
+  },
+  typography: {
+    title: msg("Typography"),
+    rows: [
+      "interface-font",
+      "prompt-font",
+      "code-font",
+      "terminal-font",
+      "word-wrap",
+      "separate-fonts",
+      "font-smoothing",
+    ],
+  },
+  "voice-transcription": {
+    title: msg("Transcription"),
+    rows: [
+      "voice-transcription-destination",
+      "speech-language",
+      "speech-dictionary",
+      "speech-post-processing",
+      "voice-raw-audio",
+      "voice-microphone",
+      "microphone-test",
+      "dictation-shortcut-mode",
+      "speech-translate-to-english",
+      "speech-silence-filtering",
+      "remove-filler-words",
+      "speech-streaming",
+      "speech-hardware",
+      "speech-models",
+      "transcription-test",
+      "speech-project-dictionary",
+      "speech-post-processing-model",
+      "speech-correction-word",
+    ],
+  },
+  "this-app": { title: msg("This app"), rows: ["local-environment"] },
+  beta: {
+    title: msg("Beta"),
+    rows: [
+      "boring-sidebar",
+      "boring-sidebar-multiline",
+      "thread-groups",
+      "thread-group-tint",
+      "broadcast-mode",
+      "thread-popout-windows",
+      "fold-background-updates",
+      "guest-links",
+      "workflows-beta",
+      "workflow-skipped-runs",
+      "background-compaction-beta",
+      "worktree-fast-checkout",
+      "keep-running-in-tray",
+      "delete-old-tool-calls",
+    ],
+  },
+  about: {
+    title: msg("App"),
+    rows: ["app-version", "update-track", "cli-command", "mobile-app", "welcome-page"],
+  },
+} satisfies Record<string, { title: string | Msg; rows: SettingsSearchItemId[] }>;
+
+export function useSettingsSubsection() {
+  const m = useMessages();
+  return (id: keyof typeof SETTINGS_SUBSECTIONS) => ({
+    id,
+    title: m(SETTINGS_SUBSECTIONS[id].title),
+  });
+}
+
+const headingByRow = new Map<string, string | Msg>(
+  Object.values(SETTINGS_SUBSECTIONS).flatMap(({ title, rows }) =>
+    rows.map((id) => [id, title] as const),
+  ),
+);
+
+const SETTINGS_SEARCH_ITEMS = SETTINGS_ROWS.map((item: SettingsSearchItem) => {
+  const heading = headingByRow.get(item.id);
+  return heading ? { ...item, searchTerms: [heading, ...(item.searchTerms ?? [])] } : item;
+});
 
 const SEARCH_ITEMS_BY_ID = new Map(SETTINGS_SEARCH_ITEMS.map((item) => [item.id, item] as const));
 
@@ -1882,10 +2216,10 @@ export function filterAvailableSettingsSearchItems(
       (!item.peerLinksOnly || availability.hasPeerLinkHost === true) &&
       (!item.fastWorktreeCheckoutOnly ||
         availability.hasFastWorktreeCheckoutEnvironment === true) &&
+      (!item.deleteOldToolCallsOnly || availability.hasDeleteOldToolCallsEnvironment === true) &&
       (!item.agentFeedbackOnly || availability.hasAgentFeedbackEnvironment === true) &&
       (!item.textGeneratorsOnly || availability.hasTextGeneratorsEnvironment === true) &&
-      (!item.secretProvidersOnly || availability.hasSecretProvidersEnvironment === true) &&
-      (!item.mcpGatewayOnly || availability.hasMcpGatewayEnvironment === true),
+      (!item.secretProvidersOnly || availability.hasSecretProvidersEnvironment === true),
   );
 }
 
@@ -1901,6 +2235,7 @@ export function settingsForThisPlatform(
       (isElectron || item.desktopOnly !== true) &&
       (!item.releaseChannelOnly || isElectron || HOSTED_APP_CHANNEL !== null) &&
       (!item.macOnly || isMacPlatform(platform)) &&
+      (!item.nonMacOnly || !isMacPlatform(platform)) &&
       (!item.windowsOnly || isWindowsPlatform(platform)),
   );
 }
@@ -1915,7 +2250,7 @@ function titleMatchRank(title: string, query: string, queryTokens: ReadonlyArray
 export function searchSettings(
   query: string,
   items: ReadonlyArray<SettingsSearchItem> = SETTINGS_SEARCH_ITEMS,
-  translate: (message: string | Msg) => string = mFallback,
+  translate: (message: string | Msg) => string = mSource,
 ): ReadonlyArray<SettingsSearchItem> {
   const normalizedQuery = normalizeSearchText(query);
   if (normalizedQuery.length === 0) return [];
@@ -1923,18 +2258,18 @@ export function searchSettings(
 
   return settingsForThisPlatform(items)
     .flatMap((item, index) => {
-      const title = normalizeSearchText(mFallback(item.title));
+      const title = normalizeSearchText(mSource(item.title));
       // The title as displayed, so search also works in the active language.
       const displayedTitle = normalizeSearchText(translate(item.title));
       const navLabel = SETTINGS_NAV_LABELS[item.to];
       const displayedNavLabel = translate(navLabel);
       const fields = [
         title,
-        normalizeSearchText(SETTINGS_SECTION_LABELS[item.to]),
+        normalizeSearchText(mSource(SETTINGS_SECTION_LABELS[item.to])),
         displayedTitle,
         normalizeSearchText(translate(SETTINGS_SECTION_LABELS[item.to])),
         normalizeSearchText(displayedNavLabel),
-        ...(item.searchTerms ?? []).map(normalizeSearchText),
+        ...(item.searchTerms ?? []).map((term) => normalizeSearchText(mSource(term))),
         ...(item.searchTerms ?? []).map((term) => normalizeSearchText(translate(term))),
       ];
       if (!queryTokens.every((token) => fields.some((field) => field.includes(token)))) return [];

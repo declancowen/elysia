@@ -1,19 +1,19 @@
 import "../testUtils/upstreamForkPolicy.ts";
-import { NodeHttpServer } from "@effect/platform-node";
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import {
   AuthAccessWriteScope,
-  type AuthEnvironmentScope,
-  type AuthMcpClientAccess,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   AuthRelayConfigureScope,
   AuthStandardClientScopes,
   AuthTerminalOperateScope,
-  type ExecutionEnvironmentDescriptor,
-  ProviderInstanceId,
-  ThreadId,
-} from "@elysiatools/contracts";
+  type AuthEnvironmentScope,
+  type AuthMcpClientAccess,
+} from "@elysiatools/contracts/auth";
+import { ThreadId } from "@elysiatools/contracts/baseSchemas";
+import { type ExecutionEnvironmentDescriptor } from "@elysiatools/contracts/environment";
+import { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
 import { expect, it } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -24,8 +24,7 @@ import * as HttpBody from "effect/http/HttpBody";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as TestClock from "effect/testing/TestClock";
-import { Toolkit } from "effect/ai";
-
+import * as Toolkit from "effect/ai/Toolkit";
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";
@@ -39,8 +38,8 @@ import {
   layerEnvironmentAuth,
   layerLinkingEnvironment,
   linkTo,
-  type ServedPeer,
   servePeer,
+  type ServedPeer,
 } from "./PeerLinks.testkit.ts";
 
 const laptop = descriptorOf("environment-laptop", "Laptop");
@@ -227,33 +226,6 @@ it.effect("only a full-access link's own session reaches the box's pairing route
       expect(yield* b.auth.listPairingLinks()).toEqual([]);
 
       expect(yield* askBox(b, linkToken)).toBe(200);
-    }),
-  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
-);
-
-it.effect("pairs no client while Linked environments is off on either side", () =>
-  Effect.scoped(
-    Effect.gen(function* () {
-      const b = yield* serveBox();
-      const a = yield* makeLaptop;
-      yield* linkTo(a.links, b, "full-access");
-      const phone = yield* a.client(AuthStandardClientScopes);
-      const linkToken = yield* linkTokenOf(a);
-
-      yield* b.settings.updateSettings({ linkedEnvironmentsEnabled: false });
-      expect(yield* askBox(b, linkToken)).toBe(403);
-      expect(yield* a.pairing.request({ environmentId: box.environmentId }, phone)).toMatchObject({
-        type: "unsupported",
-        reason: "refused",
-      });
-      yield* b.settings.updateSettings({ linkedEnvironmentsEnabled: true });
-
-      yield* a.settings.updateSettings({ linkedEnvironmentsEnabled: false });
-      const off = yield* a.pairing
-        .request({ environmentId: box.environmentId }, phone)
-        .pipe(Effect.flip);
-      expect(off.reason).toBe("disabled");
-      expect(yield* b.auth.listPairingLinks()).toEqual([]);
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

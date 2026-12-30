@@ -1,4 +1,4 @@
-import { ProviderDriverKind } from "@elysiatools/contracts";
+import { ProviderDriverKind } from "@elysiatools/contracts/providerInstance";
 import { macosProfile } from "./policyTemplates.ts";
 import { assert, it } from "@effect/vitest";
 import {
@@ -51,4 +51,31 @@ it("keeps carriage returns in the macOS profile's provider environment strings",
   assert.equal(domain, "com.informa.elysia");
   assert.include(profile.profile, `<string>${domain}</string>`);
   assert.include(profile.profile, "<string>first&#13;\nsecond&#13;third\n&lt;&amp;&gt;</string>");
+});
+
+// Shipped Group Policy registry keys: renaming or removing one breaks deployed GPOs.
+it("keeps shipped Windows Group Policy registry names intact", () => {
+  assert.includeMembers(Object.keys(WINDOWS_POLICY_VALUES), [
+    "Organization",
+    "SupportUrl",
+    "Settings",
+    "MaxRuntimeMode",
+    "Connect",
+    "WebhookTasks",
+    "Telemetry",
+    "BrowserCookieImport",
+    "PreviewTunnel",
+    "WorktreeLayoutCommands",
+    "LinkedEnvironments",
+    "ProviderInstances",
+    "UpdatesMode",
+    "UpdatesFeedUrl",
+    "AllowNightly",
+  ]);
+  assert.includeMembers(Object.keys(WINDOWS_POLICY_LISTS), ["Clients", "AllowedDrivers"]);
+  assert.includeMembers(Object.keys(WINDOWS_POLICY_GROUPS), [
+    "Clients",
+    "AllowedDrivers",
+    "Updates",
+  ]);
 });

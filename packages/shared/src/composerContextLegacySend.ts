@@ -1,4 +1,7 @@
-import type { ComposerContextRecord, ElementContextDetails } from "@elysiatools/contracts";
+import type {
+  ComposerContextRecord,
+  ElementContextDetails,
+} from "@elysiatools/contracts/composerContext";
 
 import { collectComposerContextReferences } from "./composerContextReferences.ts";
 

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { expect, it, vi } from "vite-plus/test";
-import { EnvironmentId, ProjectId, ThreadId, type ScopedThreadRef } from "@elysiatools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import { type ScopedThreadRef } from "@elysiatools/contracts/environment";
 import { scopeProjectRef, scopeThreadRef } from "@elysiatools/client-runtime/environment";
 import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@elysiatools/client-runtime/state/threads";
 import { act, render } from "../../test/render";

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { ProviderInstanceId, type ModelSelection } from "@elysiatools/contracts";
+import type { ModelSelection } from "@elysiatools/contracts/modelSelection";
+import { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
 
 import { compileClaudeModelSelection } from "./claudeModelOptions.ts";
 

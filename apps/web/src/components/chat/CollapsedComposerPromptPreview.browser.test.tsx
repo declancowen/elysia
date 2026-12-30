@@ -1,12 +1,12 @@
 import "~/index.css";
-import { EnvironmentId, MessageId, ThreadId } from "@elysiatools/contracts";
+
+import { EnvironmentId, MessageId, ThreadId } from "@elysiatools/contracts/baseSchemas";
 import { serializeAssistantCitation } from "@elysiatools/shared/assistantCitations";
 import { expect, it } from "vite-plus/test";
-import { formatInlineContextReference } from "~/lib/composerContextReferences";
-import {
-  environmentContextRecord,
-  environmentContextReference,
-} from "~/lib/composerContextRecords";
+
+import { formatInlineContextReference } from "@elysiatools/client-runtime/composer-editor/inline-context-references";
+import { environmentContextRecord } from "@elysiatools/shared/composerContextReferences";
+import { environmentContextReference } from "~/lib/composerContextRecords";
 import { composerContextRecordsFromDraft } from "../composerContextPresentation";
 import { render } from "../../../test/render";
 import { CollapsedComposerPromptPreview } from "./CollapsedComposerPromptPreview";

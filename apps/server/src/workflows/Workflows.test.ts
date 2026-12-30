@@ -2,7 +2,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
 import * as NodeSqliteClient from "@elysiatools/shared/nodeSqliteClient";
-import { ProjectId } from "@elysiatools/contracts";
+import { ProjectId } from "@elysiatools/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -16,15 +16,14 @@ import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as Statement from "effect/sql/Statement";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { expect } from "vite-plus/test";
-
-import { daily, every, Tick, webhook, WebhookRequest } from "./triggers.ts";
+import { Tick, WebhookRequest, daily, every, webhook } from "./triggers.ts";
 import { issues, pullRequests } from "./forgeApi.ts";
 import { cancel, runs, signalAll, start, withdraw } from "./stepServices.ts";
 import {
-  type InRun,
   invoke,
   skip,
   sleep,
@@ -33,12 +32,13 @@ import {
   subject,
   tags,
   title,
+  type InRun,
+  type WorkflowDefinition,
   wait,
   within,
   workflow,
-  type WorkflowDefinition,
 } from "./workflow.ts";
-import { type AgentResult, WorkflowAgentError, WorkflowAgents } from "./WorkflowAgents.ts";
+import { WorkflowAgentError, WorkflowAgents, type AgentResult } from "./WorkflowAgents.ts";
 import WorkflowsMigration from "../persistence/Migrations/117_Workflows.ts";
 import WorkflowSkippedRunsMigration from "../persistence/Migrations/120_WorkflowSkippedRuns.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -49,24 +49,23 @@ import WorkflowRunSubjectMigration from "../persistence/Migrations/126_WorkflowR
 import WorkflowOpenedRunReceiptsMigration from "../persistence/Migrations/129_WorkflowOpenedRunReceipts.ts";
 import WorkflowRunTagIndexMigration from "../persistence/Migrations/130_WorkflowRunTagIndex.ts";
 import WorkflowRunResultPreviewsMigration from "../persistence/Migrations/138_WorkflowRunResultPreviews.ts";
+import WorkflowStepMessageMigration from "../persistence/Migrations/189_WorkflowStepMessage.ts";
 import * as WorkflowEngine from "./WorkflowEngine.ts";
 import {
   Issue,
   PullRequest,
+  WorkflowForge,
+  WorkflowForgeError,
   pullRequestReferenceOf,
   type SubjectInput,
   unavailable,
-  WorkflowForge,
-  WorkflowForgeError,
 } from "./WorkflowForge.ts";
 import { issueReference, noteReference } from "./runReferences.ts";
 import { agent, ask, settleTurn } from "./workflowAgent.ts";
 import * as Workflows from "./Workflows.ts";
 import * as WorkflowStore from "./WorkflowStore.ts";
-import type { WorkflowRun, WorkflowRunStatus } from "./WorkflowStore.ts";
-
+import { type WorkflowRun, type WorkflowRunStatus } from "./WorkflowStore.ts";
 const once = { retry: { times: 0 } } as const;
-
 /** Holds the `work` step of an `owned` run in `busy` mode until the test lets it go. */
 interface Latch {
   readonly entered: Deferred.Deferred<void>;
@@ -75,7 +74,6 @@ interface Latch {
   /** Holds the `bad` step of a `sibling` run until the test lets it go. */
   readonly bad: Deferred.Deferred<void>;
 }
-
 /** A workflow whose `flaky` step fails until `failures` reaches zero, counting every execution. */
 const definitions = (
   counts: Ref.Ref<Record<string, number>>,
@@ -292,7 +290,6 @@ const definitions = (
     ),
   ];
 };
-
 const kid = workflow(
   "kid",
   {
@@ -362,7 +359,6 @@ const family = [
     ),
   ),
 ];
-
 const fix = workflow(
   "fix",
   {
@@ -405,7 +401,6 @@ const fix = workflow(
       return `${written.value.branch}: ${landed.value}`;
     }),
 );
-
 /** Waits at a gate with others, until whoever keeps it lets everyone through. */
 const gate = workflow(
   "gate",
@@ -464,6 +459,7 @@ const control = [
       version: 1,
       payload: Schema.Struct({
         project: Schema.String,
+        environment: Schema.optional(Schema.String),
         timeout: Schema.optional(Schema.Literal("1 minute")),
         /** Says which thread the first agent's failure came back with. */
         thread: Schema.optional(Schema.Boolean),
@@ -477,6 +473,7 @@ const control = [
           brief: "Fix it.",
           project: payload.project,
           returns: output,
+          ...(payload.environment === undefined ? {} : { environment: payload.environment }),
           ...(payload.timeout === undefined ? {} : { timeout: payload.timeout }),
         });
         if (first.outcome === "done") return first.value.head;
@@ -491,7 +488,6 @@ const control = [
       }),
   ),
 ];
-
 const lockFailures = { left: 0 };
 const fanFailures = { left: 0 };
 /** Starts the name of the step a run queues at for a place in a pool. */
@@ -631,14 +627,15 @@ const pooled = [
     ),
   ),
 ];
-
 type Started = Parameters<WorkflowAgents["Service"]["start"]>[0];
-
 /** Agents the test plays: it sees each turn start and decides how that turn ends. */
 const fakeAgents = () => {
   const turns = new Map<
     string,
-    { started: Deferred.Deferred<Started>; ended: Deferred.Deferred<AgentResult> }
+    {
+      started: Deferred.Deferred<Started>;
+      ended: Deferred.Deferred<AgentResult>;
+    }
   >();
   const interrupted: Array<{
     readonly threadId: string;
@@ -738,7 +735,6 @@ const fakeAgents = () => {
       }),
   };
 };
-
 /** While set, `nightly` turns down every tick, so its start fails. */
 const ticks = { refused: false };
 const triggered = [
@@ -766,14 +762,17 @@ const triggered = [
         webhook("push", {
           key: (request) =>
             request.headers["x-delivery"] ??
-            (JSON.parse(request.body) as { readonly delivery?: string }).delivery,
+            (
+              JSON.parse(request.body) as {
+                readonly delivery?: string;
+              }
+            ).delivery,
         }),
       ],
     },
     (request) => (request.body === "ping" ? skip("only a ping") : Effect.succeed(request.body)),
   ),
 ];
-
 const sorted = [
   /** Tags its run, then asks a question of the kind it was started with, or of none. */
   workflow(
@@ -864,7 +863,6 @@ const sorted = [
       ),
   ),
 ];
-
 /** Says what it is about, once or more, then waits; or starts one about a thread and finds it. */
 const about = workflow(
   "about",
@@ -903,7 +901,6 @@ const aboutFinder = workflow(
       }),
     ),
 );
-
 const PROJECT = "/home/me/app";
 const triage = workflow(
   "triage",
@@ -987,12 +984,27 @@ const asTheServerReads = <A>(answer: () => A) =>
       ? Effect.fail(new WorkflowForgeError({ reason: "called with the engine's BigInts on" }))
       : Effect.sync(answer),
   );
-
 const fakeForge = () => {
   const open: Array<Issue> = [];
+  const unreadableIssueScopes = new Set<string>();
   const openPullRequests: Array<PullRequest> = [];
+  const unreadablePullRequestRepositories = new Set<string>();
   const asked: Array<Parameters<WorkflowForge["Service"]["issues"]["list"]>[0]> = [];
   const comments: Array<string> = [];
+  const listIssuePage = (query: Parameters<WorkflowForge["Service"]["issues"]["list"]>[0]) =>
+    asTheServerReads(() => {
+      asked.push(query);
+      let incomplete = false;
+      const entries: Array<Issue> = [];
+      for (const issue of open) {
+        if (unreadableIssueScopes.has(issue.scope)) {
+          incomplete = true;
+          continue;
+        }
+        entries.push(issue);
+      }
+      return { entries, incomplete };
+    });
   const pullRequest = {
     state: "open",
     mergeability: "mergeable",
@@ -1001,7 +1013,9 @@ const fakeForge = () => {
   };
   return {
     open,
+    unreadableIssueScopes,
     openPullRequests,
+    unreadablePullRequestRepositories,
     asked,
     comments,
     pullRequest,
@@ -1014,8 +1028,13 @@ const fakeForge = () => {
           asTheServerReads(() => {
             const entries: Array<PullRequest> = [];
             const cursors: Record<string, string> = {};
+            let incomplete = false;
             for (const repository of new Set(openPullRequests.map((pr) => pr.repository))) {
               if (query.cursors !== undefined && !(repository in query.cursors)) continue;
+              if (unreadablePullRequestRepositories.has(repository)) {
+                incomplete = true;
+                continue;
+              }
               const from = Number(query.cursors?.[repository] ?? 0);
               const to = from + (query.limit ?? 30);
               const sorted = openPullRequests
@@ -1028,7 +1047,9 @@ const fakeForge = () => {
               entries: entries.toSorted(
                 (a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt),
               ),
+              localSearchHosts: new Set(["github.com"]),
               cursors: Object.keys(cursors).length > 0 ? cursors : undefined,
+              incomplete,
             };
           }),
         // Only what a wait looks at; the rest of a pull request is the host's business.
@@ -1052,11 +1073,8 @@ const fakeForge = () => {
       },
       issues: {
         ...unavailable.issues,
-        list: (query) =>
-          asTheServerReads(() => {
-            asked.push(query);
-            return open;
-          }),
+        list: (query) => Effect.map(listIssuePage(query), (page) => page.entries),
+        listPage: listIssuePage,
         comment: (issue, body) =>
           asTheServerReads(
             () => void comments.push(`${"key" in issue ? issue.key : issue.url}: ${body}`),
@@ -1067,13 +1085,11 @@ const fakeForge = () => {
     }),
   };
 };
-
 /** Whether an answer's stamp is an instant between two the test saw, the ends included. */
 const stampedBetween = (stamp: string, from: DateTime.Utc, to: DateTime.Utc) => {
   const at = Date.parse(stamp);
   return DateTime.toEpochMillis(from) <= at && at <= DateTime.toEpochMillis(to);
 };
-
 const harness = Effect.fnUntraced(function* (
   store?: typeof WorkflowStore.layer,
   agentService: (agents: ReturnType<typeof fakeAgents>) => WorkflowAgents["Service"] = (agents) =>
@@ -1082,7 +1098,16 @@ const harness = Effect.fnUntraced(function* (
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const directory = yield* fileSystem.makeTempDirectoryScoped({ prefix: "elysia-workflows-" });
-  const database = NodeSqliteClient.layer({ filename: path.join(directory, "state.sqlite") });
+  // The server's journal and sync settings; SQLite's defaults sync the disk on every write.
+  const database = Layer.effectDiscard(
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`PRAGMA journal_mode = WAL;`;
+      yield* sql`PRAGMA synchronous = NORMAL;`;
+    }),
+  ).pipe(
+    Layer.provideMerge(NodeSqliteClient.layer({ filename: path.join(directory, "state.sqlite") })),
+  );
   yield* Effect.provide(
     Effect.andThen(WorkflowsMigration, WorkflowSkippedRunsMigration).pipe(
       Effect.andThen(WorkflowRunTagsMigration),
@@ -1092,6 +1117,7 @@ const harness = Effect.fnUntraced(function* (
       Effect.andThen(WorkflowOpenedRunReceiptsMigration),
       Effect.andThen(WorkflowRunTagIndexMigration),
       Effect.andThen(WorkflowRunResultPreviewsMigration),
+      Effect.andThen(WorkflowStepMessageMigration),
     ),
     database,
   );
@@ -1135,13 +1161,18 @@ const harness = Effect.fnUntraced(function* (
     use: Effect.Effect<A, E, Workflows.Workflows>,
     registered: ReadonlyArray<WorkflowDefinition> = all,
   ) =>
-    Effect.raceFirst(
-      Effect.scoped(Effect.provide(use, engineOf(registered))),
-      Effect.forever(Effect.andThen(clock.await, TestClock.adjust("1 second"))),
+    // A restart takes time. Every boot's in-memory runner gets machine id 0, so a boot at the
+    // same instant as the last one would mint message ids that one already stored.
+    TestClock.adjust("1 second").pipe(
+      Effect.andThen(
+        Effect.raceFirst(
+          Effect.scoped(Effect.provide(use, engineOf(registered))),
+          Effect.forever(Effect.andThen(clock.await, TestClock.adjust("1 second"))),
+        ),
+      ),
     );
   return { counts, failures, latch, boot, agents, forge, clock, database };
 });
-
 /** The store the engine writes to, for a test to leave what a crash would have left. */
 const exposedStore = () => {
   const made = Deferred.makeUnsafe<WorkflowStore.WorkflowStore["Service"]>();
@@ -1153,14 +1184,12 @@ const exposedStore = () => {
     store: Deferred.await(made),
   };
 };
-
 /** The review workflow sleeps first, which is waiting too; this is its wait for a verdict. */
 const atVerdict = (run: WorkflowRun) => run.status === "waiting" && run.detail === "verdict";
 const status =
   (...statuses: ReadonlyArray<WorkflowRunStatus>) =>
   (run: WorkflowRun) =>
     statuses.includes(run.status);
-
 it.effect(
   "a failing step pauses its run, and resuming runs that step again and nothing before it",
   () =>
@@ -1173,20 +1202,17 @@ it.effect(
           const { runId } = yield* workflows.start("flaky", { id: "a" }, { idempotencyKey: "a" });
           const again = yield* workflows.start("flaky", { id: "a" }, { idempotencyKey: "a" });
           assert.equal(again.runId, runId);
-
           const paused = yield* workflows.waitFor(runId, status("paused"));
           assert.include(paused.detail ?? "", "the dependency is down");
           assert.equal(paused.pauses, 1);
           // It says when it tries again by itself, which is after it paused.
           assert.isTrue(paused.resumesAt !== null && paused.resumesAt > paused.updatedAt);
-
           yield* workflows.resume(runId);
           const pausedAgain = yield* workflows.waitFor(runId, (run) => run.pauses === 2);
           assert.equal(pausedAgain.status, "paused");
           return runId;
         }),
       );
-
       // The server restarts while the run is paused. Nothing retries it until it is resumed.
       yield* boot(
         Effect.gen(function* () {
@@ -1207,14 +1233,15 @@ it.effect(
         }),
       );
       assert.deepStrictEqual(yield* Ref.get(counts), { before: 1, flaky: 1 });
-
       // An hour after it ended its engine journal goes, and starting its key again is still that run.
       yield* boot(
         Effect.gen(function* () {
           const workflows = yield* Workflows.Workflows;
           const journal = Effect.flatMap(
             SqlClient.SqlClient,
-            (sql) => sql<{ readonly n: number | bigint }>`
+            (sql) => sql<{
+              readonly n: number | bigint;
+            }>`
               SELECT COUNT(*) AS n FROM cluster_messages WHERE entity_id = ${runId}
             `,
           ).pipe(
@@ -1231,7 +1258,6 @@ it.effect(
         }),
       );
       assert.deepStrictEqual(yield* Ref.get(counts), { before: 1, flaky: 1 });
-
       // `step.try` hands the failure to the workflow instead of pausing, and runs once by default.
       yield* Ref.set(failures, 1);
       yield* boot(
@@ -1249,7 +1275,6 @@ it.effect(
       );
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect("a signal to a paused run is kept for the resume and does not run the failed step", () =>
   Effect.gen(function* () {
     const { counts, failures, latch, boot } = yield* harness();
@@ -1278,7 +1303,6 @@ it.effect("a signal to a paused run is kept for the resume and does not run the 
     assert.deepStrictEqual(yield* Ref.get(counts), { "bad tries": 3, bad: 1 });
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect("a wait survives a restart, checks what it is signalled with, and steps run once", () =>
   Effect.gen(function* () {
     const { counts, boot } = yield* harness();
@@ -1321,7 +1345,6 @@ it.effect("a wait survives a restart, checks what it is signalled with, and step
     assert.deepStrictEqual(yield* Ref.get(counts), { "check/a": 1, "check/b": 1, after: 1 });
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect("a signal sent before its wait opens is delivered when it does", () =>
   Effect.gen(function* () {
     const { boot } = yield* harness();
@@ -1347,7 +1370,6 @@ it.effect("a signal sent before its wait opens is delivered when it does", () =>
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect.each(["stays live", "expires", "is delivered concurrently"] as const)(
   "a signal buffered as its wait opens %s",
   (how) =>
@@ -1430,7 +1452,6 @@ it.effect.each(["stays live", "expires", "is delivered concurrently"] as const)(
       );
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect("a wait past its timeout wakes with nothing, and a workflow may stop on its own", () =>
   Effect.gen(function* () {
     const { boot } = yield* harness();
@@ -1450,7 +1471,6 @@ it.effect("a wait past its timeout wakes with nothing, and a workflow may stop o
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect("a cancelled run ends, and two steps with one name pause their run", () =>
   Effect.gen(function* () {
     // The start of `v3` is cut off once its row is written, before the engine has it.
@@ -1504,7 +1524,6 @@ it.effect("a cancelled run ends, and two steps with one name pause their run", (
           () => (title as (...args: ReadonlyArray<string>) => unknown)("name", "Release v1"),
           /takes only the text/,
         );
-
         const twice = yield* workflows.start("twice", {}, { idempotencyKey: "t1" });
         const paused = yield* workflows.waitFor(twice.runId, status("paused"));
         assert.include(paused.detail ?? "", 'named "same"');
@@ -1512,7 +1531,6 @@ it.effect("a cancelled run ends, and two steps with one name pause their run", (
         const reserved = yield* workflows.start("reserved", {}, { idempotencyKey: "r1" });
         const refusedName = yield* workflows.waitFor(reserved.runId, status("paused"));
         assert.include(refusedName.detail ?? "", "cleanup step");
-
         const missing = yield* workflows
           .start("nothing", {}, { idempotencyKey: "n1" })
           .pipe(Effect.flip);
@@ -1542,7 +1560,6 @@ it.effect("a cancelled run ends, and two steps with one name pause their run", (
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect(
   "an agent returns checked data, a person answers, and a later step continues the thread",
   () =>
@@ -1561,7 +1578,6 @@ it.effect(
             { project: "p1", issue: "https://github.com/me/app/issues/9" },
             { idempotencyKey: "f1" },
           );
-
           const write = yield* agents.started(runId, "write/0");
           assert.equal(write.project, "p1");
           assert.equal(write.thread, undefined);
@@ -1587,7 +1603,6 @@ it.effect(
             output: { branch: "fix/1" },
             reply: "Pushed fix/1.",
           });
-
           yield* workflows.waitFor(runId, (run) => run.detail === "merge");
           // A person reads what the agent said beside the data it returned.
           const detail = yield* workflows.get(runId);
@@ -1626,7 +1641,6 @@ it.effect(
           const after = yield* DateTime.now;
           yield* workflows.answer(runId, "merge", { choice: "Leave" });
           assert.isUndefined(yield* kept!.mailNext([{ runId, wait: "merge" }]));
-
           const land = yield* agents.started(runId, "land/0");
           assert.equal(land.thread, "thread-1");
           assert.equal(land.outputSchema, undefined);
@@ -1659,7 +1673,6 @@ it.effect(
       );
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect(
   "an agent whose turn dies is tried on a new thread, then its run pauses until resumed",
   () =>
@@ -1686,7 +1699,6 @@ it.effect(
           yield* agents.started(runId, "write/1");
           assert.equal(agents.interrupted.length, 1);
           yield* agents.end(runId, "write/1", { ending: "failed", detail: "provider error" });
-
           const paused = yield* workflows.waitFor(runId, status("paused"));
           assert.include(paused.detail ?? "", "provider error");
           // An agent that gave up starts its whole job again on resume: a person decides that.
@@ -1706,7 +1718,6 @@ it.effect(
       );
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect(
   "a step that dies, or whose result cannot be stored, pauses its run like any failure",
   () =>
@@ -1728,7 +1739,6 @@ it.effect(
           assert.equal((yield* workflows.get(unstorable.runId)).steps[0]?.status, "failed");
           // Never marked done on the way, so each try counts as one more pause.
           yield* workflows.waitFor(unstorable.runId, (run) => run.pauses >= 2);
-
           const loose = yield* workflows.start(
             "broken",
             { how: "undefined" },
@@ -1750,7 +1760,32 @@ it.effect(
       );
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
+it.effect("a step that dies is retried like one that fails", () =>
+  Effect.gen(function* () {
+    let tries = 0;
+    const dying = workflow("dying", { version: 1, payload: Schema.Struct({}) }, () =>
+      step(
+        "flaky",
+        { returns: Schema.String, retry: { times: 2 } },
+        Effect.suspend(() => {
+          if (++tries < 3) throw new Error("not ready");
+          return Effect.succeed("done");
+        }),
+      ),
+    );
+    const { boot } = yield* harness();
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* workflows.start("dying", {}, { idempotencyKey: "dying" });
+        const done = yield* workflows.waitFor(runId, status("completed", "paused"));
+        assert.deepStrictEqual([done.status, done.result], ["completed", "done"]);
+      }),
+      [dying],
+    );
+    assert.strictEqual(tries, 3);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
 it.effect(
   "signals: one per wait, a retried id is not a second one, and early mail a wait cannot read is kept",
   () =>
@@ -1782,7 +1817,6 @@ it.effect(
             yield* workflows.signal(key, { merge: true }, { id: "good" }),
             "already_delivered",
           );
-
           const second = yield* workflows.start(
             "review",
             { change: "k1" },
@@ -1811,7 +1845,6 @@ it.effect(
       );
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect("signals that race for the waits on one channel each wake one of them", () =>
   Effect.gen(function* () {
     // All three senders look before any claims, and the two that lose look again together.
@@ -1857,7 +1890,6 @@ it.effect("signals that race for the waits on one channel each wake one of them"
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect(
   "onEnd runs once however the run ends, and a cancelled run's is tried until it works",
   () =>
@@ -1879,7 +1911,6 @@ it.effect(
           );
           yield* workflows.waitFor(finished.runId, status("completed"));
           yield* workflows.waitFor(stopped.runId, status("stopped"));
-
           const held = yield* workflows.start("owned", { mode: "hold" }, { idempotencyKey: "h" });
           yield* workflows.waitFor(held.runId, status("waiting"));
           yield* Ref.set(failures, 1);
@@ -1945,7 +1976,6 @@ it.effect(
               ["end:hold:cancelled:changed my mind", 1],
             ],
           );
-
           // Cancelled with a step still going: the cleanup waits for that step to finish.
           const busy = yield* workflows.start("owned", { mode: "busy" }, { idempotencyKey: "b" });
           yield* Deferred.await(latch.entered);
@@ -1958,7 +1988,6 @@ it.effect(
       );
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect("a stalled cancellation cleanup retry does not stop another run's timeout", () =>
   Effect.gen(function* () {
     const retried = yield* Deferred.make<void>();
@@ -2002,7 +2031,101 @@ it.effect("a stalled cancellation cleanup retry does not stop another run's time
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
+it.effect("a cancelled run's cleanup cut off by restarts runs again each time and finishes", () =>
+  Effect.gen(function* () {
+    // More restarts than a cleanup has tries, each while it is still at work.
+    const started = Array.from({ length: 5 }, () => Deferred.makeUnsafe<void>());
+    let tries = 0;
+    const slow = workflow(
+      "slowCleanup",
+      {
+        version: 1,
+        payload: Schema.Struct({}),
+        onEnd: () =>
+          Effect.suspend(() => {
+            const at = started[tries++];
+            return at === undefined
+              ? Effect.void
+              : Effect.andThen(Deferred.succeed(at, undefined), Effect.never);
+          }),
+      },
+      () => Effect.asVoid(wait("hold", { returns: Schema.Null })),
+    );
+    const { boot } = yield* harness();
+    const cleanupOf = (runId: string) =>
+      Stream.unwrap(
+        Effect.map(Workflows.Workflows, (workflows) =>
+          workflows.watch.pipe(
+            Stream.mapEffect(() => workflows.get(runId)),
+            Stream.map((run) => run.steps.find((step) => step.name === "onEnd")),
+          ),
+        ),
+      );
+    const runId = yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* workflows.start("slowCleanup", {}, { idempotencyKey: "slow" });
+        yield* workflows.waitFor(runId, status("waiting"));
+        yield* workflows.cancel(runId, "not needed");
+        yield* Deferred.await(started[0]!);
+        return runId;
+      }),
+      [slow],
+    );
+    for (const at of started.slice(1)) {
+      const step = yield* boot(
+        Effect.andThen(Deferred.await(at), Stream.runHead(cleanupOf(runId))),
+        [slow],
+      );
+      // Started again at once, and the try the restart cut off is not counted.
+      assert.equal(Option.getOrThrow(step)?.attempts, 1);
+    }
+    const cleaned = yield* boot(
+      Stream.runHead(Stream.filter(cleanupOf(runId), (step) => step?.status === "completed")),
+      [slow],
+    );
+    assert.equal(Option.getOrThrow(cleaned)?.attempts, 1);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+it.effect("cancelling a run paused at its failed onEnd still gives the cleanup every try", () =>
+  Effect.gen(function* () {
+    // Down for the body's own tries and the cancel's first, then back.
+    let tries = 0;
+    const outage = workflow(
+      "outage",
+      {
+        version: 1,
+        payload: Schema.Struct({}),
+        onEnd: () =>
+          Effect.suspend(() => (++tries <= 5 ? Effect.fail("cleanup service down") : Effect.void)),
+      },
+      () => Effect.void,
+    );
+    const { boot } = yield* harness();
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* workflows.start("outage", {}, { idempotencyKey: "outage" });
+        yield* workflows.waitFor(runId, status("paused"));
+        const cleanup = Effect.map(workflows.get(runId), (run) =>
+          run.steps.find((step) => step.name === "onEnd"),
+        );
+        yield* workflows.cancel(runId, "not needed");
+        // The body's tries are not the cancel's, so the next one rests and keeps its version.
+        const first = yield* cleanup;
+        assert.deepStrictEqual([first?.status, first?.attempts], ["failed", 1]);
+        assert.deepInclude(yield* workflows.unfinished, { workflow: "outage", version: 1 });
+        const cleaned = yield* workflows.watch.pipe(
+          Stream.mapEffect(() => cleanup),
+          Stream.filter((step) => step?.status === "completed"),
+          Stream.runHead,
+        );
+        assert.equal(Option.getOrThrow(cleaned)?.attempts, 2);
+      }),
+      [outage],
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
 it.effect("an invoked run reports how it ended, and cancelling the parent cancels it", () =>
   Effect.gen(function* () {
     const { boot } = yield* harness();
@@ -2037,13 +2160,11 @@ it.effect("an invoked run reports how it ended, and cancelling the parent cancel
           (yield* workflows.waitFor(stopped.runId, status("completed"))).result,
           "stopped: nothing to do",
         );
-
         const held = yield* workflows.start("parent", { mode: "hold" }, { idempotencyKey: "h" });
         yield* workflows.waitFor(held.runId, (run) => run.detail === "kid");
         const child = yield* heldKid;
         yield* workflows.cancel(held.runId, "not needed");
         assert.equal((yield* workflows.get(child.runId)).run.status, "cancelled");
-
         // A kid cancelled by itself is an outcome its parent hears, not a failure.
         const second = yield* workflows.start("parent", { mode: "hold" }, { idempotencyKey: "h2" });
         yield* workflows.waitFor(second.runId, (run) => run.detail === "kid");
@@ -2053,7 +2174,6 @@ it.effect("an invoked run reports how it ended, and cancelling the parent cancel
           (yield* workflows.waitFor(second.runId, status("completed"))).result,
           "cancelled: changed my mind",
         );
-
         const spawner = yield* workflows.start("spawner", {}, { idempotencyKey: "sp" });
         const spawned = (yield* workflows.waitFor(spawner.runId, status("completed")))
           .result as ReadonlyArray<string>;
@@ -2061,7 +2181,6 @@ it.effect("an invoked run reports how it ended, and cancelling the parent cancel
         for (const runId of spawned) {
           assert.equal((yield* workflows.waitFor(runId, status("completed"))).result, "grown");
         }
-
         // A name taken twice pauses the run before the kid it names is started.
         const clash = yield* workflows.start("clash", {}, { idempotencyKey: "c" });
         assert.include(
@@ -2081,7 +2200,6 @@ it.effect("an invoked run reports how it ended, and cancelling the parent cancel
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect("honors the step deadline while a restarted agent turn is still running", () =>
   Effect.gen(function* () {
     const startedAt = DateTime.toEpochMillis(yield* DateTime.now);
@@ -2100,7 +2218,7 @@ it.effect("honors the step deadline while a restarted agent turn is still runnin
         step: "write",
         turn: { threadId: "thread-1", turnId: "original" },
         startedAt,
-        timeoutMs: 60_000,
+        timeoutMs: 60000,
         owesOutput: false,
         onFailure: "return",
       },
@@ -2115,7 +2233,6 @@ it.effect("honors the step deadline while a restarted agent turn is still runnin
     expect(end && "result" in end ? end.result.ending : undefined).toBe("stopped");
   }),
 );
-
 it.effect("two agents run side by side, and one past its time limit is stopped", () =>
   Effect.gen(function* () {
     const { boot, agents } = yield* harness();
@@ -2148,7 +2265,6 @@ it.effect("two agents run side by side, and one past its time limit is stopped",
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect("an agent step in a linked environment keeps its thread there", () =>
   Effect.gen(function* () {
     const { boot, agents } = yield* harness();
@@ -2169,7 +2285,6 @@ it.effect("an agent step in a linked environment keeps its thread there", () =>
           { choice: "Merge" },
           { id: "m1" },
         );
-
         // The step that continues the thread names no environment: the thread carries it.
         const land = yield* agents.started(run.runId, "land/0");
         assert.equal(land.environment, "env-b");
@@ -2189,7 +2304,6 @@ it.effect("an agent step in a linked environment keeps its thread there", () =>
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect("stops a cancelled workflow's agent when its linked environment returns", () =>
   Effect.gen(function* () {
     let online = true;
@@ -2238,7 +2352,6 @@ it.effect("stops a cancelled workflow's agent when its linked environment return
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect("cancelling a run stops its agent, and a turn a person stopped is not tried again", () =>
   Effect.gen(function* () {
     const { boot, agents } = yield* harness();
@@ -2257,7 +2370,6 @@ it.effect("cancelling a run stops its agent, and a turn a person stopped is not 
         assert.deepStrictEqual(agents.interrupted, [
           { threadId: steps[0]?.threadId ?? "no thread", turnId: `${cancelled.runId}/write/0` },
         ]);
-
         const stopped = yield* workflows.start("fix", { project: "p1" }, { idempotencyKey: "x2" });
         yield* agents.started(stopped.runId, "write/0");
         yield* agents.end(stopped.runId, "write/0", { ending: "stopped", detail: "interrupted" });
@@ -2270,7 +2382,6 @@ it.effect("cancelling a run stops its agent, and a turn a person stopped is not 
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect("a watcher is sent the runs again when one changes", () =>
   Effect.gen(function* () {
     const { boot } = yield* harness();
@@ -2304,7 +2415,6 @@ it.effect("a watcher is sent the runs again when one changes", () =>
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect.each(["live list", "parent detail"] as const)(
   "the %s sends previews for new and older runs while their full results stay readable",
   (view) =>
@@ -2316,7 +2426,7 @@ it.effect.each(["live list", "parent detail"] as const)(
           const workflows = yield* Workflows.Workflows;
           const store = yield* exposed.store;
           const sql = yield* SqlClient.SqlClient;
-          const report = { summary: "Shipped\nwith notes", log: "x".repeat(5_000) };
+          const report = { summary: "Shipped\nwith notes", log: "x".repeat(5000) };
           const preview = { summary: "Shipped" };
           const parentId = view === "parent detail" ? "parent" : undefined;
           for (const runId of parentId === undefined
@@ -2341,7 +2451,10 @@ it.effect.each(["live list", "parent detail"] as const)(
           SET status = 'completed', ended_at = started_at, result_json = ${JSON.stringify(report)}
           WHERE run_id = 'older'
         `;
-          const stored = sql<{ run_id: string; preview_json: string }>`
+          const stored = sql<{
+            run_id: string;
+            preview_json: string;
+          }>`
           SELECT run_id, preview_json FROM workflow_run_result_previews ORDER BY run_id
         `;
           assert.deepStrictEqual(yield* stored, [
@@ -2370,7 +2483,6 @@ it.effect.each(["live list", "parent detail"] as const)(
       );
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect(
   "a schedule starts one run when it is due, and one for all the times a restart missed",
   () =>
@@ -2424,7 +2536,6 @@ it.effect(
       );
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect("an issue opened after the workflow loaded starts one run, which can comment on it", () =>
   Effect.gen(function* () {
     const starts: Array<string> = [];
@@ -2488,7 +2599,6 @@ it.effect("an issue opened after the workflow loaded starts one run, which can c
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect("an issue trigger's start cut off before the engine got it runs after a restart", () =>
   Effect.gen(function* () {
     let cutOff = true;
@@ -2537,7 +2647,6 @@ it.effect("an issue trigger's start cut off before the engine got it runs after 
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect(
   "a cut-off run cancelled while the sweep hands it over is cleaned up after its step",
   () =>
@@ -2622,7 +2731,6 @@ it.effect(
       );
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect("a pull request opened behind hundreds of recently updated ones still starts a run", () =>
   Effect.gen(function* () {
     const { boot, forge } = yield* harness();
@@ -2632,7 +2740,7 @@ it.effect("a pull request opened behind hundreds of recently updated ones still 
         version: 1,
         payload: PullRequest,
         returns: Schema.Number,
-        triggers: [pullRequests.opened({ project: PROJECT })],
+        triggers: [pullRequests.opened({ project: PROJECT, query: "billing" })],
       },
       (pullRequest) => Effect.succeed(pullRequest.number),
     );
@@ -2643,8 +2751,15 @@ it.effect("a pull request opened behind hundreds of recently updated ones still 
         yield* TestClock.adjust("2 minutes");
         // A newer one is read first; it must not move the mark past the one behind the old ones.
         forge.openPullRequests.push(
-          pullRequestAt(1000, "1970-01-01T00:01:00.000Z", "1970-01-01T00:01:00.000Z"),
-          pullRequestAt(2000, "1970-01-01T00:01:45.000Z", "1970-01-01T00:01:45.000Z"),
+          pullRequestAt(4000, "1970-01-01T00:01:50.000Z", "1970-01-01T00:01:50.000Z"),
+          {
+            ...pullRequestAt(1000, "1970-01-01T00:01:00.000Z", "1970-01-01T00:01:00.000Z"),
+            title: "Billing retries",
+          },
+          {
+            ...pullRequestAt(2000, "1970-01-01T00:01:45.000Z", "1970-01-01T00:01:45.000Z"),
+            title: "Billing retries",
+          },
           decodePullRequest({
             ...pullRequestAt(3000, "1969-12-01T00:00:00.000Z", "1969-12-01T00:00:00.000Z"),
             provider: "gitlab",
@@ -2671,7 +2786,110 @@ it.effect("a pull request opened behind hundreds of recently updated ones still 
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
+it.effect("a pull request in a temporarily unreadable repository still starts a run", () =>
+  Effect.gen(function* () {
+    const { boot, forge } = yield* harness();
+    const review = workflow(
+      "review",
+      {
+        version: 1,
+        payload: PullRequest,
+        returns: Schema.Number,
+        triggers: [pullRequests.opened({ project: PROJECT })],
+      },
+      (pullRequest) => Effect.succeed(pullRequest.number),
+    );
+    const older = decodePullRequest({
+      ...pullRequestAt(1000, "1970-01-01T00:01:00.000Z", "1970-01-01T00:01:00.000Z"),
+      provider: "gitlab",
+      host: "gitlab.com",
+      repository: "me/docs",
+      url: "https://gitlab.com/me/docs/-/merge_requests/1000",
+    });
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        yield* workflows.sweep;
+        forge.unreadablePullRequestRepositories.add(older.repository);
+        forge.openPullRequests.push(
+          older,
+          pullRequestAt(2000, "1970-01-01T00:01:45.000Z", "1970-01-01T00:01:45.000Z"),
+        );
+        yield* TestClock.adjust("2 minutes");
+        yield* workflows.sweep;
+        const runs = yield* workflows.list();
+        assert.lengthOf(runs, 1);
+        assert.equal((yield* workflows.waitFor(runs[0]!.runId, status("completed"))).result, 2000);
+      }),
+      [review],
+    );
+    forge.unreadablePullRequestRepositories.delete(older.repository);
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        yield* workflows.sweep;
+        const runs = yield* workflows.list();
+        const results = yield* Effect.forEach(runs, (run) =>
+          Effect.map(workflows.waitFor(run.runId, status("completed")), (done) => done.result),
+        );
+        assert.deepStrictEqual(results.toSorted(), [1000, 2000]);
+      }),
+      [review],
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+it.effect("an issue in a temporarily unreadable tracker scope still starts a run", () =>
+  Effect.gen(function* () {
+    const { boot, forge } = yield* harness();
+    const triage = workflow(
+      "triage",
+      {
+        version: 1,
+        payload: Issue,
+        returns: Schema.String,
+        triggers: [issues.opened({ project: PROJECT })],
+      },
+      (issue) => Effect.succeed(issue.key),
+    );
+    const older = decodeIssue({
+      ...issueAt("1000", "1970-01-01T00:01:00.000Z"),
+      tracker: "linear",
+      host: "linear.app",
+      scope: "ENG",
+      url: "https://linear.app/me/issue/ENG-1000",
+    });
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        yield* workflows.sweep;
+        forge.unreadableIssueScopes.add(older.scope);
+        forge.open.push(older, issueAt("2000", "1970-01-01T00:01:45.000Z"));
+        yield* TestClock.adjust("2 minutes");
+        yield* workflows.sweep;
+        const runs = yield* workflows.list();
+        assert.lengthOf(runs, 1);
+        assert.equal(
+          (yield* workflows.waitFor(runs[0]!.runId, status("completed"))).result,
+          "2000",
+        );
+      }),
+      [triage],
+    );
+    forge.unreadableIssueScopes.delete(older.scope);
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        yield* workflows.sweep;
+        const runs = yield* workflows.list();
+        const results = yield* Effect.forEach(runs, (run) =>
+          Effect.map(workflows.waitFor(run.runId, status("completed")), (done) => done.result),
+        );
+        assert.deepStrictEqual(results.toSorted(), ["1000", "2000"]);
+      }),
+      [triage],
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
 it.effect("a wait on a pull request ends when its checks have, and says how", () =>
   Effect.gen(function* () {
     const { boot, forge } = yield* harness();
@@ -2706,7 +2924,6 @@ it.effect("a wait on a pull request ends when its checks have, and says how", ()
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect("a daily schedule written another way after a restart keeps its next time and runs", () =>
   Effect.gen(function* () {
     const { boot, database } = yield* harness();
@@ -2722,19 +2939,28 @@ it.effect("a daily schedule written another way after a restart keeps its next t
       ] as never;
     const swept = Effect.flatMap(Workflows.Workflows, (workflows) => workflows.sweep).pipe(
       Effect.andThen(
-        db((sql) => sql<{ idempotency_key: string }>`SELECT idempotency_key FROM workflow_runs`),
+        db(
+          (sql) =>
+            sql<{
+              idempotency_key: string;
+            }>`SELECT idempotency_key FROM workflow_runs`,
+        ),
       ),
       Effect.map((runs) => runs.map((run) => run.idempotency_key)),
     );
     const saved = db(
-      (sql) => sql<{ trigger_id: string; next_at: string }>`SELECT * FROM workflow_triggers`,
+      (sql) =>
+        sql<{
+          trigger_id: string;
+          next_at: string;
+        }>`SELECT * FROM workflow_triggers`,
     );
     // Saved by a server from before ids stopped following the spelling.
     assert.deepStrictEqual(yield* boot(swept, standup("09:00")), []);
     const [first] = yield* saved;
     yield* db((sql) => sql`UPDATE workflow_triggers SET trigger_id = 'standup/daily:9:00:all'`);
     // Down until a minute past the time, which is within what a daily schedule catches up on.
-    yield* TestClock.setTime(Date.parse(first!.next_at) + 60_000);
+    yield* TestClock.setTime(Date.parse(first!.next_at) + 60000);
     const key = `trigger:standup/daily:9:00:all:${first!.next_at}`;
     assert.deepStrictEqual(yield* boot(swept, standup("09:00")), [key]);
     const [moved, ...others] = yield* saved;
@@ -2748,14 +2974,53 @@ it.effect("a daily schedule written another way after a restart keeps its next t
     const dayAfter = DateTime.formatIso(
       DateTime.add(DateTime.makeUnsafe(first!.next_at), { days: 2 }),
     );
-    yield* TestClock.setTime(Date.parse(dayAfter) + 5 * 60_000);
+    yield* TestClock.setTime(Date.parse(dayAfter) + 5 * 60000);
     assert.sameMembers(yield* boot(swept, standup("09:00")), [
       key,
       `trigger:standup/daily:9:00:all:${dayAfter}`,
     ]);
+    // Saved an hour's zone to the east, a time moves to 09:00 here instead of starting early.
+    const [upcoming] = yield* saved;
+    const early = DateTime.formatIso(
+      DateTime.subtract(DateTime.makeUnsafe(upcoming!.next_at), { hours: 1 }),
+    );
+    yield* db((sql) => sql`UPDATE workflow_triggers SET next_at = ${early}`);
+    yield* TestClock.setTime(Date.parse(early) + 60000);
+    assert.lengthOf(yield* boot(swept, standup("09:00")), 2);
+    assert.deepStrictEqual(yield* saved, [upcoming!]);
+    // If its run had started before a crash, 09:00 here is that same run, not a second one.
+    const earlyKey = `trigger:standup/daily:9:00:all:${early}`;
+    yield* db(
+      (sql) => sql`UPDATE workflow_runs SET idempotency_key = ${earlyKey}
+        WHERE idempotency_key = ${key}`,
+    );
+    yield* db((sql) => sql`UPDATE workflow_triggers SET next_at = ${early}`);
+    assert.lengthOf(yield* boot(swept, standup("09:00")), 2);
+    yield* TestClock.setTime(Date.parse(upcoming!.next_at) + 60000);
+    assert.lengthOf(yield* boot(swept, standup("09:00")), 2);
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
+it("a daily schedule keeps its weekdays when the caller's array changes", () => {
+  const weekdays = [3, 1, 1];
+  const trigger = daily("09:00", { weekdays });
+  weekdays.splice(0, weekdays.length, 0);
+  assert.deepStrictEqual(trigger, {
+    kind: "schedule",
+    id: "daily:09:00:1,3",
+    schedule: { type: "fixed_time", timeOfDay: "09:00", weekdays: [1, 3] },
+  });
+});
+it("an issue trigger keeps its labels when the caller's array changes", () => {
+  const labels = ["bug", "urgent"];
+  const trigger = issues.opened({ project: PROJECT, labels });
+  labels.splice(0, labels.length, "docs");
+  assert.deepStrictEqual(trigger, {
+    kind: "issues",
+    id: JSON.stringify(["issues", PROJECT, ["bug", "urgent"], ""]),
+    project: PROJECT,
+    labels: ["bug", "urgent"],
+  });
+});
 it.effect("does not run an issue trigger again after its skipped run is pruned", () =>
   Effect.gen(function* () {
     const definition = workflow(
@@ -2805,7 +3070,6 @@ it.effect("does not run an issue trigger again after its skipped run is pruned",
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect("a request to a hook starts a run, its retry is the same run, and a bad token none", () =>
   Effect.gen(function* () {
     const { boot } = yield* harness();
@@ -2827,17 +3091,14 @@ it.effect("a request to a hook starts a run, its retry is the same run, and a ba
             token: withToken,
             request: request(body, delivery),
           });
-
         assert.isTrue(Option.isNone(yield* deliver("hello", "d1", "not the token")));
         const first = Option.getOrThrow(yield* deliver("hello", "d1"));
         assert.deepStrictEqual(Option.getOrThrow(yield* deliver("hello", "d1")), first);
         const done = yield* workflows.waitFor(first.runId, status("completed"));
         assert.equal(done.result, "hello");
-
         const ping = Option.getOrThrow(yield* deliver("ping", "d2"));
         const skipped = yield* workflows.waitFor(ping.runId, status("skipped"));
         assert.equal(skipped.detail, "only a ping");
-
         const send = (headers: Record<string, string>, body: string) =>
           workflows.deliver({
             hookId: hookId!,
@@ -2863,7 +3124,6 @@ it.effect("a request to a hook starts a run, its retry is the same run, and a ba
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect("a hook starts sixty runs a minute; a retry of one it started still answers", () =>
   Effect.gen(function* () {
     const { boot, clock } = yield* harness();
@@ -2892,7 +3152,6 @@ it.effect("a hook starts sixty runs a minute; a retry of one it started still an
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect("a step finds runs by their key, wakes everyone at a key, and cancels another run", () =>
   Effect.gen(function* () {
     const { boot } = yield* harness();
@@ -2913,7 +3172,6 @@ it.effect("a step finds runs by their key, wakes everyone at a key, and cancels 
         // Not at a gate, and not started as a visit: none of the keeper's business.
         yield* workflows.start("review", { change: "north" }, { idempotencyKey: "other" });
         for (const run of [one, two, three]) yield* workflows.waitFor(run.runId, status("waiting"));
-
         assert.deepStrictEqual((yield* keeper("look")).result, [
           "visit/1 waiting",
           "visit/2 waiting",
@@ -2942,7 +3200,6 @@ it.effect("a step finds runs by their key, wakes everyone at a key, and cancels 
           assert.equal((yield* workflows.waitFor(run.runId, status("completed"))).result, "go on");
         }
         assert.equal((yield* workflows.get(three.runId)).run.status, "waiting");
-
         yield* keeper("dismiss");
         const dismissed = (yield* workflows.get(three.runId)).run;
         assert.deepStrictEqual(
@@ -2957,10 +3214,28 @@ it.effect("a step finds runs by their key, wakes everyone at a key, and cancels 
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect("a withdrawn question ends unanswered, and its run goes on and can ask again", () =>
   Effect.gen(function* () {
-    const { boot } = yield* harness();
+    const looked = yield* Deferred.make<WorkflowStore.WorkflowStore["Service"]>();
+    const release = yield* Deferred.make<void>();
+    // Let the answer find the open question, then withdraw it before the answer can claim it.
+    const store = Layer.effect(
+      WorkflowStore.WorkflowStore,
+      Effect.gen(function* () {
+        const real = yield* WorkflowStore.make;
+        return WorkflowStore.WorkflowStore.of({
+          ...real,
+          waitAt: Effect.fnUntraced(function* (address) {
+            const wait = yield* real.waitAt(address);
+            if (wait?.name === "wanted" && (yield* Deferred.succeed(looked, real))) {
+              yield* Deferred.await(release);
+            }
+            return wait;
+          }),
+        });
+      }),
+    );
+    const { boot } = yield* harness(store);
     yield* boot(
       Effect.gen(function* () {
         const workflows = yield* Workflows.Workflows;
@@ -2976,8 +3251,15 @@ it.effect("a withdrawn question ends unanswered, and its run goes on and can ask
           return [ended.result, run.runId] as const;
         });
         // A run withdraws it from a step; the step that asked records who and why.
+        const answer = yield* Effect.forkChild(
+          workflows.answer(runId, "wanted", { choice: "Yes" }),
+        );
+        const kept = yield* Deferred.await(looked);
         const [withdrawn, by] = yield* withdrawer("x1", "wanted");
         assert.equal(withdrawn, "withdrawn");
+        yield* Deferred.succeed(release, undefined);
+        yield* Fiber.join(answer);
+        assert.isUndefined(yield* kept.mailNext([{ runId, wait: "wanted" }]));
         yield* workflows.waitFor(runId, (run) => run.detail === "again");
         assert.deepStrictEqual(
           (yield* workflows.questions).map((question) => question.name),
@@ -3005,7 +3287,6 @@ it.effect("a withdrawn question ends unanswered, and its run goes on and can ask
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect("a list by tag keeps the runs that did something apart from skipped ones", () =>
   Effect.gen(function* () {
     const { boot, database } = yield* harness();
@@ -3035,7 +3316,6 @@ it.effect("a list by tag keeps the runs that did something apart from skipped on
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect("questions carry their kind and runs their tags, and both can be filtered by", () =>
   Effect.gen(function* () {
     const { boot } = yield* harness();
@@ -3098,7 +3378,10 @@ it.effect("questions carry their kind and runs their tags, and both can be filte
         );
         const find = Effect.fn(function* (
           key: string,
-          filter: { readonly kind?: string; readonly tag?: string },
+          filter: {
+            readonly kind?: string;
+            readonly tag?: string;
+          },
         ) {
           const run = yield* workflows.start("finder", filter, { idempotencyKey: key });
           return (yield* workflows.waitFor(run.runId, status("completed", "paused"))).result;
@@ -3109,7 +3392,6 @@ it.effect("questions carry their kind and runs their tags, and both can be filte
         yield* workflows.answer(intended.runId, "sort", { choice: "Yes" });
         yield* workflows.waitFor(intended.runId, status("completed"));
         assert.deepStrictEqual(yield* find("by-kind-after", { kind: "intended" }), []);
-
         // A kind the workflow does not declare is asked all the same, and kept as it was written.
         const typo = yield* sort("d", [], "feture");
         yield* workflows.waitFor(typo.runId, status("waiting"));
@@ -3130,7 +3412,6 @@ it.effect("questions carry their kind and runs their tags, and both can be filte
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect(
   "a question shows what its choices do and its links, wants a reason where asked, and keeps who answered",
   () =>
@@ -3176,7 +3457,9 @@ it.effect(
           // Sampled before the wait for the run: the clock runs on while that waits.
           const after = yield* DateTime.now;
           const done = yield* workflows.waitFor(runId, status("completed"));
-          const { answeredAt, ...answer } = done.result as { readonly answeredAt: string };
+          const { answeredAt, ...answer } = done.result as {
+            readonly answeredAt: string;
+          };
           assert.deepStrictEqual(answer, {
             choice: "No",
             reason: "Out of scope",
@@ -3188,18 +3471,22 @@ it.effect(
       );
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 /** What the run's `merge` question was answered with. */
-const mergeAnswer = (steps: ReadonlyArray<{ readonly name: string; readonly result: unknown }>) =>
-  steps.find((step) => step.name === "merge")!.result as { readonly answeredAt: string };
-
+const mergeAnswer = (
+  steps: ReadonlyArray<{
+    readonly name: string;
+    readonly result: unknown;
+  }>,
+) =>
+  steps.find((step) => step.name === "merge")!.result as {
+    readonly answeredAt: string;
+  };
 /** What a sender has no say in, each claimed as another client's. */
 const claimed = {
   answeredBy: "Laptop",
   answeredBySession: "session-laptop",
   answeredAt: "2020-01-01T00:00:00.000Z",
 };
-
 it.effect(
   "a signal kept for a question that has not opened answers as its sender when received, not as the session it claims",
   () =>
@@ -3250,7 +3537,6 @@ it.effect(
       );
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect("a run says what it is about, and is found by it", () =>
   Effect.gen(function* () {
     const { boot } = yield* harness();
@@ -3311,7 +3597,6 @@ it.effect("a run says what it is about, and is found by it", () =>
           (yield* workflows.list({ subject: "thread-1" })).map((run) => run.runId),
           [moved.runId],
         );
-
         const finder = yield* workflows.start(
           "aboutFinder",
           { threadId: "thread-1", url: issue.url },
@@ -3336,7 +3621,6 @@ it.effect("a run says what it is about, and is found by it", () =>
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect("an item finds its runs past the newest 500 runs of every subject", () =>
   Effect.gen(function* () {
     const exposed = exposedStore();
@@ -3385,7 +3669,6 @@ it.effect("an item finds its runs past the newest 500 runs of every subject", ()
           [target.runId],
         );
         assert.deepStrictEqual(about.questions, []);
-
         // Named without its address, the issue is found by what it is, as its own view knows it.
         const { url: _url, ...unaddressed } = { ...issue, key: "413" };
         const quiet = yield* workflows.start(
@@ -3412,7 +3695,92 @@ it.effect("an item finds its runs past the newest 500 runs of every subject", ()
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
+it.effect("a linked agent keeps its turn when only the wait for it lost the link", () =>
+  Effect.gen(function* () {
+    let drops = 1;
+    let reads = 0;
+    let waitsOn: Deferred.Deferred<void> | undefined;
+    const { boot, agents } = yield* harness(undefined, ({ service }) => ({
+      ...service,
+      result: (turn, options) =>
+        Effect.suspend(() => {
+          // Only the linked machine is out of reach, not the one the fallback runs on.
+          if (turn.environment === undefined) return service.result(turn, options);
+          reads++;
+          const lost = Effect.fail(new WorkflowAgentError({ reason: "the link is down" }));
+          if (waitsOn !== undefined) return Effect.andThen(Deferred.await(waitsOn), lost);
+          return drops-- > 0 ? lost : service.result(turn, options);
+        }),
+    }));
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        // The link is back by the next call, and the turn there never stopped working.
+        const { runId } = yield* workflows.start(
+          "fallback",
+          { project: "p1", environment: "env-b" },
+          { idempotencyKey: "blip" },
+        );
+        yield* agents.started(runId, "first/0");
+        yield* Effect.raceFirst(
+          agents.started(runId, "first/1"),
+          workflows
+            .waitFor(runId, (run) => run.detail === "agent first")
+            .pipe(
+              Effect.andThen(TestClock.adjust("5 minutes")),
+              Effect.andThen(agents.end(runId, "first/0", { output: { head: "abc" } })),
+              Effect.andThen(workflows.waitFor(runId, status("completed", "paused"))),
+            ),
+        );
+        assert.deepStrictEqual(agents.interrupted, []);
+        assert.equal((yield* workflows.get(runId)).run.result, "abc");
+        // A link that stays down is not waited on for ever. The step fails with its turn left
+        // alone, since a stop would reach a healthy turn once the link is back, and the workflow
+        // goes on to its fallback.
+        drops = Infinity;
+        const down = yield* workflows.start(
+          "fallback",
+          { project: "p1", environment: "env-b" },
+          { idempotencyKey: "down" },
+        );
+        yield* agents.started(down.runId, "second/0");
+        yield* agents.end(down.runId, "second/0", { output: { head: "def" } });
+        const fellBack = yield* workflows.waitFor(down.runId, status("completed", "paused"));
+        assert.deepStrictEqual(
+          [fellBack.result, reads, agents.interrupted],
+          [
+            "def after: the agent's turn was cut short: the link is down; its turn may still be running",
+            6,
+            [],
+          ],
+        );
+        // While the link is down the step is still running and the run keeps what it holds, so
+        // cancelling the run reaches the turn it has been watching all along.
+        const outage = yield* Deferred.make<void>();
+        waitsOn = outage;
+        const cancelled = yield* workflows.start(
+          "fallback",
+          { project: "p1", environment: "env-b" },
+          { idempotencyKey: "cancelled" },
+        );
+        yield* agents.started(cancelled.runId, "first/0");
+        const held = yield* workflows.waitFor(
+          cancelled.runId,
+          (run) => run.detail === "agent first",
+        );
+        assert.deepStrictEqual(
+          [held.status, (yield* workflows.get(cancelled.runId)).steps[0]?.status],
+          ["waiting", "running"],
+        );
+        yield* workflows.cancel(cancelled.runId);
+        assert.deepStrictEqual(
+          agents.interrupted.map((stop) => stop.turnId),
+          [`${cancelled.runId}/first/0`],
+        );
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
 it.effect("a workflow can take an agent's failure as an answer and go on", () =>
   Effect.gen(function* () {
     const { boot, agents } = yield* harness();
@@ -3440,7 +3808,25 @@ it.effect("a workflow can take an agent's failure as an answer and go on", () =>
             ["second", "completed"],
           ],
         );
-
+        // A usage limit ends a second try the same way: the step fails with it at once.
+        const limited = yield* workflows.start(
+          "fallback",
+          { project: "p1" },
+          { idempotencyKey: "limit" },
+        );
+        yield* agents.started(limited.runId, "first/0");
+        yield* agents.end(limited.runId, "first/0", {
+          ending: "failed",
+          detail: "failed: You've hit your usage limit.",
+          usageLimited: true,
+        });
+        yield* agents.started(limited.runId, "second/0");
+        yield* agents.end(limited.runId, "second/0", { output: { head: "xyz" } });
+        const waited = yield* workflows.waitFor(limited.runId, status("completed", "paused"));
+        assert.equal(
+          waited.result,
+          "xyz after: the agent's turn was cut short: failed: You've hit your usage limit.",
+        );
         // An agent that cannot be started at all is an answer too.
         const lost = yield* workflows.start(
           "fallback",
@@ -3454,7 +3840,6 @@ it.effect("a workflow can take an agent's failure as an answer and go on", () =>
           found.result,
           "def after: the agent could not be started: No project is registered there.",
         );
-
         // A result that cannot be read leaves the turn maybe running: a stop that fails gives up
         // the step, and no second turn starts beside it.
         const stopsBefore = agents.interrupted.length;
@@ -3470,7 +3855,6 @@ it.effect("a workflow can take an agent's failure as an answer and go on", () =>
         yield* agents.end(unread.runId, "second/0", { output: { head: "jkl" } });
         const gaveUp = yield* workflows.waitFor(unread.runId, status("completed", "paused"));
         assert.include(gaveUp.result as string, "its turn could not be stopped");
-
         // One past its time whose turn cannot be stopped says so, for the workflow to weigh.
         agents.refuseStops(3);
         const stuck = yield* workflows.start(
@@ -3482,7 +3866,6 @@ it.effect("a workflow can take an agent's failure as an answer and go on", () =>
         yield* agents.end(stuck.runId, "second/0", { output: { head: "ghi" } });
         const weighed = yield* workflows.waitFor(stuck.runId, status("completed", "paused"));
         assert.include(weighed.result as string, "its turn could not be stopped");
-
         // A stop turned down once gets through on its retry, and the step says it was stopped.
         const before = agents.interrupted.length;
         agents.refuseStops(1);
@@ -3497,7 +3880,6 @@ it.effect("a workflow can take an agent's failure as an answer and go on", () =>
         const retried = yield* workflows.waitFor(late.runId, status("completed", "paused"));
         assert.equal(retried.status, "completed");
         assert.notInclude(retried.result as string, "could not be stopped");
-
         // A result that arrived as its time ran out, before it was read, is still the answer.
         agents.unansweredResult("first/0");
         const lastMinute = yield* workflows.start(
@@ -3510,7 +3892,6 @@ it.effect("a workflow can take an agent's failure as an answer and go on", () =>
         yield* agents.end(lastMinute.runId, "second/0", { output: { head: "not needed" } });
         const answered = yield* workflows.waitFor(lastMinute.runId, status("completed", "paused"));
         assert.equal(answered.result, "pqr");
-
         // One whose turn had ended without its result is not said to be stopped: the agent may
         // answer from a later turn nobody stopped.
         agents.unansweredResult("first/0");
@@ -3525,7 +3906,6 @@ it.effect("a workflow can take an agent's failure as an answer and go on", () =>
         yield* agents.end(owing.runId, "second/0", { output: { head: "stu" } });
         const owed = yield* workflows.waitFor(owing.runId, status("completed", "paused"));
         assert.include(owed.result as string, "may still be at work");
-
         // One that did the work and never gave its result is not given the job again: it may
         // have acted on it already.
         const silent = yield* workflows.start(
@@ -3544,7 +3924,6 @@ it.effect("a workflow can take an agent's failure as an answer and go on", () =>
           once.result as string,
           /^vwx after: the agent did not return a result: .* in thread-\d+$/,
         );
-
         // A correction that cannot be sent leaves the failure with the thread the work is in.
         const unasked = yield* workflows.start(
           "fallback",
@@ -3561,7 +3940,6 @@ it.effect("a workflow can take an agent's failure as an answer and go on", () =>
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect(
   "a pool lets in as many as it holds, in the order they came, through cancels and restarts",
   () =>
@@ -3572,7 +3950,10 @@ it.effect(
         run.status === "waiting" && run.detail === detail;
       const places = Effect.flatMap(
         SqlClient.SqlClient,
-        (sql) => sql<{ readonly state: string; readonly n: number | bigint }>`
+        (sql) => sql<{
+          readonly state: string;
+          readonly n: number | bigint;
+        }>`
         SELECT state, COUNT(*) AS n FROM workflow_pool_places GROUP BY state ORDER BY state
       `,
       ).pipe(
@@ -3602,7 +3983,6 @@ it.effect(
             [queued?.kind, queued?.status, queued?.ahead],
             ["queue", "running", 7],
           );
-
           // Ending a holder lets in the next, and cancelling one does too, with no sweep.
           yield* clock.close;
           yield* workflows.signal({ runId: ids[0]!, wait: "done" }, null, { id: "done-0" });
@@ -3616,7 +3996,6 @@ it.effect(
           return ids;
         }),
       );
-
       // After a restart mid-hold the same two hold, and the next in line follows when one ends.
       yield* boot(
         Effect.gen(function* () {
@@ -3632,7 +4011,6 @@ it.effect(
       );
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect("a workflow with a concurrency runs that many at once and queues the rest", () =>
   Effect.gen(function* () {
     entered.length = 0;
@@ -3659,7 +4037,6 @@ it.effect("a workflow with a concurrency runs that many at once and queues the r
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect("a workflow's concurrency place is held until its cleanup is done", () =>
   Effect.gen(function* () {
     entered.length = 0;
@@ -3668,7 +4045,9 @@ it.effect("a workflow's concurrency place is held until its cleanup is done", ()
     const { boot, database } = yield* harness();
     const states = Effect.flatMap(
       SqlClient.SqlClient,
-      (sql) => sql<{ readonly state: string }>`
+      (sql) => sql<{
+        readonly state: string;
+      }>`
         SELECT state FROM workflow_pool_places ORDER BY seq
       `,
     ).pipe(
@@ -3694,7 +4073,6 @@ it.effect("a workflow's concurrency place is held until its cleanup is done", ()
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect("a body that fails in a way its run catches gives its place back", () =>
   Effect.gen(function* () {
     entered.length = 0;
@@ -3711,7 +4089,6 @@ it.effect("a body that fails in a way its run catches gives its place back", () 
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect("a run that pauses gives its place back, and once resumed queues for it again", () =>
   Effect.gen(function* () {
     entered.length = 0;
@@ -3742,7 +4119,6 @@ it.effect("a run that pauses gives its place back, and once resumed queues for i
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect("a pool grant committed before a restart preserves a requested resume", () =>
   Effect.gen(function* () {
     lockFailures.left = 1;
@@ -3786,7 +4162,6 @@ it.effect("a pool grant committed before a restart preserves a requested resume"
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect("a watcher refreshes progress only for runs that change", () =>
   Effect.gen(function* () {
     const made = yield* Deferred.make<WorkflowStore.WorkflowStore["Service"]>();
@@ -3823,12 +4198,10 @@ it.effect("a watcher refreshes progress only for runs that change", () =>
         yield* store.stepEnded("finished", "review", "completed", null);
         yield* store.runEnded("finished", "completed", null, null);
         yield* store.stepStarted("first", "review", "step");
-
         const pull = yield* Stream.toPull(Workflows.wholeLists(workflows.watch));
         const [initial] = yield* pull;
         assert.equal(initial.runs.find((run) => run.runId === "finished")?.progress?.done, 1);
         assert.isUndefined(initial.runs.find((run) => run.runId === "second")?.progress);
-
         yield* store.stepStarted("first", "checks", "step");
         yield* store.stepEnded("first", "checks", "completed", null);
         yield* store.stepStarted("second", "review", "step");
@@ -3840,11 +4213,9 @@ it.effect("a watcher refreshes progress only for runs that change", () =>
           parallel.runs.find((run) => run.runId === "second")?.progress?.step?.status,
           "running",
         );
-
         yield* store.stepEnded("first", "review", "failed", null);
         const [failed] = yield* pull;
         assert.equal(failed.runs.find((run) => run.runId === "first")?.progress?.failed, 1);
-
         yield* store.stepStarted("first", "review", "step");
         yield* store.stepStarted("finished", "cleanup", "step");
         const [reopened] = yield* pull;
@@ -3864,7 +4235,6 @@ it.effect("a watcher refreshes progress only for runs that change", () =>
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect("one run moving sends a watcher an update about that run, not the whole list", () =>
   Effect.gen(function* () {
     const { boot } = yield* harness();
@@ -3905,7 +4275,6 @@ it.effect("one run moving sends a watcher an update about that run, not the whol
             : Effect.asVoid(workflows.answer(runId, "sort", { choice: "No" }));
           return Option.getOrThrow(yield* Fiber.join(update));
         });
-
         yield* park(0, 10);
         const fewOthers = [
           yield* updateWhen("north-1", "signal"),
@@ -3924,7 +4293,6 @@ it.effect("one run moving sends a watcher an update about that run, not the whol
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
 it.effect("a run cancelled while its start is in flight never executes a step", () =>
   Effect.gen(function* () {
     const executed = yield* Ref.make(0);
@@ -3967,7 +4335,9 @@ it.effect("a run cancelled while its start is in flight never executes a step", 
         // A start hands its run over before it returns, and the engine journals what it is handed.
         const journal = yield* Effect.flatMap(
           SqlClient.SqlClient,
-          (sql) => sql<{ readonly n: number | bigint }>`
+          (sql) => sql<{
+            readonly n: number | bigint;
+          }>`
             SELECT COUNT(*) AS n FROM cluster_messages WHERE entity_id = ${runId}
           `,
         ).pipe(Effect.provide(database));
@@ -3975,6 +4345,66 @@ it.effect("a run cancelled while its start is in flight never executes a step", 
         assert.equal(yield* Ref.get(executed), 0);
       }),
       [effects],
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+it.effect("the cleanup sweep reads no cancelled run whose version has no onEnd", () =>
+  Effect.gen(function* () {
+    const { boot, database } = yield* harness();
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        // `reading` has no `onEnd`, so nothing is left to clean up once it is cancelled.
+        const { runId } = yield* workflows.start("reading", {}, { idempotencyKey: "r" });
+        yield* workflows.waitFor(runId, status("waiting"));
+        yield* workflows.cancel(runId, "not needed");
+        yield* workflows.waitFor(runId, status("cancelled"));
+        const statements: Array<readonly [string, ReadonlyArray<unknown>]> = [];
+        yield* workflows.sweep.pipe(
+          Effect.provideService(Statement.CurrentTransformer, (statement) => {
+            statements.push(statement.compile());
+            return Effect.succeed(statement);
+          }),
+        );
+        const toEnd = statements.filter(([query]) => query.includes("end_attempts"));
+        const read = yield* Effect.forEach(toEnd, ([query, params]) =>
+          Effect.flatMap(SqlClient.SqlClient, (sql) =>
+            sql.unsafe<{
+              run_id: string;
+              engine_tag: string;
+            }>(query, params),
+          ).pipe(Effect.provide(database)),
+        );
+        assert.deepStrictEqual(
+          read.flat().map((row) => row.engine_tag),
+          [],
+          "each sweep loads the input of a cancelled run it can never clean up",
+        );
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+// Workflow files are not typechecked, and a body reached the server's own forge with BigInts on.
+const forgeInBody = workflow(
+  "forgeInBody",
+  { version: 1, payload: Schema.Struct({}), returns: Schema.Number },
+  () =>
+    (issues.list({ project: "project-1" }) as unknown as Effect.Effect<ReadonlyArray<Issue>>).pipe(
+      Effect.map((found) => found.length),
+    ),
+);
+it.effect("a forge call in a workflow body reads the server's tables as plain numbers", () =>
+  Effect.gen(function* () {
+    const { boot } = yield* harness();
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* workflows.start("forgeInBody", {}, { idempotencyKey: "body" });
+        const ended = yield* workflows.waitFor(runId, status("completed", "paused"));
+        assert.equal(ended.detail, null);
+        assert.equal(ended.status, "completed");
+      }),
+      [forgeInBody],
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );

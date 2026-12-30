@@ -1,5 +1,5 @@
 import { scopedThreadKey } from "@elysiatools/client-runtime/environment";
-import type { ScopedThreadRef } from "@elysiatools/contracts";
+import type { ScopedThreadRef } from "@elysiatools/contracts/environment";
 import { useSyncExternalStore } from "react";
 
 import { createMemoryStorage } from "./lib/storage";

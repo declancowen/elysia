@@ -1,5 +1,5 @@
 import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
-import { EnvironmentId, ThreadId } from "@elysiatools/contracts";
+import { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
 import { useRef, useState } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { act, fakeTimers, render } from "../../../test/render";

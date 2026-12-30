@@ -1,4 +1,4 @@
-import type { ThreadId } from "@elysiatools/contracts";
+import type { ThreadId } from "@elysiatools/contracts/baseSchemas";
 import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
 

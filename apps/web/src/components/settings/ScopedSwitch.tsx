@@ -1,5 +1,6 @@
-import { type ServerSettings } from "@elysiatools/contracts";
-import { type ComponentProps } from "react";
+import type { ServerSettings } from "@elysiatools/contracts/settings";
+import type { ComponentProps } from "react";
+
 import { Switch } from "../ui/switch";
 import { useScopedSettingsMixed } from "./useScopedSettings";
 

@@ -1,7 +1,7 @@
-import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
-import { type EnvironmentProject } from "@elysiatools/client-runtime/state/shell";
-import { type UnifiedSettings } from "@elysiatools/contracts";
+import { useMessages, msg } from "gt-react";
+
+import type { EnvironmentProject } from "@elysiatools/client-runtime/state/shell";
+import type { UnifiedSettings } from "@elysiatools/contracts/settings";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { scopeProjectRef } from "@elysiatools/client-runtime/environment";
 import { resolveProjectSettings } from "@elysiatools/shared/projectSettings";
@@ -20,7 +20,6 @@ import {
   DraftId,
 } from "../../composerDraftStore";
 import { openPullRequestThreadDialog } from "./ChatOverlayHosts";
-
 interface PullRequestDraftThreadInput {
   readonly routeKind: "server" | "draft";
   readonly draftId: DraftId | null;
@@ -37,6 +36,7 @@ interface PullRequestDraftThreadInput {
  * worktree on the project's draft thread, reusing the one already open when there is one.
  */
 export function usePullRequestDraftThread(input: PullRequestDraftThreadInput) {
+  const m = useMessages();
   const {
     routeKind,
     draftId,

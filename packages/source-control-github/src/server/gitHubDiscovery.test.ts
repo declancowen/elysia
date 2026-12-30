@@ -1,4 +1,5 @@
-import { ServerSettings, SourceControlProviderKind } from "@elysiatools/contracts";
+import { ServerSettings } from "@elysiatools/contracts/settings";
+import { SourceControlProviderKind } from "@elysiatools/contracts/sourceControl";
 import * as HostProcess from "@elysiatools/shared/HostProcess";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";

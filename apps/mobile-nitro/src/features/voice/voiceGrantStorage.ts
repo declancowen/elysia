@@ -1,4 +1,4 @@
-import { VoiceTranscriptionDestination } from "@elysiatools/contracts";
+import { VoiceTranscriptionDestination } from "@elysiatools/contracts/settings";
 import * as Schema from "effect/Schema";
 
 import { t3Platform } from "../../platform/native.ts";

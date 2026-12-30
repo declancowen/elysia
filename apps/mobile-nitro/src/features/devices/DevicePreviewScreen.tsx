@@ -4,10 +4,12 @@ import {
   deviceToolUpdatePolicy,
   deviceToolVersionLabels,
 } from "@elysiatools/client-runtime/state/device";
-import { runAtomCommand } from "@elysiatools/client-runtime/state/runtime";
-import type { EnvironmentId, ThreadId } from "@elysiatools/contracts";
-import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import {
+  atomCommandFailureMessage,
+  runAtomCommand,
+} from "@elysiatools/client-runtime/state/runtime";
+import type { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg } from "gt-i18n";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navigation";
@@ -21,6 +23,7 @@ import { deviceEnvironment, useDeviceHubAccess } from "../../state/device.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { ActivityIndicator } from "../../ui/ActivityIndicator.tsx";
 import { Button } from "../../ui/Button.tsx";
+import { GlassSurface } from "../../ui/GlassSurface.tsx";
 import { MenuOverlay } from "../../ui/MenuButton.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { useSafeArea } from "../../ui/safeArea.ts";
@@ -72,7 +75,7 @@ export function DevicePreviewScreen(props?: { readonly inspector?: DevicePreview
   const refreshState = useAtomRefresh(stateAtom);
   const stateData = AsyncResult.getOrElse(stateResult, () => null);
   const stateError =
-    stateResult._tag === "Failure" ? String(Cause.squash(stateResult.cause)) : null;
+    stateResult._tag === "Failure" ? atomCommandFailureMessage(stateResult, m) : null;
 
   const previews = threadDevicePreviews(stateData, threadId);
   const preview = selectedThreadDevicePreview(previews, selectedKey);
@@ -120,7 +123,7 @@ export function DevicePreviewScreen(props?: { readonly inspector?: DevicePreview
       { reportFailure: false },
     ).finally(() => setShuttingDown(false));
     if (result._tag === "Failure") {
-      alert(mNow(msg("Could not shut down device")), String(Cause.squash(result.cause)));
+      alert(mNow(msg("Could not shut down device")), atomCommandFailureMessage(result, mNow));
     }
   };
 
@@ -218,7 +221,9 @@ export function DevicePreviewScreen(props?: { readonly inspector?: DevicePreview
 
   const handleMenuSelect = (id: string) => {
     if (id.startsWith("device:")) {
-      setSelectedKey(id.slice("device:".length));
+      const next = id.slice("device:".length);
+      setSelectedKey(next);
+      if (inspector === undefined) navigation.setParams({ deviceKey: next });
       return;
     }
     if (id.startsWith("retry:")) {
@@ -328,19 +333,9 @@ export function DevicePreviewScreen(props?: { readonly inspector?: DevicePreview
               paddingRight: insets.right + 12,
             }}
           >
-            <View
-              layout={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 6,
-                padding: 6,
-                borderWidth: 1,
-              }}
-              style={{
-                background: theme.glassFallback,
-                borderColor: theme.border,
-                cornerRadius: 28,
-              }}
+            <GlassSurface
+              cornerRadius={28}
+              layout={{ flexDirection: "row", alignItems: "center", gap: 6, padding: 6 }}
             >
               <RoundButton icon="xmark" ink={ink} scheme={scheme} onPress={onClose} />
               <Text
@@ -375,7 +370,7 @@ export function DevicePreviewScreen(props?: { readonly inspector?: DevicePreview
                   onSelect={handleMenuSelect}
                 />
               </RoundButton>
-            </View>
+            </GlassSurface>
           </View>
         </View>
       ) : (
@@ -386,19 +381,9 @@ export function DevicePreviewScreen(props?: { readonly inspector?: DevicePreview
             alignSelf: "center",
           }}
         >
-          <View
-            layout={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 6,
-              padding: 6,
-              borderWidth: 1,
-            }}
-            style={{
-              background: theme.glassFallback,
-              borderColor: theme.border,
-              cornerRadius: 28,
-            }}
+          <GlassSurface
+            cornerRadius={28}
+            layout={{ flexDirection: "row", alignItems: "center", gap: 6, padding: 6 }}
           >
             <RoundButton icon="xmark" ink={ink} scheme={scheme} onPress={onClose} />
             <RoundButton
@@ -407,7 +392,7 @@ export function DevicePreviewScreen(props?: { readonly inspector?: DevicePreview
               scheme={scheme}
               onPress={() => setControlsVisible(true)}
             />
-          </View>
+          </GlassSurface>
         </View>
       )}
     </View>

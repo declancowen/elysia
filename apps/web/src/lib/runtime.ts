@@ -1,4 +1,3 @@
-import { UPSTREAM_ANALYTICS_ENABLED } from "@elysiatools/contracts";
 import * as ManagedRuntime from "effect/ManagedRuntime";
 import type * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -10,7 +9,7 @@ import * as PrimaryEnvironmentHttpLayer from "../environments/primary/httpLayer"
 import * as Dpop from "../cloud/dpop";
 import * as ManagedRelayLayer from "../cloud/managedRelayLayer";
 import {
-  relayTelemetryEnabled,
+  relayTracingConsent,
   resolveCloudPublicConfig,
   resolveRelayTracingConfig,
 } from "../cloud/publicConfig";
@@ -30,7 +29,7 @@ const layerRelayTracing = RelayTracing.layer(
     serviceInstanceId: ClientTracer.serviceInstanceId,
     client: typeof window !== "undefined" && window.desktopBridge ? "desktop" : "web",
   },
-  { isEnabled: () => UPSTREAM_ANALYTICS_ENABLED && relayTelemetryEnabled() === true },
+  { consent: relayTracingConsent },
 ).pipe(Layer.provide(layerHttpClient));
 
 type RuntimeLayerSource =
@@ -41,9 +40,13 @@ type RuntimeLayerSource =
   | typeof ClientTracer.layer
   | ReturnType<typeof ManagedRelayLayer.layer>;
 
-const primaryHttpRuntime = ManagedRuntime.make(
-  PrimaryEnvironmentHttpClient.layer.pipe(Layer.provide(PrimaryEnvironmentHttpLayer.layer)),
+// A ManagedRuntime keeps a failed build forever. Provide this layer directly where a later attempt
+// must recover, such as after the desktop app had no address for its server yet.
+export const primaryHttpLayer = PrimaryEnvironmentHttpClient.layer.pipe(
+  Layer.provide(PrimaryEnvironmentHttpLayer.layer),
 );
+
+const primaryHttpRuntime = ManagedRuntime.make(primaryHttpLayer);
 
 export type PrimaryHttpEffectRunner = <A, E>(
   effect: Effect.Effect<A, E, PrimaryEnvironmentHttpClient.PrimaryEnvironmentHttpClient>,

@@ -1,15 +1,14 @@
-import { type DiscoveredLocalServer, type ScopedThreadRef } from "@elysiatools/contracts";
+import type { ScopedThreadRef } from "@elysiatools/contracts/environment";
+import type { DiscoveredLocalServer } from "@elysiatools/contracts/preview";
 import {
   mapAtomCommandResult,
   type AtomCommandResult,
 } from "@elysiatools/client-runtime/state/runtime";
+
 import { resolveDiscoveredServerUrl } from "~/browser/browserTargetResolver";
-import {
-  type BrowserSettingsReadError,
-  type OpenPreviewMutation,
-} from "~/browser/openFileInPreview";
+import type { BrowserSettingsReadError, OpenPreviewMutation } from "~/browser/openFileInPreview";
 import { recordVisitForThread } from "~/browserHistoryStore";
-import { useRightPanelStore } from "~/rightPanelStore";
+import { startPanelOpen, useRightPanelStore } from "~/rightPanelStore";
 import { openPreviewSession } from "./openPreviewSession";
 import { previewRuntimeFor } from "~/browser/previewRuntime";
 
@@ -18,6 +17,7 @@ export async function openDiscoveredPort<E>(input: {
   readonly port: DiscoveredLocalServer;
   readonly openPreview: OpenPreviewMutation<E>;
 }): Promise<AtomCommandResult<void, E | BrowserSettingsReadError>> {
+  const openPanel = startPanelOpen();
   const resolvedUrl =
     previewRuntimeFor(input.threadRef.environmentId) === "server"
       ? input.port.url
@@ -29,6 +29,6 @@ export async function openDiscoveredPort<E>(input: {
   });
   return mapAtomCommandResult(result, (snapshot) => {
     recordVisitForThread(input.threadRef, input.port.url);
-    useRightPanelStore.getState().openBrowser(input.threadRef, snapshot.tabId);
+    openPanel(() => useRightPanelStore.getState().openBrowser(input.threadRef, snapshot.tabId));
   });
 }

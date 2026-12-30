@@ -1,5 +1,6 @@
-import { ProviderDriverKind, type ServerProvider } from "@elysiatools/contracts";
+import { ProviderDriverKind } from "@elysiatools/contracts/providerInstance";
 import {
+  lookUpLatestVersion,
   makeCachedProviderMaintenanceResolution,
   makePackageManagedProviderMaintenanceResolver,
   normalizeCommandPath,
@@ -12,11 +13,11 @@ import { fromLenientJson } from "@elysiatools/shared/schemaJson";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
-import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import { resolveClaudeHomePath } from "./ClaudeHome.ts";
+import { type ServerProvider } from "@elysiatools/contracts/server";
 
 const NATIVE_RELEASES = "https://downloads.claude.ai/claude-code-releases";
 const UpdateChannelSettings = fromLenientJson(
@@ -107,9 +108,7 @@ const resolveClaudeMaintenance = Effect.fn("ClaudeMaintenance.resolve")(function
       Effect.flatMap((response) => response.text),
       Effect.map((text) => text.trim()),
       Effect.flatMap(Schema.decodeUnknownEffect(NativeVersion)),
-      Effect.timeoutOption("4 seconds"),
-      Effect.map(Option.getOrNull),
-      Effect.orElseSucceed(() => null),
+      lookUpLatestVersion,
     ),
   };
 });

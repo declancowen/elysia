@@ -1,5 +1,6 @@
-import { type ServerProvider } from "@elysiatools/contracts";
+import type { ServerProvider } from "@elysiatools/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
+
 import { reuseProvidersIgnoringCheckedAt } from "./serverProviders.logic";
 
 const models = [{ slug: "opus", name: "Opus" }];
@@ -21,5 +22,19 @@ describe("reuseProvidersIgnoringCheckedAt", () => {
     expect(merged[0]).toBe(previous[1]);
     const added = reuseProvidersIgnoringCheckedAt(previous, [...previous, provider("cursor", "b")]);
     expect(added).toHaveLength(3);
+    const native = provider("claude", "a");
+    const runtime = { ...native, updateTarget: "runtime" as const };
+    const targets = [native, runtime];
+    expect(
+      reuseProvidersIgnoringCheckedAt(
+        targets,
+        targets.map((target) => ({ ...target, checkedAt: "b" })),
+        (target) =>
+          JSON.stringify([
+            target.instanceId,
+            "updateTarget" in target ? target.updateTarget : undefined,
+          ]),
+      ),
+    ).toBe(targets);
   });
 });

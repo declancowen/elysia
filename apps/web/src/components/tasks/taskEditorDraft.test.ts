@@ -1,4 +1,4 @@
-import { WorkTaskSaveInput } from "@elysiatools/contracts";
+import { WorkTaskSaveInput } from "@elysiatools/contracts/workTask";
 import * as Schema from "effect/Schema";
 import { expect, it } from "vite-plus/test";
 import { reconcileTaskSave } from "./taskEditorDraft";

@@ -1,4 +1,5 @@
-import { CommandId, ProviderInstanceId, ThreadId } from "@elysiatools/contracts";
+import { CommandId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

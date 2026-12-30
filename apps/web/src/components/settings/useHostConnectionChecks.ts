@@ -1,4 +1,5 @@
-import { AuthSettingsWriteScope, type SshDeviceHostConfig } from "@elysiatools/contracts";
+import { AuthSettingsWriteScope } from "@elysiatools/contracts/auth";
+import type { SshDeviceHostConfig } from "@elysiatools/contracts/device";
 import { readEnvironmentScope } from "../../state/session";
 import { useRef, useState } from "react";
 import { squashAtomCommandFailure } from "@elysiatools/client-runtime/state/runtime";
@@ -10,10 +11,10 @@ import {
   type DeviceHostCheck,
   type DeviceHostCheckTarget,
 } from "./deviceHostConnectionChecks";
-import { msg } from "gt-react";
-import { m } from "../../i18n/messages";
+import { msg, useMessages } from "gt-react";
 
 export function useHostConnectionChecks(targets: ReadonlyArray<DeviceHostCheckTarget>) {
+  const m = useMessages();
   const test = useAtomCommand(deviceEnvironment.testHost, { reportFailure: false });
   const [checks, setChecks] = useState<Record<string, Record<string, DeviceHostCheck>>>({});
   const running = useRef(new Set<string>());

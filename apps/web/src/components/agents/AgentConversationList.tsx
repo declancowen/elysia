@@ -8,7 +8,7 @@ import {
   scopeProjectRef,
   scopeThreadRef,
 } from "@elysiatools/client-runtime/environment";
-import { type AgentConversationPreviewsResult } from "@elysiatools/contracts";
+import { type AgentConversationPreviewsResult } from "@elysiatools/contracts/agents";
 import { useParams } from "@tanstack/react-router";
 import { agentTaskHandoff } from "@elysiatools/shared/agentMentions";
 import {
@@ -17,7 +17,7 @@ import {
   MoreHorizontalIcon,
   SquareArrowOutUpRightIcon,
 } from "../../icons";
-import { stripInlineContextReferences } from "../../lib/composerContextReferences";
+import { stripInlineContextReferences } from "@elysiatools/client-runtime/composer-editor/inline-context-references";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuSeparator, MenuPopup, MenuTrigger } from "../ui/menu";

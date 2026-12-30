@@ -1,6 +1,7 @@
 import { T, useGT } from "gt-react";
 import { useSyncLayout } from "@legendapp/list/react";
-import { type OrchestrationV2CheckpointFileTotals, type RunId } from "@elysiatools/contracts";
+import { type OrchestrationV2CheckpointFileTotals } from "@elysiatools/contracts/orchestrationV2";
+import { type RunId } from "@elysiatools/contracts/baseSchemas";
 import { type MouseEvent, type ReactNode, memo, useLayoutEffect, useRef, useState } from "react";
 import { type TurnDiffFileChange } from "../../types";
 import { buildTurnDiffTree, type TurnDiffTreeNode } from "../../lib/turnDiffTree";

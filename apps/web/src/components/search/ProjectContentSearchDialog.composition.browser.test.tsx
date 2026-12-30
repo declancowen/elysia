@@ -1,6 +1,6 @@
 import "~/index.css";
 
-import { EnvironmentId, ThreadId } from "@elysiatools/contracts";
+import { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { act, render } from "../../../test/render";
@@ -86,6 +86,23 @@ it("counts every match of a file, not only the rendered ones", async () => {
     await using _screen = await render(<ProjectContentSearchDialog onOpenChange={vi.fn()} />);
     await page.getByRole("combobox").fill("計画");
     await expect.element(page.getByText("150", { exact: true })).toBeVisible();
+  } finally {
+    search.matches = matches;
+  }
+});
+
+it("selects the first match again each time the results change", async () => {
+  using openFile = vi.spyOn(useRightPanelStore.getState(), "openFile").mockImplementation(() => {});
+  const matches = search.matches;
+  try {
+    await using _screen = await render(<ProjectContentSearchDialog onOpenChange={vi.fn()} />);
+    const input = page.getByRole("combobox");
+    for (const query of ["計", "計画"]) {
+      search.matches = [...matches];
+      await input.fill(query);
+      await userEvent.keyboard("{ArrowDown}{Enter}");
+    }
+    expect(openFile.mock.calls.map(([, path]) => path)).toEqual(["b.ts", "b.ts"]);
   } finally {
     search.matches = matches;
   }

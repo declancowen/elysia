@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import type { PullRequestPreview } from "@elysiatools/contracts";
+import type { PullRequestPreview } from "@elysiatools/contracts/pullRequest";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 

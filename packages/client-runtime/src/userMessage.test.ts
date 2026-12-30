@@ -1,7 +1,8 @@
-import { ScheduledTaskId } from "@elysiatools/contracts";
+import { ScheduledTaskId } from "@elysiatools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
-import { ComposerContextId, GuestMessageId } from "@elysiatools/contracts";
+import { GuestMessageId } from "@elysiatools/contracts/baseSchemas";
+import { ComposerContextId } from "@elysiatools/contracts/composerContext";
 
 import {
   resolveUserMessageIntentMarker,

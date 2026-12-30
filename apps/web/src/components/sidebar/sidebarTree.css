@@ -1,0 +1,65 @@
+[data-sidebar-tree-connector],
+[data-sidebar-tree-project-connector] {
+  position: absolute;
+  inset-inline-start: calc(var(--sidebar-row-content-inset) + var(--spacing) * 2);
+  color: color-mix(in srgb, var(--sidebar-foreground) 24%, var(--sidebar));
+  pointer-events: none;
+}
+
+[data-sidebar-tree-project-connector] {
+  inset-block: calc(var(--spacing) * 6.5 + 4px) 0;
+  width: 1px;
+  background: currentColor;
+}
+
+[data-sidebar-tree-connector] {
+  inset-block: 0;
+  width: calc(var(--spacing) * 8 - var(--sidebar-row-content-inset) - var(--spacing) * 2 - 4px);
+}
+
+[data-sidebar-tree-spine] {
+  position: absolute;
+  inset-block: var(--sidebar-tree-start, 0px) 0;
+  inset-inline-start: 0;
+  width: 1px;
+  background: currentColor;
+}
+
+[data-sidebar-tree-branch] {
+  position: absolute;
+  inset-block-start: var(--sidebar-tree-start, 0px);
+  inset-inline-start: 0;
+  width: 100%;
+  height: calc(50% - var(--sidebar-tree-start, 0px));
+  border-inline-start: 1px solid currentColor;
+  border-block-end: 1px solid currentColor;
+  border-end-start-radius: 4px;
+}
+
+[data-sidebar-tree-project]:is(:hover, :focus-within, [data-active="true"], [data-selected="true"])
+  > [data-sidebar-tree-project-connector],
+[data-sidebar-tree-project]:has(
+    [data-sidebar-tree-project-surface]:is(:active, [data-active="true"], [aria-current="page"])
+  )
+  > [data-sidebar-tree-project-connector] {
+  display: none;
+}
+
+[data-sidebar-tree-project]:is(:hover, :focus-within, [data-active="true"], [data-selected="true"])
+  + [data-sidebar-tree-row]
+  [data-sidebar-tree-connector][data-first="true"],
+[data-sidebar-tree-project]:is(:hover, :focus-within, [data-active="true"], [data-selected="true"])
+  + [data-sidebar-tree-children]
+  [data-sidebar-tree-connector][data-first="true"],
+[data-sidebar-tree-project]:has(
+    [data-sidebar-tree-project-surface]:is(:active, [data-active="true"], [aria-current="page"])
+  )
+  + [data-sidebar-tree-row]
+  [data-sidebar-tree-connector][data-first="true"],
+[data-sidebar-tree-project]:has(
+    [data-sidebar-tree-project-surface]:is(:active, [data-active="true"], [aria-current="page"])
+  )
+  + [data-sidebar-tree-children]
+  [data-sidebar-tree-connector][data-first="true"] {
+  --sidebar-tree-start: calc(4px - var(--spacing) * 0.5);
+}

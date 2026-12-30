@@ -1,4 +1,5 @@
-import { type MessageId, type RunId, type RunAttemptId } from "@elysiatools/contracts";
+import type { RunFolds } from "@elysiatools/client-runtime/work-log/run-folds";
+import type { MessageId, RunAttemptId, RunId } from "@elysiatools/contracts/baseSchemas";
 
 export interface TimelineRunObservation {
   readonly threadKey: string | null;
@@ -117,7 +118,7 @@ export interface RememberedTimelinePosition {
   readonly scrollOffset: number;
   readonly atEnd: boolean;
   readonly disclosures?: {
-    readonly runs: ReadonlySet<RunId>;
+    readonly runs: RunFolds;
     readonly workGroups: ReadonlySet<string>;
     readonly attempts: ReadonlySet<RunAttemptId>;
     readonly workGroupState: {

@@ -1,10 +1,10 @@
 import {
   ELYSIA_PROJECT_FILE_NAME,
   LEGACY_PROJECT_FILE_NAME,
-  type EnvironmentId,
   type ElysiaProjectFile,
   type ElysiaProjectFileScript,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/elysiaProjectFile";
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import {
   isMissingProjectFileError,
   parseElysiaProjectFile,

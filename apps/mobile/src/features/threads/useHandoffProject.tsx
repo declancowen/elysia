@@ -1,15 +1,17 @@
 import { StackActions, useNavigation } from "@react-navigation/native";
-import { getCloneDirectoryName } from "@elysiatools/client-runtime/operations/projects";
+import {
+  getCloneDirectoryName,
+  projectSubdirectory,
+} from "@elysiatools/client-runtime/operations/projects";
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
-  type EnvironmentId,
-  type ProjectId,
-  type ScopedThreadRef,
-  type ThreadHandoffProjectChoice,
-  type TurnItemId,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/auth";
+import type { EnvironmentId, ProjectId, TurnItemId } from "@elysiatools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@elysiatools/contracts/environment";
+import type { ThreadHandoffProjectChoice } from "@elysiatools/contracts/rpc";
 import { withoutRemoteUrlCredentials } from "@elysiatools/shared/cloneUrl";
+import { projectsWithRepository } from "@elysiatools/shared/repositoryProjects";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
 
@@ -46,11 +48,8 @@ export function useHandoffProject(
           ...synced.filter((project) => !projectChoices.some(({ id }) => id === project.id)),
         ]
       : synced;
-  const key = source?.repositoryIdentity?.canonicalKey;
-  const matches =
-    key && !projectChoices
-      ? synced.filter((project) => project.repositoryIdentity?.canonicalKey === key)
-      : [];
+  const identity = source?.repositoryIdentity;
+  const matches = identity && !projectChoices ? projectsWithRepository(synced, identity) : [];
   const project =
     candidates.find(
       (candidate) => picked?.environmentId === targetId && picked?.projectId === candidate.id,
@@ -72,6 +71,9 @@ export function useHandoffProject(
                 remoteUrl,
                 repositoryTitle: source?.title,
                 repositoryName: getCloneDirectoryName(remoteUrl),
+                subdirectory: source
+                  ? projectSubdirectory(source.repositoryIdentity?.rootPath, source.workspaceRoot)
+                  : "",
                 handoff: { ...threadRef, turnItemId },
               }),
             )

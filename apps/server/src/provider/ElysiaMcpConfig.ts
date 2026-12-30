@@ -1,10 +1,10 @@
-// @effect-diagnostics nodeBuiltinImport:off - syncs the native Claude profile files without changing their permissions.
+// oxlint-disable effecttsgo/node-builtin-import -- syncs the native Claude profile files without changing their permissions.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import * as Schema from "effect/Schema";
 import type { McpServerConfig } from "@anthropic-ai/claude-agent-sdk";
-import type { ElysiaMcpRegistration } from "@elysiatools/contracts";
+import type { ElysiaMcpRegistration } from "@elysiatools/contracts/providerSetup";
 import type { ProviderInstance } from "@elysiatools/provider-core/server/driver";
 import * as Effect from "effect/Effect";
 

@@ -69,6 +69,6 @@ it.effect.each([false, true])("gates relay sends and preserves typed failures (%
 
 // Exercise dormant exporter behavior independently of the shipped fork policy.
 vi.mock("../../../../../packages/contracts/src/forkPolicy.ts", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@elysiatools/contracts")>()),
+  ...(await importOriginal<typeof import("@elysiatools/contracts/forkPolicy")>()),
   UPSTREAM_ANALYTICS_ENABLED: true,
 }));

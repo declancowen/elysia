@@ -1,11 +1,8 @@
 import { parseScopedThreadKey } from "@elysiatools/client-runtime/environment";
-import {
-  AuthPreviewOperateScope,
-  type DesktopPreviewBridge,
-  type DesktopPreviewOpenLinkEvent,
-  type EnvironmentId,
-  FILL_PREVIEW_VIEWPORT,
-} from "@elysiatools/contracts";
+import { AuthPreviewOperateScope } from "@elysiatools/contracts/auth";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { DesktopPreviewBridge, DesktopPreviewOpenLinkEvent } from "@elysiatools/contracts/ipc";
+import { FILL_PREVIEW_VIEWPORT } from "@elysiatools/contracts/preview";
 import { useAtomValue } from "@effect/atom-react";
 import { runAtomCommand } from "@elysiatools/client-runtime/state/runtime";
 import { type ComponentProps, useState } from "react";

@@ -1,4 +1,4 @@
-import type { AgentProfile } from "@elysiatools/contracts";
+import type { AgentProfile } from "@elysiatools/contracts/agents";
 import { resolveAgentAvatar } from "@elysiatools/shared/agentAvatar";
 import { useEffect } from "react";
 import { AppState } from "react-native";

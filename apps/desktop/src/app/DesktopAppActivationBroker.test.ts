@@ -1,4 +1,5 @@
-import { ProjectId, ThreadId, type DesktopAppActivationRequest } from "@elysiatools/contracts";
+import { ProjectId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import type { DesktopAppActivationRequest } from "@elysiatools/contracts/desktopAppActivation";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { DesktopAppActivationBroker } from "./DesktopAppActivationBroker.ts";

@@ -1,19 +1,24 @@
+import { EnvironmentAuthorizationError } from "@elysiatools/contracts/auth";
+import { EnvironmentId, ProjectId } from "@elysiatools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
 import {
   DEFAULT_SERVER_SETTINGS,
-  EnvironmentAuthorizationError,
-  EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
   type ServerSettings,
   type ServerSettingsPatch,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/settings";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { applyServerSettingsPatch } from "@elysiatools/shared/serverSettings";
 import * as Cause from "effect/Cause";
 import { resolveWorktreeCleanup } from "@elysiatools/shared/projectSettings";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { type SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import {
+  applyPendingScopedWrites,
   createScopedSettingsWriter,
+  listProjectOverrides,
+  pendingScopedWritesAtom,
   persistScopedSettingsPatch,
   planScopedSettingsClear,
   planScopedSettingsPatch,
@@ -23,6 +28,33 @@ import {
   selectScopedSettingsEnvironments,
 } from "./scopedSettings";
 import { resolveSettingsScope } from "./settingsScope";
+import { useUpdateScopedSettings } from "./useScopedSettings";
+
+const hook = vi.hoisted(() => ({
+  settings: null as ServerSettings | null,
+  scope: null as unknown,
+  persistServer: vi.fn(),
+}));
+vi.mock(import("../../state/use-atom-command"), async (original) => ({
+  ...(await original()),
+  useAtomCommand: (() => hook.persistServer) as never,
+}));
+vi.mock(import("../../state/environments"), async (original) => ({
+  ...(await original()),
+  readEnvironment: (() => ({ serverConfig: { settings: hook.settings } })) as never,
+}));
+vi.mock(import("../../state/session"), async (original) => ({
+  ...(await original()),
+  readEnvironmentScope: () => true,
+}));
+vi.mock(import("./SettingsScopeContext"), async (original) => ({
+  ...(await original()),
+  useSettingsScope: (() => ({
+    scope: hook.scope,
+    environments: [environment("Server", { settings: hook.settings! })],
+    deviceOnly: false,
+  })) as never,
+}));
 
 function environment(
   id: string,
@@ -119,6 +151,20 @@ describe("scoped settings targets", () => {
       serverWrites: [],
       unavailableReason: "Connect Offline to save this setting.",
     });
+  });
+
+  it("reports config pending only until a selected environment has its first config", () => {
+    const pending = (target: Parameters<typeof selectScopedSettingsEnvironments>[1][number]) =>
+      selectScopedSettingsEnvironments(
+        resolveSettingsScope({ machine: target.environmentId }, [], [target]),
+        [target],
+        null,
+      ).configPending;
+    expect(pending(loading)).toBe(true);
+    expect(pending({ ...offline, connection: { phase: "connecting" } })).toBe(true);
+    expect(pending({ ...loading, connection: { phase: "reconnecting" } })).toBe(false);
+    expect(pending(offline)).toBe(false);
+    expect(selectScopedSettingsEnvironments(all, environments, null).configPending).toBe(false);
   });
 
   it("resolves each member's effective settings and source at project scope", () => {
@@ -238,6 +284,23 @@ describe("scoped settings writes", () => {
           upgradedLaptop({ reviewGuidesEnabled: true }),
         ),
       ).toEqual({ saved: [laptop.label], failed: unsupported });
+    });
+
+    it("does not tell the user to update an environment newer than this app", async () => {
+      // A newer server drops a key retired after this client shipped.
+      const newerServer = {
+        ...server,
+        serverConfig: {
+          ...server.serverConfig!,
+          environment: { serverVersion: "999.0.0" },
+        },
+      };
+      const result = await outcome(
+        planScopedSettingsPatch(all, [laptop, newerServer], { reviewGuidesEnabled: true }),
+        upgradedLaptop({ reviewGuidesEnabled: true }),
+      );
+      expect(result.failed).toHaveLength(1);
+      expect(result.failed[0]!.message).not.toContain("Update T3 Code on it");
     });
 
     it("accepts a write that matches what the environment already had", async () => {
@@ -446,6 +509,104 @@ describe("scoped settings writes", () => {
     ).toEqual({ projectSettingsOverrides: { [projectId]: null } });
   });
 
+  it("resets one field of an object override and keeps the project's other fields", () => {
+    const writingOverride = (followChangeRequestTemplates: boolean) =>
+      environment("Server", {
+        settings: {
+          projectSettingsOverrides: {
+            [projectId]: {
+              sourceControlWritingStyle: {
+                mode: "custom",
+                customInstructions: "Keep it short.",
+                followChangeRequestTemplates,
+              },
+            },
+          },
+        },
+      });
+    const customized = writingOverride(false);
+    const clear = (target: ReturnType<typeof environment>) =>
+      planScopedSettingsClear(
+        checkout,
+        [laptop, target],
+        ["sourceControlWritingStyle"],
+        "followChangeRequestTemplates",
+      ).serverWrites[0]?.patch;
+
+    expect(clear(customized)).toEqual({
+      projectSettingsOverrides: {
+        [projectId]: {
+          sourceControlWritingStyle: {
+            mode: "custom",
+            customInstructions: "Keep it short.",
+            followChangeRequestTemplates: true,
+          },
+        },
+      },
+    });
+    expect(
+      listProjectOverrides(
+        [writingOverride(true)],
+        ["sourceControlWritingStyle"],
+        "followChangeRequestTemplates",
+      ),
+    ).toEqual([]);
+    expect(
+      listProjectOverrides(
+        [customized],
+        ["sourceControlWritingStyle"],
+        "followChangeRequestTemplates",
+      ),
+    ).toEqual([{ environmentId: server.environmentId, projectId }]);
+  });
+
+  it("resets the writing mode of a project and keeps its pull request templates choice", () => {
+    const writingOverride = (mode: "custom" | "repo_conventions") =>
+      environment("Server", {
+        settings: {
+          projectSettingsOverrides: {
+            [projectId]: {
+              sourceControlWritingStyle: {
+                mode,
+                customInstructions: mode === "custom" ? "Keep it short." : "",
+                followChangeRequestTemplates: false,
+              },
+            },
+          },
+        },
+      });
+    const writingRow = ["mode", "customInstructions"];
+
+    expect(
+      planScopedSettingsClear(
+        checkout,
+        [laptop, writingOverride("custom")],
+        ["sourceControlWritingStyle"],
+        writingRow,
+      ).serverWrites[0]?.patch,
+    ).toEqual({
+      projectSettingsOverrides: {
+        [projectId]: {
+          sourceControlWritingStyle: {
+            mode: "repo_conventions",
+            customInstructions: "",
+            followChangeRequestTemplates: false,
+          },
+        },
+      },
+    });
+    expect(
+      listProjectOverrides(
+        [writingOverride("repo_conventions")],
+        ["sourceControlWritingStyle"],
+        writingRow,
+      ),
+    ).toEqual([]);
+    expect(
+      listProjectOverrides([writingOverride("custom")], ["sourceControlWritingStyle"], writingRow),
+    ).toEqual([{ environmentId: server.environmentId, projectId }]);
+  });
+
   it("never substitutes an environment-default write for an invalid scope", () => {
     const scope = resolveSettingsScope({ machine: "removed" }, [group], environments);
     const plan = planScopedSettingsPatch(scope, environments, { enableAgentBrowserAccess: false });
@@ -628,6 +789,54 @@ describe("scoped settings writes", () => {
         removeAgentCreditsOnMerge: true,
       });
     });
+
+    it("shows every queued edit, and drops an earlier edit once its save fails", async () => {
+      hook.settings = DEFAULT_SERVER_SETTINGS;
+      hook.scope = checkout;
+      appAtomRegistry.set(pendingScopedWritesAtom, []);
+      const first = Promise.withResolvers<unknown>();
+      const second = Promise.withResolvers<unknown>();
+      const secondSent = Promise.withResolvers<void>();
+      const failure = { _tag: "Failure", cause: Cause.fail(new Error("Disconnected")) };
+      hook.persistServer.mockReset();
+      hook.persistServer.mockResolvedValue(failure);
+      hook.persistServer.mockReturnValueOnce(first.promise).mockImplementationOnce(() => {
+        secondSent.resolve();
+        return second.promise;
+      });
+      let update: ReturnType<typeof useUpdateScopedSettings> | undefined;
+      renderToStaticMarkup(
+        createElement(() => {
+          update = useUpdateScopedSettings();
+          return null;
+        }),
+      );
+      const shown = () =>
+        applyPendingScopedWrites(
+          [environment("Server", { settings: hook.settings! })],
+          appAtomRegistry.get(pendingScopedWritesAtom),
+        )[0]!.serverConfig!.settings.projectSettingsOverrides[projectId];
+
+      update!({ defaultAutoPull: true });
+      update!({ removeAgentCreditsOnMerge: true });
+      update!({ enableAgentBrowserAccess: true });
+      expect(shown()).toEqual({
+        defaultAutoPull: true,
+        removeAgentCreditsOnMerge: true,
+        enableAgentBrowserAccess: true,
+      });
+
+      first.resolve(failure);
+      await secondSent.promise;
+      expect(hook.persistServer).toHaveBeenLastCalledWith({
+        environmentId: server.environmentId,
+        input: {
+          patch: { projectSettingsOverrides: { [projectId]: { removeAgentCreditsOnMerge: true } } },
+        },
+      });
+      expect(shown()).toEqual({ removeAgentCreditsOnMerge: true, enableAgentBrowserAccess: true });
+      second.resolve(failure);
+    });
   });
 });
 
@@ -733,8 +942,8 @@ describe("model selection patches at project scope", () => {
 });
 
 // Retained upstream provider flows run only in this fixture; production stays native-only.
-vi.mock("../../../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
-  ...(await original<typeof import("@elysiatools/contracts")>()),
+vi.mock("@elysiatools/contracts/forkPolicy", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts/forkPolicy")>()),
   SINGLE_PROVIDER_UI: false,
   isEnabledProviderDriver: () => true,
 }));

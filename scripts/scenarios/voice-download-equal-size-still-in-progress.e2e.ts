@@ -1,4 +1,7 @@
-import type { EnvironmentSpeechModel, EnvironmentSpeechStatus } from "@elysiatools/contracts";
+import type {
+  EnvironmentSpeechModel,
+  EnvironmentSpeechStatus,
+} from "@elysiatools/contracts/speech";
 import { expect } from "e2e";
 
 import { test, WEB } from "./t3.ts";

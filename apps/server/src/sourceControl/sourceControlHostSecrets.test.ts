@@ -1,5 +1,7 @@
 import { assert, it } from "@effect/vitest";
-import { DeviceHostId, SecretProviderId, UsageLimitSourceId } from "@elysiatools/contracts";
+import { DeviceHostId } from "@elysiatools/contracts/device";
+import { SecretProviderId } from "@elysiatools/contracts/secretReference";
+import { UsageLimitSourceId } from "@elysiatools/contracts/usageLimitSourceId";
 import * as SecretResolver from "@elysiatools/secret-provider-core/server/SecretResolver";
 import * as Effect from "effect/Effect";
 

@@ -1,16 +1,15 @@
 import { cloneElement, isValidElement, type ReactElement, type ReactNode } from "react";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
 import {
-  EnvironmentId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   type ProviderAuthState,
   type ProviderInstallState,
-  type ServerProvider,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/providerSetup";
+import { type ServerProvider } from "@elysiatools/contracts/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { createElementTreeRenderer, elementText, visitElements } from "../../test/reactElementTree";
 import { ProviderAuthenticationSection } from "./ProviderAuthenticationSection";
-import { ProviderSetupSection } from "./ProviderSetupSection";
+import { ProviderSetupSection, useProviderProgramActions } from "./ProviderSetupSection";
 
 const setup = vi.hoisted(() => ({
   auth: null as ProviderAuthState | null,
@@ -28,7 +27,8 @@ const setup = vi.hoisted(() => ({
   confirm: vi.fn(),
 }));
 
-vi.mock("../../state/server", () => ({
+vi.mock("../../state/server", async (original) => ({
+  ...(await original<typeof import("../../state/server")>()),
   serverEnvironment: {
     providerAuthState: setup.authState,
     providerInstallState: setup.installState,
@@ -90,19 +90,44 @@ function authState(patch: Partial<ProviderAuthState> = {}): ProviderAuthState {
 }
 
 const setupRenderer = createElementTreeRenderer(ProviderSetupSection);
+const programActionsRenderer = createElementTreeRenderer(() => {
+  const actions = useProviderProgramActions({
+    environmentId,
+    environmentLabel: "Remote Google device",
+    instanceId,
+    provider,
+    displayName: "Elysia CLI",
+    enabled: true,
+    readOnly: false,
+    managedRuntime: true,
+  });
+  return actions.map((action) => (
+    <button key={action.label} disabled={action.disabled} onClick={action.run}>
+      {action.label}
+    </button>
+  ));
+});
 const authenticationRenderer = createElementTreeRenderer(ProviderAuthenticationSection);
-const actionsRenderer = createElementTreeRenderer(
-  ({
-    component,
-    props,
-  }: {
-    component: (props: Record<string, unknown>) => ReactNode;
-    props: Record<string, unknown>;
-  }) => component(props),
-);
+const actionRenderers = new Map<
+  string,
+  ReturnType<typeof createElementTreeRenderer<Record<string, unknown>>>
+>();
+function renderAction(
+  component: (props: Record<string, unknown>) => ReactNode,
+  props: Record<string, unknown>,
+) {
+  let renderer = actionRenderers.get(component.name);
+  if (!renderer) {
+    renderer = createElementTreeRenderer(component);
+    actionRenderers.set(component.name, renderer);
+  }
+  return renderer.render(props);
+}
 afterEach(() => {
+  programActionsRenderer.dispose();
   authenticationRenderer.dispose();
-  actionsRenderer.dispose();
+  for (const renderer of actionRenderers.values()) renderer.dispose();
+  actionRenderers.clear();
   setupRenderer.dispose();
 });
 
@@ -115,6 +140,7 @@ function renderSetup(
   } = {},
 ) {
   const view = setupRenderer.render({
+    managedRuntime: true,
     environmentId,
     environmentLabel: "Remote Google device",
     displayName: "Elysia CLI",
@@ -123,30 +149,36 @@ function renderSetup(
     binaryPath: options.binaryPath,
     enabled: options.enabled ?? true,
     readOnly: options.readOnly ?? false,
-    onEnable: vi.fn(),
   });
-  const actions = visitElements(
-    view,
-    (element) =>
-      typeof element.type === "function" &&
-      element.props.environmentId === environmentId &&
-      element.props.instanceId === instanceId,
-  );
-  if (!actions) return view;
-  const Actions = actions.type as (props: Record<string, unknown>) => ReactNode;
   function expand(node: unknown): unknown {
     if (Array.isArray(node)) return node.map(expand);
     if (!isValidElement<Record<string, unknown>>(node)) return node;
     if (node.type === ProviderAuthenticationSection)
-      return authenticationRenderer.render(
-        node.props as Parameters<typeof ProviderAuthenticationSection>[0],
+      return expand(
+        authenticationRenderer.render(
+          node.props as Parameters<typeof ProviderAuthenticationSection>[0],
+        ),
       );
+    if (
+      typeof node.type === "function" &&
+      ((node.props.environmentId === environmentId && node.props.instanceId === instanceId) ||
+        [
+          "StartSignInButton",
+          "ProviderAccountMenu",
+          "SignInMethodItems",
+          "ProviderAuthCredentialsForm",
+        ].includes(node.type.name))
+    ) {
+      return expand(
+        renderAction(node.type as (props: Record<string, unknown>) => ReactNode, node.props),
+      );
+    }
     return cloneElement(
       node,
       Object.fromEntries(Object.entries(node.props).map(([key, value]) => [key, expand(value)])),
     );
   }
-  return expand(actionsRenderer.render({ component: Actions, props: actions.props }));
+  return expand(view);
 }
 
 function button(view: unknown, label: string) {
@@ -349,7 +381,7 @@ describe("Antigravity setup", () => {
       canRemove: true,
       installedVersion: null,
     };
-    const view = renderSetup();
+    const view = programActionsRenderer.render({});
     click(view, "Remove downloaded runtime");
     await flushPromises();
     expect(setup.removeInstall).not.toHaveBeenCalled();
@@ -390,14 +422,14 @@ describe("Antigravity setup", () => {
       });
       expect(button(view, "Sign in")).not.toBeNull();
       expect(button(view, "Sign out")).toBeNull();
-      expect(button(view, "Change account")).toBeNull();
+      expect(button(view, "Switch account")).toBeNull();
     },
   );
 
   it("offers account actions after verified login when discovery cannot identify auth", () => {
     setup.auth = authState({ phase: "succeeded", flowId: null, authorizationUrl: null });
     const view = renderSetup({ provider: { ...provider, auth: { status: "unknown" } } });
-    expect(button(view, "Change account")).not.toBeNull();
+    expect(button(view, "Switch account")).not.toBeNull();
     expect(button(view, "Sign out")).not.toBeNull();
     expect(button(view, "Sign in")).toBeNull();
   });

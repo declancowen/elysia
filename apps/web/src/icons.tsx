@@ -1,3 +1,13 @@
+import BookMarkedIconAssetNew from "@hugeicons/core-free-icons/BookMarkedIcon";
+import NetworkIconAssetNew from "@hugeicons/core-free-icons/NetworkIcon";
+import CloudOffIconAssetNew from "@hugeicons/core-free-icons/CloudOffIcon";
+import SquareArrowDownLeftIconAssetNew from "@hugeicons/core-free-icons/SquareArrowDownLeftIcon";
+import UserExclamationIconAssetNew from "@hugeicons/core-free-icons/UserWarning02Icon";
+import ShareIconAssetNew from "@hugeicons/core-free-icons/Share01Icon";
+import TabletIconAssetNew from "@hugeicons/core-free-icons/Tablet01Icon";
+import FingerprintPatternIconAssetNew from "@hugeicons/core-free-icons/FingerprintPatternIcon";
+import GiftIconAsset from "@hugeicons/core-free-icons/GiftIcon";
+import MessageSquareDashedIconAsset from "@hugeicons/core-free-icons/MessageSquareDashedIcon";
 import MonitorSmartphoneIconAsset from "@hugeicons/core-free-icons/MonitorSmartphoneIcon";
 import PanelsTopLeftIconAsset from "@hugeicons/core-free-icons/PanelsTopLeftIcon";
 import FolderXIconAsset from "@hugeicons/core-free-icons/FolderXIcon";
@@ -842,3 +852,36 @@ export const MonitorSmartphoneIcon = /* @__PURE__ */ createIcon(
   MonitorSmartphoneIconAsset,
   "monitor-smartphone",
 );
+
+export const GiftIcon = /* @__PURE__ */ createIcon(GiftIconAsset, "gift");
+export const MessageSquareDashedIcon = /* @__PURE__ */ createIcon(
+  MessageSquareDashedIconAsset,
+  "message-square-dashed",
+);
+
+export const FingerprintPatternIcon = /* @__PURE__ */ createIcon(
+  FingerprintPatternIconAssetNew,
+  "FingerprintPatternIcon",
+);
+
+export const TabletIcon = /* @__PURE__ */ createIcon(TabletIconAssetNew, "TabletIcon");
+
+export const ShareIcon = /* @__PURE__ */ createIcon(ShareIconAssetNew, "ShareIcon");
+
+export const UserExclamationIcon = /* @__PURE__ */ createIcon(
+  UserExclamationIconAssetNew,
+  "UserExclamationIcon",
+);
+
+export { Code2Icon as CodeXmlIcon, PackageIcon as PackageOpenIcon };
+
+export const SquareArrowDownLeftIcon = /* @__PURE__ */ createIcon(
+  SquareArrowDownLeftIconAssetNew,
+  "SquareArrowDownLeftIcon",
+);
+
+export const CloudOffIcon = /* @__PURE__ */ createIcon(CloudOffIconAssetNew, "CloudOffIcon");
+
+export const NetworkIcon = /* @__PURE__ */ createIcon(NetworkIconAssetNew, "NetworkIcon");
+
+export const BookMarkedIcon = /* @__PURE__ */ createIcon(BookMarkedIconAssetNew, "BookMarkedIcon");

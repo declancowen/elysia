@@ -1,4 +1,4 @@
-import type { PreviewAnnotationSubmission } from "@elysiatools/contracts";
+import type { PreviewAnnotationSubmission } from "@elysiatools/contracts/ipc";
 
 interface AnnotationKeyboardEvent {
   readonly isTrusted: boolean;

@@ -1,7 +1,7 @@
 import { T, useGT } from "gt-react";
 import { useAtomValue } from "@effect/atom-react";
-import { SINGLE_PROVIDER_UI } from "@elysiatools/contracts";
-import { useLocation, useRouter, type AnyRouter } from "@tanstack/react-router";
+import { SINGLE_PROVIDER_UI } from "@elysiatools/contracts/forkPolicy";
+import { useLocation, useRouter, type AnyRouter, useMatches } from "@tanstack/react-router";
 
 import * as Schema from "effect/Schema";
 import { workspaceAreaProps } from "../lib/workspaceFocus";
@@ -15,7 +15,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { useMatches } from "@tanstack/react-router";
+
 import { useAgentDialogStore } from "./agents/agentDialogStore";
 import { AgentSectionDialog } from "./agents/AgentSidebarOrganization";
 import { isCommandPaletteOpen } from "../commandPaletteBus";
@@ -27,7 +27,11 @@ import {
 } from "../hooks/showThreadUndoNotice";
 import { useArchivedConversationTabs } from "../hooks/useConversationTabNavigation";
 import { getLocalStorageItem, removeLocalStorageItem } from "../hooks/useLocalStorage";
-import { getEnvironmentIdentificationMode, useLegacySidebarEnabled } from "../hooks/useSettings";
+import {
+  getEnvironmentIdentificationMode,
+  useLegacySidebarEnabled,
+  useClientSettings,
+} from "../hooks/useSettings";
 import {
   isRichTextBoldShortcut,
   isSidebarToggleShortcut,
@@ -38,16 +42,16 @@ import { isEditableFocused } from "../lib/editableFocus";
 import { isPreviewFocused } from "../lib/previewFocus";
 import { isTerminalFocused } from "../lib/terminalFocus";
 import { isModelPickerOpen } from "../modelPickerVisibility";
-import { isRightPanelOpen } from "../rightPanelStore";
-import { cn } from "../lib/utils";
-import { isMacPlatform } from "../lib/utils";
-import { useClientSettings } from "../hooks/useSettings";
+import { navigateHistory } from "../navigationHistory";
+import { isRightPanelOpen, selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
+import { cn, isMacPlatform } from "../lib/utils";
+import { readPagePanelRef } from "../state/pagePanel";
+
 import {
   PanelAnimationSuppressionProvider,
   usePanelAnimationSettings,
   usePanelNavigationSuppression,
 } from "../panelAnimations";
-import { selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { registerCommands, registerMenuAction } from "../shortcuts/dispatcher";
 import { useProjects } from "../state/entities";
@@ -63,6 +67,7 @@ import { AgentsSidebar } from "./agents/AgentsSidebar";
 import { AppTopbar } from "./AppTopbar";
 import LegacyThreadSidebar from "./LegacySidebar";
 import { SettingsSidebarNav } from "./settings/SettingsSidebarNav";
+import { RecentThreadSwitcher } from "./recentThreads/RecentThreadSwitcher";
 import ThreadSidebar from "./Sidebar";
 import { isAppModalPage, isSidebarUtilityPage } from "./sidebar/mainAppLocation";
 import { AppNavigationRail, SidebarBrandWidthProbe } from "./sidebar/SidebarChrome";
@@ -92,7 +97,7 @@ import {
   useSidebarVisibility,
 } from "./ui/sidebar";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
-import { type SidebarRouteReveal } from "./sidebar/routeReveal";
+import type { SidebarRouteReveal } from "./sidebar/routeReveal";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 
 const MACOS_TRAFFIC_LIGHTS_LEFT_INSET = "var(--desktop-window-controls-inset, 90px)";
@@ -110,7 +115,7 @@ function readViewportWidth(): number {
 let windowFullscreenSnapshot: boolean | null = null;
 
 function macosDesktopBridge() {
-  if (!isElectron || !isMacPlatform(navigator.platform)) return null;
+  if (!isMacPlatform(navigator.platform)) return null;
   return window.desktopBridge ?? null;
 }
 
@@ -165,7 +170,10 @@ function isKeybindingCaptureTarget(event: KeyboardEvent) {
 
 function readRoutePanelsOpen(router: AnyRouter) {
   const routeThreadRef = resolveThreadRouteRef(router.state.matches.at(-1)?.params ?? {});
-  if (!routeThreadRef) return { terminalOpen: false, previewOpen: false, rightPanelOpen: false };
+  if (!routeThreadRef) {
+    const rightPanelOpen = isRightPanelOpen(readPagePanelRef(router.state.location.pathname));
+    return { terminalOpen: false, previewOpen: false, rightPanelOpen };
+  }
   return {
     terminalOpen: selectThreadTerminalUiState(
       useTerminalUiStateStore.getState().terminalUiStateByThreadKey,
@@ -184,12 +192,12 @@ function registerNavigationHistoryCommands(router: AnyRouter): () => void {
       "navigation.back": (event) => {
         event.preventDefault();
         event.stopPropagation();
-        window.history.back();
+        navigateHistory("back");
       },
       "navigation.forward": (event) => {
         event.preventDefault();
         event.stopPropagation();
-        window.history.forward();
+        navigateHistory("forward");
       },
     },
     {
@@ -216,7 +224,7 @@ function registerPullRequestsEscapeCommand(router: AnyRouter): () => void {
         const activeElement = document.activeElement;
         if (activeElement instanceof HTMLElement) activeElement.blur();
         if (router.state.location.state.__TSR_index !== 0) {
-          window.history.back();
+          navigateHistory("back");
           return;
         }
         void router.navigate({ to: "/" });
@@ -327,6 +335,8 @@ function SidebarControl({
   const gt = useGT();
   const router = useRouter();
   const usagePageOpen = useLocation({ select: (location) => location.pathname === "/usage" });
+  // Wrapped fills the window under the dialogs, where this control would sit on top of it.
+  const wrappedOpen = useLocation({ select: (location) => location.pathname === "/wrapped" });
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const { toggleSidebar } = useSidebar();
   const mobileSidebarSheetMounted = useMobileSidebarSheetMounted();
@@ -400,7 +410,7 @@ function SidebarControl({
         "flex items-center",
         !SINGLE_PROVIDER_UI &&
           "pointer-events-none fixed left-[var(--workspace-controls-left)] top-[var(--workspace-controls-top)] z-50 ml-px h-[var(--workspace-topbar-height)]",
-        mobileSidebarSheetMounted && "hidden",
+        (mobileSidebarSheetMounted || wrappedOpen) && "hidden",
       )}
       data-sidebar-control=""
     >
@@ -443,7 +453,6 @@ export function AppSidebarLayout({
   showSidebar?: boolean;
 }) {
   const gt = useGT();
-  const sidebarArea = workspaceAreaProps("sidebar", 0, gt`Threads`);
   useArchivedConversationTabs();
   const legacySidebarEnabled = useLegacySidebarEnabled();
   const [sidebarRouteReveal] = useState<SidebarRouteReveal>(() => ({
@@ -499,7 +508,7 @@ export function AppSidebarLayout({
     if (pathname === "/agents" || pathname.startsWith("/agents/")) setAgentSidebarActive(true);
     else if (isSidebarUtilityPage(pathname)) setAgentSidebarActive(false);
   }, [pathname, editingAgent]);
-  const isMacosDesktop = isElectron && isMacPlatform(navigator.platform);
+  const isMacosDesktop = macosDesktopBridge() !== null;
   const sidebarSurface = isOnScheduled
     ? "scheduled"
     : isPullRequestsPage
@@ -560,12 +569,17 @@ export function AppSidebarLayout({
     "--panel-animation-duration": `${panelAnimationDurationMs}ms`,
     ...windowControlsInsetStyle,
   } as CSSProperties;
+  const threadsLabel = gt`Threads`;
+  const sidebarArea = workspaceAreaProps("sidebar", 0, threadsLabel);
 
   const sectionDialogOpen = useAgentDialogStore((state) => state.sectionDialogOpen);
   const hasDockedSidebar =
     showSidebar &&
     (!SINGLE_PROVIDER_UI ||
-      (collectionKind === null && !isProjectsPage && pathname !== "/mcp" && pathname !== "/usage"));
+      (collectionKind === null &&
+        !isProjectsPage &&
+        pathname !== "/integrations/mcp" &&
+        pathname !== "/usage"));
   return (
     <PanelAnimationSuppressionProvider value={panelAnimationsSuppressed}>
       <WorkspaceSidebarContentProvider>
@@ -574,6 +588,7 @@ export function AppSidebarLayout({
           className={cn("h-dvh! min-h-0!", SINGLE_PROVIDER_UI && "md:flex-col")}
           data-panel-animations={routePanelAnimationsActive ? "true" : "false"}
           defaultOpen
+          data-window-fullscreen={isWindowFullscreen ? "" : undefined}
           storageKey="chat_thread_sidebar_open"
           style={sidebarProviderStyle}
         >
@@ -671,6 +686,7 @@ export function AppSidebarLayout({
               {children}
             </div>
             <BackgroundThreadAnnouncer />
+            <RecentThreadSwitcher />
             {isElectron ? <HistorySwipeNavigation /> : null}
             {!SINGLE_PROVIDER_UI ? <SidebarControl showSidebar={showSidebar} /> : null}
             {sectionDialogOpen ? (

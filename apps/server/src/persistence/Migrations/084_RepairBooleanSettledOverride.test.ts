@@ -1,5 +1,5 @@
 import { assert, it } from "@effect/vitest";
-import { OrchestrationV2AppThreadJson } from "@elysiatools/contracts";
+import { OrchestrationV2AppThreadJson } from "@elysiatools/contracts/orchestrationV2";
 import * as NodeSqliteClient from "@elysiatools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";

@@ -2,9 +2,9 @@ import {
   COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS,
   ComposerContextId,
   type PullRequestContextMetadata,
-  type PullRequestLinkedThreadsResult,
   type ReviewCommentContextRecord,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/composerContext";
+import type { PullRequestLinkedThreadsResult } from "@elysiatools/contracts/pullRequest";
 import { sanitizeComposerContextLabel } from "@elysiatools/shared/composerContextReferences";
 
 import { sourceControlClients, type ChangeRequestTerminology } from "./sourceControlClients.ts";

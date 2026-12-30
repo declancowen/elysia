@@ -1,6 +1,8 @@
-import { m, type MessageResolver } from "~/i18n/messages";
-import { msg } from "gt-react";
-import { type PageSummary, type ProjectId, type PageId } from "@elysiatools/contracts";
+import type { MessageResolver } from "~/i18n/messages";
+import { mSource, msg } from "gt-react";
+
+import type { PageSummary, PageId } from "@elysiatools/contracts/page";
+import type { ProjectId } from "@elysiatools/contracts/baseSchemas";
 export type PageGroup = {
   key: string;
   title: string;
@@ -22,7 +24,7 @@ export function groupPages(
     readonly groupDescending?: boolean;
     readonly hideEmpty?: boolean;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): PageGroup[] {
   const search = options.search.trim().toLocaleLowerCase();
   const projectsById = new Map(projects.map((project) => [project.id, project]));

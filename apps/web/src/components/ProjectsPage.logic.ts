@@ -4,7 +4,7 @@ import {
   scopeThreadRef,
 } from "@elysiatools/client-runtime/environment";
 import { isScratchProject } from "@elysiatools/client-runtime/state/projects";
-import { type EnvironmentId } from "@elysiatools/contracts";
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import { isAgentProject } from "../agentPresentation";
 import { sortThreads, getThreadSortTimestamp } from "../lib/threadSort";
 import { type SidebarProjectSnapshot } from "../sidebarProjectGrouping";

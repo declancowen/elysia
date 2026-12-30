@@ -1,14 +1,9 @@
 import { GTProvider } from "gt-react";
 import { create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { act } from "../../../test/act";
-import {
-  EnvironmentId,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ThreadId,
-  type ServerProvider,
-} from "@elysiatools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import { type ServerProvider } from "@elysiatools/contracts/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { elementText } from "../../test/reactElementTree";
 import { AcpSessionManagementSection } from "./AcpSessionManagementSection";
@@ -41,17 +36,22 @@ vi.mock("~/state/session", async (original) => ({
 }));
 const dialogs = vi.hoisted(() => ({ confirm: vi.fn() }));
 
-vi.mock("../../state/server", () => ({
-  serverEnvironment: {
-    listAcpRegistrySessions: atoms.list,
-    importAcpRegistrySession: atoms.import,
-    deleteAcpRegistrySession: atoms.delete,
-    listAcpRegistryProviders: atoms.listProviders,
-    setAcpRegistryProvider: atoms.setProvider,
-    disableAcpRegistryProvider: atoms.disableProvider,
-    logoutAcpRegistry: atoms.logout,
-  },
-}));
+vi.mock("../../state/server", async (original) => {
+  const actual = await original<typeof import("../../state/server")>();
+  return {
+    ...actual,
+    serverEnvironment: {
+      ...actual.serverEnvironment,
+      listAcpRegistrySessions: atoms.list,
+      importAcpRegistrySession: atoms.import,
+      deleteAcpRegistrySession: atoms.delete,
+      listAcpRegistryProviders: atoms.listProviders,
+      setAcpRegistryProvider: atoms.setProvider,
+      disableAcpRegistryProvider: atoms.disableProvider,
+      logoutAcpRegistry: atoms.logout,
+    },
+  };
+});
 
 vi.mock("../../state/use-atom-command", () => ({
   useAtomCommand: (atom: symbol) => {

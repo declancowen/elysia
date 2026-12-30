@@ -4,7 +4,8 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
-import { IssueTrackerKind, SourceControlProviderKind } from "@elysiatools/contracts";
+import { IssueTrackerKind } from "@elysiatools/contracts/issue";
+import { SourceControlProviderKind } from "@elysiatools/contracts/sourceControl";
 import {
   isStandaloneIssueTracker,
   type IssueTrackerApi,

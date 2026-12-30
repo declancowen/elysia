@@ -1,7 +1,8 @@
 import "../testUtils/upstreamForkPolicy.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { ProviderInstanceId, type ModelSelection } from "@elysiatools/contracts";
+import { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import { type ModelSelection } from "@elysiatools/contracts/modelSelection";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";

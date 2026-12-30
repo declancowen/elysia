@@ -1,22 +1,35 @@
-import { compactElysiaMcpToolOutput } from "@elysiatools/shared/toolOutput";
-import { resolveViewedImageAsset } from "./presentation.js";
-import { workEntryViewedImagePath } from "./presentation.js";
 import { describe, expect, it } from "vite-plus/test";
-
-import { ThreadId, TurnItemId, type OrchestrationV2TurnItem } from "@elysiatools/contracts";
-import * as DateTime from "effect/DateTime";
-
+import { ThreadId, TurnItemId } from "@elysiatools/contracts/baseSchemas";
+import { type OrchestrationV2TurnItem } from "@elysiatools/contracts/orchestrationV2";
 import {
+  compactDynamicToolOutput,
+  compactElysiaMcpToolOutput,
+} from "@elysiatools/shared/toolOutput";
+import * as DateTime from "effect/DateTime";
+import { mSource, type M } from "gt-i18n";
+import {
+  contextCompactionTokenCounts,
   liveThoughtLine,
+  resolveViewedImageAsset,
   resolveWorkEntryToolPresentation,
   summarizeToolGroup,
   toolItemForDisplay,
   type WorkLogPresentationEntry,
-  workEntryIndicatesToolFailure,
-  workEntryDisplayIndicatesToolFailure,
   workEntriesViewedImages,
+  workEntryDisplayIndicatesToolFailure,
+  workEntryIndicatesToolFailure,
+  workEntryViewedImagePath,
 } from "./presentation.js";
-
+describe("contextCompactionTokenCounts", () => {
+  it("formats both counts in the given locale", () => {
+    expect(
+      contextCompactionTokenCounts(
+        { status: "completed", beforeTokenCount: 45600, afterTokenCount: 12500 },
+        "de",
+      ),
+    ).toEqual({ before: "45,6K", after: "12,5K" });
+  });
+});
 describe("liveThoughtLine", () => {
   it.each([
     [
@@ -60,7 +73,16 @@ describe("liveThoughtLine", () => {
   ])("strips bold markers and keeps literal double asterisks in %j", (thought, expected) => {
     expect(liveThoughtLine(thought)).toBe(expected);
   });
-
+  it.each([
+    ["**First**\n\nBody.\n\n**Second**\n\nMore.\n\n**Third**\n", "Third"],
+    ["**First**\r\n\r\nBody.\r\n\r\n**Second**\r\n", "Second"],
+    ["**First**\n\n**Note:**", "First"],
+    ["**First**\n\n```md\n**Not a heading**\n```\n", "First"],
+    ["**First**\n\n````\n```\n**Still code**\n````\n\n**Second**\n", "Second"],
+    ["**First**\n\n```inline```\n\n**Second**\n", "Second"],
+  ])("follows the latest completed heading outside fenced code in %j", (thought, expected) => {
+    expect(liveThoughtLine(thought)).toBe(expected);
+  });
   it.each([
     ["See [Foo](https://en.wikipedia.org/wiki/Foo_(bar)) now.", "See Foo now."],
     ["See [Foo](https://example.com/a\\)b) now.", "See Foo now."],
@@ -69,10 +91,21 @@ describe("liveThoughtLine", () => {
     expect(liveThoughtLine(thought)).toBe(expected);
   });
 });
-
 function commandItem(
-  fields: Partial<Extract<OrchestrationV2TurnItem, { type: "command_execution" }>> = {},
-): Extract<OrchestrationV2TurnItem, { type: "command_execution" }> {
+  fields: Partial<
+    Extract<
+      OrchestrationV2TurnItem,
+      {
+        type: "command_execution";
+      }
+    >
+  > = {},
+): Extract<
+  OrchestrationV2TurnItem,
+  {
+    type: "command_execution";
+  }
+> {
   return {
     id: TurnItemId.make("command"),
     threadId: ThreadId.make("thread"),
@@ -93,14 +126,12 @@ function commandItem(
     ...fields,
   };
 }
-
 describe("workEntryIndicatesToolFailure", () => {
   const base = {
     id: "w1",
     createdAt: "2026-01-01T00:00:00.000Z",
     label: "Read",
   };
-
   it.each([
     [{ exitCode: 2 }, true],
     [{ output: "sh: missing-command: command not found" }, true],
@@ -119,7 +150,6 @@ describe("workEntryIndicatesToolFailure", () => {
       expect(JSON.stringify(toolItemForDisplay(structuredPayload))).not.toContain('"output":');
     },
   );
-
   it.each(["logs/app.log:12: Error: ENOENT: no such file or directory"])(
     "trusts a zero exit code over failure text in the output and command: %s",
     (output) => {
@@ -136,7 +166,6 @@ describe("workEntryIndicatesToolFailure", () => {
     },
   );
 });
-
 describe("resolveWorkEntryToolPresentation", () => {
   it("shows returned MCP errors as failures even in the live activity row", () => {
     const entry: WorkLogPresentationEntry = {
@@ -160,6 +189,29 @@ describe("resolveWorkEntryToolPresentation", () => {
     };
     expect(workEntryDisplayIndicatesToolFailure(childFailure)).toBe(false);
   });
+  it.each(["merged", "closed"])("does not claim a watch on a pull request already %s", (state) => {
+    const input = { url: "https://github.com/pingdotgg/t3code/pull/12" };
+    // Clients only receive the compact form of a tool's output.
+    const watchCall = (output: Record<string, unknown>) =>
+      resolveWorkEntryToolPresentation({
+        label: "mcp__elysia__watch_pull_request",
+        toolLifecycleStatus: "completed",
+        toolData: { input, output: compactDynamicToolOutput(output) },
+      })?.displayName;
+    expect(watchCall({ watching: true })).toBe("Watching PR #12");
+    expect(watchCall({ watching: false, state })).not.toMatch(/^Watching/);
+    const group = summarizeToolGroup([
+      {
+        id: "watch",
+        createdAt: "2026-01-01T00:00:00.000Z",
+        label: "mcp__elysia__watch_pull_request",
+        tone: "tool",
+        toolLifecycleStatus: "completed",
+        toolData: { input, output: compactDynamicToolOutput({ watching: false, state }) },
+      },
+    ]);
+    expect(group.summary).toBe("Did not watch 1 pull request");
+  });
   it.each([
     "mcp__elysia__preview_click",
     "mcp__elysia__preview_click",
@@ -174,7 +226,6 @@ describe("resolveWorkEntryToolPresentation", () => {
       icon: "browser",
     });
   });
-
   it("uses structured MCP identity when the provider supplies a custom title", () => {
     expect(
       resolveWorkEntryToolPresentation({
@@ -182,9 +233,11 @@ describe("resolveWorkEntryToolPresentation", () => {
         toolTitle: "Inspect the current page",
         toolData: { server: "elysia", tool: "preview_snapshot", result: { title: "Example" } },
       }),
-    ).toEqual({ displayName: "Taking a snapshot of the preview page", icon: "browser" });
+    ).toEqual({
+      displayName: "Taking a snapshot of the preview page",
+      icon: "browser",
+    });
   });
-
   it("names the reported outcome when it contradicts the row's verb", () => {
     const row = (tool: string, output: unknown) =>
       resolveWorkEntryToolPresentation({
@@ -206,7 +259,6 @@ describe("resolveWorkEntryToolPresentation", () => {
       "Queued 1 pull request to merge",
     );
   });
-
   it("distinguishes pull request searches from unqueried lists in rows and groups", () => {
     const list: WorkLogPresentationEntry = {
       id: "pull-request-list",
@@ -236,11 +288,16 @@ describe("resolveWorkEntryToolPresentation", () => {
         toolLifecycleStatus: "failed",
       })?.displayName,
     ).toBe("Failed to search pull requests");
-    expect(summarizeToolGroup([search, { ...search, id: "second-query" }]).summary).toBe(
-      "Searched pull requests 2 times",
-    );
+    expect(
+      summarizeToolGroup([
+        search,
+        {
+          ...search,
+          id: "second-query",
+        },
+      ]).summary,
+    ).toBe("Searched pull requests 2 times");
   });
-
   it("uses the summary's state only when the provider omitted a lifecycle status", () => {
     const entry = { label: "Elysia.preview_click" };
     expect(resolveWorkEntryToolPresentation(entry, "inProgress")?.displayName).toBe(
@@ -250,15 +307,24 @@ describe("resolveWorkEntryToolPresentation", () => {
       "Clicked in the preview browser",
     );
     expect(
-      resolveWorkEntryToolPresentation({ ...entry, toolLifecycleStatus: "completed" }, "inProgress")
-        ?.displayName,
+      resolveWorkEntryToolPresentation(
+        {
+          ...entry,
+          toolLifecycleStatus: "completed",
+        },
+        "inProgress",
+      )?.displayName,
     ).toBe("Clicked in the preview browser");
     expect(
-      resolveWorkEntryToolPresentation({ ...entry, toolLifecycleStatus: "failed" }, "completed")
-        ?.displayName,
+      resolveWorkEntryToolPresentation(
+        {
+          ...entry,
+          toolLifecycleStatus: "failed",
+        },
+        "completed",
+      )?.displayName,
     ).toBe("Failed to click in the preview browser");
   });
-
   it.each([
     ["https://github.com/acme/web/pull/7", "PR #7"],
     ["https://gitlab.com/acme/web/-/merge_requests/7", "MR #7"],
@@ -271,7 +337,6 @@ describe("resolveWorkEntryToolPresentation", () => {
       })?.displayName,
     ).toMatch(new RegExp(` ${target}$`));
   });
-
   it("does not brand unknown tools or another server's matching tool name", () => {
     for (const label of [
       "mcp__github__preview_click",
@@ -289,7 +354,6 @@ describe("resolveWorkEntryToolPresentation", () => {
     ).toBeNull();
   });
 });
-
 describe("resolveViewedImageAsset", () => {
   it("requests the file the agent read when its name holds %, # or ?", () => {
     const path = "/Users/me/.grok/sessions/%2FUsers%2Fme%2Fproject/shot #1?/1.jpg";
@@ -301,7 +365,6 @@ describe("resolveViewedImageAsset", () => {
       srcFragment: "",
     });
   });
-
   it("still decodes a file URL", () => {
     expect(
       resolveViewedImageAsset("file:///repo/my%20shot.png", { threadId: ThreadId.make("thread") })
@@ -309,7 +372,6 @@ describe("resolveViewedImageAsset", () => {
     ).toBe("/repo/my shot.png");
   });
 });
-
 describe("workEntryViewedImagePath", () => {
   it("withholds a Read's image preview until the Read has finished", () => {
     const read: WorkLogPresentationEntry = {
@@ -320,14 +382,20 @@ describe("workEntryViewedImagePath", () => {
       itemType: "dynamic_tool",
       viewedImagePath: "/repo/out/later3.png",
     };
-
-    expect(workEntryViewedImagePath({ ...read, toolLifecycleStatus: "inProgress" })).toBeNull();
-    expect(workEntryViewedImagePath({ ...read, toolLifecycleStatus: "completed" })).toBe(
-      "/repo/out/later3.png",
-    );
+    expect(
+      workEntryViewedImagePath({
+        ...read,
+        toolLifecycleStatus: "inProgress",
+      }),
+    ).toBeNull();
+    expect(
+      workEntryViewedImagePath({
+        ...read,
+        toolLifecycleStatus: "completed",
+      }),
+    ).toBe("/repo/out/later3.png");
   });
 });
-
 describe("workEntriesViewedImages", () => {
   const read = (
     id: string,
@@ -342,7 +410,6 @@ describe("workEntriesViewedImages", () => {
     viewedImagePath: path,
     toolLifecycleStatus,
   });
-
   it("marks an image pending until a Read of it finishes", () => {
     expect(
       workEntriesViewedImages([
@@ -363,7 +430,6 @@ describe("workEntriesViewedImages", () => {
     ).toEqual([{ path: "/repo/b.png", pending: false }]);
   });
 });
-
 describe("summarizeToolGroup read counts", () => {
   const read = (id: string, filePath: string, offset?: number): WorkLogPresentationEntry => ({
     id,
@@ -393,7 +459,6 @@ describe("summarizeToolGroup read counts", () => {
       input: offset === undefined ? { file_path: filePath } : { file_path: filePath, offset },
     },
   });
-
   it("counts a file read in several chunks once, as edits do", () => {
     expect(
       summarizeToolGroup([
@@ -402,5 +467,66 @@ describe("summarizeToolGroup read counts", () => {
         read("b", "/repo/src/b.ts"),
       ]).summary,
     ).toBe("Read 2 files");
+  });
+});
+describe("summarizeToolGroup steps that did not happen", () => {
+  type Status = NonNullable<WorkLogPresentationEntry["toolLifecycleStatus"]>;
+  const step = (
+    itemType: "file_change" | "command_execution",
+    toolLifecycleStatus: Status | undefined,
+    extra: Partial<WorkLogPresentationEntry> = {},
+  ): WorkLogPresentationEntry => ({
+    id: "step",
+    createdAt: "2026-12-24T00:00:00.000Z",
+    label: "Step",
+    tone: "tool",
+    itemType,
+    ...(toolLifecycleStatus && { toolLifecycleStatus }),
+    ...extra,
+  });
+  const edit = (file: string, status?: Status) =>
+    step("file_change", status, { changedFiles: [file] });
+  const command = (status: Status, fields: Parameters<typeof commandItem>[0] = {}) =>
+    step("command_execution", status, { structuredPayload: commandItem(fields) });
+  it.each<[string, ReadonlyArray<WorkLogPresentationEntry>]>([
+    ["Tried to change 2 files", [edit("a", "failed"), edit("b", "declined"), edit("a", "failed")]],
+    ["Changed 1 file", [edit("a", "failed"), edit("b", "failed"), edit("a", "completed")]],
+    ["Changed 3 files", [edit("a", "inProgress"), edit("b", "stopped"), edit("c")]],
+    ["Tried to run 1 command", [command("failed", { toolNonExecutionKind: "user-rejected" })]],
+    ["Ran 1 command", [command("failed", { exitCode: 1 }), command("declined")]],
+  ])("says %s", (summary, entries) => {
+    expect(summarizeToolGroup(entries).summary).toBe(summary);
+  });
+});
+describe("summarizeToolGroup follow-on clauses", () => {
+  const entry = (id: string, itemType: "command_execution" | "file_search", title: string) =>
+    ({
+      id,
+      createdAt: "2026-11-27T00:00:00.000Z",
+      label: title,
+      tone: "tool",
+      itemType,
+      toolTitle: title,
+      toolLifecycleStatus: "completed",
+    }) satisfies WorkLogPresentationEntry;
+  const german: Record<string, string> = {
+    "Ran 1 command": "1 Befehl ausgeführt",
+    "Searched code 1 time": "Code 1-mal durchsucht",
+  };
+  const resolve: M = (message, options) => {
+    const english = mSource(message, options);
+    return (german[String(english)] ?? english) as typeof english;
+  };
+  const entries = [
+    entry("cmd", "command_execution", "ls"),
+    entry("find", "file_search", "Searched files"),
+  ];
+  it("keeps German nouns capitalized after the first clause", () => {
+    expect(summarizeToolGroup(entries, resolve, "de-DE").summary).toBe(
+      "1 Befehl ausgeführt and Code 1-mal durchsucht",
+    );
+    expect(summarizeToolGroup(entries, resolve).summary).toBe(
+      "1 Befehl ausgeführt and code 1-mal durchsucht",
+    );
   });
 });

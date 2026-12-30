@@ -1,4 +1,4 @@
-import type { ServerProviderSubProvider } from "@elysiatools/contracts";
+import type { ServerProviderSubProvider } from "@elysiatools/contracts/server";
 
 export interface SubProviderGroup<Model> {
   readonly subProvider: ServerProviderSubProvider;

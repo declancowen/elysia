@@ -1,9 +1,9 @@
-import {
-  type EnvironmentId,
-  type MessageId,
-  type ProviderInstanceId,
-  type RuntimeRequestId,
-} from "@elysiatools/contracts";
+import type {
+  EnvironmentId,
+  MessageId,
+  RuntimeRequestId,
+} from "@elysiatools/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
 import { useState } from "react";
 import { type ComposerSubmissionIntent } from "../../composer-logic";
 import { type SessionPhase, type Thread } from "../../types";

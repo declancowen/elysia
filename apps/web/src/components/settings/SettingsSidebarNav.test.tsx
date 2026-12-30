@@ -17,6 +17,7 @@ vi.mock("../../hooks/useConversationTabNavigation", () => ({
   useConversationTabNavigation: () => vi.fn(),
 }));
 vi.mock("./useAvailableSettingsSearchItems", () => ({
+  useHasSecretProvidersEnvironment: () => false,
   useAvailableSettingsSearchItems: () => [
     { id: "theme", title: "Theme", to: "/settings/appearance" },
   ],

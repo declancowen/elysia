@@ -1,4 +1,5 @@
-import type { ModelSelection, OrchestrationV2ProviderCapabilities } from "@elysiatools/contracts";
+import type { ModelSelection } from "@elysiatools/contracts/modelSelection";
+import type { OrchestrationV2ProviderCapabilities } from "@elysiatools/contracts/orchestrationV2";
 
 export interface ProviderSelectionTransitionInput {
   readonly current: ModelSelection;

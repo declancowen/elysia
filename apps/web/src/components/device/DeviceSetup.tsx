@@ -1,24 +1,22 @@
 import { DeviceHostUpdates } from "./DeviceHostUpdates";
-import {
-  type DevicePlatform,
-  type DeviceServiceState,
-  type EnvironmentId,
-  AuthSettingsWriteScope,
-} from "@elysiatools/contracts";
+import { AuthSettingsWriteScope } from "@elysiatools/contracts/auth";
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { type DevicePlatform, type DeviceServiceState } from "@elysiatools/contracts/device";
 import { Check, CircleAlert } from "~/icons";
 import { useAtomMount } from "@effect/atom-react";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { T, Var, mSource, msg, useGT, useMessages } from "gt-react";
 import { useState } from "react";
+import { startPanelOpen } from "~/rightPanelStore";
 import { Button } from "~/components/ui/button";
 import { DialogClose } from "~/components/ui/dialog";
-import { WizardHeader, WizardPanel, WizardSteps, WizardFooter } from "~/components/ui/wizard";
+import { WizardFooter, WizardHeader, WizardPanel, WizardSteps } from "~/components/ui/wizard";
 import { Spinner } from "~/components/ui/spinner";
 import { Switch } from "~/components/ui/switch";
-import { deviceEnvironment, deviceHostProbeAtom, NO_DEVICE_PROBE_ATOM } from "~/state/device";
+import { NO_DEVICE_PROBE_ATOM, deviceEnvironment, deviceHostProbeAtom } from "~/state/device";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
 import { cn } from "~/lib/utils";
-import { m, type MessageResolver } from "~/i18n/messages";
+import { type MessageResolver } from "~/i18n/messages";
 
 const platformName = (platform: DevicePlatform) => (platform === "ios" ? "iOS" : "Android");
 
@@ -97,7 +95,7 @@ function DeviceHostDiagnostics(props: {
 export function platformSetupStatus(
   state: DeviceServiceState,
   platform: DevicePlatform,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   const hasDevices = state.devices.some((device) => device.platform === platform);
   if (platform === "android" && !hasDevices && isAndroidDiscoveryUncertain(state)) {
@@ -205,9 +203,10 @@ export function DeviceSetup(props: {
   ) => {
     if (!readEnvironmentScope(props.environmentId, AuthSettingsWriteScope)) return;
     setPending(kind);
+    const openPanel = startPanelOpen();
     const result = await configure({ environmentId: props.environmentId, input });
     setPending(null);
-    if (kind === "complete" && result._tag === "Success") props.onComplete?.();
+    if (kind === "complete" && result._tag === "Success") openPanel(() => props.onComplete?.());
   };
 
   return (

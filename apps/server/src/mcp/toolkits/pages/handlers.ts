@@ -1,4 +1,5 @@
-import { OrchestratorMcpFailure, type PageError } from "@elysiatools/contracts";
+import { OrchestratorMcpFailure } from "@elysiatools/contracts/orchestratorMcp";
+import { type PageError } from "@elysiatools/contracts/page";
 import * as Effect from "effect/Effect";
 import * as Pages from "../../../pages/PageService.ts";
 import { readCaller, unavailable } from "../../threadAccess.ts";

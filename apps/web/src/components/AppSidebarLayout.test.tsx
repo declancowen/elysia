@@ -18,7 +18,10 @@ const state = vi.hoisted(() => ({
   widths: {} as Record<string, number>,
 }));
 
-vi.mock("@effect/atom-react", () => ({ useAtomValue: () => [] }));
+vi.mock("@effect/atom-react", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@effect/atom-react")>()),
+  useAtomValue: () => [],
+}));
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
   useRouter: () => ({
@@ -26,6 +29,7 @@ vi.mock("@tanstack/react-router", () => ({
       return { location: { pathname: state.pathname, state: {} }, matches: [] };
     },
     navigate: vi.fn(),
+    subscribe: () => () => {},
   }),
   useMatches: ({ select }: { select: (matches: Array<{ pathname: string }>) => unknown }) =>
     select([{ pathname: state.pathname }]),
@@ -49,7 +53,8 @@ vi.mock("../hooks/useSettings", () => ({
   getEnvironmentIdentificationMode: () => "pill",
 }));
 vi.mock("../hooks/useThreadVisitedMigration", () => ({ useThreadVisitedMigration: () => {} }));
-vi.mock("../hooks/useLocalStorage", () => ({
+vi.mock("../hooks/useLocalStorage", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../hooks/useLocalStorage")>()),
   getLocalStorageItem: (key: string) => state.widths[key] ?? null,
   removeLocalStorageItem: (key: string) => {
     delete state.widths[key];
@@ -203,7 +208,7 @@ it("retains Agents beside its conversations and restores each Home sidebar and u
       "/tasks",
       "/pages",
       "/pages/page-reference",
-      "/mcp",
+      "/integrations/mcp",
       "/usage",
     ]) {
       state.pathname = pathname;

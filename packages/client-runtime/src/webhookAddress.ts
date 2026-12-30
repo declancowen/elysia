@@ -1,7 +1,6 @@
-import { type ScheduledTaskWebhookEndpoint } from "@elysiatools/contracts";
+import type { ScheduledTaskWebhookEndpoint } from "@elysiatools/contracts/scheduledTask";
 import { isLocalLoopbackHost } from "@elysiatools/shared/hostClassification";
-import { mFallback, msg } from "gt-i18n";
-import { type M } from "gt-i18n";
+import { mSource, msg, type M } from "gt-i18n";
 
 export interface WebhookAddress {
   readonly address: string;
@@ -12,7 +11,7 @@ export interface WebhookAddress {
 export function webhookAddress(
   endpoint: ScheduledTaskWebhookEndpoint,
   httpBaseUrl: string | null,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): WebhookAddress {
   if (endpoint.url !== null) {
     return { address: endpoint.url, copyable: true, note: null };

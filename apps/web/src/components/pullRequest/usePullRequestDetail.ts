@@ -1,14 +1,13 @@
 import { useAtomValue } from "@effect/atom-react";
 import { resolvePullRequestDetailChecks } from "@elysiatools/client-runtime/pull-request-checks";
 import { pullRequestPendingEditsFor } from "@elysiatools/client-runtime/state/pull-requests";
-import {
-  AuthSourceControlWriteScope,
-  type EnvironmentId,
-  type PullRequestActivity,
-  type PullRequestListEntry,
-  type PullRequestRef,
-  type ProjectId,
-} from "@elysiatools/contracts";
+import { AuthSourceControlWriteScope } from "@elysiatools/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@elysiatools/contracts/baseSchemas";
+import type {
+  PullRequestActivity,
+  PullRequestListEntry,
+  PullRequestRef,
+} from "@elysiatools/contracts/pullRequest";
 import { useState } from "react";
 import { usePullRequestChecksRefresh } from "~/hooks/usePullRequestChecksRefresh";
 import { useServerConfigs } from "~/state/entities";
@@ -165,6 +164,8 @@ export function usePullRequestDetail(
     reference,
     pendingEdits,
   );
+  // `reviewDecision` stays the detail's: list and summary reads infer one from latest reviews,
+  // which counts approvals GitHub ignores, while detail reads carry only GitHub's own verdict.
   const coreDetail =
     resolvedCoreDetail === null || sharedSummary === null || sharedSummary === resolvedCoreDetail
       ? resolvedCoreDetail
@@ -216,6 +217,7 @@ export function usePullRequestDetail(
               },
           author: activity?.author ?? coreDetail.author,
           reviewers: activity?.reviewers ?? coreDetail.reviewers,
+          currentApprovers: activity?.currentApprovers,
           comments: activity?.comments ?? [],
           commentCount: Math.max(
             activity?.commentCount ?? 0,

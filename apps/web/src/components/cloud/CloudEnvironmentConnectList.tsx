@@ -1,15 +1,15 @@
 import {
-  findErrorTraceId,
   errorDisplayMessage,
+  findErrorTraceId,
   thrownErrorMessage,
 } from "@elysiatools/client-runtime/errors";
 import {
-  connectionErrorText,
-  type ConnectionTarget,
-  type EnvironmentConnectionPresentation,
   RelayConnectionRegistration,
   RelayConnectionTarget,
+  connectionErrorText,
   orchestrationProtocolCompatibilityError,
+  type ConnectionTarget,
+  type EnvironmentConnectionPresentation,
 } from "@elysiatools/client-runtime/connection";
 import { relayOfflineReasonMessage } from "@elysiatools/client-runtime/relay";
 import {
@@ -17,22 +17,21 @@ import {
   settlePromise,
   squashAtomCommandFailure,
 } from "@elysiatools/client-runtime/state/runtime";
-import {
-  type EnvironmentId,
-  resolveEnvironmentMachineKind,
-  type ServerConfig,
-} from "@elysiatools/contracts";
-import {
-  type RelayClientEnvironmentRecord,
-  type RelayEnvironmentStatusResponse,
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { resolveEnvironmentMachineKind, type ServerConfig } from "@elysiatools/contracts/server";
+import type {
+  RelayClientEnvironmentRecord,
+  RelayEnvironmentStatusResponse,
 } from "@elysiatools/contracts/relay";
 import * as Option from "effect/Option";
 import { T, useGT, useMessages } from "gt-react";
-import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { environmentCatalog } from "~/connection/catalog";
 import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
+import { isPageInView, subscribePageInView } from "~/lib/documentActivity";
 import { cn } from "~/lib/utils";
 import { relayEnvironmentDiscovery } from "~/state/relay";
+import { textDirection } from "~/textDirection";
 import { useRelayEnvironmentDiscovery, useRetainedRelayEnvironments } from "~/state/environments";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { ConnectionStatusDot } from "../ConnectionStatusDot";
@@ -42,7 +41,7 @@ import { Checkbox } from "../ui/checkbox";
 import { Button } from "../ui/button";
 import { Skeleton } from "../ui/skeleton";
 import { toastManager } from "../ui/toast";
-import { Tooltip, TooltipTrigger, TooltipPopup } from "../ui/tooltip";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { presentSavedCloudEnvironmentConnection } from "./cloudEnvironmentConnectionPresentation";
 
@@ -149,7 +148,7 @@ export function CloudEnvironmentConnectRows({
     let active = true;
     // A single row belongs to a view that already listed the machines; listing again empties it.
     if (only !== undefined) return;
-    if (onDiscoveryReady || !refreshWhileEmpty || document.visibilityState === "visible") {
+    if (onDiscoveryReady || !refreshWhileEmpty || isPageInView(window)) {
       void refreshRelayEnvironments().then(() => {
         if (active) onDiscoveryReady?.();
       });
@@ -229,7 +228,7 @@ export function CloudEnvironmentConnectRows({
     let timer: ReturnType<typeof setTimeout> | undefined;
     let disposed = false;
     let pending = false;
-    const visible = () => document.visibilityState === "visible";
+    const visible = () => isPageInView(window);
     const schedule = () => {
       clearTimeout(timer);
       if (!disposed && visible()) {
@@ -252,12 +251,12 @@ export function CloudEnvironmentConnectRows({
 
     schedule();
     window.addEventListener("focus", onFocus);
-    document.addEventListener("visibilitychange", onVisibilityChange);
+    const stopWatchingView = subscribePageInView(onVisibilityChange, window);
     return () => {
       disposed = true;
       clearTimeout(timer);
       window.removeEventListener("focus", onFocus);
-      document.removeEventListener("visibilitychange", onVisibilityChange);
+      stopWatchingView();
     };
   }, [shouldRefreshWhileEmpty]);
 
@@ -385,7 +384,9 @@ export function CloudEnvironmentConnectRows({
             className="size-4 shrink-0 text-muted-foreground"
           />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-medium">{environment.label}</span>
+            <span dir="auto" className="block truncate text-sm font-medium">
+              {environment.label}
+            </span>
             {unsupportedDetail !== null ? (
               <span className="mt-0.5 block text-xs text-muted-foreground">
                 {unsupportedDetail}
@@ -451,7 +452,9 @@ export function CloudEnvironmentConnectRows({
                 kind={machineKind}
                 className="size-4 shrink-0 text-muted-foreground"
               />
-              <p className="truncate text-sm font-medium">{environment.label}</p>
+              <p className="truncate text-sm font-medium" dir={textDirection(environment.label)}>
+                {environment.label}
+              </p>
             </div>
             <p
               className={cn(

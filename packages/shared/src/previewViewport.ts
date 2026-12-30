@@ -1,9 +1,9 @@
-import type {
-  PreviewAutomationResizeInput,
-  PreviewViewportPresetId,
-  PreviewViewportSetting,
-} from "@elysiatools/contracts";
-import { PREVIEW_VIEWPORT_PRESET_IDS } from "@elysiatools/contracts";
+import {
+  type PreviewViewportPresetId,
+  type PreviewViewportSetting,
+  PREVIEW_VIEWPORT_PRESET_IDS,
+} from "@elysiatools/contracts/preview";
+import type { PreviewAutomationResizeInput } from "@elysiatools/contracts/previewAutomation";
 
 export interface PreviewViewportPreset {
   readonly id: PreviewViewportPresetId;

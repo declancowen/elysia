@@ -1,6 +1,6 @@
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { type ReactNode, type MouseEventHandler, type CSSProperties } from "react";
-import { type WorkTaskSummary } from "@elysiatools/contracts";
+import { type WorkTaskSummary } from "@elysiatools/contracts/workTask";
 import { type TaskGroup } from "./taskViews";
 import { cn } from "../../lib/utils";
 

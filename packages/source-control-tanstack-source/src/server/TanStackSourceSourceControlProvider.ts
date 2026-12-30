@@ -1,10 +1,10 @@
+import { requireSettingsSecretLiteral } from "@elysiatools/contracts/settingsSecretValue";
 import {
-  requireSettingsSecretLiteral,
   SourceControlProviderError,
   type ChangeRequest,
   type SourceControlProviderAuth,
   type SourceControlProviderDiscoveryItem,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/sourceControl";
 import * as HostProcess from "@elysiatools/shared/HostProcess";
 import {
   isExecutableOnPath,

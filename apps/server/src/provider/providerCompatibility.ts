@@ -1,17 +1,19 @@
+import { TrimmedNonEmptyString } from "@elysiatools/contracts/baseSchemas";
+import type {
+  ProviderDriverKind,
+  ProviderInstanceId,
+} from "@elysiatools/contracts/providerInstance";
+import { ProviderSetupError } from "@elysiatools/contracts/providerSetup";
 import {
-  ProviderSetupError,
-  TrimmedNonEmptyString,
   ServerProviderCompatibilityStatus,
-  SINGLE_PROVIDER_UI,
-  type ProviderDriverKind,
-  type ProviderInstanceId,
   type ServerProvider,
   type ServerProviderCompatibilityAdvisory,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/server";
 import { brokenVersionDetail } from "@elysiatools/provider-core/server/compatibility";
 import { satisfiesSemverRange } from "@elysiatools/shared/semver";
 import * as Schema from "effect/Schema";
 import packageJson from "../../package.json" with { type: "json" };
+import { SINGLE_PROVIDER_UI } from "@elysiatools/contracts/forkPolicy";
 
 // Elysia numbers its own releases from 0.0.1, while its inherited harness
 // adapters implement the upstream 0.0.44 contract. CLI policy ranges describe

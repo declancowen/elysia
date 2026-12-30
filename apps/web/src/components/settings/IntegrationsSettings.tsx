@@ -4,46 +4,53 @@ import { DeviceToolVersions } from "../device/DeviceToolVersions";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
 import { ScopedSwitch } from "./ScopedSwitch";
 import { DeviceSourcesSettings } from "./DeviceSourcesSettings";
+import { AuthSettingsWriteScope } from "@elysiatools/contracts/auth";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import {
-  AuthSettingsWriteScope,
   BrowserImportFailureReason,
+  type BrowserImportSource,
+} from "@elysiatools/contracts/browserImport";
+import {
   BROWSER_PROFILE_MAX_COUNT,
-  type BrowserLinkTarget,
-  type BrowserProfile,
-  BrowserSearchEngine,
-  BROWSER_CUSTOM_SEARCH_URL_MAX_LENGTH,
-  type EnvironmentId,
   BROWSER_PROFILE_NAME_MAX_LENGTH,
-  BROWSER_RECORDING_FRAME_RATES,
-  DEFAULT_BROWSER_AUTO_SHOW_FLOATING_PREVIEW,
   DEFAULT_BROWSER_PROFILE_ID,
-  DEFAULT_BROWSER_LINK_TARGET,
+  findBrowserProfile,
+  isBuiltInBrowserProfileId,
+  resolveBrowserProfiles,
+  type BrowserProfile,
+} from "@elysiatools/contracts/browserProfile";
+import {
+  BROWSER_RECORDING_FRAME_RATES,
   DEFAULT_BROWSER_RECORDING_FRAME_RATE,
-  DEFAULT_BROWSER_SEARCH_ENGINE,
-  DEFAULT_BROWSER_VIEWPORT,
   DEFAULT_PREVIEW_APPEARANCE,
   DEFAULT_PREVIEW_ZOOM_FACTOR,
-  DEFAULT_SERVER_SETTINGS,
   FILL_PREVIEW_VIEWPORT,
   PREVIEW_VIEWPORT_MAX_AREA,
   PREVIEW_VIEWPORT_MAX_DIMENSION,
   PREVIEW_VIEWPORT_MIN_DIMENSION,
   PREVIEW_ZOOM_LEVELS,
-  findBrowserProfile,
-  isBuiltInBrowserProfileId,
-  resolveBrowserProfiles,
-  type BrowserImportSource,
   type PreviewAppearancePreference,
   type PreviewViewportSetting,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/preview";
+import {
+  type BrowserLinkTarget,
+  BrowserSearchEngine,
+  BROWSER_CUSTOM_SEARCH_URL_MAX_LENGTH,
+  DEFAULT_BROWSER_AUTO_SHOW_FLOATING_PREVIEW,
+  DEFAULT_BROWSER_LINK_TARGET,
+  DEFAULT_BROWSER_SEARCH_ENGINE,
+  DEFAULT_BROWSER_VIEWPORT,
+  DEFAULT_SERVER_SETTINGS,
+} from "@elysiatools/contracts/settings";
 import { usePrimaryManagedPolicy } from "~/state/managedPolicy";
 import { isValidSearchUrlTemplate } from "@elysiatools/shared/preview";
 import { PREVIEW_VIEWPORT_PRESETS } from "@elysiatools/shared/previewViewport";
 import { MoreVertical, Plus as PlusIcon } from "~/icons";
 import * as Schema from "effect/Schema";
 import { useRef, useState } from "react";
-import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react";
-import { m as resolveNow, type MessageResolver } from "../../i18n/messages";
+import { getMessages, msg, T, useGT, useMessages, Var, type Msg } from "gt-react";
+import { type MessageResolver } from "../../i18n/messages";
+
 import { ScreenRotationIcon } from "~/browser/ScreenRotationIcon";
 import { resolveEnvironmentOptionLabel } from "~/components/BranchToolbar.logic";
 import { previewBridge } from "~/components/preview/previewBridge";
@@ -62,6 +69,7 @@ import {
   deviceHubReadiness,
 } from "~/components/device/DeviceSetup";
 import { isElectron } from "../../env";
+
 import { Badge } from "../ui/badge";
 import {
   Menu,
@@ -73,6 +81,7 @@ import {
   MenuTrigger,
 } from "../ui/menu";
 import { readLocalApi } from "~/localApi";
+
 import { toastManager } from "../ui/toast";
 import {
   AlertDialog,
@@ -103,6 +112,7 @@ import {
   useClientSettingsHydrated,
   useUpdatePrimarySettings,
 } from "~/hooks/useSettings";
+
 import {
   SettingsUnavailableGroup,
   SettingResetButton,
@@ -110,12 +120,12 @@ import {
   SettingsRow,
   SettingsSection,
 } from "./settingsLayout";
-import { useSearchableSetting } from "./settingsSearch";
+import { useSearchableSetting, useSettingsSubsection } from "./settingsSearch";
 import { AdvancedSettings } from "./AdvancedSettings";
 import { commitNumberFieldOnEnter } from "./commitNumberFieldOnEnter";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { BrowserImportWizard, type WizardTarget } from "./BrowserImportWizard";
-import { type ImportOutcome } from "./browserImportWizard.logic";
+import type { ImportOutcome } from "./browserImportWizard.logic";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 const FILL_VALUE = "fill";
@@ -140,7 +150,7 @@ export async function clearBrowserProfileData(
   const desktopEnvironmentIds = bridge === null ? [] : environmentIds;
   const serverEnvironmentIds = server?.environmentIds ?? [];
   if (desktopEnvironmentIds.length === 0 && serverEnvironmentIds.length === 0) {
-    throw new Error(resolveNow(msg("Browser profile data is not available to clear.")));
+    throw new Error((await getMessages())(msg("Browser profile data is not available to clear.")));
   }
   await Promise.all([
     ...desktopEnvironmentIds.flatMap((environmentId) => [
@@ -720,7 +730,11 @@ function BrowserLinkTargetSetting({ disabled }: { readonly disabled: boolean }) 
             }
           }}
         >
-          <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt`Open links in`}>
+          <SelectTrigger
+            size="sm"
+            className="w-full sm:w-auto sm:min-w-40"
+            aria-label={gt`Open links in`}
+          >
             <SelectValue>{m(LINK_TARGET_LABELS[linkTarget])}</SelectValue>
           </SelectTrigger>
           <SelectPopup align="end" alignItemWithTrigger={false}>
@@ -944,6 +958,7 @@ function DeviceIntegrationControls({
     }
   };
 
+  const messages = useMessages();
   const [updateError, setUpdateError] = useState<{ tool: "hub" | "agent"; message: string } | null>(
     null,
   );
@@ -965,7 +980,10 @@ function DeviceIntegrationControls({
                 void list({ environmentId, input: { updateTool: tool } })
                   .then((result) => {
                     if (result._tag === "Failure")
-                      setUpdateError({ tool, message: formatEnvironmentQueryError(result.cause) });
+                      setUpdateError({
+                        tool,
+                        message: formatEnvironmentQueryError(result.cause, messages),
+                      });
                   })
                   .finally(() => setPending(null));
               }}
@@ -1421,11 +1439,14 @@ function BrowserProfilesSetting({ disabled }: { readonly disabled: boolean }) {
                         setImportSession({
                           source,
                           environmentId: primaryEnvironment.environmentId,
-                          environmentName: resolveEnvironmentOptionLabel({
-                            isPrimary: true,
-                            environmentId: primaryEnvironment.environmentId,
-                            runtimeLabel: primaryEnvironment.label,
-                          }),
+                          environmentName: resolveEnvironmentOptionLabel(
+                            {
+                              isPrimary: true,
+                              environmentId: primaryEnvironment.environmentId,
+                              runtimeLabel: primaryEnvironment.label,
+                            },
+                            messages,
+                          ),
                         });
                       }}
                     >
@@ -1459,6 +1480,7 @@ function BrowserProfilesSetting({ disabled }: { readonly disabled: boolean }) {
               <span className="flex min-w-0 flex-1 items-center gap-2">
                 {builtIn ? (
                   <span
+                    dir="auto"
                     className={cn(
                       "truncate text-sm text-foreground",
                       profileWritesDisabled && "opacity-64",
@@ -1669,6 +1691,7 @@ function BrowserProfilesSetting({ disabled }: { readonly disabled: boolean }) {
 }
 
 export function BrowserSettingsPanel() {
+  const subsection = useSettingsSubsection();
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
   const desktopOnly = !isElectron;
@@ -1679,7 +1702,7 @@ export function BrowserSettingsPanel() {
       <SettingsSection id="browser-agent-access" title={gt`Agent access`}>
         <AgentBrowserAccessSetting />
       </SettingsSection>
-      <SettingsSection id="browser" title={gt`Browsing`}>
+      <SettingsSection {...subsection("browser")}>
         <SettingsUnavailableGroup message={desktopOnlyMessage}>
           <BrowserProfilesSetting disabled={desktopOnly} />
           <BrowserLinkTargetSetting disabled={desktopOnly} />
@@ -1701,7 +1724,7 @@ export function BrowserSettingsPanel() {
           </SettingsUnavailableGroup>
         </AdvancedSettings>
       </SettingsSection>
-      <SettingsSection id="browser-recordings" title={gt`Recordings`}>
+      <SettingsSection {...subsection("browser-recordings")}>
         <SettingsUnavailableGroup message={desktopOnlyMessage}>
           <BrowserRecordingFrameRateSetting disabled={desktopOnly} />
           <BrowserRecordingInputSettings disabled={desktopOnly} />

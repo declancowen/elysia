@@ -4,7 +4,7 @@ import type {
   PullRequestComment,
   PullRequestDetail,
   PullRequestViewerPermissions,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/pullRequest";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

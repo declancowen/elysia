@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { ProviderInstanceId, type ModelCapabilities } from "@elysiatools/contracts";
+import type { ModelCapabilities } from "@elysiatools/contracts/model";
+import { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
 
 import {
   applyClaudePromptEffortPrefix,

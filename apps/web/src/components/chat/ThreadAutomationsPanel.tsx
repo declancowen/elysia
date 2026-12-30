@@ -2,16 +2,17 @@ import { useAtomValue } from "@effect/atom-react";
 import { thrownErrorMessage } from "@elysiatools/client-runtime/errors";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { useNavigate } from "@tanstack/react-router";
-import { CalendarClockIcon, PencilIcon, PlayIcon, Settings2Icon } from "~/icons";
-import { T, useGT, useMessages, Var } from "gt-react";
+import { T, Var, useGT, useMessages } from "gt-react";
 import { type MessageResolver } from "~/i18n/messages";
+import { CalendarClockIcon, PencilIcon, PlayIcon, Settings2Icon } from "~/icons";
 import { useState } from "react";
+import { textDirection } from "~/textDirection";
+import { AuthOrchestrationOperateScope } from "@elysiatools/contracts/auth";
+import { type EnvironmentId, type ThreadId } from "@elysiatools/contracts/baseSchemas";
 import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
+  reportedScheduledRunStatus,
   type ScheduledTask,
-  type ThreadId,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/scheduledTask";
 import { type TimestampFormat } from "@elysiatools/contracts/settings";
 import {
   isAtomCommandInterrupted,
@@ -33,14 +34,13 @@ import {
   THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS,
 } from "./threadDetailsPanelStyles";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-
-const STATUS_DOT_CLASS: Record<ScheduledTask["lastRunStatus"], string> = {
+const STATUS_DOT_CLASS: Record<ReturnType<typeof reportedScheduledRunStatus>, string> = {
   never: "bg-muted-foreground/40",
   running: "bg-sky-500",
+  queued: "bg-amber-500",
   succeeded: "bg-sky-500",
   failed: "bg-destructive",
 };
-
 function taskScheduleLine(
   task: ScheduledTask,
   timestampFormat: TimestampFormat,
@@ -70,7 +70,6 @@ function taskScheduleLine(
     </>
   );
 }
-
 export function ThreadAutomationsPanel(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
@@ -93,13 +92,10 @@ export function ThreadAutomationsPanel(props: {
   const gt = useGT();
   const m = useMessages();
   const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
-
   const boundTasks = (tasksQuery.data?.tasks ?? []).filter(
     (task) => task.threadId === props.threadId,
   );
-
   if (tasksQuery.error === null && boundTasks.length === 0) return null;
-
   const reportFailure = (title: string, error: unknown) => {
     toastManager.add(
       stackedThreadToast({
@@ -109,7 +105,6 @@ export function ThreadAutomationsPanel(props: {
       }),
     );
   };
-
   const toggleEnabled = async (task: ScheduledTask, enabled: boolean) => {
     if (
       busyTaskId !== null ||
@@ -126,7 +121,6 @@ export function ThreadAutomationsPanel(props: {
       reportFailure(gt`Could not update automation`, squashAtomCommandFailure(result));
     }
   };
-
   const runNow = async (task: ScheduledTask) => {
     if (
       busyTaskId !== null ||
@@ -134,16 +128,12 @@ export function ThreadAutomationsPanel(props: {
     )
       return;
     setBusyTaskId(task.id);
-    const result = await runTaskNow({
-      environmentId: props.environmentId,
-      input: { id: task.id },
-    });
+    const result = await runTaskNow({ environmentId: props.environmentId, input: { id: task.id } });
     setBusyTaskId(null);
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       reportFailure(gt`Could not run automation`, squashAtomCommandFailure(result));
     }
   };
-
   return (
     <ThreadDetailsSection
       headingId="thread-details-automations-heading"
@@ -189,7 +179,7 @@ export function ThreadAutomationsPanel(props: {
               <span
                 className={cn(
                   "absolute -right-1 -top-1 size-1.5 rounded-full",
-                  STATUS_DOT_CLASS[task.lastRunStatus],
+                  STATUS_DOT_CLASS[reportedScheduledRunStatus(task)],
                 )}
                 aria-hidden
               />
@@ -198,7 +188,9 @@ export function ThreadAutomationsPanel(props: {
               render={<div className="min-w-0 flex-1" />}
               label={
                 <>
-                  <p className="font-medium">{task.title}</p>
+                  <p className="font-medium" dir={textDirection(task.title)}>
+                    {task.title}
+                  </p>
                   <p className="text-muted-foreground">
                     {taskScheduleLine(task, timestampFormat, tasksQuery.data?.timeZone, m)}
                   </p>
@@ -206,7 +198,10 @@ export function ThreadAutomationsPanel(props: {
               }
               side="left"
             >
-              <span className="block truncate text-sm font-medium text-foreground/80">
+              <span
+                className="block truncate text-sm font-medium text-foreground/80"
+                dir={textDirection(task.title)}
+              >
                 {task.title}
               </span>
               <p className="truncate text-2xs text-muted-foreground">

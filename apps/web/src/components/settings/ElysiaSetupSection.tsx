@@ -1,14 +1,13 @@
-import { msg, T, useGT } from "gt-react";
-import { m } from "~/i18n/messages";
+import { msg, T, useGT, useMessages } from "gt-react";
 
 import { useEffect, useId, useRef, useState } from "react";
 import {
   ELYSIA_CHANGE_CREDENTIALS_METHOD,
   isElysiaCompressionMethod,
-  type EnvironmentId,
-  type ProviderInstanceId,
-  type ServerProvider,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/providerSetup";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import type { ServerProvider } from "@elysiatools/contracts/server";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -42,6 +41,7 @@ export function ElysiaSetupSection({
   readonly onSkipSetup?: (() => void) | undefined;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const target = { environmentId, input: { instanceId } };
   const { data: auth } = useEnvironmentQuery(serverEnvironment.providerAuthState(target));
   const start = useAtomCommand(serverEnvironment.startProviderAuth, { reportFailure: false });
@@ -106,7 +106,15 @@ export function ElysiaSetupSection({
       title: m(msg("Could not complete Elysia setup")),
       description: auth.message,
     });
-  }, [attemptedSetup, compressionAction, ignoredFlowId, auth?.flowId, auth?.message, auth?.phase]);
+  }, [
+    m,
+    attemptedSetup,
+    compressionAction,
+    ignoredFlowId,
+    auth?.flowId,
+    auth?.message,
+    auth?.phase,
+  ]);
   async function run(command: () => Promise<AtomCommandResult<unknown, unknown>>) {
     setPending(true);
     setError(null);

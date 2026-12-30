@@ -1,12 +1,12 @@
 import { deriveProjectGroupLabel } from "@elysiatools/client-runtime/state/project-grouping";
-import type { ProjectIconOverride } from "@elysiatools/contracts";
-import {
-  type SidebarProjectGroupMember,
-  type SidebarProjectSnapshot,
-} from "../../sidebarProjectGrouping";
-import { type Project } from "../../types";
+import type { ProjectIconOverride } from "@elysiatools/contracts/project";
 
-export const SCRATCH_PROJECT_TITLE = "No project";
+import type {
+  SidebarProjectGroupMember,
+  SidebarProjectSnapshot,
+} from "../../sidebarProjectGrouping";
+import type { Project } from "../../types";
+
 const SCRATCH_PROJECT_ICON = {
   kind: "lucide",
   name: "message-square-dashed",
@@ -38,6 +38,7 @@ export function projectGroupTitleNeedsUpdate(
     members.some((member) => member.title !== nextTitle || member.hasCustomTitle !== true)
   );
 }
+
 export function defaultProjectIcon(project: Pick<Project, "isScratch">) {
   return { faviconPath: null, projectIcon: project.isScratch ? SCRATCH_PROJECT_ICON : null };
 }

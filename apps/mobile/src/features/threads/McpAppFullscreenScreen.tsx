@@ -1,5 +1,5 @@
 import { useIsFocused, useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { EnvironmentId, ThreadId, TurnItemId } from "@elysiatools/contracts";
+import { EnvironmentId, ThreadId, TurnItemId } from "@elysiatools/contracts/baseSchemas";
 import type { EnvironmentThreadShell } from "@elysiatools/client-runtime/state/shell";
 import { turnItemDetailRevision } from "@elysiatools/client-runtime/work-log/item-detail";
 import { mcpAppFromToolItem } from "@elysiatools/shared/toolOutput";

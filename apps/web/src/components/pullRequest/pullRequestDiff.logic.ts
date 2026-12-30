@@ -1,5 +1,5 @@
-import { type FileDiffMetadata } from "@pierre/diffs";
-import { type PullRequestDiffSide } from "@elysiatools/contracts";
+import type { FileDiffMetadata } from "@pierre/diffs";
+import type { PullRequestDiffSide } from "@elysiatools/contracts/pullRequest";
 
 /** Only rendered hunks can anchor comments; list others off-diff. */
 export function isLineInFileDiff(

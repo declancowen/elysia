@@ -1,5 +1,9 @@
-import { DEFAULT_SERVER_SETTINGS, ProviderInstanceId } from "@elysiatools/contracts";
-import { DEFAULT_CLIENT_SETTINGS, type ClientSettings } from "@elysiatools/contracts/settings";
+import { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import {
+  DEFAULT_SERVER_SETTINGS,
+  DEFAULT_CLIENT_SETTINGS,
+  type ClientSettings,
+} from "@elysiatools/contracts/settings";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   __resetClientSettingsPersistenceForTests,

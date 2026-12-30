@@ -1,6 +1,7 @@
-import { type EnvironmentId } from "@elysiatools/contracts";
+import { resolveAccessEnvironmentId } from "@elysiatools/client-runtime/environment-access";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+
 import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environments";
-import { resolveAccessEnvironmentId } from "./ConnectionsSettings.logic";
 import { settingsScopeEnvironmentLabel } from "./settingsScopeAxis";
 
 /**

@@ -3,18 +3,17 @@ import type {
   EnvironmentServerConfig,
 } from "@elysiatools/client-runtime/connection";
 import { supportsSharedSettingsSync } from "@elysiatools/client-runtime/state/shared-settings";
+import type { EnvironmentId, ProjectId } from "@elysiatools/contracts/baseSchemas";
+import { isManagedSettingPath } from "@elysiatools/contracts/managedPolicy";
 import {
-  isManagedSettingPath,
   isNullableProjectSettingsOverride,
   MAX_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
   MIN_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
   PROJECT_SCOPED_SERVER_SETTING_KEYS,
-  type EnvironmentId,
-  type ProjectId,
   type ProjectScopedServerSettingKey,
   type ServerSettings,
   type ServerSettingsPatch,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/settings";
 import {
   clearProjectSettingsOverrides,
   resolveProjectSettings,

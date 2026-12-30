@@ -1,9 +1,9 @@
 import {
   type EnvironmentId,
-  type ElysiaProjectFileScript,
   type ProjectId,
   type ThreadId,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/baseSchemas";
+import { type ElysiaProjectFileScript } from "@elysiatools/contracts/elysiaProjectFile";
 import { renderEnglishMarkup as renderToStaticMarkup } from "../../test/englishUi";
 import { PopoverCreateHandle } from "../ui/popover";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -72,7 +72,6 @@ describe("ThreadDetailsPanel", () => {
       usage: {
         providerInstanceId: null,
         model: null,
-        providers: [],
         sources: [],
         contextWindow: null,
       },

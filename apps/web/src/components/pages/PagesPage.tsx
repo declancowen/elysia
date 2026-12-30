@@ -5,13 +5,9 @@ import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { formatCalendarDate } from "@elysiatools/shared/dateFormat";
 import { useSearch, useNavigate } from "@tanstack/react-router";
 import { useRef, useState, useEffect, type DragEvent, type ReactNode } from "react";
-import {
-  ComposerContextId,
-  ProjectId,
-  PageId,
-  type PageSaveInput,
-  type PageSummary,
-} from "@elysiatools/contracts";
+import { ComposerContextId } from "@elysiatools/contracts/composerContext";
+import { ProjectId } from "@elysiatools/contracts/baseSchemas";
+import { PageId, type PageSaveInput, type PageSummary } from "@elysiatools/contracts/page";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,

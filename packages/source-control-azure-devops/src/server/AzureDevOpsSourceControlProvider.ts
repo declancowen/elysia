@@ -1,7 +1,10 @@
-import { SourceControlProviderKind } from "@elysiatools/contracts";
+import {
+  SourceControlProviderKind,
+  SourceControlProviderError,
+  type ChangeRequest,
+} from "@elysiatools/contracts/sourceControl";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { SourceControlProviderError, type ChangeRequest } from "@elysiatools/contracts";
 
 import * as AzureDevOpsChangeRequestTemplate from "./azureDevOpsChangeRequestTemplate.ts";
 import * as SourceControlHost from "@elysiatools/source-control-core/server/SourceControlHost";
@@ -47,7 +50,9 @@ export const discovery = {
   kind: SourceControlProviderKind.make("azure-devops"),
   label: "Azure DevOps",
   executable: "az",
-  versionArgs: ["--version"],
+  // `az --version` asks the network whether a newer CLI exists (~2 s); `az version` stays local
+  // (~0.25 s), and its YAML starts with the `azure-cli: <version>` line discovery shows.
+  versionArgs: ["version", "--output", "yaml"],
   authArgs: ["account", "show", "--query", "user.name", "-o", "tsv"],
   probeTimeoutMs: AzureDevOpsCli.AZ_TIMEOUT_MS,
   parseAuth: parseAzureAuth,

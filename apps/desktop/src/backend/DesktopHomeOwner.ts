@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Probes the server's native SQLite ownership lock and an SSH-launched server's command line.
+// oxlint-disable effecttsgo/node-builtin-import -- Probes the server's native SQLite ownership lock and an SSH-launched server's command line.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeSqlite from "node:sqlite";
 import * as NodeUtil from "node:util";
@@ -12,6 +12,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
+import type * as Electron from "electron";
 import { msg } from "gt-i18n";
 
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
@@ -163,9 +164,10 @@ export const reclaimHomeFromSshServer = Effect.fn("DesktopHomeOwner.reclaimHomeF
     const { baseDir } = yield* DesktopEnvironment.DesktopEnvironment;
     const lockPath = path.join(baseDir, "ssh-launch", ".launch.lock");
     const lockContents = `${process.pid}\n`;
-    const takeLock = fs
-      .writeFileString(lockPath, lockContents, { flag: "wx" })
-      .pipe(Effect.retry(Schedule.spaced("250 millis")));
+    const takeLock = fs.writeFileString(lockPath, lockContents, { flag: "wx" }).pipe(
+      // oxlint-disable-next-line elysia/no-unbounded-retry -- lock wait while another launch holds the lock; the SSH_LAUNCH_LOCK_WAIT timeout where takeLock runs ends it
+      Effect.retry(Schedule.spaced("250 millis")),
+    );
     const releaseLock = fs.readFileString(lockPath).pipe(
       Effect.flatMap((contents) => (contents === lockContents ? fs.remove(lockPath) : Effect.void)),
       Effect.ignore,
@@ -182,7 +184,10 @@ export const reclaimHomeFromSshServer = Effect.fn("DesktopHomeOwner.reclaimHomeF
       return false;
     }
 
-    yield* Effect.logInfo("stopping a server launched over SSH to use this T3 home", owner.value);
+    yield* Effect.logInfo(
+      "stopping a server launched over SSH to use this Elysia home",
+      owner.value,
+    );
     yield* Effect.try({
       try: () => process.kill(owner.value.pid, "SIGTERM"),
       catch: () => undefined,
@@ -219,14 +224,25 @@ export const awaitHomeAvailable = Effect.fn("DesktopHomeOwner.awaitHomeAvailable
   return true;
 });
 
-export const homeOwnedMessage = (owner: Option.Option<HomeOwner>): string =>
-  Option.match(owner, {
-    onNone: () =>
-      m(
+/**
+ * For a home whose owner is unknown. `baseDir` is the Elysia home itself (not its `userdata`), or null
+ * when the backend's home is not known here, as for a WSL distro without an absolute ELYSIA_HOME.
+ */
+export const unknownHomeOwnerMessage = (baseDir: string | null): string =>
+  baseDir === null
+    ? m(
         msg(
-          "Another Elysia server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `elysia update`. If the older launcher cannot update, run `elysia service uninstall` and optionally reinstall with `elysia service install` from a current CLI. Use a current Elysia server CLI if `elysia` is missing or outdated, and pass `--base-dir` with the service's Elysia home to each command. Then reopen Elysia. You can also choose a separate Elysia home with `--base-dir`.",
+          "Another process is using this data directory, or a background service is configured for it. Identify its owner before stopping it. If it is an Elysia service, try `elysia update`; if its launcher cannot update, run `elysia service uninstall` and optionally reinstall with `elysia service install` from a current Elysia CLI. Pass `--base-dir` with the service's Elysia home to each command, then reopen Elysia. You can also set a separate ELYSIA_HOME.",
         ),
-      ),
+      )
+    : m(
+        msg`Another process is using this data directory, or a background service is configured for it. Identify its owner before stopping it. If it is an Elysia service, try \`elysia update\`; if its launcher cannot update, run \`elysia service uninstall\` and optionally reinstall with \`elysia service install\` from a current Elysia CLI. Pass \`${{ flag: `--base-dir "${baseDir}"` }}\` to each command, then reopen Elysia. You can also set a separate ELYSIA_HOME.`,
+      );
+
+/** `baseDir` is the Elysia home itself, not its `userdata` state directory. */
+export const homeOwnedMessage = (owner: Option.Option<HomeOwner>, baseDir: string): string => {
+  return Option.match(owner, {
+    onNone: () => unknownHomeOwnerMessage(baseDir),
     onSome: (owner) => {
       const variables = {
         pid: String(owner.pid),
@@ -236,18 +252,35 @@ export const homeOwnedMessage = (owner: Option.Option<HomeOwner>): string =>
       if (owner.serviceManaged) {
         return owner.serverVersion
           ? m(
-              msg`The Elysia background service is using this Elysia home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). Stop it with \`elysia service uninstall\`, passing \`--base-dir\` with this Elysia home, and reopen Elysia. You can also choose a separate Elysia home with the --base-dir option.`,
+              msg`The Elysia background service is using this Elysia home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). Stop it with \`${{ command: `elysia service uninstall --base-dir "${baseDir}"` }}\` and reopen Elysia. You can also choose a separate Elysia home with the --base-dir option.`,
             )
           : m(
-              msg`The Elysia background service is using this Elysia home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). Stop it with \`elysia service uninstall\`, passing \`--base-dir\` with this Elysia home, and reopen Elysia. You can also choose a separate Elysia home with the --base-dir option.`,
+              msg`The Elysia background service is using this Elysia home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). Stop it with \`${{ command: `elysia service uninstall --base-dir "${baseDir}"` }}\` and reopen Elysia. You can also choose a separate Elysia home with the --base-dir option.`,
             );
       }
       return owner.serverVersion
         ? m(
-            msg`Another Elysia server (for example \`elysia serve\`, or one started over SSH) is using this Elysia home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). If a Elysia app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Elysia. You can also choose a separate Elysia home with the --base-dir option.`,
+            msg`Another Elysia server (for example \`elysia serve\`, or one started over SSH) is using this Elysia home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). If an Elysia app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Elysia. You can also choose a separate Elysia home with the --base-dir option.`,
           )
         : m(
-            msg`Another Elysia server (for example \`elysia serve\`, or one started over SSH) is using this Elysia home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). If a Elysia app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Elysia. You can also choose a separate Elysia home with the --base-dir option.`,
+            msg`Another Elysia server (for example \`elysia serve\`, or one started over SSH) is using this Elysia home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). If an Elysia app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Elysia. You can also choose a separate Elysia home with the --base-dir option.`,
           );
     },
   });
+};
+
+export const TURN_OFF_LOCAL_ENVIRONMENT_RESPONSE = 0;
+
+/** Offers to open without a local server while the background service owns this Elysia home. */
+export const serviceOwnedHomePrompt = (): Electron.MessageBoxOptions => ({
+  type: "warning",
+  message: m(msg("Turn off local environment?")),
+  detail: m(
+    msg(
+      "The background service is already running, so Elysia can't start its own server. The service keeps running, and you can connect to it in Settings → Environments.",
+    ),
+  ),
+  buttons: [m(msg("Turn off and open")), m(msg({ context: "button, quits the app" })`Quit`)],
+  defaultId: TURN_OFF_LOCAL_ENVIRONMENT_RESPONSE,
+  cancelId: 1,
+});

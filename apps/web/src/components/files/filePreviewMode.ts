@@ -1,17 +1,18 @@
-import {
-  type AssetResource,
-  type ProjectReadFileError,
-  type ScopedThreadRef,
-} from "@elysiatools/contracts";
+import { type AssetResource } from "@elysiatools/contracts/assets";
+import { type ScopedThreadRef } from "@elysiatools/contracts/environment";
+import { type ProjectReadFileError } from "@elysiatools/contracts/project";
 import { mediaFileReference } from "@elysiatools/client-runtime/media-reference";
 import { isHostPath, workspaceRelativeFilePath } from "@elysiatools/shared/path";
-import { msg } from "gt-react";
-import { m, type MessageResolver } from "~/i18n/messages";
+import { mSource, msg } from "gt-react";
+import { type MessageResolver } from "~/i18n/messages";
 
 export function resolveFilePreviewPath(path: string | null, cwd: string): string | null {
   if (path === null) return null;
   return path === "." || workspaceRelativeFilePath(path, cwd) === "." ? null : path;
 }
+
+export const RENDER_MARKDOWN_STORAGE_KEY = "elysia.renderMarkdown";
+export const RENDER_MARKDOWN_IN_DIALOG_STORAGE_KEY = "elysia.renderMarkdownInDialog";
 
 export const isMarkdownPreviewFile = (path: string): boolean =>
   /\.(?:md|mdx|markdown|mdown|mkd)$/i.test(path);
@@ -20,7 +21,7 @@ export const isHtmlPreviewFile = (path: string): boolean => /\.html?$/i.test(pat
 
 export function filePreviewReadErrorMessage(
   error: ProjectReadFileError,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   switch (error.failure) {
     case "path_not_file":

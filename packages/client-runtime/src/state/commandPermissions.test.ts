@@ -16,19 +16,19 @@ import {
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
   AuthSourceControlWriteScope,
-  ThreadId,
-  EnvironmentId,
-  ScheduledTaskId,
-  WS_METHODS,
   type AuthSessionState,
-  type PeerLinkSummary,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/auth";
+import { ThreadId, EnvironmentId, ScheduledTaskId } from "@elysiatools/contracts/baseSchemas";
+import { WS_METHODS } from "@elysiatools/contracts/rpc";
+import { type PeerLinkSummary } from "@elysiatools/contracts/peerLink";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
-import { Atom, AtomRegistry, AsyncResult } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { EnvironmentRegistry } from "../connection/registry.ts";
 import { createCommandPermissions } from "./commandPermissions.ts";
 import { AVAILABLE_CONNECTION_STATE, BearerConnectionTarget } from "../connection/model.ts";

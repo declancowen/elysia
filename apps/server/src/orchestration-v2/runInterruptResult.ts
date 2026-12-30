@@ -4,7 +4,7 @@ import {
   type OrchestrationV2Run,
   type OrchestrationV2TurnItem,
   RUN_STOPPED_BY_PROVIDER_REASON,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/orchestrationV2";
 import type * as DateTime from "effect/DateTime";
 import type * as IdAllocator from "@elysiatools/provider-core/server/IdAllocator";
 

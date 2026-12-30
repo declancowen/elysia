@@ -1,7 +1,9 @@
-import { useVisibleThreadShells } from "~/state/entities";
+import { useVisibleThreadShells, useProjects } from "~/state/entities";
 
 import { useStableCallback } from "../../hooks/useStableCallback";
-import { useGT, useMessages } from "gt-react";
+import { useGT, useMessages, msg } from "gt-react";
+import { projectPanelPath } from "@elysiatools/client-runtime/project-entry-path";
+
 import {
   legacyThreadPullRequestKey,
   threadPullRequestKeyOf,
@@ -16,32 +18,38 @@ import { useAgents } from "../agents/useAgents";
 import { useRegularProjects } from "~/hooks/useRegularProjects";
 import { serverEnvironment } from "~/state/server";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { useAtomValue } from "@effect/atom-react";
 import {
-  type EnvironmentId,
-  type ProjectId,
-  type ProviderDriverKind,
-  type ProviderInstanceId,
-  type PullRequestListInput,
-  type ServerProvider,
-  type ThreadId,
-  type ThreadPullRequestLink,
-} from "@elysiatools/contracts";
+  composerSearchQuery,
+  settleComposerSearch,
+} from "@elysiatools/client-runtime/composer-editor/trigger-continuation";
+import { useAtomValue } from "@effect/atom-react";
+
+import type { EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import type {
+  ProviderDriverKind,
+  ProviderInstanceId,
+} from "@elysiatools/contracts/providerInstance";
+import type { PullRequestListInput } from "@elysiatools/contracts/pullRequest";
+import type { ServerProvider } from "@elysiatools/contracts/server";
+import type { ThreadPullRequestLink } from "@elysiatools/contracts/threadPullRequest";
 import {
   composerPullRequestsFromLinks,
   filterComposerPullRequestMatches,
   withLinkedComposerPullRequestsFirst,
 } from "@elysiatools/shared/composerPullRequestMatches";
 import { formatProviderSkillDisplayName } from "@elysiatools/shared/inlineSkills";
-import { type ComposerTrigger } from "../../composer-logic";
-import { type DraftId } from "../../composerDraftStore";
+import { matchesPullRequestQuery } from "@elysiatools/shared/pullRequestComposerTrigger";
+
+import type { ComposerTrigger } from "../../composer-logic";
+import type { DraftId } from "../../composerDraftStore";
 import { basenameOfPath } from "../../pierre-icons";
 import {
+  dedupeSlashMenuItems,
   getProviderSkillsForSlashMenu,
   getProviderSlashCommandsForSlashMenu,
 } from "@elysiatools/client-runtime/providerSkills";
 import { searchProviderSkills } from "../../providerSkillSearch";
-import { useProjects } from "~/state/entities";
+
 import { useEnvironmentIdentities, useEnvironmentMachines } from "~/state/environments";
 import { offersLinkedEnvironmentsAtom } from "~/state/peerLinks";
 import {
@@ -51,21 +59,27 @@ import {
 } from "~/state/pullRequests";
 import { useEnvironmentQuery } from "~/state/query";
 import { useComposerPathSearch, useDebouncedValue, useThreadSearch } from "~/state/queries";
-import {
-  matchesPullRequestQuery,
-  rankPullRequestMatches,
-} from "../pullRequest/pullRequestList.logic";
-import { type ComposerCommandItem } from "./ComposerCommandMenu";
+import { rankPullRequestMatches } from "../pullRequest/pullRequestList.logic";
+import type { ComposerCommandItem } from "./ComposerCommandMenu";
 import { matchComposerModelItems } from "./composerModelMentions";
-import { type ModelEsque } from "./providerIconUtils";
-import { type ProviderInstanceEntry } from "../../providerInstances";
+import type { ModelEsque } from "./providerIconUtils";
+import type { ProviderInstanceEntry } from "../../providerInstances";
 import {
   searchSlashCommandItems,
   slashCommandItemsForPromptPosition,
 } from "./composerSlashCommandSearch";
+import { threadOpens } from "~/state/threadOpens";
 
 const COMPOSER_PULL_REQUEST_LIST_LIMIT = 99;
 const COMPOSER_PULL_REQUEST_RESULT_LIMIT = 12;
+// React Compiler will not cache `items` around inline gt`` calls, which re-rendered every row per keypress.
+const MODEL_COMMAND_DESCRIPTION = msg("Switch response model for this thread");
+const SECRET_COMMAND_DESCRIPTION = msg("Add a key or password, kept out of chat");
+const SIDE_COMMAND_DESCRIPTION = msg("Ask a side question in a new side chat");
+const BTW_COMMAND_DESCRIPTION = msg("Same as /side");
+const FORK_COMMAND_DESCRIPTION = msg("Fork from the last response");
+const CLEAR_COMMAND_DESCRIPTION = msg("Start a fresh session; earlier messages stay visible");
+const WRAPPED_COMMAND_DESCRIPTION = msg("Open your Elysia Wrapped 2026");
 const EMPTY_PULL_REQUEST_LIST_TARGETS: ReadonlyArray<EnvironmentQueryTarget<PullRequestListInput>> =
   [];
 
@@ -85,7 +99,10 @@ export function useComposerMenuItems({
   sideChatAvailable,
   sideChatDisabledReason,
   freshSessionAvailable,
+  forkAvailable,
+  secretAvailable,
   compactSlashCommandAvailable,
+  slashCommandAtPromptStart,
   selectedProvider,
   selectedProviderSkills,
   selectedProviderSlashCommands,
@@ -108,7 +125,10 @@ export function useComposerMenuItems({
   readonly sideChatAvailable: boolean;
   readonly sideChatDisabledReason: string | null;
   readonly freshSessionAvailable: boolean;
+  readonly forkAvailable: boolean;
+  readonly secretAvailable: boolean;
   readonly compactSlashCommandAvailable: boolean;
+  readonly slashCommandAtPromptStart: boolean;
   readonly selectedProvider: ProviderDriverKind;
   readonly selectedProviderSkills: ServerProvider["skills"];
   readonly selectedProviderSlashCommands: ServerProvider["slashCommands"];
@@ -125,7 +145,8 @@ export function useComposerMenuItems({
   // Thread mentions rank by recency as of when the composer mounted.
   const [now] = useState(() => Date.now());
   const composerTriggerKind = composerTrigger?.kind ?? null;
-  const pathTriggerQuery = composerTrigger?.kind === "path" ? composerTrigger.query : "";
+  const pathTriggerQuery =
+    composerTrigger?.kind === "path" ? composerSearchQuery(composerTrigger) : "";
   const pullRequestTriggerQuery =
     composerTrigger?.kind === "pull-request" ? composerTrigger.query : "";
   const pullRequestTextQuery =
@@ -172,7 +193,7 @@ export function useComposerMenuItems({
   const projects = useProjects();
   // Mounts older settled threads matching the mention, here and on linked machines, which shells
   // may leave out.
-  useThreadSearch(
+  const { isPending: isThreadSearchPending } = useThreadSearch(
     isPathTrigger ? [environmentId, ...linkedEnvironments.keys()] : [],
     pathTriggerQuery,
     { titlesOnly: true },
@@ -181,10 +202,6 @@ export function useComposerMenuItems({
   const environmentIdentities = useEnvironmentIdentities();
   const environmentMachines = useEnvironmentMachines();
   const offersMachines = useAtomValue(offersLinkedEnvironmentsAtom(environmentId));
-  const mentionableEnvironments = environmentIdentities.map((identity) => ({
-    ...identity,
-    machine: environmentMachines.get(identity.environmentId) ?? ("server" as const),
-  }));
   const workspaceEntries = useComposerPathSearch(
     {
       environmentId,
@@ -252,7 +269,12 @@ export function useComposerMenuItems({
       ? []
       : composerPullRequestsFromLinks(threadPullRequests ?? [], pullRequestProjectId);
 
-  const items = ((): ComposerCommandItem[] => {
+  const mentionableEnvironments = environmentIdentities.map((identity) => ({
+    ...identity,
+    machine: environmentMachines.get(identity.environmentId) ?? ("server" as const),
+  }));
+
+  const results = ((): ComposerCommandItem[] => {
     if (!composerTrigger) return [];
     if (composerTrigger.kind === "path") {
       const query = composerTrigger.query.trim().toLowerCase();
@@ -357,8 +379,9 @@ export function useComposerMenuItems({
             environmentId,
             linkedEnvironments,
             excludeThreadId: activeThreadId,
-            query: composerTrigger.query,
+            query: pathTriggerQuery,
             now,
+            threadOpens,
           },
           messages,
         ),
@@ -369,7 +392,7 @@ export function useComposerMenuItems({
                 environments: mentionableEnvironments,
                 linkedEnvironments,
                 environmentId,
-                query: composerTrigger.query,
+                query: pathTriggerQuery,
               },
               messages,
             )
@@ -377,21 +400,21 @@ export function useComposerMenuItems({
         ...matchComposerModelItems({
           instanceEntries: modelMentions.instanceEntries,
           modelOptionsByInstance: modelMentions.modelOptionsByInstance,
-          query: composerTrigger.query,
+          query: pathTriggerQuery,
         }),
         ...matchComposerProjectItems({
           projects,
           environmentId,
-          query: composerTrigger.query,
+          query: pathTriggerQuery,
         }).map((item) => ({
           ...item,
           pathKind: "directory" as const,
-          searchTarget: { environmentId, cwd: gitCwd, query: composerTrigger.query.trim() },
+          searchTarget: { environmentId, cwd: gitCwd, query: pathTriggerQuery.trim() },
         })),
         ...workspaceEntries.entries.map((entry) => ({
           id: `path:${entry.kind}:${entry.path}`,
           type: "path" as const,
-          path: entry.path,
+          path: projectPanelPath(entry.path),
           pathKind: entry.kind,
           searchTarget: workspaceEntries.searchedTarget,
           label: basenameOfPath(entry.path).normalize("NFC"),
@@ -408,7 +431,7 @@ export function useComposerMenuItems({
           type: "slash-command",
           command: "model",
           label: "/model",
-          description: gt`Switch response model for this thread`,
+          description: messages(MODEL_COMMAND_DESCRIPTION),
         },
         ...(planModeUiEnabled
           ? ([
@@ -428,6 +451,24 @@ export function useComposerMenuItems({
               },
             ] as const)
           : []),
+        {
+          id: "slash:wrapped",
+          type: "slash-command",
+          command: "wrapped",
+          label: "/wrapped",
+          description: messages(WRAPPED_COMMAND_DESCRIPTION),
+        },
+        ...(secretAvailable
+          ? ([
+              {
+                id: "slash:secret",
+                type: "slash-command",
+                command: "secret",
+                label: "/secret",
+                description: messages(SECRET_COMMAND_DESCRIPTION),
+              },
+            ] as const)
+          : []),
         ...(sideChatAvailable
           ? ([
               {
@@ -435,14 +476,25 @@ export function useComposerMenuItems({
                 type: "slash-command",
                 command: "side",
                 label: "/side",
-                description: sideChatDisabledReason ?? gt`Ask a side question in a new side chat`,
+                description: sideChatDisabledReason ?? messages(SIDE_COMMAND_DESCRIPTION),
               },
               {
                 id: "slash:btw",
                 type: "slash-command",
                 command: "btw",
                 label: "/btw",
-                description: sideChatDisabledReason ?? gt`Same as /side`,
+                description: sideChatDisabledReason ?? messages(BTW_COMMAND_DESCRIPTION),
+              },
+            ] as const)
+          : []),
+        ...(forkAvailable
+          ? ([
+              {
+                id: "slash:fork",
+                type: "slash-command",
+                command: "fork",
+                label: "/fork",
+                description: messages(FORK_COMMAND_DESCRIPTION),
               },
             ] as const)
           : []),
@@ -453,7 +505,7 @@ export function useComposerMenuItems({
                 type: "slash-command",
                 command: "clear",
                 label: "/clear",
-                description: gt`Start a fresh session; earlier messages stay visible`,
+                description: messages(CLEAR_COMMAND_DESCRIPTION),
               },
             ] as const)
           : []),
@@ -465,6 +517,8 @@ export function useComposerMenuItems({
       const providerSlashCommandItems = getProviderSlashCommandsForSlashMenu(
         selectedProviderSlashCommands,
         selectedProviderSkills,
+        selectedProvider,
+        showSkillsInSlashMenu,
       ).map((command) => ({
         id: `provider-slash-command:${selectedProvider}:${command.name}`,
         type: "provider-slash-command" as const,
@@ -489,13 +543,14 @@ export function useComposerMenuItems({
       const visibleProviderSlashCommandItems = providerSlashCommandItems.filter(
         (item) =>
           (item.command.name !== "compact" || compactSlashCommandAvailable) &&
+          item.command.name !== "fork" &&
           (item.command.name !== "clear" || !freshSessionAvailable),
       );
       const slashCommandItems = slashCommandItemsForPromptPosition(
         [...builtInSlashCommandItems, ...visibleProviderSlashCommandItems, ...skillItems],
-        composerTrigger.rangeStart === 0,
+        slashCommandAtPromptStart,
       );
-      return searchSlashCommandItems(slashCommandItems, query);
+      return dedupeSlashMenuItems(searchSlashCommandItems(slashCommandItems, query));
     }
     if (composerTrigger.kind === "skill") {
       return searchProviderSkills(selectedProviderSkills, composerTrigger.query).map((skill) => ({
@@ -581,6 +636,11 @@ export function useComposerMenuItems({
     }
     return [];
   })();
+  const { items, trigger: settledTrigger } = settleComposerSearch({
+    trigger: composerTrigger,
+    results,
+    isPending: workspaceEntries.isPending || isThreadSearchPending,
+  });
   const isLoading =
     (isPathTrigger &&
       (taskSuggestions.isPending ||
@@ -620,5 +680,5 @@ export function useComposerMenuItems({
       : gt`No matching command.`;
   })();
 
-  return { items, isLoading, emptyState };
+  return { items, settledTrigger, isLoading, emptyState };
 }

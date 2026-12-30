@@ -1,9 +1,14 @@
-import { EnvironmentId, RuntimeRequestId, ThreadId } from "@elysiatools/contracts";
+import { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@elysiatools/contracts/chatAttachment";
+import { toKindScopedComposerContextId } from "@elysiatools/shared/composerContextReferences";
 import { expect, it, vi } from "vite-plus/test";
 import { act, render } from "../../../test/render";
-import { DraftId, useComposerDraftStore } from "../../composerDraftStore";
-import { dismissContextMenu, showContextMenuFallback } from "../../contextMenuFallback";
-import { useAttachmentUploadStore } from "../../lib/attachmentUploadQueue";
+import {
+  COMPOSER_DRAFT_STORAGE_KEY,
+  DraftId,
+  hydrateImagesFromPersisted,
+  useComposerDraftStore,
+} from "../../composerDraftStore";
 import { removeLocalStorageItem } from "../../hooks/useLocalStorage";
 import { isMacPlatform } from "../../lib/utils";
 import {
@@ -11,47 +16,48 @@ import {
   usePromptStashStore,
   writePromptStashStorageForTest,
 } from "../../promptStashStore";
+import { readVoiceRecording, saveVoiceRecording } from "../../lib/voiceRecordingStore";
+import { ToastProvider, toastManager } from "../ui/toast";
+import { type QueuedMessageStashMove, useComposerStash } from "./useComposerStash";
+import { RuntimeRequestId } from "@elysiatools/contracts/baseSchemas";
+import { dismissContextMenu, showContextMenuFallback } from "../../contextMenuFallback";
+import { useAttachmentUploadStore } from "../../lib/attachmentUploadQueue";
 import {
   addPreparingComposerImages,
   countPreparingComposerImages,
   removePreparingComposerImages,
 } from "./preparingComposerImages";
 import { BackgroundThreadContext } from "./backgroundThread";
-import { ToastProvider, toastManager } from "../ui/toast";
-import { useComposerStash } from "./useComposerStash";
 import { fileContextReference } from "../../lib/composerContextRecords";
 import {
   collectInlineContextIds,
   formatInlineContextReference,
-} from "../../lib/composerContextReferences";
-
-import { hydrateImagesFromPersisted } from "../../composerDraftStore";
-
-import { type QueuedMessageStashMove } from "./useComposerStash";
-
+} from "@elysiatools/client-runtime/composer-editor/inline-context-references";
+const releaseUpload = vi.hoisted(() => vi.fn());
 vi.mock(import("../../lib/attachmentUploadQueue"), async (importOriginal) => ({
   ...(await importOriginal()),
+  releasePersistedAttachmentUpload: releaseUpload,
   verifyStashedAttachmentUpload: async ({ attachmentId }: { attachmentId: string }) =>
     attachmentId.startsWith("expired-")
       ? { status: "missing" as const }
       : { status: "verified" as const },
 }));
-
 type StashInput = Parameters<typeof useComposerStash>[0];
-
 function Harness({ input }: { input: StashInput }) {
   useComposerStash(input);
   return null;
 }
-
 function queuedEditInput(
   target: ReturnType<typeof DraftId.make>,
-  promptRef: { current: string },
+  promptRef: {
+    current: string;
+  },
   editingQueuedMessage?: StashInput["editingQueuedMessage"],
 ): StashInput {
   const environmentId = EnvironmentId.make("stash-env");
   return {
     environmentId,
+    linkedEnvironments: new Map(),
     composerDraftTarget: target,
     promptRef,
     readAttachmentDraft: () => ({ images: [], files: [] }),
@@ -78,14 +84,17 @@ function queuedEditInput(
     ...(editingQueuedMessage ? { editingQueuedMessage } : {}),
   };
 }
-
 function pressStashShortcut() {
   const mod = isMacPlatform(navigator.platform) ? { metaKey: true } : { ctrlKey: true };
   window.dispatchEvent(
-    new KeyboardEvent("keydown", { key: "s", ...mod, bubbles: true, cancelable: true }),
+    new KeyboardEvent("keydown", {
+      key: "s",
+      ...mod,
+      bubbles: true,
+      cancelable: true,
+    }),
   );
 }
-
 it("moves an edited queued message to the stash and ends the edit", async () => {
   const target = DraftId.make("stash-queued-edit");
   using _draft = {
@@ -107,9 +116,7 @@ it("moves an edited queued message to the stash and ends the edit", async () => 
       input={queuedEditInput(target, promptRef, { canMoveToStash: true, onMovedToStash })}
     />,
   );
-
   await act(pressStashShortcut);
-
   await vi.waitFor(() => {
     expect(usePromptStashStore.getState().entries.map((entry) => entry.prompt)).toEqual([
       "Queued follow-up, edited",
@@ -118,7 +125,6 @@ it("moves an edited queued message to the stash and ends the edit", async () => 
   await vi.waitFor(() => expect(promptRef.current).toBe(""));
   expect(onMovedToStash).toHaveBeenCalledTimes(1);
 });
-
 it("restores a stashed code fragment with its first-line indentation", async () => {
   const target = DraftId.make("stash-leading-indent");
   using _draft = {
@@ -133,20 +139,17 @@ it("restores a stashed code fragment with its first-line indentation", async () 
   const original = '    if ready:\n        print("go")';
   const promptRef = { current: original };
   await using _screen = await render(<Harness input={queuedEditInput(target, promptRef)} />);
-
   await act(pressStashShortcut);
   await vi.waitFor(() => {
     expect(usePromptStashStore.getState().entries.map((entry) => entry.prompt)).toEqual([original]);
   });
   expect(promptRef.current).toBe("");
-
   await act(pressStashShortcut);
   await vi.waitFor(() => {
     expect(usePromptStashStore.getState().entries).toEqual([]);
   });
   expect(promptRef.current).toBe(original);
 });
-
 function RestoreHarness({ input }: { input: StashInput }) {
   const { restoreStashEntryStable, stashQueue } = useComposerStash(input);
   return (
@@ -155,7 +158,6 @@ function RestoreHarness({ input }: { input: StashInput }) {
     </button>
   );
 }
-
 it("keeps a stashed prompt in the stash until its images finish saving", async () => {
   const target = DraftId.make("stash-restore-while-saving");
   using _draft = {
@@ -199,15 +201,12 @@ it("keeps a stashed prompt in the stash until its images finish saving", async (
       />
     </ToastProvider>,
   );
-
   await act(pressStashShortcut);
   const finishReading = await held.promise;
   expect(promptRef.current).toBe("");
-
   await act(() => {
     screen.container.querySelector("button")!.click();
   });
-
   expect(usePromptStashStore.getState().entries.map((stashed) => stashed.prompt)).toEqual([
     "Look at this screenshot",
   ]);
@@ -215,7 +214,6 @@ it("keeps a stashed prompt in the stash until its images finish saving", async (
   await vi.waitFor(() => {
     expect(document.body.textContent).toContain("Restore this prompt once its images are saved.");
   });
-
   finishReading();
   await vi.waitFor(() => {
     expect(usePromptStashStore.getState().entries[0]?.attachments.map((image) => image.id)).toEqual(
@@ -225,7 +223,6 @@ it("keeps a stashed prompt in the stash until its images finish saving", async (
   await act(() => {
     screen.container.querySelector("button")!.click();
   });
-
   await vi.waitFor(() => {
     expect(usePromptStashStore.getState().entries).toEqual([]);
   });
@@ -237,7 +234,204 @@ it("keeps a stashed prompt in the stash until its images finish saving", async (
       ?.images.map((image) => image.id),
   ).toEqual(["stashed-screenshot"]);
 });
-
+it("keeps a stashed file that shares metadata with a draft file", async () => {
+  const target = DraftId.make("stash-file-same-metadata");
+  using _draft = {
+    [Symbol.dispose]: () => useComposerDraftStore.getState().clearComposerContent(target),
+  };
+  using _stash = {
+    [Symbol.dispose]: () => {
+      writePromptStashStorageForTest("");
+      removeLocalStorageItem(PROMPT_STASH_STORAGE_KEY);
+    },
+  };
+  const environmentId = EnvironmentId.make("stash-env");
+  const draftFile = {
+    type: "file" as const,
+    id: "draft-file",
+    name: "same.log",
+    mimeType: "text/plain",
+    sizeBytes: 4,
+    file: null,
+    uploadedAttachmentId: "draft-upload",
+    uploadEnvironmentId: environmentId,
+  };
+  const promptRef = { current: "" };
+  useComposerDraftStore.getState().addFiles(target, [draftFile]);
+  usePromptStashStore.getState().stashEntry({
+    id: "stash-file-same-metadata",
+    createdAt: "2026-12-19T00:00:00.000Z",
+    prompt: "Stashed log",
+    attachments: [],
+    droppedImageNames: [],
+    files: [
+      {
+        id: "stashed-file",
+        name: draftFile.name,
+        mimeType: draftFile.mimeType,
+        sizeBytes: draftFile.sizeBytes,
+        attachmentId: "stashed-upload",
+        environmentId,
+      },
+    ],
+  });
+  await using screen = await render(<RestoreHarness input={queuedEditInput(target, promptRef)} />);
+  await act(() => {
+    screen.container.querySelector("button")!.click();
+  });
+  await vi.waitFor(() => expect(usePromptStashStore.getState().entries).toEqual([]));
+  expect(useComposerDraftStore.getState().getComposerDraft(target)?.files).toEqual([
+    draftFile,
+    expect.objectContaining({ id: "stashed-file", uploadedAttachmentId: "stashed-upload" }),
+  ]);
+});
+it("a full composer turns stashed recordings away without deleting what other drafts need", async () => {
+  releaseUpload.mockReset();
+  const target = DraftId.make("stash-files-needed-elsewhere");
+  const sending = DraftId.make("stash-files-needed-by-send");
+  const sent = Promise.withResolvers<void>();
+  using _cleanup = {
+    [Symbol.dispose]: () => {
+      sent.resolve();
+      useComposerDraftStore.getState().clearComposerContent(target);
+      writePromptStashStorageForTest("");
+      removeLocalStorageItem(PROMPT_STASH_STORAGE_KEY);
+      removeLocalStorageItem(COMPOSER_DRAFT_STORAGE_KEY);
+    },
+  };
+  const environmentId = EnvironmentId.make("stash-env");
+  const recording = new File([new Uint8Array([1, 2, 3, 4])], "recording-other-tab.wav", {
+    type: "audio/wav",
+  });
+  const saved = { name: recording.name, sizeBytes: recording.size };
+  saveVoiceRecording(recording);
+  await vi.waitFor(async () => expect(await readVoiceRecording(saved)).not.toBeNull());
+  const stashed = (id: string, name: string) => ({
+    id,
+    name,
+    mimeType: recording.type,
+    sizeBytes: recording.size,
+    attachmentId: `${id}-upload`,
+    environmentId,
+  });
+  const otherTabFile = stashed("other-tab", recording.name);
+  const drafts = useComposerDraftStore.getState();
+  drafts.addFiles(
+    target,
+    Array.from({ length: PROVIDER_SEND_TURN_MAX_ATTACHMENTS }, (_, index) => ({
+      type: "file" as const,
+      id: `full-${index}`,
+      name: `${index}.log`,
+      mimeType: "text/plain",
+      sizeBytes: 4,
+      file: null,
+      uploadedAttachmentId: `full-${index}-upload`,
+      uploadEnvironmentId: environmentId,
+    })),
+  );
+  drafts.addFiles(sending, [
+    {
+      type: "file",
+      id: "sending",
+      name: "recording-sending.wav",
+      mimeType: recording.type,
+      sizeBytes: recording.size,
+      file: null,
+      uploadedAttachmentId: "sending-upload",
+      uploadEnvironmentId: environmentId,
+    },
+  ]);
+  drafts.clearComposerContent(sending, { keepSavedUntil: sent.promise });
+  localStorage.setItem(
+    COMPOSER_DRAFT_STORAGE_KEY,
+    JSON.stringify({
+      state: {
+        draftsByThreadKey: {
+          "other-tab-thread": {
+            prompt: "",
+            attachments: [],
+            files: [otherTabFile],
+          },
+        },
+        draftThreadsByThreadKey: {},
+        logicalProjectDraftThreadKeyByLogicalProjectKey: {},
+      },
+      version: 9,
+    }),
+  );
+  usePromptStashStore.getState().stashEntry({
+    id: "stash-files-needed-elsewhere",
+    createdAt: "2026-12-19T00:00:00.000Z",
+    prompt: "",
+    attachments: [],
+    droppedImageNames: [],
+    files: [
+      otherTabFile,
+      stashed("sending", "recording-sending.wav"),
+      stashed("unneeded", "recording-unneeded.wav"),
+    ],
+  });
+  await using screen = await render(
+    <RestoreHarness input={queuedEditInput(target, { current: "" })} />,
+  );
+  await act(() => {
+    screen.container.querySelector("button")!.click();
+  });
+  await vi.waitFor(() => expect(usePromptStashStore.getState().entries).toEqual([]));
+  expect(releaseUpload.mock.calls.map(([upload]) => upload.attachmentId)).toEqual([
+    "unneeded-upload",
+  ]);
+  expect(await readVoiceRecording(saved)).not.toBeNull();
+});
+it("keeps a stashed thread mention from an unlinked environment in the stash", async () => {
+  const target = DraftId.make("stash-restore-foreign-thread");
+  using _draft = {
+    [Symbol.dispose]: () => useComposerDraftStore.getState().clearComposerContent(target),
+  };
+  using _stash = {
+    [Symbol.dispose]: () => {
+      writePromptStashStorageForTest("");
+      removeLocalStorageItem(PROMPT_STASH_STORAGE_KEY);
+    },
+  };
+  const foreignThread = {
+    version: 1 as const,
+    kind: "thread" as const,
+    contextId: toKindScopedComposerContextId("thread", "foreign"),
+    label: "Foreign thread",
+    title: "Foreign thread",
+    environmentId: EnvironmentId.make("other-env"),
+    threadId: ThreadId.make("foreign-thread"),
+  };
+  const promptRef = { current: "Compare with the other thread" };
+  const importContextRecords = vi.fn(() => new Map());
+  await using screen = await render(
+    <ToastProvider timeout={0}>
+      <RestoreHarness
+        input={{
+          ...queuedEditInput(target, promptRef),
+          composerThreadContexts: [foreignThread],
+          importContextRecords,
+        }}
+      />
+    </ToastProvider>,
+  );
+  await act(pressStashShortcut);
+  await vi.waitFor(() => expect(promptRef.current).toBe(""));
+  await act(() => {
+    screen.container.querySelector("button")!.click();
+  });
+  await vi.waitFor(() => {
+    expect(document.body.textContent).toContain(
+      "Stashed thread mentions belong to another environment",
+    );
+  });
+  expect(usePromptStashStore.getState().entries.map((stashed) => stashed.prompt)).toEqual([
+    "Compare with the other thread",
+  ]);
+  expect(promptRef.current).toBe("");
+  expect(importContextRecords).not.toHaveBeenCalled();
+});
 it("leaves the composer draft alone on Mod+S while a file editor outside the composer has focus", async () => {
   const target = DraftId.make("stash-outside-editor");
   using _draft = {
@@ -258,7 +452,6 @@ it("leaves the composer draft alone on Mod+S while a file editor outside the com
   host.attachShadow({ mode: "open" }).append(editor);
   screen.container.append(host);
   editor.focus();
-
   const mod = isMacPlatform(navigator.platform) ? { metaKey: true } : { ctrlKey: true };
   const event = new KeyboardEvent("keydown", {
     key: "s",
@@ -271,7 +464,6 @@ it("leaves the composer draft alone on Mod+S while a file editor outside the com
     editor.dispatchEvent(event);
   });
   expect(event.defaultPrevented).toBe(true);
-
   promptRef.current = "Draft stashed from the composer";
   await act(pressStashShortcut);
   await vi.waitFor(() => {
@@ -280,7 +472,108 @@ it("leaves the composer draft alone on Mod+S while a file editor outside the com
     ]);
   });
 });
-
+function DeleteHarness({ input }: { input: StashInput }) {
+  const { deleteStashEntryStable, stashQueue } = useComposerStash(input);
+  return (
+    <button type="button" onClick={() => deleteStashEntryStable(stashQueue[0]!)}>
+      Delete
+    </button>
+  );
+}
+it("deletes a stashed voice recording's saved bytes with its stash entry", async () => {
+  const target = DraftId.make("stash-delete-recording");
+  using _stash = {
+    [Symbol.dispose]: () => {
+      writePromptStashStorageForTest("");
+      removeLocalStorageItem(PROMPT_STASH_STORAGE_KEY);
+    },
+  };
+  const recording = new File([new Uint8Array([1, 2, 3, 4])], "recording-59964.wav", {
+    type: "audio/wav",
+  });
+  const saved = { name: recording.name, sizeBytes: recording.size };
+  saveVoiceRecording(recording);
+  await vi.waitFor(async () => expect(await readVoiceRecording(saved)).not.toBeNull());
+  usePromptStashStore.getState().stashEntry({
+    id: "stash-recording",
+    createdAt: "2026-12-19T00:00:00.000Z",
+    prompt: "Listen to this",
+    attachments: [],
+    droppedImageNames: [],
+    files: [
+      {
+        id: "recording",
+        name: recording.name,
+        mimeType: recording.type,
+        sizeBytes: recording.size,
+        attachmentId: "pending-recording-wav",
+        environmentId: EnvironmentId.make("stash-env"),
+      },
+    ],
+  });
+  const promptRef = { current: "" };
+  await using screen = await render(
+    <ToastProvider timeout={0}>
+      <DeleteHarness input={queuedEditInput(target, promptRef)} />
+    </ToastProvider>,
+  );
+  await act(() => {
+    screen.container.querySelector("button")!.click();
+  });
+  expect(usePromptStashStore.getState().entries).toEqual([]);
+  await vi.waitFor(async () => expect(await readVoiceRecording(saved)).toBeNull());
+});
+it("keeps a recording another tab's saved draft names", async () => {
+  using _drafts = {
+    [Symbol.dispose]: () => removeLocalStorageItem(COMPOSER_DRAFT_STORAGE_KEY),
+  };
+  const recording = new File([new Uint8Array([1, 2, 3, 4])], "recording-62086.wav", {
+    type: "audio/wav",
+  });
+  const saved = { name: recording.name, sizeBytes: recording.size };
+  const savedAt = Date.parse("2026-12-19T00:00:00.000Z");
+  using clock = vi.spyOn(Date, "now").mockReturnValue(savedAt);
+  const stale = new File([new Uint8Array([9])], "recording-62085.wav", { type: "audio/wav" });
+  saveVoiceRecording(recording);
+  saveVoiceRecording(stale);
+  await vi.waitFor(async () => {
+    expect(await readVoiceRecording(saved)).not.toBeNull();
+    expect(await readVoiceRecording({ name: stale.name, sizeBytes: 1 })).not.toBeNull();
+  });
+  // Another tab saves its draft naming the recording; this tab's store never loads it.
+  localStorage.setItem(
+    COMPOSER_DRAFT_STORAGE_KEY,
+    JSON.stringify({
+      state: {
+        draftsByThreadKey: {
+          "other-tab-thread": {
+            prompt: "",
+            attachments: [],
+            files: [
+              { id: "recording", name: recording.name, mimeType: recording.type, sizeBytes: 4 },
+            ],
+          },
+        },
+        draftThreadsByThreadKey: {},
+        logicalProjectDraftThreadKeyByLogicalProjectKey: {},
+      },
+      version: 9,
+    }),
+  );
+  expect(
+    Object.values(useComposerDraftStore.getState().draftsByThreadKey).some((draft) =>
+      draft.files.some((file) => file.name === recording.name),
+    ),
+  ).toBe(false);
+  clock.mockReturnValue(savedAt + 2 * 60 * 60 * 1000);
+  const next = new File([new Uint8Array([5])], "recording-62087.wav", { type: "audio/wav" });
+  saveVoiceRecording(next);
+  // The unreferenced recording going away shows the prune ran.
+  await vi.waitFor(async () =>
+    expect(await readVoiceRecording({ name: stale.name, sizeBytes: 1 })).toBeNull(),
+  );
+  expect(await readVoiceRecording(saved)).not.toBeNull();
+});
 it("keeps the draft when stashing while a pasted image is still compressing", async () => {
   const target = DraftId.make("stash-preparing-image");
   using _draft = {
@@ -307,6 +600,7 @@ it("keeps the draft when stashing while a pasted image is still compressing", as
   const promptRef = { current: "Describe this screenshot" };
   const input = {
     environmentId,
+    linkedEnvironments: new Map(),
     composerDraftTarget: target,
     promptRef,
     readAttachmentDraft: () => ({ images: [], files: [] }),
@@ -332,19 +626,21 @@ it("keeps the draft when stashing while a pasted image is still compressing", as
     expandMobileComposer: vi.fn(),
   } satisfies StashInput;
   await using _screen = await render(<Harness input={input} />);
-
   const mod = isMacPlatform(navigator.platform) ? { metaKey: true } : { ctrlKey: true };
   await act(() => {
     window.dispatchEvent(
-      new KeyboardEvent("keydown", { key: "s", ...mod, bubbles: true, cancelable: true }),
+      new KeyboardEvent("keydown", {
+        key: "s",
+        ...mod,
+        bubbles: true,
+        cancelable: true,
+      }),
     );
   });
-
   expect(usePromptStashStore.getState().entries).toEqual([]);
   expect(promptRef.current).toBe("Describe this screenshot");
   expect(countPreparingComposerImages(target)).toBe(1);
 });
-
 it("stashes a side chat's prompt when Mod+S is pressed inside its pane", async () => {
   const target = DraftId.make("stash-side-chat");
   using _draft = {
@@ -360,6 +656,7 @@ it("stashes a side chat's prompt when Mod+S is pressed inside its pane", async (
   const promptRef = { current: "Side chat question" };
   const input = {
     environmentId,
+    linkedEnvironments: new Map(),
     composerDraftTarget: target,
     promptRef,
     readAttachmentDraft: () => ({ images: [], files: [] }),
@@ -395,16 +692,19 @@ it("stashes a side chat's prompt when Mod+S is pressed inside its pane", async (
       </div>
     </BackgroundThreadContext>,
   );
-
   const composer = screen.container.querySelector("textarea")!;
   composer.focus();
   await expect.element(composer).toHaveFocus();
   const mod = isMacPlatform(navigator.platform) ? { metaKey: true } : { ctrlKey: true };
-  const event = new KeyboardEvent("keydown", { key: "s", ...mod, bubbles: true, cancelable: true });
+  const event = new KeyboardEvent("keydown", {
+    key: "s",
+    ...mod,
+    bubbles: true,
+    cancelable: true,
+  });
   await act(() => {
     composer.dispatchEvent(event);
   });
-
   await vi.waitFor(() => {
     expect(event.defaultPrevented).toBe(true);
     expect(usePromptStashStore.getState().entries.map((entry) => entry.prompt)).toEqual([
@@ -412,7 +712,6 @@ it("stashes a side chat's prompt when Mod+S is pressed inside its pane", async (
     ]);
   });
 });
-
 it("leaves an edited queued message alone when the stash cannot hold all of it", async () => {
   const target = DraftId.make("stash-queued-edit-attachments");
   using _draft = {
@@ -431,14 +730,11 @@ it("leaves an edited queued message alone when the stash cannot hold all of it",
       input={queuedEditInput(target, promptRef, { canMoveToStash: false, onMovedToStash })}
     />,
   );
-
   await act(pressStashShortcut);
-
   expect(usePromptStashStore.getState().entries).toEqual([]);
   expect(onMovedToStash).not.toHaveBeenCalled();
   expect(promptRef.current).toBe("Queued follow-up with a screenshot");
 });
-
 it("reports a failed file upload instead of asking to wait when stashing", async () => {
   const target = DraftId.make("stash-failed-upload");
   using _draft = {
@@ -453,11 +749,16 @@ it("reports a failed file upload instead of asking to wait when stashing", async
     sizeBytes: 5,
     file: new File(["notes"], "notes.txt", { type: "text/plain" }),
   };
-  const uploadingFile = { ...file, id: "stash-uploading-file" };
+  const uploadingFile = {
+    ...file,
+    id: "stash-uploading-file",
+  };
   const previousUploads = useAttachmentUploadStore.getState().uploadsByImageId;
   using _uploads = {
     [Symbol.dispose]: () =>
-      useAttachmentUploadStore.setState({ uploadsByImageId: previousUploads }),
+      useAttachmentUploadStore.setState({
+        uploadsByImageId: previousUploads,
+      }),
   };
   useAttachmentUploadStore.setState({
     uploadsByImageId: {
@@ -472,9 +773,7 @@ it("reports a failed file upload instead of asking to wait when stashing", async
   };
   await using _screen = await render(<Harness input={input} />);
   using toast = vi.spyOn(toastManager, "add").mockImplementation(() => "stash-toast");
-
   await act(pressStashShortcut);
-
   expect(toast).toHaveBeenCalledWith({
     type: "error",
     title: "Retry or remove failed file uploads before stashing this prompt",
@@ -482,7 +781,6 @@ it("reports a failed file upload instead of asking to wait when stashing", async
   expect(usePromptStashStore.getState().entries).toEqual([]);
   expect(promptRef.current).toBe("Summarize these notes");
 });
-
 it("keeps a stashed prompt in the stash and preserves the thread draft while a question is open", async () => {
   const target = DraftId.make("stash-restore-during-question");
   using _draft = {
@@ -528,11 +826,9 @@ it("keeps a stashed prompt in the stash and preserves the thread draft while a q
       <RestoreHarness input={input} />
     </ToastProvider>,
   );
-
   await act(() => {
     screen.container.querySelector("button")!.click();
   });
-
   await vi.waitFor(() => {
     expect(document.body.textContent).toContain(
       "Restore this prompt after the agent's question is answered.",
@@ -546,7 +842,6 @@ it("keeps a stashed prompt in the stash and preserves the thread draft while a q
   );
   expect(promptRef.current).toBe("");
 });
-
 it("leaves the stash and focus alone on Mod+S while a dialog or context menu is open", async () => {
   const target = DraftId.make("stash-open-layers");
   using _draft = {
@@ -558,7 +853,9 @@ it("leaves the stash and focus alone on Mod+S while a dialog or context menu is 
       removeLocalStorageItem(PROMPT_STASH_STORAGE_KEY);
     },
   };
-  using _contextMenu = { [Symbol.dispose]: () => dismissContextMenu(false) };
+  using _contextMenu = {
+    [Symbol.dispose]: () => dismissContextMenu(false),
+  };
   usePromptStashStore.getState().stashEntry({
     id: "stash-existing",
     createdAt: "2026-01-01T00:00:00.000Z",
@@ -568,7 +865,6 @@ it("leaves the stash and focus alone on Mod+S while a dialog or context menu is 
   });
   const promptRef = { current: "" };
   const input = queuedEditInput(target, promptRef);
-
   await using screen = await render(
     <>
       <div data-testid="composer" tabIndex={-1} />
@@ -578,7 +874,6 @@ it("leaves the stash and focus alone on Mod+S while a dialog or context menu is 
       </div>
     </>,
   );
-
   const dispatchModS = async (el: EventTarget) => {
     const mod = isMacPlatform(navigator.platform) ? { metaKey: true } : { ctrlKey: true };
     const event = new KeyboardEvent("keydown", {
@@ -592,16 +887,13 @@ it("leaves the stash and focus alone on Mod+S while a dialog or context menu is 
     });
     return event;
   };
-
   const composerEl = screen.container.querySelector<HTMLElement>('[data-testid="composer"]')!;
   input.composerEditorRef.current = {
     focusAtEnd: () => composerEl.focus(),
   } as unknown as NonNullable<StashInput["composerEditorRef"]["current"]>;
-
   const dialogInput = screen.container.querySelector("input")!;
   dialogInput.focus();
   await expect.element(dialogInput).toHaveFocus();
-
   const restoreEvent = await dispatchModS(dialogInput);
   await expect.element(dialogInput).toHaveFocus();
   await vi.waitFor(() => {
@@ -611,7 +903,6 @@ it("leaves the stash and focus alone on Mod+S while a dialog or context menu is 
       "Saved prompt",
     ]);
   });
-
   promptRef.current = "Draft in composer";
   const stashInDialogEvent = await dispatchModS(dialogInput);
   await expect.element(dialogInput).toHaveFocus();
@@ -622,7 +913,6 @@ it("leaves the stash and focus alone on Mod+S while a dialog or context menu is 
       "Saved prompt",
     ]);
   });
-
   await screen.rerender(
     <>
       <div data-testid="composer" tabIndex={-1} />
@@ -638,7 +928,6 @@ it("leaves the stash and focus alone on Mod+S while a dialog or context menu is 
       "Saved prompt",
     ]);
   });
-
   await screen.rerender(
     <>
       <div data-testid="composer" tabIndex={-1} />
@@ -654,7 +943,6 @@ it("leaves the stash and focus alone on Mod+S while a dialog or context menu is 
       "Saved prompt",
     ]);
   });
-
   await screen.rerender(
     <>
       <div data-testid="composer" tabIndex={-1} />
@@ -683,7 +971,6 @@ it("leaves the stash and focus alone on Mod+S while a dialog or context menu is 
       "Saved prompt",
     ]);
   });
-
   dismissContextMenu(false);
   await expect(menuPromise).resolves.toBeNull();
   await vi.waitFor(() => {
@@ -699,7 +986,6 @@ it("leaves the stash and focus alone on Mod+S while a dialog or context menu is 
     ]);
   });
 });
-
 it("restores a stashed prompt without a chip for a file the composer already holds", async () => {
   const target = DraftId.make("stash-restore-duplicate-file");
   using _draft = {
@@ -725,7 +1011,11 @@ it("restores a stashed prompt without a chip for a file the composer already hol
     id: "stash-with-duplicate-file",
     createdAt: "2026-01-01T00:00:00.000Z",
     prompt: `Summarise ${formatInlineContextReference(
-      fileContextReference({ ...held, id: "stashed-report", file: null }),
+      fileContextReference({
+        ...held,
+        id: "stashed-report",
+        file: null,
+      }),
     )} please`,
     attachments: [],
     files: [
@@ -753,11 +1043,9 @@ it("restores a stashed prompt without a chip for a file the composer already hol
       <RestoreHarness input={input} />
     </ToastProvider>,
   );
-
   await act(() => {
     screen.container.querySelector("button")!.click();
   });
-
   await vi.waitFor(() => {
     expect(usePromptStashStore.getState().entries).toEqual([]);
   });

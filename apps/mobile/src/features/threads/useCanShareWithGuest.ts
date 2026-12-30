@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { canShareWithGuest } from "@elysiatools/client-runtime/state/guest-share";
-import type { EnvironmentId } from "@elysiatools/contracts";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
 

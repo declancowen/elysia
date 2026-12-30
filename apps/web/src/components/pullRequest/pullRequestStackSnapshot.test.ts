@@ -1,6 +1,8 @@
-import { type ThreadPullRequestLink, ProjectId } from "@elysiatools/contracts";
+import { ProjectId } from "@elysiatools/contracts/baseSchemas";
+import { type ThreadPullRequestLink } from "@elysiatools/contracts/threadPullRequest";
 import { describe, expect, it } from "vite-plus/test";
-import { savedPullRequestStack, pullRequestStackView } from "./pullRequestStackSnapshot";
+import { savedPullRequestStack } from "@elysiatools/client-runtime/pull-request-stack";
+import { pullRequestStackView } from "./pullRequestStackSnapshot";
 
 const reference = {
   projectId: ProjectId.make("project"),

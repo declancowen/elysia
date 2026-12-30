@@ -1,3 +1,12 @@
+import IconArrowUpLeft from "@tabler/icons-react-native/IconArrowUpLeft";
+import IconQuote from "@tabler/icons-react-native/IconQuote";
+import IconKey from "@tabler/icons-react-native/IconKey";
+import IconListTree from "@tabler/icons-react-native/IconListTree";
+import IconWaveSine from "@tabler/icons-react-native/IconWaveSine";
+import IconHelpCircle from "@tabler/icons-react-native/IconHelpCircle";
+import IconMail from "@tabler/icons-react-native/IconMail";
+import IconUser from "@tabler/icons-react-native/IconUser";
+import IconUserExclamation from "@tabler/icons-react-native/IconUserExclamation";
 import IconCircleX from "@tabler/icons-react-native/IconCircleX";
 import IconPlayerPlayFilled from "@tabler/icons-react-native/IconPlayerPlayFilled";
 import IconPlayerPauseFilled from "@tabler/icons-react-native/IconPlayerPauseFilled";
@@ -151,9 +160,25 @@ import IconWifiOff from "@tabler/icons-react-native/IconWifiOff";
 import IconWorld from "@tabler/icons-react-native/IconWorld";
 import IconX from "@tabler/icons-react-native/IconX";
 import type { AndroidSymbol, SFSymbol, SymbolViewProps } from "expo-symbols";
+
 import { withUniwind } from "uniwind";
 
 const ANDROID_ICON_BY_SF_SYMBOL = {
+  "user.exclamation": IconUserExclamation,
+  "arrow.up.left": IconArrowUpLeft,
+  "quote.bubble": IconQuote,
+  "checkmark.shield": IconShieldCheck,
+  key: IconKey,
+  "list.bullet.indent": IconListTree,
+  waveform: IconWaveSine,
+  "wrench.and.screwdriver": IconTool,
+  "exclamationmark.shield.fill": IconShieldQuestion,
+  "questionmark.circle.fill": IconHelpCircle,
+  "person.crop.circle.badge.exclamationmark.fill": IconUserExclamation,
+  "person.fill": IconUser,
+  "exclamationmark.circle.fill": IconAlertCircle,
+  "alarm.fill": IconAlarm,
+  "envelope.badge": IconMail,
   flowchart: IconSitemap,
   textformat: IconLetterCase,
   alarm: IconAlarm,
@@ -327,7 +352,8 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
     | "git.commit"
     | "file.diff"
     | "git.issue"
-    | "robot",
+    | "robot"
+    | "user.exclamation",
     Icon
   >
 >;
@@ -339,7 +365,8 @@ const SF_ICON_LOOKUP: Partial<
     | "git.commit"
     | "file.diff"
     | "git.issue"
-    | "robot",
+    | "robot"
+    | "user.exclamation",
     Icon
   >
 > = ANDROID_ICON_BY_SF_SYMBOL;

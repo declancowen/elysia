@@ -1,106 +1,47 @@
+import { isEnabledProviderDriver } from "@elysiatools/contracts/forkPolicy";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { ExecutionEnvironmentPlatformOs } from "@elysiatools/contracts/environment";
+import type {
+  ProviderDriverKind,
+  ProviderInstanceId,
+} from "@elysiatools/contracts/providerInstance";
+import type { ServerProvider } from "@elysiatools/contracts/server";
+import { squashAtomCommandFailure } from "@elysiatools/client-runtime/state/runtime";
 import {
-  isEnabledProviderDriver,
-  defaultInstanceIdForDriver,
-  PROVIDER_DISPLAY_NAMES,
-  type EnvironmentId,
-  type ExecutionEnvironmentPlatformOs,
-  type ProviderDriverKind,
-  type ProviderInstanceId,
-  type ServerProvider,
-} from "@elysiatools/contracts";
-import { thrownErrorMessage } from "@elysiatools/client-runtime/errors";
+  dedupeProvidersByDriver,
+  getProviderUpdatedDescription,
+  projectProviderUpdateTargets,
+  providerUpdateTargetName,
+  providerUpdateKey as updateKey,
+  collectProviderUpdateCandidates,
+  isProviderUpdateCandidate,
+  canOneClickUpdateProviderCandidate,
+  providerUpdateTargets,
+  type ProviderUpdateSnapshot,
+  type ProviderUpdateCandidate,
+  type ProviderUpdateRun,
+} from "@elysiatools/client-runtime/provider-update-all";
+export {
+  projectProviderUpdateTargets,
+  providerUpdateTargetName,
+  collectProviderUpdateCandidates,
+  canOneClickUpdateProviderCandidate,
+  getProviderUpdateRunOutcome,
+  getProviderUpdateRunToastView,
+  type ProviderUpdateSnapshot,
+  type ProviderUpdateCandidate,
+  type ProviderSettingsUpdateCandidate,
+  type ProviderUpdateRun,
+} from "@elysiatools/client-runtime/provider-update-all";
 import {
-  isAtomCommandInterrupted,
-  squashAtomCommandFailure,
-  type AtomCommandResult,
-} from "@elysiatools/client-runtime/state/runtime";
-import { msg, plural, part } from "gt-react";
+  getProviderRestartNotice,
+  isProviderUpdateActive,
+} from "@elysiatools/client-runtime/provider-update";
+import { formatConjunctionList } from "@elysiatools/client-runtime/list-format";
+import { getLocale, mSource, msg, plural, part } from "gt-react";
+import type { MessageResolver } from "../i18n/messages";
+import { reuseProvidersIgnoringCheckedAt } from "../state/serverProviders.logic";
 
-import { m, type MessageResolver } from "../i18n/messages";
-
-export type ProviderUpdateSnapshot = ServerProvider & {
-  readonly updateTarget?: "runtime";
-};
-export function projectProviderUpdateTargets(
-  providers: ReadonlyArray<ProviderUpdateSnapshot>,
-): ProviderUpdateSnapshot[] {
-  return providers.flatMap<ProviderUpdateSnapshot>((provider) => {
-    if (provider.updateTarget === "runtime" || provider.runtimeVersion === undefined)
-      return [provider];
-    const {
-      runtimeVersionAdvisory,
-      runtimeUpdateState,
-      compatibilityAdvisory,
-      versionAdvisory,
-      updateState,
-      ...snapshot
-    } = provider;
-    const native = {
-      ...snapshot,
-      runtimeVersion: undefined,
-      ...(versionAdvisory
-        ? {
-            versionAdvisory,
-          }
-        : {}),
-      ...(updateState
-        ? {
-            updateState,
-          }
-        : {}),
-    };
-    if (!runtimeVersionAdvisory && !runtimeUpdateState) return [native];
-    return [
-      native,
-      {
-        ...snapshot,
-        runtimeVersion: undefined,
-        updateTarget: "runtime" as const,
-        displayName: "Claude CLI",
-        version: provider.runtimeVersion,
-        installedVersion: provider.runtimeVersion,
-        ...(compatibilityAdvisory
-          ? {
-              compatibilityAdvisory,
-            }
-          : {}),
-        ...(runtimeVersionAdvisory
-          ? {
-              versionAdvisory: runtimeVersionAdvisory,
-            }
-          : {}),
-        ...(runtimeUpdateState
-          ? {
-              updateState: runtimeUpdateState,
-            }
-          : {}),
-      },
-    ];
-  });
-}
-function updateKey(provider: ProviderUpdateSnapshot): string {
-  return `${provider.driver}${provider.updateTarget ? `:${provider.updateTarget}` : ""}`;
-}
-export function providerUpdateTargetName(
-  provider: Pick<ProviderUpdateSnapshot, "driver" | "updateTarget">,
-): string {
-  return provider.updateTarget === "runtime"
-    ? m(msg`${{ provider: "Claude" }} CLI`)
-    : provider.driver === "claudeAgent"
-      ? m(msg`${{ provider: "Elysia" }} CLI`)
-      : (PROVIDER_DISPLAY_NAMES[provider.driver] ?? provider.driver);
-}
-export type ProviderUpdateCandidate = ProviderUpdateSnapshot & {
-  readonly versionAdvisory: NonNullable<ProviderUpdateSnapshot["versionAdvisory"]> & {
-    readonly status: "behind_latest";
-    readonly latestVersion: string;
-  };
-};
-export type ProviderSettingsUpdateCandidate = ProviderUpdateSnapshot & {
-  readonly versionAdvisory: NonNullable<ProviderUpdateSnapshot["versionAdvisory"]> & {
-    readonly canUpdate: true;
-  };
-};
 export type ProviderUpdateToastType = "warning" | "loading" | "error" | "success";
 export type ProviderUpdateToastPhase = "initial" | "running" | "failed" | "unchanged" | "succeeded";
 
@@ -135,42 +76,13 @@ const PROVIDER_UPDATE_SUCCESS_VISIBLE_MS = 3_000;
 function formatVersion(value: string): string {
   return value.startsWith("v") ? value : `v${value}`;
 }
-function chooseRepresentativeProvider(
-  current: ProviderUpdateSnapshot | undefined,
-  candidate: ProviderUpdateSnapshot,
-): ProviderUpdateSnapshot {
-  if (!current) {
-    return candidate;
-  }
-  const defaultInstanceId = defaultInstanceIdForDriver(candidate.driver);
-  if (candidate.instanceId === defaultInstanceId) {
-    return candidate;
-  }
-  if (current.instanceId === defaultInstanceId) {
-    return current;
-  }
-  return candidate.checkedAt.localeCompare(current.checkedAt) >= 0 ? candidate : current;
-}
-function dedupeProvidersByDriver<T extends ProviderUpdateSnapshot>(
-  providers: ReadonlyArray<T>,
-): T[] {
-  const latestProviderByDriver = new Map<string, T>();
-  for (const provider of providers) {
-    if (!isEnabledProviderDriver(provider.driver)) continue;
-    latestProviderByDriver.set(
-      updateKey(provider),
-      chooseRepresentativeProvider(latestProviderByDriver.get(updateKey(provider)), provider) as T,
-    );
-  }
-  return [...latestProviderByDriver.values()];
-}
 
 function getProviderUpdatedTitle(
   provider: Pick<
     ProviderUpdateSnapshot,
     "driver" | "version" | "installedVersion" | "updateTarget"
   >,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   const providerName = providerUpdateTargetName(provider);
   const version = provider.installedVersion ?? provider.version;
@@ -179,29 +91,9 @@ function getProviderUpdatedTitle(
     : resolve(msg`${{ provider: providerName }} updated`);
 }
 
-// Only OpenCode reports an installed CLI apart from a running external server.
-export function getProviderRestartNotice(
-  provider: Pick<ServerProvider, "version" | "installedVersion" | "updateState">,
-): string | null {
-  return provider.updateState?.status === "succeeded" &&
-    provider.installedVersion != null &&
-    provider.version != null &&
-    provider.installedVersion !== provider.version
-    ? provider.updateState.message
-    : null;
-}
-
-function getProviderUpdatedDescription(
-  providerCount: number,
-  resolve: MessageResolver = m,
-): string {
-  return providerCount === 1
-    ? resolve(msg("New sessions will use the updated provider."))
-    : resolve(msg("New sessions will use the updated providers."));
-}
 function getProviderFailedUpdateTitle(
   provider: Pick<ProviderUpdateSnapshot, "driver" | "versionAdvisory" | "updateTarget">,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   const providerName = providerUpdateTargetName(provider);
   const attemptedVersion = provider.versionAdvisory?.latestVersion;
@@ -211,79 +103,16 @@ function getProviderFailedUpdateTitle(
       )
     : resolve(msg`${{ provider: providerName }} update failed`);
 }
-export function isProviderUpdateCandidate(
-  provider: ProviderUpdateSnapshot,
-): provider is ProviderUpdateCandidate {
-  return (
-    isEnabledProviderDriver(provider.driver) &&
-    provider.enabled &&
-    provider.compatibilityAdvisory?.latestVersionStatus !== "broken" &&
-    provider.compatibilityAdvisory?.latestVersionStatus !== "unsupported" &&
-    provider.versionAdvisory?.status === "behind_latest" &&
-    provider.versionAdvisory.latestVersion !== null
-  );
-}
-export function isProviderUpdateActive(
-  provider: Pick<ProviderUpdateSnapshot, "updateState">,
-): boolean {
-  return provider.updateState?.status === "queued" || provider.updateState?.status === "running";
-}
-export function collectProviderUpdateCandidates(
-  providers: ReadonlyArray<ProviderUpdateSnapshot>,
-): ProviderUpdateCandidate[] {
-  return dedupeProvidersByDriver(
-    projectProviderUpdateTargets(providers).filter(isProviderUpdateCandidate),
-  );
-}
-export function isProviderSettingsUpdateCandidate(
-  provider: ProviderUpdateSnapshot,
-): provider is ProviderSettingsUpdateCandidate {
-  return (
-    isEnabledProviderDriver(provider.driver) &&
-    provider.enabled &&
-    provider.compatibilityAdvisory?.latestVersionStatus !== "broken" &&
-    provider.compatibilityAdvisory?.latestVersionStatus !== "unsupported" &&
-    provider.versionAdvisory?.status === "behind_latest" &&
-    provider.versionAdvisory.canUpdate === true
+
+export function reuseProviderUpdateCandidates(
+  previous: ReadonlyArray<ProviderUpdateCandidate> | null,
+  providers: ReadonlyArray<ServerProvider>,
+): ReadonlyArray<ProviderUpdateCandidate> {
+  return reuseProvidersIgnoringCheckedAt(previous, providerUpdateTargets(providers), (provider) =>
+    JSON.stringify([provider.instanceId, provider.updateTarget]),
   );
 }
 
-function hasOneClickUpdateProviderCandidate(
-  candidate: ProviderUpdateCandidate,
-  providers: ReadonlyArray<ProviderUpdateSnapshot>,
-): boolean {
-  if (candidate.versionAdvisory.canUpdate !== true) {
-    return false;
-  }
-  const driverProviders = projectProviderUpdateTargets(providers).filter(
-    (provider) => updateKey(provider) === updateKey(candidate),
-  );
-  if (driverProviders.length === 0) {
-    return false;
-  }
-
-  // A null command is an installer Elysia runs itself, such as a managed runtime.
-  const updateCommands = new Set<string | null>();
-  for (const provider of driverProviders) {
-    if (!isProviderUpdateCandidate(provider)) {
-      continue;
-    }
-    const advisory = provider.versionAdvisory;
-    if (!advisory || advisory.canUpdate !== true) {
-      return false;
-    }
-    updateCommands.add(advisory.updateCommand);
-  }
-  return updateCommands.size === 1;
-}
-export function canOneClickUpdateProviderCandidate(
-  candidate: ProviderUpdateCandidate,
-  providers: ReadonlyArray<ProviderUpdateSnapshot>,
-): boolean {
-  return (
-    !isProviderUpdateActive(candidate) && hasOneClickUpdateProviderCandidate(candidate, providers)
-  );
-}
 export function providerUpdateNotificationKey(
   providers: ReadonlyArray<ProviderUpdateCandidate>,
 ): string | null {
@@ -332,16 +161,9 @@ export function canOfferProviderUpdate(input: {
 
 function formatProviderList(
   providers: ReadonlyArray<Pick<ProviderUpdateSnapshot, "driver" | "updateTarget">>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
-  const names = providers.map(providerUpdateTargetName);
-  if (names.length <= 1) return names.join("");
-  if (names.length === 2) {
-    return resolve(msg`${{ first: names[0] }} and ${{ second: names[1] }}`);
-  }
-  return resolve(
-    msg`${{ items: names.slice(0, -1).join(", ") }}, and ${{ last: names[names.length - 1] }}`,
-  );
+  return formatConjunctionList(providers.map(providerUpdateTargetName), getLocale(), resolve);
 }
 
 /**
@@ -386,15 +208,16 @@ export function getProviderUpdateInitialToastView(input: {
       ? describeInitialUpdates(input)
       : input.oneClickProviders.length > 0
         ? version
-        : m(msg`${{ version }} Update in provider settings.`),
+        : mSource(msg`${{ version }} Update in provider settings.`),
   };
 }
 function getProviderUpdateRunningToastView(providerCount: number): ProviderUpdateToastView {
   return {
     phase: "running",
     type: "loading",
-    title: providerCount === 1 ? m(msg("Updating provider")) : m(msg("Updating providers")),
-    description: m(msg("Running provider update command.")),
+    title:
+      providerCount === 1 ? mSource(msg("Updating provider")) : mSource(msg("Updating providers")),
+    description: mSource(msg("Running provider update command.")),
   };
 }
 function getProviderUpdateRejectedToastView(
@@ -405,7 +228,9 @@ function getProviderUpdateRejectedToastView(
     phase: "failed",
     type: "error",
     title:
-      providerCount === 1 ? m(msg("Provider update failed")) : m(msg("Provider updates failed")),
+      providerCount === 1
+        ? mSource(msg("Provider update failed"))
+        : mSource(msg("Provider updates failed")),
     description: message,
   };
 }
@@ -421,8 +246,8 @@ export function getProviderUpdateProgressToastView(input: {
       type: "error",
       title:
         failedProviders.length === 1
-          ? m(msg("Provider update failed"))
-          : m(msg("Provider updates failed")),
+          ? mSource(msg("Provider update failed"))
+          : mSource(msg("Provider updates failed")),
       description: getFailedProviderUpdateDescription(failedProviders),
     };
   }
@@ -435,9 +260,9 @@ export function getProviderUpdateProgressToastView(input: {
       type: "warning",
       title:
         unchangedProviders.length === 1
-          ? m(msg("Provider still needs an update"))
-          : m(msg("Providers still need updates")),
-      description: m(
+          ? mSource(msg("Provider still needs an update"))
+          : mSource(msg("Providers still need updates")),
+      description: mSource(
         msg`${{ providers: formatProviderList(unchangedProviders) }} ${plural({ count: unchangedProviders.length }, { one: "still appears", other: "still appear" })} outdated. Check provider settings for details.`,
       ),
     };
@@ -458,120 +283,15 @@ export function getProviderUpdateProgressToastView(input: {
       type: "success",
       title:
         input.providerCount === 1
-          ? m(msg("Provider updated"))
-          : m(msg("Provider updates finished")),
+          ? mSource(msg("Provider updated"))
+          : mSource(msg("Provider updates finished")),
       description: getProviderUpdatedDescription(input.providerCount),
       dismissAfterVisibleMs: PROVIDER_UPDATE_SUCCESS_VISIBLE_MS,
     };
   }
   return getProviderUpdateRunningToastView(input.providerCount);
 }
-export interface ProviderUpdateRun {
-  readonly environmentId: EnvironmentId;
-  readonly machineLabel: string;
-  readonly driver: ProviderDriverKind;
-  readonly instanceId: ProviderInstanceId;
-  readonly updateTarget?: "runtime";
-  readonly result: AtomCommandResult<
-    {
-      readonly providers: ReadonlyArray<ServerProvider>;
-    },
-    unknown
-  >;
-}
 
-export function getProviderUpdateRunOutcome(
-  run: ProviderUpdateRun,
-  resolve: MessageResolver = m,
-):
-  | { readonly status: "interrupted" }
-  | { readonly status: "updated"; readonly message: string | null }
-  | { readonly status: "failed"; readonly line: string } {
-  if (isAtomCommandInterrupted(run.result)) return { status: "interrupted" };
-  const label = `${run.machineLabel} · ${providerUpdateTargetName(run)}`;
-  if (run.result._tag === "Failure") {
-    const error = squashAtomCommandFailure(run.result);
-    return {
-      status: "failed",
-      line: `${label}: ${thrownErrorMessage(error, resolve) ?? resolve(msg("Provider update failed."))}`,
-    };
-  }
-  const provider = projectProviderUpdateTargets(run.result.value.providers).find(
-    (candidate) =>
-      candidate.instanceId === run.instanceId && candidate.updateTarget === run.updateTarget,
-  );
-  const updateState = provider?.updateState;
-  const restartNotice = provider ? getProviderRestartNotice(provider) : null;
-  return updateState?.status === "succeeded"
-    ? { status: "updated", message: restartNotice ? `${label}: ${restartNotice}` : null }
-    : {
-        status: "failed",
-        line: `${label}: ${updateState?.message ?? resolve(msg("Provider update did not finish."))}`,
-      };
-}
-
-export function getProviderUpdateRunToastView(
-  runs: ReadonlyArray<ProviderUpdateRun>,
-  resolve: MessageResolver = m,
-): {
-  readonly type: "success" | "error";
-  readonly title: string;
-  readonly description: string;
-} | null {
-  const settled = runs
-    .map((run) => getProviderUpdateRunOutcome(run, resolve))
-    .filter((outcome) => outcome.status !== "interrupted");
-  if (settled.length === 0) {
-    return null;
-  }
-  const failureLines = settled.flatMap((outcome) =>
-    outcome.status === "failed" ? [outcome.line] : [],
-  );
-  const successMessages = [
-    ...new Set(
-      settled.flatMap((outcome) =>
-        outcome.status === "updated" && outcome.message ? [outcome.message] : [],
-      ),
-    ),
-  ];
-  if (failureLines.length === 0) {
-    return {
-      type: "success",
-      title:
-        settled.length === 1
-          ? resolve(msg("Provider updated"))
-          : resolve(
-              msg`${plural(
-                { count: settled.length },
-                {
-                  one: part`${{ count: settled.length }} providers updated`,
-                  other: part`${{ count: settled.length }} providers updated`,
-                },
-              )}`,
-            ),
-      description:
-        successMessages.join("\n") || getProviderUpdatedDescription(settled.length, resolve),
-    };
-  }
-  return {
-    type: "error",
-    title:
-      failureLines.length < settled.length
-        ? resolve(
-            msg`${plural(
-              { total: settled.length },
-              {
-                one: part`${{ failed: failureLines.length }} of ${{ total: settled.length }} provider updates failed`,
-                other: part`${{ failed: failureLines.length }} of ${{ total: settled.length }} provider updates failed`,
-              },
-            )}`,
-          )
-        : settled.length === 1
-          ? resolve(msg("Provider update failed"))
-          : resolve(msg("Provider updates failed")),
-    description: [...failureLines, ...successMessages].join("\n"),
-  };
-}
 export function getProviderUpdateCompletionToastView(
   runs: ReadonlyArray<{
     readonly provider: Pick<ProviderUpdateSnapshot, "instanceId" | "updateTarget">;
@@ -659,7 +379,7 @@ function latestTerminalProvidersByDriver(providers: ReadonlyArray<ProviderUpdate
 export function getProviderUpdateSidebarPillView(
   providers: ReadonlyArray<ProviderUpdateSnapshot>,
   options?: ProviderUpdateSidebarPillOptions,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ProviderUpdateSidebarPillView | null {
   const projectedProviders = projectProviderUpdateTargets(providers);
   // State belongs to an instance; an idle primary must not hide another instance's update.
@@ -815,11 +535,11 @@ function getProviderUpdateInitialToastTitle(
     const providerName = providerUpdateTargetName(provider);
     return `${providerName} update`;
   }
-  return m(msg("Updates available"));
+  return mSource(msg("Updates available"));
 }
 function getFailedProviderUpdateDescription(
   providers: ReadonlyArray<ProviderUpdateSnapshot>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (providers.length === 1) {
     const provider = providers[0]!;
@@ -857,7 +577,7 @@ export function firstRejectedProviderUpdateMessage(
   }
   return rejected.reason instanceof Error
     ? rejected.reason.message
-    : m(msg("Provider update failed."));
+    : mSource(msg("Provider update failed."));
 }
 export function collectProviderUpdateOutcomeSnapshots(
   results: ReadonlyArray<PromiseSettledResult<LocalProviderUpdateOutcome>>,
@@ -974,7 +694,7 @@ export function resolveEnvironmentUpdateRowStatus(
     readonly pill: ProviderUpdateSidebarPillView | null;
     readonly isPending: boolean;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ProviderUpdateRowStatus {
   if (input.error) {
     return {

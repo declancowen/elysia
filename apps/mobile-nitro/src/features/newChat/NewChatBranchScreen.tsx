@@ -1,17 +1,15 @@
 import { useAtomValue } from "@effect/atom-react";
-import { errorDisplayMessage } from "@elysiatools/client-runtime/errors";
+import { errorDisplayMessage, gitCommandErrorDetail } from "@elysiatools/client-runtime/errors";
 import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@elysiatools/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@elysiatools/client-runtime/state/shell";
-import {
-  AuthSourceControlWriteScope,
-  type VcsListRefsResult,
-  type VcsRef,
-} from "@elysiatools/contracts";
+import { AuthSourceControlWriteScope } from "@elysiatools/contracts/auth";
+import type { VcsListRefsResult, VcsRef } from "@elysiatools/contracts/git";
 import { sanitizeNewRefName } from "@elysiatools/shared/git";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigation } from "nitro-ui-navigation";
@@ -28,10 +26,10 @@ import { Icon } from "../../ui/Icon.tsx";
 import { NavigationBar } from "../../ui/NavigationBar.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { ScrollPage } from "../../ui/ScrollPage.tsx";
+import { Switch } from "../../ui/Switch.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { alert, dismissKeyboard } from "../../ui/uikit.ts";
 import { ListMessage, TextButton } from "../forge/ForgeUI.tsx";
-import { SwitchGlyph } from "../settings/controls.tsx";
 import { useNewChatContext } from "./newChatContext.ts";
 
 const PAGE_SIZE = 100;
@@ -234,7 +232,8 @@ function BranchPicker(props: { readonly draft: NewChatDraft }) {
     const error = squashAtomCommandFailure(result);
     alert(
       mNow(msg("Could not switch branch")),
-      (error instanceof Error ? errorDisplayMessage(error, mNow) : null) ??
+      gitCommandErrorDetail(error) ??
+        (error instanceof Error ? errorDisplayMessage(error, mNow) : null) ??
         mNow(msg("The branch could not be checked out.")),
     );
   };
@@ -246,7 +245,7 @@ function BranchPicker(props: { readonly draft: NewChatDraft }) {
         title={{ text: worktree ? m(msg("Base branch")) : m(msg("Branch")) }}
         search={{ placeholder: m(msg("Find a branch")), onChange: setQuery, debounceMs: 150 }}
       />
-      <ScrollPage paddingTop={16} paddingBottom={24}>
+      <ScrollPage lazy paddingTop={16} paddingBottom={24}>
         {worktree && context.isGitRepo ? (
           <View key="origin" layout={{ paddingLeft: 16, paddingRight: 16, paddingBottom: 12 }}>
             <GroupedSection>
@@ -271,7 +270,12 @@ function BranchPicker(props: { readonly draft: NewChatDraft }) {
                 >
                   {m(msg("Start from remote"))}
                 </Text>
-                <SwitchGlyph on={context.startFromOrigin} disabled={false} />
+                <Switch
+                  inRow
+                  value={context.startFromOrigin}
+                  accessibilityTitle={m(msg("Start from remote"))}
+                  onChange={(startFromOrigin) => updateNewChat({ startFromOrigin })}
+                />
               </Pressable>
             </GroupedSection>
           </View>
@@ -308,6 +312,7 @@ function BranchPicker(props: { readonly draft: NewChatDraft }) {
           // The outbox starts a checkout in the project folder, so another worktree's branch waits.
           const elsewhere =
             !worktree &&
+            !branch.current &&
             branch.worktreePath !== null &&
             branch.worktreePath !== project?.workspaceRoot;
           return (

@@ -1,15 +1,11 @@
 import { GTProvider } from "gt-react";
 import { createElement } from "react";
 import { act } from "../../../test/act";
-import {
-  SourceControlProviderKind,
-  EnvironmentId,
-  ProjectId,
-  ThreadId,
-  type ScopedThreadRef,
-  type PullRequestDetailView,
-  type ThreadPullRequestLink,
-} from "@elysiatools/contracts";
+import { SourceControlProviderKind } from "@elysiatools/contracts/sourceControl";
+import { EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import { type ScopedProjectRef, type ScopedThreadRef } from "@elysiatools/contracts/environment";
+import { type PullRequestDetailView } from "@elysiatools/contracts/pullRequest";
+import { type ThreadPullRequestLink } from "@elysiatools/contracts/threadPullRequest";
 import { DEFAULT_CLIENT_SETTINGS } from "@elysiatools/contracts/settings";
 import { type ReactNode, type ReactElement, type ComponentProps } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
@@ -236,9 +232,11 @@ let renderer: ReactTestRenderer;
 beforeEach(() => {
   vi.stubGlobal("window", { addEventListener: vi.fn(), removeEventListener: vi.fn() });
   useComposerDraftStore.setState({ draftsByThreadKey: {} });
-  newThread
-    .mockReset()
-    .mockResolvedValue({ draftId: newDraftId, threadId: ThreadId.make("new-thread") });
+  newThread.mockReset().mockImplementation(async (projectRef: ScopedProjectRef) => {
+    const threadId = ThreadId.make("new-thread");
+    useComposerDraftStore.getState().setProjectDraftThreadId(projectRef, newDraftId, { threadId });
+    return { draftId: newDraftId, threadId };
+  });
   prepareThread.mockReset().mockResolvedValue({
     _tag: "Success",
     value: {

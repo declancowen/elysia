@@ -1,22 +1,17 @@
-import {
-  type AssetCreateUrlResult,
-  type AssetResource,
-  type EnvironmentId,
-  type PreviewOpenInput,
-  type PreviewSessionSnapshot,
-  type ScopedThreadRef,
-} from "@elysiatools/contracts";
+import { type AssetCreateUrlResult, type AssetResource } from "@elysiatools/contracts/assets";
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { type ScopedThreadRef } from "@elysiatools/contracts/environment";
+import { type PreviewOpenInput, type PreviewSessionSnapshot } from "@elysiatools/contracts/preview";
 import { mediaFileReference } from "@elysiatools/client-runtime/media-reference";
 import {
-  type AtomCommandResult,
   mapAtomCommandResult,
+  type AtomCommandResult,
 } from "@elysiatools/client-runtime/state/runtime";
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { resolveAssetUrl } from "~/assets/assetUrls";
 import { isPreviewAvailableFor, previewRuntimeFor } from "~/browser/previewRuntime";
-import { isHtmlPreviewFile } from "~/components/files/filePreviewMode";
 import {
   applyPreviewServerSnapshot,
   readThreadPreviewState,
@@ -27,11 +22,13 @@ import {
 import {
   rightPanelHostRef,
   selectSelectedRightPanelSurface,
+  startPanelOpen,
   useRightPanelStore,
 } from "~/rightPanelStore";
 import { resolveBrowserDefaults } from "./browserDefaults";
-import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
+import { getMessages, msg } from "gt-react";
+import { markedTextEnglish, type MarkedText } from "@elysiatools/client-runtime/errors";
+import { isHtmlPreviewFile } from "~/components/files/filePreviewMode";
 
 export const isBrowserPreviewFile = (path: string): boolean =>
   isHtmlPreviewFile(path) || /\.pdf$/i.test(path);
@@ -46,7 +43,11 @@ export class BrowserSettingsReadError extends Schema.TaggedError<BrowserSettings
   { cause: Schema.Defect() },
 ) {
   override get message(): string {
-    return m(msg("Saved browser settings could not be loaded."));
+    return markedTextEnglish(this.i18nMessage);
+  }
+
+  get i18nMessage(): MarkedText {
+    return [msg("Saved browser settings could not be loaded.")];
   }
 }
 
@@ -63,9 +64,12 @@ export async function openUrlInPreview<E>(input: {
   readonly openPreview: OpenPreviewMutation<E>;
   readonly profileId?: PreviewOpenInput["profileId"];
   readonly background?: boolean;
+  /** From `startPanelOpen`, when the open began before this call. */
+  readonly openPanel?: ReturnType<typeof startPanelOpen>;
 }): Promise<AtomCommandResult<void, E | BrowserSettingsReadError>> {
   // Read before any await: a side chat pane that unmounts meanwhile drops its host mapping.
   const threadRef = rightPanelHostRef(input.threadRef);
+  const openPanel = input.openPanel ?? startPanelOpen();
   const defaults = await resolveBrowserDefaults().catch(
     (cause: unknown) => new BrowserSettingsReadError({ cause }),
   );
@@ -106,7 +110,7 @@ export async function openUrlInPreview<E>(input: {
       return;
     }
     applyPreviewServerSnapshot(threadRef, snapshot);
-    useRightPanelStore.getState().openBrowser(threadRef, snapshot.tabId);
+    openPanel(() => useRightPanelStore.getState().openBrowser(threadRef, snapshot.tabId));
   });
 }
 
@@ -130,12 +134,15 @@ export async function openFileInPreview<AssetError, PreviewError>(input: {
     return AsyncResult.failure(
       Cause.fail(
         new BrowserPreviewUnavailableError({
-          message: m(msg("The integrated browser is unavailable in this runtime.")),
+          message: (await getMessages())(
+            msg("The integrated browser is unavailable in this runtime."),
+          ),
         }),
       ),
     );
   }
   const hostRef = rightPanelHostRef(input.threadRef);
+  const openPanel = startPanelOpen();
   const insideWorkspace =
     mediaFileReference(input.filePath, input.workspaceRoot).relativePath !== undefined;
   const assetResult = await input.createAssetUrl({
@@ -161,5 +168,6 @@ export async function openFileInPreview<AssetError, PreviewError>(input: {
     threadRef: hostRef,
     url: assetUrl,
     openPreview: input.openPreview,
+    openPanel,
   });
 }

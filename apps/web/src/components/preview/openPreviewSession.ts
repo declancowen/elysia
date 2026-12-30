@@ -1,16 +1,17 @@
-import {
-  type EnvironmentId,
-  type PreviewAppearancePreference,
-  type PreviewOpenInput,
-  type PreviewRuntime,
-  type PreviewSessionSnapshot,
-  type PreviewViewportSetting,
-  type PreviewZoomFactor,
-  type ScopedThreadRef,
-} from "@elysiatools/contracts";
-import { type AtomCommandResult } from "@elysiatools/client-runtime/state/runtime";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@elysiatools/contracts/environment";
+import type {
+  PreviewAppearancePreference,
+  PreviewOpenInput,
+  PreviewRuntime,
+  PreviewSessionSnapshot,
+  PreviewViewportSetting,
+  PreviewZoomFactor,
+} from "@elysiatools/contracts/preview";
+import type { AtomCommandResult } from "@elysiatools/client-runtime/state/runtime";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+
 import { resolveBrowserDefaults } from "~/browser/browserDefaults";
 import { BrowserSettingsReadError, isBrowserSettingsReadError } from "~/browser/openFileInPreview";
 import { previewRuntimeFor } from "~/browser/previewRuntime";

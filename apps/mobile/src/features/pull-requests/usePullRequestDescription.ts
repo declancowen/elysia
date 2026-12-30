@@ -7,16 +7,15 @@ import {
   type DescriptionDraft,
 } from "@elysiatools/client-runtime/pull-request-editing";
 import { squashAtomCommandFailure } from "@elysiatools/client-runtime/state/runtime";
-import type { PullRequestDetail } from "@elysiatools/contracts";
+import type { PullRequestDetail } from "@elysiatools/contracts/pullRequest";
 import { setMarkdownTaskChecked } from "@elysiatools/shared/markdownTaskEdits";
-import { AsyncResult } from "effect/reactivity";
-import { useGT } from "gt-react-native";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import { useMessages, useGT } from "gt-react-native";
 import { useRef, useState } from "react";
 import * as Dialog from "../../components/ui/Dialog";
 import { composerPullRequests } from "../../state/pull-requests";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { pullRequestTarget, type PullRequestParams } from "./usePullRequestDiff";
-import { m } from "../../i18n/messages";
 
 /** The description with checkbox ticks shown before the host confirms them. */
 export function usePullRequestDescription(
@@ -24,6 +23,7 @@ export function usePullRequestDescription(
   pr: PullRequestDetail | null,
   canEdit: boolean,
 ) {
+  const m = useMessages();
   const target = pullRequestTarget(params);
   const gt = useGT();
   const update = useAtomCommand(composerPullRequests.update, { reportFailure: false });

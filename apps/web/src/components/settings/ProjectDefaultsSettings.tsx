@@ -1,25 +1,22 @@
-import { firstManagedDenial } from "../../state/managedPolicy";
+import { useScopedModelDisabledReason } from "./useScopedModelAvailability";
 import { managedRuntimeModeDenial } from "@elysiatools/client-runtime/contract-labels";
-import {
-  DEFAULT_SERVER_SETTINGS,
-  SINGLE_PROVIDER_UI,
-  type ModelSelection,
-  type ProviderInstanceId,
-  type WorktreeSubmodules,
-} from "@elysiatools/contracts";
-import { isScratchProject } from "@elysiatools/client-runtime/state/projects";
+import type { WorktreeSubmodules } from "@elysiatools/contracts/environment";
+import type { ModelSelection } from "@elysiatools/contracts/modelSelection";
+import { DEFAULT_SERVER_SETTINGS } from "@elysiatools/contracts/settings";
 import { createModelSelection, pickModelSelection } from "@elysiatools/shared/model";
 import { resolveProjectSettings } from "@elysiatools/shared/projectSettings";
+import { isScratchProject } from "@elysiatools/client-runtime/state/projects";
 import { useNavigate } from "@tanstack/react-router";
-import { mergeEnvironmentSettings } from "../../hooks/useSettings";
+
 import { T, useGT, useMessages } from "gt-react";
 import { getCustomModelOptionsByInstance } from "../../modelSelection";
+
+import { providerInstanceEntriesFor } from "../../providerInstances";
 import {
-  providerInstanceEntriesFor,
-  applyProviderInstanceSettings,
-  deriveProviderInstanceEntries,
-} from "../../providerInstances";
-import { useEnvironmentProviders, useEnvironments } from "../../state/environments";
+  useEnvironmentProvidersIgnoringCheckedAt,
+  useEnvironments,
+} from "../../state/environments";
+import { firstManagedDenial } from "../../state/managedPolicy";
 import { EMPTY_SERVER_PROVIDERS } from "../../state/server";
 import { resolveEnvModeLabel, WORKTREE_SUBMODULES_LABELS } from "../BranchToolbar.logic";
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
@@ -30,7 +27,8 @@ import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../
 import { toastManager } from "../ui/toast";
 import { Switch } from "../ui/switch";
 import { resolveDefaultModelSettingsPresentation } from "./ProjectDefaultsSettings.logic";
-import { type ProjectSettingsCategory } from "./ProjectSettingsPanel";
+import type { ProjectSettingsCategory } from "./ProjectSettingsPanel";
+import { ProjectSourceControlAccountRow } from "./SourceControlAccountSettings";
 import { useSearchableSetting } from "./settingsSearch";
 import { useSettingsScope } from "./SettingsScopeContext";
 import {
@@ -59,7 +57,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
   const updateSettings = useUpdateScopedSettings();
   const navigate = useNavigate();
   const { environments } = useEnvironments();
-  const providersByEnvironment = useEnvironmentProviders();
+  const providersByEnvironment = useEnvironmentProvidersIgnoringCheckedAt();
   const representative = target
     ? environments.find((environment) => environment.environmentId === target.environmentId)
     : undefined;
@@ -97,6 +95,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
     providers,
     fallbackSelection?.instanceId,
     fallbackSelection?.model,
+    { keepHiddenSelection: settings.fallbackModelSelection !== null && !mixedFallback },
   );
   const mixedPermissions = useScopedSettingsMixed(["defaultRuntimeMode"]);
   const PermissionIcon = runtimeModeConfig[settings.defaultRuntimeMode].icon;
@@ -112,40 +111,23 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
     scope.members.some((member) =>
       isScratchProject(member, representative?.serverConfig?.scratchWorkspaceRoot),
     );
+  // A repository's account is a setting of its environment, so its checkouts there share one row.
+  const accountTargets = targets.flatMap((candidate, index) =>
+    candidate.projectId === null ||
+    targets.findIndex((other) => other.environmentId === candidate.environmentId) !== index
+      ? []
+      : [{ ...candidate, projectId: candidate.projectId }],
+  );
   const unavailable = connectedEnvironments.length === 0;
   const effective = target
     ? resolveProjectSettings(target.settings, null, null, null).settings
     : null;
-  function modelDisabledReason(instanceId: ProviderInstanceId, model: string): string | null {
-    const sourceEntry = entries.find((entry) => entry.instanceId === instanceId);
-    for (const candidate of targets) {
-      const environment = environments.find(
-        (entry) => entry.environmentId === candidate.environmentId,
-      );
-      const providers = providersByEnvironment.get(candidate.environmentId);
-      if (!environment?.serverConfig || !providers) continue;
-      const entry = applyProviderInstanceSettings(
-        deriveProviderInstanceEntries(providers),
-        candidate.settings,
-        candidate.projectId,
-      ).find((option) => option.instanceId === instanceId);
-      const options = getCustomModelOptionsByInstance(
-        mergeEnvironmentSettings(candidate.settings, settings),
-        providers,
-      ).get(instanceId);
-      if (
-        !entry?.enabled ||
-        !entry.isAvailable ||
-        entry.driverKind !== sourceEntry?.driverKind ||
-        !options?.some((option) => option.slug === model && !option.isUnavailable)
-      ) {
-        return SINGLE_PROVIDER_UI
-          ? gt`This model is unavailable in Elysia.`
-          : gt`This model is unavailable on ${{ value: environment?.label ?? "a selected environment" }}. Select that environment to choose its model separately.`;
-      }
-    }
-    return null;
-  }
+
+  const modelDisabledReason = useScopedModelDisabledReason(
+    "defaultModelSelection",
+    settings,
+    entries,
+  );
   const setModel = (value: ModelSelection | null) => {
     const reason = value ? modelDisabledReason(value.instanceId, value.model) : null;
     if (reason) {
@@ -176,8 +158,12 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
           ? gt`Model for new chats.`
           : isProjectScope
             ? gt`Model for new threads in this project.`
-            : !unavailable && modelSource !== "project" && automaticModel
-              ? gt`Default model for new threads, selected automatically. Projects can override it.`
+            : !unavailable &&
+                modelSource !== "project" &&
+                automaticModel &&
+                !mixedModel &&
+                selection
+              ? gt`New threads use the current thread’s model or your last pick, then the model shown here. Projects can override this.`
               : gt`Default model for new threads. Projects can override it.`
       }
       status={
@@ -234,6 +220,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
                 models={activeEntry.models}
                 model={selection.model}
                 modelOptions={selection.options ?? []}
+                closeOnClick={false}
                 allowPromptInjectedEffort={false}
                 triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
                 onModelOptionsChange={(options) =>
@@ -489,6 +476,16 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
         </>
       ) : category === "source-control" ? (
         <>
+          {isProjectScope
+            ? accountTargets.map((candidate) => (
+                <ProjectSourceControlAccountRow
+                  key={candidate.environmentId}
+                  environmentId={candidate.environmentId}
+                  projectId={candidate.projectId}
+                  environmentLabel={accountTargets.length > 1 ? candidate.label : null}
+                />
+              ))
+            : null}
           <SettingsRow
             serverScoped
             settingKeys={["defaultAutoPull"]}

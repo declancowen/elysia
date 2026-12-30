@@ -1,8 +1,5 @@
-import type {
-  ClientConnectionMethod,
-  EnvironmentAuthInvalidError,
-  EnvironmentId,
-} from "@elysiatools/contracts";
+import type { ClientConnectionMethod, EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { EnvironmentAuthInvalidError } from "@elysiatools/contracts/environmentHttp";
 import type { RelayProtectedError } from "@elysiatools/contracts/relay";
 import type { ManagedRelayClientError } from "../relay/managedRelay.ts";
 import { msg } from "gt-i18n";
@@ -365,6 +362,8 @@ export function mapRemoteEnvironmentError(
         traceId: error.traceId,
         hop: "server",
         via,
+        failureCause: "server_error",
+        httpStatus: 500,
       });
     case "RemoteEnvironmentAuthInvalidJsonError":
     case "RemoteEnvironmentAuthUndeclaredStatusError":

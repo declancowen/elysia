@@ -1,19 +1,13 @@
-import { msg } from "gt-react";
-import { plural } from "gt-react";
-import { part } from "gt-react";
-import { useGT } from "gt-react";
+import { useMessages, msg, plural, part } from "gt-react";
 import { thrownErrorMessage } from "@elysiatools/client-runtime/errors";
-import { m } from "~/i18n/messages";
-import {
-  type EnvironmentId,
-  type ModelSelection,
-  type RuntimeMode,
-  type ThreadId,
-  type ProjectId,
-} from "@elysiatools/contracts";
+
+import type { EnvironmentId, ThreadId, ProjectId } from "@elysiatools/contracts/baseSchemas";
+import type { ModelSelection } from "@elysiatools/contracts/modelSelection";
+import type { RuntimeMode } from "@elysiatools/contracts/providerPolicy";
 import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
 import { settlePromise, squashAtomCommandFailure } from "@elysiatools/client-runtime/state/runtime";
-import { type EnvironmentProject } from "@elysiatools/client-runtime/state/shell";
+import type { EnvironmentProject } from "@elysiatools/client-runtime/state/shell";
+
 import { useNavigate } from "@tanstack/react-router";
 import { newMessageId } from "~/lib/utils";
 import { collapseExpandedComposerCursor } from "../../composer-logic";
@@ -23,9 +17,9 @@ import {
   type DraftId,
   useComposerDraftStore,
 } from "../../composerDraftStore";
-import { type ComposerHandleRef } from "../../composerHandleContext";
+import type { ComposerHandleRef } from "../../composerHandleContext";
 import { releaseDraftAttachments } from "../../lib/attachmentUploadQueue";
-import { type buildMessageContext } from "../../lib/composerContextRecords";
+import type { buildMessageContext } from "../../lib/composerContextRecords";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { threadEnvironment } from "../../state/threads";
 import { draftSendGroup } from "../../lib/draftThreadGroup";
@@ -48,7 +42,7 @@ import {
   restoreComposerDraft,
   startFanoutThread,
 } from "./chatViewSend";
-import { type useLocalDispatchState } from "./useLocalDispatchState";
+import type { useLocalDispatchState } from "./useLocalDispatchState";
 
 interface MultipleModelSendInput {
   readonly environmentId: EnvironmentId;
@@ -75,7 +69,7 @@ interface MultipleModelSendInput {
  * user has moved on, through a "Restore prompt" toast.
  */
 export function useMultipleModelSend(input: MultipleModelSendInput) {
-  const gt = useGT();
+  const m = useMessages();
   const {
     environmentId,
     routeThreadKey,
@@ -152,7 +146,7 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
       const context = buildOutgoingMessageContext(
         boundAttachmentIds(attachments, attachmentsSnapshot),
       );
-      const title = deriveComposerSendTitle(sendSnapshot);
+      const title = deriveComposerSendTitle(sendSnapshot, m);
       clearComposerDraftContent(composerDraftTarget);
       if (currentRouteThreadKeyRef.current === routeThreadKey) {
         promptRef.current = "";
@@ -198,7 +192,9 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
                   } catch (error) {
                     setThreadError(
                       targetThreadId,
-                      error instanceof Error ? error.message : gt`Could not link the new thread.`,
+                      error instanceof Error
+                        ? error.message
+                        : m(msg("Could not link the new thread.")),
                     );
                   }
                 }

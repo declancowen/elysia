@@ -4,15 +4,15 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
   CommandId,
-  ComposerContextId,
   EventId,
   MessageId,
-  OrchestrationV2AppThread,
   ProjectId,
-  ProviderInstanceId,
   ThreadId,
   TurnItemId,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/baseSchemas";
+import { ComposerContextId } from "@elysiatools/contracts/composerContext";
+import { OrchestrationV2AppThread } from "@elysiatools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

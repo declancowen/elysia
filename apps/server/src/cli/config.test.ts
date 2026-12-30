@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- spawns a real live process and opens raw file descriptors for the cases
 import * as NodeChildProcess from "node:child_process";
 import * as NodeEvents from "node:events";
 import * as NodeFS from "node:fs";
@@ -8,10 +8,6 @@ import * as NodePath from "node:path";
 import { assert, expect, it } from "@effect/vitest";
 import { vi } from "vite-plus/test";
 
-vi.mock("@elysiatools/contracts", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@elysiatools/contracts")>()),
-  UPSTREAM_ANALYTICS_ENABLED: true,
-}));
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -24,7 +20,7 @@ import * as Schema from "effect/Schema";
 import {
   DesktopBackendBootstrap,
   type DesktopBackendBootstrap as DesktopBackendBootstrapValue,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/desktopBootstrap";
 import * as NetService from "@elysiatools/shared/Net";
 import { DEFAULT_SIGNAL_EXPORT } from "@elysiatools/shared/observability";
 import * as OtelEnvironment from "@elysiatools/shared/otelEnvironment";
@@ -92,7 +88,16 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
     otlpTracesExport: DEFAULT_SIGNAL_EXPORT,
     otlpMetricsExport: DEFAULT_SIGNAL_EXPORT,
     otlpLogsExport: DEFAULT_SIGNAL_EXPORT,
-    otelEnvironment: OtelEnvironment.none,
+    otelEnvironment: {
+      ...OtelEnvironment.none,
+      disabled: true,
+      warnings: ["Diagnostic export is disabled by Elysia policy; local logs remain available"],
+    },
+    desktopBrowserControlFd: undefined,
+    desktopBrowserFd: undefined,
+    desktopTelemetryControlFd: undefined,
+    desktopTelemetryFd: undefined,
+    resourceMonitorPath: undefined,
     devAllowedOrigins: [],
   } as const;
 
@@ -408,6 +413,42 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
     }),
   );
 
+  it.effect("keeps trailing whitespace in the startup directory", () =>
+    Effect.gen(function* () {
+      const startupDir = NodePath.join(NodeOS.tmpdir(), "t3-cli-config-trailing-space ");
+      const cwdSpy = vi.spyOn(process, "cwd").mockReturnValue(startupDir);
+      yield* Effect.addFinalizer(() => Effect.sync(() => cwdSpy.mockRestore()));
+
+      const resolved = yield* resolveServerConfig(
+        {
+          mode: Option.some("web"),
+          port: Option.some(3773),
+          host: Option.none(),
+          baseDir: Option.some(NodePath.join(NodeOS.tmpdir(), "t3-cli-config-trailing-base")),
+          cwd: Option.none(),
+          devUrl: Option.none(),
+          noBrowser: Option.some(true),
+          bootstrapFd: Option.none(),
+          autoBootstrapProjectFromCwd: Option.none(),
+          logWebSocketEvents: Option.none(),
+          tailscaleServeEnabled: Option.none(),
+          tailscaleServePort: Option.none(),
+          lan: Option.none(),
+        },
+        Option.none(),
+      ).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })),
+            NetService.layer,
+          ),
+        ),
+      );
+
+      expect(resolved.cwd).toBe(startupDir);
+    }).pipe(Effect.scoped),
+  );
+
   it.effect("forces noBrowser and disables auto-bootstrap for headless startup presentation", () =>
     Effect.gen(function* () {
       const { join } = yield* Path.Path;
@@ -459,6 +500,7 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
         baseDir,
         ...derivedPaths,
         host: undefined,
+        loopbackByDefault: true,
         staticDir: resolved.staticDir,
         devUrl: undefined,
         noBrowser: true,
@@ -488,43 +530,41 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
     lan: Option.none<boolean>(),
   });
 
-  it.effect("uses canonical Elysia telemetry overrides and reports their source variables", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "elysia-otlp-canonical-" });
-      const resolved = yield* resolveServerConfig(minimalWebFlags(baseDir), Option.none()).pipe(
-        Effect.provide(
-          Layer.mergeAll(
-            ConfigProvider.layer(
-              ConfigProvider.fromEnv({
-                env: {
-                  ELYSIA_OTLP_TRACES_URL: "https://current:4318/v1/traces",
-                  ELYSIA_OTLP_METRICS_URL: "https://current:4318/v1/metrics",
-                  ELYSIA_OTLP_LOGS_URL: "https://current:4318/v1/logs",
-                  ELYSIA_OTLP_HEADERS: "x-tenant=current",
-                  ELYSIA_OTLP_PROTOCOL: "http/protobuf",
-                  T3CODE_OTLP_TRACES_URL: "https://legacy:4318/v1/traces",
-                  T3CODE_OTLP_HEADERS: "x-tenant=legacy",
-                  OTEL_EXPORTER_OTLP_ENDPOINT: "https://otel:4318",
-                  OTEL_EXPORTER_OTLP_HEADERS: "x-tenant=otel",
-                },
-              }),
+  it.effect(
+    "blocks diagnostic export despite canonical, legacy, and OTEL environment overrides",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "elysia-otlp-canonical-" });
+        const resolved = yield* resolveServerConfig(minimalWebFlags(baseDir), Option.none()).pipe(
+          Effect.provide(
+            Layer.mergeAll(
+              ConfigProvider.layer(
+                ConfigProvider.fromEnv({
+                  env: {
+                    ELYSIA_OTLP_TRACES_URL: "https://current:4318/v1/traces",
+                    ELYSIA_OTLP_METRICS_URL: "https://current:4318/v1/metrics",
+                    ELYSIA_OTLP_LOGS_URL: "https://current:4318/v1/logs",
+                    ELYSIA_OTLP_HEADERS: "x-tenant=current",
+                    ELYSIA_OTLP_PROTOCOL: "http/protobuf",
+                    T3CODE_OTLP_TRACES_URL: "https://legacy:4318/v1/traces",
+                    T3CODE_OTLP_HEADERS: "x-tenant=legacy",
+                    OTEL_EXPORTER_OTLP_ENDPOINT: "https://otel:4318",
+                    OTEL_EXPORTER_OTLP_HEADERS: "x-tenant=otel",
+                  },
+                }),
+              ),
+              NetService.layer,
             ),
-            NetService.layer,
           ),
-        ),
-      );
-      for (const signal of ["Traces", "Metrics", "Logs"] as const) {
-        expect(resolved[`otlp${signal}Url`]).toBe(
-          `https://current:4318/v1/${signal.toLowerCase()}`,
         );
-        expect(resolved[`otlp${signal}Variable`]).toBe(`ELYSIA_OTLP_${signal.toUpperCase()}_URL`);
-        expect(resolved[`otlp${signal}Export`]).toMatchObject({
-          protocol: "http/protobuf",
-          headers: { "x-tenant": "current" },
-        });
-      }
-    }),
+        expect(resolved.otelEnvironment).toEqual(defaultObservabilityConfig.otelEnvironment);
+        for (const signal of ["Traces", "Metrics", "Logs"] as const) {
+          expect(resolved[`otlp${signal}Url`]).toBeUndefined();
+          expect(resolved[`otlp${signal}Variable`]).toBeUndefined();
+          expect(resolved[`otlp${signal}Source`]).toBeUndefined();
+        }
+      }),
   );
   it.effect("uses the same unbracketed IPv6 wildcard for port selection and startup", () =>
     Effect.gen(function* () {
@@ -579,6 +619,71 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
     }),
   );
 
+  it.effect("binds, selects a port for and announces an unwrapped bracketed IPv6 host", () =>
+    Effect.gen(function* () {
+      const baseDir = yield* FileSystem.FileSystem.pipe(
+        Effect.flatMap((fs) => fs.makeTempDirectoryScoped({ prefix: "t3-cli-ipv6-host-" })),
+      );
+      const cases: ReadonlyArray<readonly [string, string]> = [
+        ["[::1]", "::1"],
+        ["[::]", "::"],
+      ];
+      for (const [input, expected] of cases) {
+        const selected: Array<string | undefined> = [];
+        const config = yield* resolveServerConfig(
+          { ...minimalWebFlags(baseDir), port: Option.none(), host: Option.some(input) },
+          Option.none(),
+          {
+            selectAutomaticPort: (_preferred, host) =>
+              Effect.sync(() => {
+                selected.push(host);
+                return 50_123;
+              }),
+          },
+        ).pipe(
+          Effect.provide(
+            Layer.merge(
+              NetService.layer,
+              ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })),
+            ),
+          ),
+        );
+        expect(config.host).toBe(expected);
+        expect(selected).toEqual([expected]);
+      }
+      expect(resolveLocalOrigin("::1", 50_123)).toBe("http://[::1]:50123");
+    }),
+  );
+  it.effect("reads env log levels in the spellings --log-level accepts", () =>
+    Effect.gen(function* () {
+      const baseDir = yield* FileSystem.FileSystem.pipe(
+        Effect.flatMap((fs) => fs.makeTempDirectoryScoped({ prefix: "t3-cli-log-level-" })),
+      );
+      const resolveLevels = (env: Record<string, string>) =>
+        resolveServerConfig(minimalWebFlags(baseDir), Option.none()).pipe(
+          Effect.map((config) => [config.logLevel, config.traceMinLevel] as const),
+          Effect.provide(
+            Layer.merge(NetService.layer, ConfigProvider.layer(ConfigProvider.fromEnv({ env }))),
+          ),
+        );
+
+      for (const [value, level] of [
+        ["debug", "Debug"],
+        ["Debug", "Debug"],
+        ["WARN", "Warn"],
+        ["warning", "Warn"],
+        [" trace ", "Trace"],
+      ] as const) {
+        expect(
+          yield* resolveLevels({ T3CODE_LOG_LEVEL: value, T3CODE_TRACE_MIN_LEVEL: value }),
+        ).toEqual([level, level]);
+      }
+
+      const error = yield* resolveLevels({ T3CODE_LOG_LEVEL: "bogus" }).pipe(Effect.flip);
+      expect(String(error)).toContain("Invalid log level. Use one of:");
+    }),
+  );
+
   it.effect("uses the automatic port selector only when no port is configured", () =>
     Effect.gen(function* () {
       const baseDir = yield* FileSystem.FileSystem.pipe(
@@ -624,7 +729,7 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
   );
 
   it.effect(
-    "resolves each signal's endpoint through T3CODE_OTLP_*_URL, an OTEL endpoint, the bootstrap envelope, and persisted Settings, in that order",
+    "blocks diagnostic endpoints from legacy environment variables, bootstrap, and persisted settings",
     () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
@@ -673,21 +778,12 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
           ),
         );
 
-        expect(resolved.otlpTracesUrl).toBe("http://t3:4318/v1/traces");
-        expect(resolved.otlpTracesExport.headers).toEqual({ "x-key": "secret" });
-        expect(resolved.otlpMetricsUrl).toBe("http://otel-metrics:4318/custom");
-        expect(resolved.otlpMetricsExport).toEqual({
-          ...DEFAULT_SIGNAL_EXPORT,
-          protocol: "http/protobuf",
-          headers: { "x-key": "otel" },
-        });
-        expect(resolved.otlpLogsUrl).toBe("http://settings:4318/v1/logs");
-        expect(resolved.otlpLogsExport.headers).toBeUndefined();
-        expect(resolved).toMatchObject({
-          otlpTracesVariable: "T3CODE_OTLP_TRACES_URL",
-          otlpMetricsVariable: "OTEL_EXPORTER_OTLP_METRICS_ENDPOINT",
-        });
-        expect(resolved.otlpLogsVariable).toBeUndefined();
+        expect(resolved.otelEnvironment).toEqual(defaultObservabilityConfig.otelEnvironment);
+        for (const signal of ["Traces", "Metrics", "Logs"] as const) {
+          expect(resolved[`otlp${signal}Url`]).toBeUndefined();
+          expect(resolved[`otlp${signal}Variable`]).toBeUndefined();
+          expect(resolved[`otlp${signal}Source`]).toBeUndefined();
+        }
       }),
   );
 
@@ -700,7 +796,11 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
         readonly env?: Record<string, string>;
       }) =>
         resolveServerConfig(minimalWebFlags(baseDir), Option.none()).pipe(
-          Effect.map(({ host, privateNetworkOnly }) => ({ host, privateNetworkOnly })),
+          Effect.map(({ host, privateNetworkOnly, loopbackByDefault }) => ({
+            host,
+            privateNetworkOnly,
+            loopbackByDefault,
+          })),
           Effect.provide(
             Layer.mergeAll(
               ConfigProvider.layer(ConfigProvider.fromEnv({ env: input.env ?? {} })),
@@ -725,25 +825,30 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
       expect(yield* resolveHost({ connected: true })).toEqual({
         host: "0.0.0.0",
         privateNetworkOnly: true,
+        loopbackByDefault: undefined,
       });
       // `service.env` reaches the server as its environment.
       expect(yield* resolveHost({ connected: true, env: { T3CODE_HOST: "127.0.0.1" } })).toEqual({
         host: "127.0.0.1",
         privateNetworkOnly: undefined,
+        loopbackByDefault: undefined,
       });
       expect(yield* resolveHost({ connected: true, env: { T3CODE_LAN: "false" } })).toEqual({
         host: undefined,
         privateNetworkOnly: undefined,
+        loopbackByDefault: true,
       });
       expect(yield* resolveHost({ connected: false, env: { T3CODE_LAN: "true" } })).toEqual({
         host: "0.0.0.0",
         privateNetworkOnly: true,
+        loopbackByDefault: undefined,
       });
       // Without the launcher's IPC channel the context was inherited, e.g. by
       // `t3 serve` started from an agent inside the service.
       expect(yield* resolveHost({ connected: false })).toEqual({
         host: undefined,
         privateNetworkOnly: undefined,
+        loopbackByDefault: true,
       });
     }),
   );

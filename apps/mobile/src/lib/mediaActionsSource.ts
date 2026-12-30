@@ -1,5 +1,6 @@
 import type { MediaReference } from "@elysiatools/client-runtime/media-reference";
-import type { AssetResource, EnvironmentId, ThreadId } from "@elysiatools/contracts";
+import type { AssetResource } from "@elysiatools/contracts/assets";
+import type { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
 import type { FileBackedComposerAttachment } from "./composerImages";
 
 export type AttachPreviewFile = (

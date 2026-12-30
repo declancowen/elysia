@@ -1,18 +1,9 @@
-import type {
-  ProviderInteractionMode,
-  EnvironmentId,
-  ModelSelection,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  RuntimeMode,
-  ServerProvider,
-} from "@elysiatools/contracts";
 import { type ChatComposerProps } from "./ChatComposer";
 import { type PromptUltrathink } from "./TraitsPicker";
 import { type ProviderInstanceEntry } from "../../providerInstances";
 import { type AppModelOption } from "../../modelSelection";
-import { CircleAlertIcon } from "~/icons";
 import { useGT } from "gt-react";
+import { CircleAlertIcon } from "~/icons";
 import { CompactComposerControlsMenu } from "./CompactComposerControlsMenu";
 import { ComposerControl, ComposerControlSeparator } from "./ComposerControl";
 import {
@@ -20,15 +11,23 @@ import {
   ComposerModelPicker,
   type RuntimeModeOption,
 } from "./ComposerFooterControls";
-
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { type ModelSelection } from "@elysiatools/contracts/modelSelection";
+import {
+  type ProviderDriverKind,
+  type ProviderInstanceId,
+} from "@elysiatools/contracts/providerInstance";
+import { type RuntimeMode } from "@elysiatools/contracts/providerPolicy";
+import { type ServerProvider } from "@elysiatools/contracts/server";
 import { cn } from "~/lib/utils";
+import { useApplyThreadModelPick } from "./useApplyThreadModelPick";
+import { useStableCallback } from "../../hooks/useStableCallback";
+import { type useComposerProviderModel } from "./useComposerProviderModel";
+import { type ProviderInteractionMode } from "@elysiatools/contracts/providerPolicy";
 import {
   renderProviderTraitsMenuContent,
   renderProviderTraitsPicker,
 } from "./composerProviderState";
-import { useApplyThreadModelPick } from "./useApplyThreadModelPick";
-import { useStableCallback } from "../../hooks/useStableCallback";
-import { type useComposerProviderModel } from "./useComposerProviderModel";
 
 /**
  * The composer footer controls: model picker, traits, mode controls and the overflow menu for

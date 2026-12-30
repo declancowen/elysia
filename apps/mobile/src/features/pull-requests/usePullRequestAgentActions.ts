@@ -1,6 +1,6 @@
 import { msg, useMessages } from "gt-react-native";
 import { Platform } from "react-native";
-import type { PullRequestDetail } from "@elysiatools/contracts";
+import type { PullRequestDetail } from "@elysiatools/contracts/pullRequest";
 import {
   pullRequestAgentThread,
   type PullRequestAgentTask,

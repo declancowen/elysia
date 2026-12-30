@@ -3,20 +3,22 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
+import { ChatAttachmentId } from "@elysiatools/contracts/chatAttachment";
+import { type AgentDelegateInput } from "@elysiatools/contracts/agents";
 import {
-  ChatAttachmentId,
-  type AgentDelegateInput,
   CommandId,
   EventId,
   MessageId,
-  OrchestrationV2AppThread,
-  OrchestrationV2Run,
   ProjectId,
-  ProviderInstanceId,
   RunId,
   ThreadId,
   TurnItemId,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/baseSchemas";
+import {
+  OrchestrationV2AppThread,
+  OrchestrationV2Run,
+} from "@elysiatools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Deferred from "effect/Deferred";

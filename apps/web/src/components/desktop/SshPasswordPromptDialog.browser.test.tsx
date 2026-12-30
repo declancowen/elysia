@@ -1,4 +1,4 @@
-import { type DesktopSshPasswordPromptRequest } from "@elysiatools/contracts";
+import type { DesktopSshPasswordPromptRequest } from "@elysiatools/contracts/ipc";
 import { expect, it } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 import { render, stubGlobal } from "../../../test/render";

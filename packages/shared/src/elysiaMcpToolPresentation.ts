@@ -69,6 +69,9 @@ export type ElysiaMcpToolSummaryAction =
   | "environment-update"
   | "theme-read"
   | "theme-set"
+  | "widget-set"
+  | "widget-list"
+  | "widget-delete"
   | "mcp-server-list"
   | "mcp-server-update"
   | "mcp-server-remove"
@@ -104,7 +107,9 @@ export type ElysiaMcpToolSummaryAction =
   | "device"
   | "html-preview"
   | "html-render"
-  | "send-to-user";
+  | "send-to-user"
+  | "feedback"
+  | "tool-search";
 
 export interface ElysiaMcpToolDefinition {
   readonly displayName: string;
@@ -137,7 +142,7 @@ const PULL_REQUEST_SEARCH = tool(
   "pull-request",
 );
 
-const ELYSIA_MCP_TOOLS: Readonly<Record<string, ElysiaMcpToolDefinition>> = {
+const ELYSIA_MCP_TOOL_DEFINITIONS = {
   elysia_task_list: tool(["List", "Listing", "Listed", "tasks"], "work-task-list"),
   elysia_task_read: tool(["Read", "Reading", "Read", "a task"], "work-task-read"),
   elysia_task_create: tool(["Create", "Creating", "Created", "a task"], "work-task-create"),
@@ -274,6 +279,10 @@ const ELYSIA_MCP_TOOLS: Readonly<Record<string, ElysiaMcpToolDefinition>> = {
   ),
   elysia_thread_interrupt: tool(
     ["Interrupt", "Interrupting", "Requested an interrupt of", "an Elysia chat"],
+    "thread-interrupt",
+  ),
+  elysia_thread_force_stop: tool(
+    ["Interrupt", "Interrupting", "Requested an interrupt of", "a Elysia thread"],
     "thread-interrupt",
   ),
   elysia_worktree_handoff: tool(
@@ -452,6 +461,7 @@ const ELYSIA_MCP_TOOLS: Readonly<Record<string, ElysiaMcpToolDefinition>> = {
     ["Organize", "Organizing", "Organized", "a thread"],
     "thread-organize",
   ),
+  elysia_thread_group: tool(["Organize", "Organizing", "Organized", "a thread"], "thread-organize"),
   elysia_thread_update: tool(
     ["Update", "Updating", "Updated", "Elysia chat metadata"],
     "thread-update",
@@ -491,6 +501,12 @@ const ELYSIA_MCP_TOOLS: Readonly<Record<string, ElysiaMcpToolDefinition>> = {
     ["Update", "Updating", "Updated", "environment preferences"],
     "environment-update",
   ),
+  elysia_widget_set: tool(["Set", "Setting", "Set", "a Home Screen widget"], "widget-set"),
+  elysia_widget_list: tool(["List", "Listing", "Listed", "Home Screen widgets"], "widget-list"),
+  elysia_widget_delete: tool(
+    ["Delete", "Deleting", "Deleted", "a Home Screen widget"],
+    "widget-delete",
+  ),
   elysia_theme_read: tool(["Read", "Reading", "Read", "themes"], "theme-read"),
   elysia_theme_set: tool(["Set", "Setting", "Set", "the theme"], "theme-set"),
   elysia_thread_launch: tool(
@@ -525,7 +541,15 @@ const ELYSIA_MCP_TOOLS: Readonly<Record<string, ElysiaMcpToolDefinition>> = {
   html_preview: tool(["Preview", "Previewing", "Previewed", "an HTML page"], "html-preview"),
   html_render: tool(["Render", "Rendering", "Rendered", "an HTML page"], "html-render"),
   send_to_user: tool(["Send", "Sending", "Sent", "a message"], "send-to-user"),
-};
+  elysia_feedback: tool(["Write", "Writing", "Wrote", "Elysia feedback"], "feedback"),
+  tool_search: tool(["Search", "Searching", "Searched", "Elysia tools"], "tool-search"),
+} satisfies Record<string, ElysiaMcpToolDefinition>;
+
+/** Every Elysia MCP tool with row and summary copy; the server type-checks its toolkits against it. */
+export type ElysiaMcpToolId = keyof typeof ELYSIA_MCP_TOOL_DEFINITIONS;
+
+const ELYSIA_MCP_TOOLS: Readonly<Record<string, ElysiaMcpToolDefinition>> =
+  ELYSIA_MCP_TOOL_DEFINITIONS;
 
 export const ELYSIA_MCP_TOOL_NAMES: ReadonlySet<string> = new Set(Object.keys(ELYSIA_MCP_TOOLS));
 
@@ -582,6 +606,10 @@ function parseElysiaMcpToolName(value: string): string | null {
   return longest;
 }
 
+export function isElysiaMcpServerName(server: string): boolean {
+  return ELYSIA_MCP_SERVER_ALIASES.has(server.toLowerCase());
+}
+
 export function resolveElysiaMcpToolId(toolName: string | null | undefined): string | null {
   const name = toolName == null ? null : resolveElysiaMcpToolName(toolName);
   return name !== null && Object.hasOwn(ELYSIA_MCP_TOOLS, name) ? name : null;
@@ -617,7 +645,20 @@ export function resolveElysiaMcpToolDefinition(
     const query = fields?.query ?? asSummaryInput(fields?.args)?.query;
     if (typeof query === "string" && query.trim() !== "") return PULL_REQUEST_SEARCH;
   }
-  if (name === "t3_mcp_server_update" && fields?.server === null) return MCP_SERVER_REMOVE;
+  if (name === "elysia_mcp_server_update" && fields?.server === null) return MCP_SERVER_REMOVE;
+  if (
+    name === "elysia_thread_configure" &&
+    fields &&
+    (fields.modelSelection ?? asSummaryInput(fields.args)?.modelSelection) === undefined
+  ) {
+    return ELYSIA_MCP_TOOLS.elysia_thread_configuration!;
+  }
+  if (
+    name === "schedule_task" &&
+    (fields?.scheduledTaskId ?? asSummaryInput(fields?.args)?.scheduledTaskId) != null
+  ) {
+    return ELYSIA_MCP_TOOLS.update_scheduled_task!;
+  }
   const action = fields?.action;
   const actionTool = typeof action === "string" ? ACTION_TOOLS[name]?.(action) : undefined;
   return actionTool !== undefined && Object.hasOwn(ELYSIA_MCP_TOOLS, actionTool)
@@ -625,25 +666,11 @@ export function resolveElysiaMcpToolDefinition(
     : ELYSIA_MCP_TOOLS[name]!;
 }
 
-/** Tools whose summary depends on which fields a call sets. */
-const ACTION_SUMMARIES: Readonly<
-  Record<string, (input: SummaryInput) => ElysiaMcpToolSummaryAction | undefined>
-> = {
-  elysia_thread_configure: ({ modelSelection }) =>
-    modelSelection === undefined ? "thread-configuration" : "thread-configure",
-  schedule_task: ({ scheduledTaskId }) =>
-    scheduledTaskId === undefined ? "schedule-create" : "schedule-update",
-};
-
 export function resolveElysiaMcpSummaryAction(
   toolName: string | null | undefined,
   input: unknown,
 ): ElysiaMcpToolSummaryAction | null {
-  const definition = resolveElysiaMcpToolDefinition(toolName, input);
-  if (definition === null) return null;
-  const summarize = ACTION_SUMMARIES[resolveElysiaMcpToolName(toolName!) ?? ""];
-  const fields = asSummaryInput(input);
-  return (fields && summarize?.(fields)) ?? definition.summaryAction;
+  return resolveElysiaMcpToolDefinition(toolName, input)?.summaryAction ?? null;
 }
 
 export function resolveElysiaMcpToolPresentation(

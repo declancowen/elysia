@@ -1,6 +1,5 @@
 import * as NodeOS from "node:os";
-
-import { UPSTREAM_ANALYTICS_ENABLED, type ThreadId } from "@elysiatools/contracts";
+import { type ThreadId } from "@elysiatools/contracts/baseSchemas";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -8,7 +7,6 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-
 import * as ToolFailures from "../mcp/ToolFailures.ts";
 import * as Threads from "../orchestration-v2/ThreadManagementService.ts";
 import * as Projects from "../project/ProjectService.ts";
@@ -17,23 +15,24 @@ import * as Settings from "../serverSettings.ts";
 import { providerDimensions } from "../telemetry/ProviderDimensions.ts";
 import {
   FEEDBACK_AWAITING_APPROVAL_NOTE,
+  FeedbackOffError,
+  FeedbackStorageError,
+  resolveFeedbackSubject,
   type FeedbackAwaitingApproval,
   type FeedbackInput,
   type FeedbackLimitError,
   type FeedbackNotRequestedError,
-  FeedbackOffError,
   type FeedbackReport,
   type FeedbackSource,
-  FeedbackStorageError,
-  resolveFeedbackSubject,
 } from "./FeedbackReport.ts";
 import * as Store from "./FeedbackStore.ts";
 import {
-  buildFeedbackTrace,
   FEEDBACK_TRACE_ITEM_TYPES,
+  buildFeedbackTrace,
   feedbackTraceWindow,
 } from "./FeedbackTrace.ts";
-import { scrubFeedback } from "./scrubFeedback.ts";
+import { scrubFeedback } from "@elysiatools/shared/telemetryScrub";
+import { UPSTREAM_ANALYTICS_ENABLED } from "@elysiatools/contracts/forkPolicy";
 
 /** A requested report needs a thread with an active turn to show the user its card. */
 export class FeedbackApprovalError extends Schema.TaggedError<FeedbackApprovalError>()(

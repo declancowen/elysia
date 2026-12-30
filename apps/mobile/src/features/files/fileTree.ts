@@ -1,4 +1,4 @@
-import type { ProjectEntry } from "@elysiatools/contracts";
+import type { ProjectEntry } from "@elysiatools/contracts/project";
 
 export interface FileTreeNode {
   readonly path: string;

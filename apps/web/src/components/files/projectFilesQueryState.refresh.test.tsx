@@ -1,16 +1,19 @@
+import type { OptimisticProjectFile } from "@elysiatools/client-runtime/state/projects";
+import { AuthFilesystemReadScope, type AuthSessionState } from "@elysiatools/contracts/auth";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import {
-  AuthFilesystemReadScope,
-  EnvironmentId,
-  type AuthSessionState,
-  type ProjectListEntriesResult,
   ProjectReadFileError,
   type ProjectReadFileResult,
-} from "@elysiatools/contracts";
+  type ProjectListEntriesResult,
+} from "@elysiatools/contracts/project";
+import * as Option from "effect/Option";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
-
 import * as Schema from "effect/Schema";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { useWorkspaceMutationRefresh } from "~/hooks/useWorkspaceMutationRefresh";
 import { useElysiaProjectFileState } from "~/hooks/useElysiaProjectFileScripts";
@@ -33,14 +36,18 @@ const authorizationMocks = vi.hoisted(() => ({
   phase: "connected" as "connected" | "offline",
 }));
 
+vi.mock("gt-react", async (importOriginal) => {
+  const gt = await importOriginal<typeof import("gt-react")>();
+  return { ...gt, useMessages: () => gt.mSource };
+});
 vi.mock("~/state/session", () => ({
   environmentSession: { sessionStateAtom: () => authorizationMocks.sessionAtom },
 }));
 
 vi.mock("~/state/presentation", () => ({
-  useEnvironmentPresentation: () => ({
+  useEnvironmentConnection: () => ({
     isReady: true,
-    presentation: { connection: { phase: authorizationMocks.phase, error: null } },
+    connection: { phase: authorizationMocks.phase, error: null },
   }),
 }));
 
@@ -167,6 +174,108 @@ describe("project query refresh", () => {
       expect(entries.data).toBeNull();
       expect(entries.error).toBe("This connection cannot read host files.");
       expect(entries.isPending).toBe(false);
+    } finally {
+      registry.dispose();
+      atomHooks.registry = null;
+    }
+  });
+
+  it("drops cached contents once a refreshed read finds the file gone", () => {
+    const read = Atom.make<AsyncResult.AsyncResult<ProjectReadFileResult, ProjectReadFileError>>(
+      AsyncResult.success(file("cached contents")),
+    ).pipe(Atom.keepAlive);
+    const optimistic = Atom.make<OptimisticProjectFile | null>(null).pipe(Atom.keepAlive);
+    projectMocks.readFile.mockReturnValue(read);
+    projectMocks.optimisticFile.mockReturnValue(optimistic);
+    const registry = AtomRegistry.make();
+    atomHooks.registry = registry;
+    try {
+      expect(useProjectFileQuery(environmentId, "/repo", "src/preview.ts").data).not.toBeNull();
+
+      // An agent renamed the file; the next read after its turn fails to resolve the path.
+      const previous = registry.get(read);
+      registry.set(
+        read,
+        AsyncResult.fail(
+          new ProjectReadFileError({
+            cwd: "/repo",
+            relativePath: "src/preview.ts",
+            failure: "operation_failed",
+            operation: "realpath-target",
+            operationPath: "/repo/src/preview.ts",
+          }),
+          { previousSuccess: AsyncResult.isSuccess(previous) ? Option.some(previous) : undefined },
+        ),
+      );
+
+      const query = useProjectFileQuery(environmentId, "/repo", "src/preview.ts");
+      expect(query.error).not.toBeNull();
+      // Keeping the old contents leaves the editor live, and its autosave recreates the file.
+      expect(query.data).toBeNull();
+      expect(query.isFile).toBe(false);
+
+      // A confirmed saved overlay kept for a closed preview must not mask the same error.
+      registry.set(optimistic, {
+        saved: true,
+        confirmingQuery: read,
+        data: file("saved contents"),
+      });
+      const savedQuery = useProjectFileQuery(environmentId, "/repo", "src/preview.ts");
+      expect(savedQuery.error).not.toBeNull();
+      expect(savedQuery.data).toBeNull();
+      expect(savedQuery.isFile).toBe(false);
+
+      // An unsaved draft stays visible so the user does not lose edits.
+      registry.set(optimistic, {
+        saved: false,
+        data: file("unsaved draft"),
+        replaces: [],
+        changedOnDisk: false,
+      });
+      expect(useProjectFileQuery(environmentId, "/repo", "src/preview.ts").data?.contents).toBe(
+        "unsaved draft",
+      );
+
+      // An open attachment can have the name of a file whose draft waits for a decision.
+      registry.set(optimistic, {
+        saved: false,
+        data: file("unsaved draft"),
+        replaces: [],
+        changedOnDisk: true,
+      });
+      expect(useProjectFileQuery(environmentId, "/repo", "src/preview.ts", false)).toMatchObject({
+        data: null,
+        changedOnDisk: false,
+      });
+    } finally {
+      registry.dispose();
+      atomHooks.registry = null;
+    }
+  });
+
+  it("refetches a listing when the workspace mutation changes, not when it is first read", async () => {
+    let fetches = 0;
+    const listing = Atom.make(() => {
+      fetches += 1;
+      return AsyncResult.success({ entries: [], truncated: false });
+    }).pipe(Atom.keepAlive);
+    projectMocks.listEntries.mockReturnValue(listing);
+    const registry = AtomRegistry.make();
+    atomHooks.registry = registry;
+    const read = (mutationId: string | null) =>
+      useProjectEntriesQuery(environmentId, "/repo", "src", mutationId);
+
+    try {
+      read("mutation-1");
+      read("mutation-1");
+      expect(fetches).toBe(1);
+
+      read("mutation-2");
+      // The refetch runs after the render that read the new revision; a reader that is not
+      // subscribed sees it on its next read.
+      await Promise.resolve();
+      read("mutation-2");
+      expect(fetches).toBe(2);
     } finally {
       registry.dispose();
       atomHooks.registry = null;
@@ -348,8 +457,9 @@ describe("project query refresh", () => {
       requests[0]!.resolve(projectEntries(["src/old.ts"]));
       await flushEffects();
 
-      render("mutation-1");
+      render(null);
       expect(renderedPaths).toEqual(["src/old.ts"]);
+      render("mutation-1");
       await flushEffects();
       expect(requests).toHaveLength(2);
 

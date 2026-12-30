@@ -1,32 +1,29 @@
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import type { ObservabilitySettings } from "@elysiatools/contracts";
+import { type ObservabilitySettings } from "@elysiatools/contracts/settings";
 import { DEFAULT_SIGNAL_EXPORT } from "@elysiatools/shared/observability";
 import * as OtelEnvironment from "@elysiatools/shared/otelEnvironment";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Tracer from "effect/Tracer";
 import * as NetAddress from "effect/net/NetAddress";
-import {
-  FetchHttpClient,
-  HttpClient,
-  HttpClientError,
-  HttpClientResponse,
-  HttpServer,
-  HttpServerRequest,
-  HttpServerResponse,
-} from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientError from "effect/http/HttpClientError";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
+import * as HttpServer from "effect/http/HttpServer";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import { describe, vi } from "vite-plus/test";
-
-vi.mock("@elysiatools/contracts", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@elysiatools/contracts")>()),
-  UPSTREAM_ANALYTICS_ENABLED: true,
-}));
-
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as OtlpEndpointCheck from "./OtlpEndpointCheck.ts";
+
+vi.mock("@elysiatools/contracts/forkPolicy", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@elysiatools/contracts/forkPolicy")>()),
+  UPSTREAM_ANALYTICS_ENABLED: true,
+}));
 
 interface PostedRequest {
   readonly url: string;

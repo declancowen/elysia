@@ -1,7 +1,9 @@
-import { m } from "~/i18n/messages";
-import { msg } from "gt-react";
-import { type AgentProfile, type EnvironmentId, type ProjectId } from "@elysiatools/contracts";
-import { type AgentRosterEntry } from "./useAgents";
+import type { MessageResolver } from "~/i18n/messages";
+import { mSource, msg } from "gt-react";
+
+import type { AgentProfile } from "@elysiatools/contracts/agents";
+import type { EnvironmentId, ProjectId } from "@elysiatools/contracts/baseSchemas";
+import type { AgentRosterEntry } from "./useAgents";
 
 export function agentGroupCandidates(
   agents: readonly AgentRosterEntry[],
@@ -53,10 +55,11 @@ export function makeAgentGroupProfile(
   lead: AgentRosterEntry,
   memberProjectIds: readonly ProjectId[],
   existing?: AgentProfile,
+  resolve: MessageResolver = mSource,
 ): AgentProfile {
   return {
     ...(existing ?? {
-      title: m(msg("Agent channel")),
+      title: resolve(msg("Agent channel")),
       instructions:
         "Coordinate the agents in this channel to complete the user's request. Combine their findings into a clear, concise response.",
       avatar: lead.project.agentProfile!.avatar,

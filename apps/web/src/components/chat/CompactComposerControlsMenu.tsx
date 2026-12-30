@@ -1,16 +1,15 @@
-import { T, useGT } from "gt-react";
-import { ProviderInteractionMode, RuntimeMode } from "@elysiatools/contracts";
+import { type RuntimeMode, ProviderInteractionMode } from "@elysiatools/contracts/providerPolicy";
+import { useGT, T } from "gt-react";
 import { memo, type ReactNode } from "react";
 import { EllipsisIcon } from "~/icons";
 import {
   Menu,
   MenuPopup,
+  MenuTrigger,
   MenuRadioGroup,
   MenuRadioItem,
   MenuSeparator as MenuDivider,
-  MenuTrigger,
 } from "../ui/menu";
-
 import { ComposerControl, ComposerControlIcon } from "./ComposerControl";
 import { useComposerMenuProps } from "./composerEventScope";
 import { useComposerMenuState } from "./useComposerMenuState";

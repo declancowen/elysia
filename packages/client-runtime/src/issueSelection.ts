@@ -2,8 +2,9 @@ import type {
   IssueAssigneeCandidate,
   IssueDetail,
   IssueLabelCandidate,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/issue";
 import { foldSearchText } from "@elysiatools/shared/path";
+import { foldPullRequestCompletionSearch } from "@elysiatools/shared/pullRequestComposerTrigger";
 
 import { selectionChanges, type SelectionDraft } from "./pullRequestSelection.ts";
 
@@ -56,6 +57,18 @@ export function issueAssigneeSearchView(input: {
     pending: searching && (!current || input.search.isPending) && candidates.length === 0,
     error: current && candidates.length === 0 ? input.search.error : null,
   };
+}
+
+/** A label picker's candidates a query matches by name or description, accents ignored, in host order. */
+export function matchingIssueLabels<T extends Pick<IssueLabelCandidate, "name" | "description">>(
+  labels: ReadonlyArray<T>,
+  query: string,
+): ReadonlyArray<T> {
+  const needle = foldPullRequestCompletionSearch(query.trim());
+  if (needle.length === 0) return labels;
+  return labels.filter((label) =>
+    foldPullRequestCompletionSearch(`${label.name} ${label.description ?? ""}`).includes(needle),
+  );
 }
 
 /**

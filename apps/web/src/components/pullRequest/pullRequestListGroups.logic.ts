@@ -1,21 +1,24 @@
+import type {
+  PullRequestInvolvement,
+  PullRequestListFilters,
+  PullRequestListResult,
+} from "@elysiatools/contracts/pullRequest";
 import {
-  type PullRequestInvolvement,
-  type PullRequestListFilters,
-  type PullRequestListResult,
-} from "@elysiatools/contracts";
-import { type PullRequestTabStatusSeed } from "~/components/RightPanelTabs";
+  sortPullRequestsByRecency,
+  type EnvironmentPullRequestEntry,
+} from "@elysiatools/client-runtime/pull-request-list-merge";
+import { matchesPullRequestQuery } from "@elysiatools/shared/pullRequestComposerTrigger";
+
+import type { PullRequestTabStatusSeed } from "~/components/RightPanelTabs";
 import { pullRequestSurfaceId } from "~/rightPanelStore";
 import {
-  comparePullRequestsByRecency,
   filterPullRequestsByInvolvement,
   groupPullRequestsByInvolvement,
   matchesPullRequestFilters,
-  matchesPullRequestQuery,
   partitionPullRequestsWithPriority,
   pullRequestEntryKey,
   pullRequestEntryViewer,
   rankPullRequestMatches,
-  type EnvironmentPullRequestEntry,
   type PullRequestPartitionsSnapshot,
 } from "./pullRequestList.logic";
 
@@ -71,7 +74,7 @@ export function pullRequestGroups({
   const entries = (() => {
     const narrowedEntries = narrowRows(known);
     if (text.length === 0) {
-      return narrowedEntries.toSorted(comparePullRequestsByRecency);
+      return sortPullRequestsByRecency(narrowedEntries);
     }
     // Host text searches cover fields absent from rows, so do not narrow their matches locally.
     // Filter text locally while results are pending or when the host has no text search.

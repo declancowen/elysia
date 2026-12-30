@@ -1,7 +1,8 @@
-import { EnvironmentId, ThreadId } from "@elysiatools/contracts";
+import { assetImageCacheKey } from "@elysiatools/client-runtime/state/asset-image-cache-key";
+import { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
-import { assetImageCacheKey, assetImageSource } from "./assetImageSource";
+import { assetImageSource } from "./assetImageSource";
 
 const environmentId = EnvironmentId.make("environment-1");
 

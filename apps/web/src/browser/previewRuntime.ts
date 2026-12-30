@@ -1,11 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  allowsPreviewTunnel,
-  type EnvironmentId,
-  type PreviewRuntime,
-  type PreviewSessionSnapshot,
-} from "@elysiatools/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { allowsPreviewTunnel } from "@elysiatools/contracts/managedPolicy";
+import type { PreviewRuntime, PreviewSessionSnapshot } from "@elysiatools/contracts/preview";
+import * as Atom from "effect/reactivity/Atom";
+
 import { environmentCatalog } from "~/connection/catalog";
 import { isElectron } from "~/env";
 import { isPreviewSupportedInRuntime } from "~/previewStateStore";
@@ -16,6 +14,7 @@ import {
   useEnvironmentSupportsServerBrowser,
 } from "~/state/entities";
 import { environmentServerConfigsAtom } from "~/state/server";
+
 import { tunnelsEnvironmentLoopback } from "./browserTargetResolver";
 
 /** Whether this desktop loads the environment's localhost itself: it is local, or its tunnel is on. */

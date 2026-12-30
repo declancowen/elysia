@@ -1,8 +1,9 @@
-import { McpCapabilityUnavailableError, OrchestratorMcpFailure } from "@elysiatools/contracts";
+import { McpCapabilityUnavailableError } from "@elysiatools/contracts/previewAutomation";
+import { OrchestratorMcpFailure } from "@elysiatools/contracts/orchestratorMcp";
 import * as Schema from "effect/Schema";
 import * as Tool from "effect/ai/Tool";
 import * as Toolkit from "effect/ai/Toolkit";
-import { McpSchema } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as RepositoryInitialization from "../../../project/RepositoryInitialization.ts";
 import {

@@ -1,4 +1,5 @@
-import { MessageId, ThreadId, type WorktreeSetupSnapshot } from "@elysiatools/contracts";
+import { MessageId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import type { WorktreeSetupSnapshot } from "@elysiatools/contracts/worktreeSetup";
 import { resolveVisibleWorktreeSetup } from "@elysiatools/client-runtime/worktree-setup";
 import { describe, expect, it } from "vite-plus/test";
 import * as DateTime from "effect/DateTime";

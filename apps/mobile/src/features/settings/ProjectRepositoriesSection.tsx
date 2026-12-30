@@ -10,10 +10,12 @@ import type { EnvironmentProject } from "@elysiatools/client-runtime/state/shell
 import {
   AuthFilesystemReadScope,
   AuthOrchestrationOperateScope,
+} from "@elysiatools/contracts/auth";
+import {
   PROJECT_TRACKED_FOLDERS_MAX,
   type ProjectTrackedFolder,
-  type WorkspaceFolderState,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/project";
+import type { WorkspaceFolderState } from "@elysiatools/contracts/workspaceFolders";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react-native";
 import { useState } from "react";
 import { Pressable } from "react-native";

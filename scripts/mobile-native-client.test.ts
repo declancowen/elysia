@@ -6,16 +6,13 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
-import { FetchHttpClient } from "effect/http";
-import { NativeClientError } from "./mobile-native-client.ts";
-import { nativeBuildMode } from "./mobile-native-client.ts";
-import { resolveArtifact } from "./mobile-native-client.ts";
-
-import { HttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import { NativeClientError, nativeBuildMode, resolveArtifact } from "./mobile-native-client.ts";
+import * as HttpClient from "effect/http/HttpClient";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
-import { ChildProcess } from "effect/process";
-import { ChildProcessSpawner } from "effect/process";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 const fingerprint = "b".repeat(40);
 // No PATH and no shared cache: a build or Blacksmith dispatch that slips through fails fast.

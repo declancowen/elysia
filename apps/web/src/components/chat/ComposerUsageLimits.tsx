@@ -1,9 +1,11 @@
-import { type EnvironmentId, type UsageLimitsReport } from "@elysiatools/contracts";
-import { type TimestampFormat } from "@elysiatools/contracts/settings";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { UsageLimitsReport } from "@elysiatools/contracts/providerUsageLimits";
+import type { TimestampFormat } from "@elysiatools/contracts/settings";
 import { limitsNotice } from "@elysiatools/shared/usageLimitsCopy";
-import { msg, T, useGT, useMessages, plural, part } from "gt-react";
+import { mSource, msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { GaugeIcon } from "~/icons";
-import { m, type MessageResolver } from "../../i18n/messages";
+
+import type { MessageResolver } from "../../i18n/messages";
 import { ensureLocalApi } from "../../localApi";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { Button } from "../ui/button";
@@ -11,7 +13,7 @@ import { providerClients } from "../settings/providerDriverMeta";
 import { RedactedSensitiveText } from "../settings/RedactedSensitiveText";
 import { LimitWindows, ResetCredits } from "../usage/UsageLimits";
 import { ComposerBanner } from "./ComposerBanner";
-import { type ComposerBannerStackItem } from "./ComposerBannerStack";
+import type { ComposerBannerStackItem } from "./ComposerBannerStack";
 
 function accountLabel(account: UsageLimitsReport["accounts"][number]): string {
   if (!account.instanceId) return account.label;
@@ -51,7 +53,7 @@ export function usageLimitsBannerItem(
   report: UsageLimitsReport,
   environmentId: EnvironmentId,
   onDismiss: () => void,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ComposerBannerStackItem {
   const [first] = report.accounts;
   const single = report.accounts.length === 1 && first ? first : null;
@@ -98,7 +100,7 @@ export function modelFallbackBannerItem(
     readonly onUseDefault: () => void;
     readonly onDismiss: () => void;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ComposerBannerStackItem {
   return {
     id: "fallback-model",

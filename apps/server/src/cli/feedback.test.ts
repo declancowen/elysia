@@ -3,7 +3,7 @@ import * as NodeSqlite from "node:sqlite";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { AuthSessionId } from "@elysiatools/contracts";
+import { AuthSessionId } from "@elysiatools/contracts/baseSchemas";
 import * as NetService from "@elysiatools/shared/Net";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as DateTime from "effect/DateTime";
@@ -13,12 +13,12 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Runtime from "effect/Runtime";
 import * as TestConsole from "effect/testing/TestConsole";
-import { Command } from "effect/cli";
+import * as Command from "effect/cli/Command";
 import { vi } from "vite-plus/test";
 
 const forkPolicy = vi.hoisted(() => ({ analyticsEnabled: false }));
-vi.mock("@elysiatools/contracts", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@elysiatools/contracts")>()),
+vi.mock("@elysiatools/contracts/forkPolicy", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@elysiatools/contracts/forkPolicy")>()),
   get UPSTREAM_ANALYTICS_ENABLED() {
     return forkPolicy.analyticsEnabled;
   },
@@ -33,6 +33,7 @@ import {
   persistServerRuntimeState,
 } from "../serverRuntimeState.ts";
 import { feedbackCommand } from "./feedback.ts";
+import { ThreadToolSessionConnector } from "./thread.ts";
 
 vi.mock("../auth/EnvironmentAuth.ts", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../auth/EnvironmentAuth.ts")>();
@@ -59,11 +60,13 @@ const listedPaths = (command: Command.Command.Any, path: string): ReadonlyArray<
   ),
 ];
 
-it("feedback subjects name every listed Elysia command", () => {
-  for (const command of listedPaths(makeCli({ cloudEnabled: true }), "elysia")) {
-    expect(resolveFeedbackSubject(command, []), command).toBe(command);
-  }
-});
+it.effect("feedback subjects name every listed Elysia command", () =>
+  Effect.gen(function* () {
+    for (const command of listedPaths(yield* makeCli({ cloudEnabled: true }), "elysia")) {
+      expect(resolveFeedbackSubject(command, []), command).toBe(command);
+    }
+  }),
+);
 
 const hidden = (tool: string) =>
   new McpBridge.AcpMcpBridgeError({
@@ -129,11 +132,11 @@ it.effect("points to Labs only when the server hides the feedback tool", () =>
       yield* running === false
         ? fs.remove(runtimeStatePath, { force: true })
         : persistServerRuntimeState({ path: runtimeStatePath, state: runtimeState });
-      using _session = vi
-        .spyOn(McpBridge, "mcpToolSession")
-        .mockReturnValue(Effect.succeed({ call: call ?? (() => Effect.die("no call expected")) }));
-
-      yield* expectOneLine(args, baseDir, stderr);
+      yield* expectOneLine(args, baseDir, stderr).pipe(
+        Effect.provideService(ThreadToolSessionConnector, () =>
+          Effect.succeed({ call: call ?? (() => Effect.die("no call expected")) }),
+        ),
+      );
     }
     // Off is read from the settings file alone: listing opened no database, so none exists.
     const dbPath = path.join(baseDir, "userdata", "statev2.sqlite");

@@ -1,5 +1,5 @@
 import { orderDiffFilesForReview } from "@elysiatools/client-runtime/diff-file-order";
-import type { PullRequestDiffResult } from "@elysiatools/contracts";
+import type { PullRequestDiffResult } from "@elysiatools/contracts/pullRequest";
 
 import { msg } from "gt-i18n";
 

@@ -1,7 +1,7 @@
 import { T } from "gt-react";
 import { scopedProjectKey } from "@elysiatools/client-runtime/environment";
 import { useEffect, useRef } from "react";
-import { type ScopedProjectRef } from "@elysiatools/contracts";
+import { type ScopedProjectRef } from "@elysiatools/contracts/environment";
 import { useNavigate } from "@tanstack/react-router";
 import { useAllEnvironmentProjectSnapshotsReady } from "../../state/entities";
 import { useAgentActions } from "./useAgentActions";

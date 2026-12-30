@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- runs the script with spawnSync against temp git repositories built synchronously
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
@@ -168,8 +168,13 @@ function launcherFixture() {
     `
     import fs from 'node:fs';
     import path from 'node:path';
+    import { spawnSync } from 'node:child_process';
     const args = process.argv.slice(2);
     fs.writeFileSync(path.join(process.env.RECORDS, process.pid + '.json'), JSON.stringify({ args, cwd: process.cwd() }));
+    if (args[0] === "exec" && args[1] === "node" && args[2] === "--test" && args[0] !== process.env.FAIL_STEP) {
+      const result = spawnSync(process.execPath, args.slice(2), { stdio: "inherit" });
+      process.exit(result.status ?? 1);
+    }
     if (process.env.FORMAT_ADD_FILE && args[0] === 'fmt' && !args.includes('--check')) {
       const dest = path.join(process.cwd(), process.env.FORMAT_ADD_FILE);
       fs.mkdirSync(path.dirname(dest), { recursive: true });
@@ -192,16 +197,20 @@ function launcherFixture() {
       console.log('fixture stdout: ' + args[0]);
       console.error('fixture stderr: ' + args[0]);
     }
-    process.exit(args[0] === process.env.FAIL_STEP ? 23 : 0);
+    const oversized = Buffer.byteLength(args.join('\\0')) > 65536;
+    const failedPath = args[0] === 'fmt' && args.includes(process.env.FAIL_PATH);
+    process.exit(oversized || failedPath || args[0] === process.env.FAIL_STEP ? 23 : 0);
   `,
   );
   // Select the Windows launcher without changing the Effect runtime's host platform.
   write(
     "scripts/check-changed.ts",
-    NodeFS.readFileSync(NodePath.join(import.meta.dirname, "check-changed.ts"), "utf8").replace(
-      "vitePlusCommand(args, platform)",
-      'vitePlusCommand(args, "win32")',
-    ),
+    NodeFS.readFileSync(NodePath.join(import.meta.dirname, "check-changed.ts"), "utf8")
+      .replace("vitePlusCommand(args, platform)", 'vitePlusCommand(args, "win32")')
+      .replace(
+        "batchCommandArguments(prefix, paths, platform)",
+        'batchCommandArguments(prefix, paths, "win32")',
+      ),
   );
   for (const name of ["effect", "@effect/platform-node", "@elysiatools/shared"]) {
     const dest = NodePath.join(root, "node_modules", name);
@@ -266,24 +275,129 @@ function launcherFixture() {
   };
 }
 
-it("checks changed source paths through the Windows launcher", () => {
+it("runs an unchanged native release guard when only project code changes", () => {
   using project = launcherFixture();
+  project.write(".github/workflows/release-elysia.yml", "name: Elysia release\n");
+  project.write(
+    ".github/scripts/check-elysia-release.test.cjs",
+    `const test = require("node:test");
+const assert = require("node:assert/strict");
+test("unchanged native release guard", () => assert.fail("Native release guard failed"));
+`,
+  );
+  const git = (...args: Array<string>) =>
+    NodeChildProcess.execFileSync("git", args, { cwd: project.root, stdio: "pipe", env });
+  git("add", ".github");
+  git(
+    "-c",
+    "user.name=Fixture",
+    "-c",
+    "user.email=fixture@example.invalid",
+    "-c",
+    "commit.gpgsign=false",
+    "-c",
+    "core.hooksPath=",
+    "commit",
+    "-m",
+    "native release fixture",
+  );
   project.write(project.source, "export const value = 2;\n");
-  const result = project.run();
-  expect(result.status, result.stdout + result.stderr).toBe(0);
-  const calls = project.calls();
-  expect(calls.find(({ args }) => args[0] === "lint")).toEqual({
-    args: ["lint", "--no-error-on-unmatched-pattern", project.source],
-    cwd: project.root,
-  });
-  expect(calls.some(({ args }) => args[0] === "fmt" && args.includes(project.source))).toBe(true);
-  expect(calls.some(({ args }) => args[0] === "run" && args.includes("typecheck"))).toBe(true);
-  expect(calls.some(({ args }) => args[0] === "install")).toBe(false);
-  expect(result.stdout).toContain("fixture stdout: lint");
-  expect(result.stdout).toContain("fixture stderr: lint");
+  expect(git("diff", "--name-only", "-z", "HEAD").toString().split("\0").filter(Boolean)).toEqual([
+    project.source,
+  ]);
+
+  const result = project.run("", ["--compact"]);
+
+  expect(result.status, result.stdout + result.stderr).toBe(1);
+  expect(result.stdout).toContain("Native release guard failed");
+  expect(result.stdout).not.toContain("cache: updated");
+  expect(result.stdout).not.toContain("cache: hit");
+  expect(
+    NodeFS.existsSync(NodePath.join(project.root, "node_modules/.cache/check-changed.json")),
+  ).toBe(false);
 });
 
-it.each(["lint"])("reports a failing %s step with its output", (step) => {
+it("invalidates cached checks for same-size tracked binary edits", () => {
+  using project = launcherFixture();
+  const run = () => {
+    const result = project.run("", ["--compact"]);
+    expect(result.status, result.stdout + result.stderr).toBe(0);
+    return result.stdout;
+  };
+
+  project.write(project.source, "a\0b");
+  expect(run()).toContain("cache: updated");
+  expect(run()).toContain("cache: hit");
+  project.write(project.source, "a\0c");
+  expect(run()).toContain("cache: updated");
+});
+
+it.each([
+  { format: false, failBatch: false },
+  { format: true, failBatch: false },
+  { format: false, failBatch: true },
+])(
+  "checks every changed path in bounded Windows launcher batches ($format, $failBatch)",
+  ({ format, failBatch }) => {
+    using project = launcherFixture();
+    project.write(project.source, "export const value = 2;\n");
+    const tests = Array.from(
+      { length: 650 },
+      (_, index) =>
+        `packages/example/${String(index).padStart(4, "0")}-${"研究".repeat(30)}.test.ts`,
+    );
+    for (const file of tests) project.write(file, "export const value = 1;\n");
+    project.write(".repos/reference/example.ts", "export const reference = 1;\n");
+    project.write(".repos/reference/example.test.ts", "throw new Error('read-only reference');\n");
+    const failedPath = tests[325]!;
+    const result = project.run(
+      "",
+      format ? ["--format"] : [],
+      failBatch ? { FAIL_PATH: failedPath } : {},
+    );
+    expect(result.status, result.stdout + result.stderr).toBe(failBatch ? 1 : 0);
+    const calls = project.calls();
+    expect(calls.find(({ args }) => args[0] === "exec")).toEqual({
+      args: [
+        "exec",
+        "effect-tsgo",
+        "vp",
+        "check",
+        "--no-fmt",
+        "--no-error-on-unmatched-pattern",
+        "packages/example",
+      ],
+      cwd: project.root,
+    });
+    const formatCalls = calls.filter(({ args }) => args[0] === "fmt" && args.includes("--check"));
+    const preformatCalls = calls.filter(
+      ({ args }) => args[0] === "fmt" && !args.includes("--check"),
+    );
+    const testCalls = calls.filter(({ args }) => args[0] === "test");
+    expect(formatCalls.length).toBeGreaterThan(1);
+    expect(testCalls.length).toBeGreaterThan(1);
+    for (const { args } of [...formatCalls, ...preformatCalls, ...testCalls]) {
+      expect(Buffer.byteLength(args.join("\0"))).toBeLessThanOrEqual(30000);
+    }
+    expect(preformatCalls.flatMap(({ args }) => args.slice(2)).toSorted()).toEqual(
+      format ? [project.source, ...tests].toSorted() : [],
+    );
+    const formattedPaths = formatCalls.flatMap(({ args }) => args.slice(3));
+    expect(formattedPaths.toSorted()).toEqual([project.source, ...tests].toSorted());
+    expect(testCalls.flatMap(({ args }) => args.slice(3)).toSorted()).toEqual(tests.toSorted());
+    if (failBatch) {
+      expect(result.stdout).toContain("FAIL  format");
+      expect(
+        NodeFS.existsSync(NodePath.join(project.root, "node_modules/.cache/check-changed.json")),
+      ).toBe(false);
+    }
+    expect(calls.some(({ args }) => args[0] === "install")).toBe(false);
+    expect(result.stdout).toContain("fixture stdout: exec");
+    expect(result.stdout).toContain("fixture stderr: exec");
+  },
+);
+
+it.each(["exec"])("reports a failing %s step with its output", (step) => {
   using project = launcherFixture();
   project.write(project.source, "export const value = 2;\n");
   project.write(
@@ -301,8 +415,8 @@ it.each(["lint"])("reports a failing %s step with its output", (step) => {
   expect(install?.cwd).not.toBe(project.root);
   expect(result.stdout + result.stderr).toContain(`fixture stdout: ${step}`);
   expect(result.stdout + result.stderr).toContain(`fixture stderr: ${step}`);
-  expect(result.stdout).toContain(step === "install" ? "FAIL  unused patches" : "FAIL  lint");
-  if (step === "lint") expect(result.stdout).toContain("pass  unused patches");
+  expect(result.stdout).toContain(step === "install" ? "FAIL  unused patches" : "FAIL  check");
+  if (step === "exec") expect(result.stdout).toContain("pass  unused patches");
   expect(
     NodeFS.existsSync(NodePath.join(project.root, "node_modules/.cache/check-changed.json")),
   ).toBe(false);
@@ -351,16 +465,16 @@ it("--compact omits passing step output, shows failing diagnostics, preserves ex
   using project = launcherFixture();
   project.write(project.source, "export const value = 2;\n");
 
-  const failed = project.run("lint", ["--compact"], { NOISY_STEP: "lint" });
+  const failed = project.run("exec", ["--compact"], { NOISY_STEP: "exec" });
   expect(failed.status, failed.stdout + failed.stderr).toBe(1);
   expect(failed.stdout).not.toContain("fixture stdout: fmt");
   expect(failed.stdout).not.toContain("> vp format");
-  expect(failed.stdout).toContain("> vp lint  FAIL");
+  expect(failed.stdout).toContain("> vp check  FAIL");
   expect(failed.stdout).toContain("FAIL packages/example/foo.test.ts");
   expect(failed.stdout).toContain("AssertionError: expected 1 to be 2");
   expect(failed.stdout).toContain("earlier lines omitted");
   expect(failed.stdout).toContain("pass  format");
-  expect(failed.stdout).toContain("FAIL  lint");
+  expect(failed.stdout).toContain("FAIL  check");
 
   const passed = project.run("", ["--compact"]);
   expect(passed.status, passed.stdout + passed.stderr).toBe(0);
@@ -412,8 +526,6 @@ it("--format rebuilds the check plan after formatting so concurrent edits are ch
 
   const result = project.run("", ["--format", "--compact"], { FORMAT_ADD_FILE: added });
   expect(result.status, result.stdout + result.stderr).toBe(0);
-  const lintCall = project.calls().find(({ args }) => args[0] === "lint");
-  expect(lintCall?.args).toContain(added);
   const checkFmtCall = project
     .calls()
     .find(({ args }) => args[0] === "fmt" && args.includes("--check"));
@@ -426,7 +538,7 @@ it("reports which input category changed when files mutate during a passing run"
   project.write(project.source, "export const value = 2;\n");
 
   const mutated = project.run("", ["--compact"], {
-    MUTATE_STEP: "lint",
+    MUTATE_STEP: "exec",
     MUTATE_FILE: "dist/generated.d.ts",
   });
   expect(mutated.status, mutated.stdout + mutated.stderr).toBe(0);

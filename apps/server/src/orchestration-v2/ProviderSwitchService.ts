@@ -1,9 +1,6 @@
-import {
-  ModelSelection,
-  OrchestrationV2ThreadProjection,
-  ProviderSessionId,
-  ThreadId,
-} from "@elysiatools/contracts";
+import { ProviderSessionId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import { ModelSelection } from "@elysiatools/contracts/modelSelection";
+import { OrchestrationV2ThreadProjection } from "@elysiatools/contracts/orchestrationV2";
 import { modelSelectionsEqual } from "@elysiatools/shared/model";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

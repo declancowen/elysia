@@ -1,9 +1,9 @@
-import { type FileDiffContentsLoader, type FileDiffMetadata } from "@pierre/diffs";
+import type { FileDiffContentsLoader, FileDiffMetadata } from "@pierre/diffs";
 import {
   excerptExpansionOldContents,
   type DiffRow,
 } from "@elysiatools/client-runtime/review-guide-tour";
-import { type PullRequestReviewGuideExcerpt } from "@elysiatools/contracts";
+import type { PullRequestReviewGuideExcerpt } from "@elysiatools/contracts/pullRequestReviewGuide";
 
 // Other hunks shift old-side context; expand against an excerpt-matching old side.
 // Loads with the source file's diff, which the loaded contents must reproduce.

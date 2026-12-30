@@ -1,41 +1,43 @@
-import { type ChatMessage, type ChatFileAttachment } from "../../types";
-import { type AgentAvatarValue } from "../agents/AgentAvatar";
-import {
-  type taskLinksByReply,
-  type MessagesTimelineRow,
-  type WorkGroupScrollAnchor,
-} from "./MessagesTimeline.logic";
+import { type ProviderMentionSkill } from "@elysiatools/client-runtime/providerSkills";
 import { type ToolCallDiffTarget } from "../../diffPanelStore";
 import { type SideThreadOpenIntent } from "@elysiatools/client-runtime/side-thread";
 import { type ThreadRunSummary } from "@elysiatools/client-runtime/state/models";
 import {
-  type WorktreeSetupSnapshot,
-  type ProviderApprovalDecision,
-  type ResponseContextRecord,
-  type RuntimeRequestId,
+  ThreadId,
   type EnvironmentId,
   type MessageId,
-  type OrchestrationV2TurnItem,
   type RunAttemptId,
-  type ScopedThreadRef,
-  type ServerProviderSkill,
   type RunId,
-  ThreadId,
+  type RuntimeRequestId,
   type TurnItemId,
-} from "@elysiatools/contracts";
-import type { AsyncResult, Atom } from "effect/reactivity";
-import type { CommandOutputView } from "@elysiatools/client-runtime/state/command-output";
-import type { WorkflowOpening } from "@elysiatools/client-runtime/state/subagentRuntime";
-import { createContext, type MouseEvent, type ReactNode } from "react";
-import { useEffect, useRef } from "react";
+} from "@elysiatools/contracts/baseSchemas";
+import { type AssistantCitation } from "@elysiatools/contracts/assistantCitations";
+import { type ResponseContextRecord } from "@elysiatools/contracts/composerContext";
+import { type ScopedThreadRef } from "@elysiatools/contracts/environment";
+import { type OrchestrationV2TurnItem } from "@elysiatools/contracts/orchestrationV2";
+import { type ProviderApprovalDecision } from "@elysiatools/contracts/providerPolicy";
+import { type WorktreeSetupSnapshot } from "@elysiatools/contracts/worktreeSetup";
+import type * as AsyncResult from "effect/reactivity/AsyncResult";
+import type * as Atom from "effect/reactivity/Atom";
+import { type CommandOutputView } from "@elysiatools/client-runtime/state/command-output";
+import { type WorkflowOpening } from "@elysiatools/client-runtime/state/subagentRuntime";
+import { type AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
+import { createContext, type MouseEvent, type ReactNode, useEffect, useRef } from "react";
 import { type LegendListRef } from "@legendapp/list/react";
 import { type CodexArtifactTemplate } from "@elysiatools/shared/codexArtifactTemplates";
 import { type PendingApproval } from "../../session-logic";
-import { type ExpandedImageItem, ExpandedImagePreview } from "./ExpandedImagePreview";
+import { type ChatFileAttachment, type ChatMessage } from "../../types";
+import { ExpandedImagePreview, type ExpandedImageItem } from "./ExpandedImagePreview";
 import { type AssistantCitationTarget } from "./AssistantCitationSource";
+import {
+  type MessagesTimelineRow,
+  type WorkGroupScrollAnchor,
+  type taskLinksByReply,
+} from "./MessagesTimeline.logic";
 import { type TimestampFormat } from "@elysiatools/contracts/settings";
 import { type TurnItemDetailSource } from "../../state/queries";
 import { type HandoffTimelineRun } from "./V2LifecycleRow";
+import { type AgentAvatarValue } from "../agents/AgentAvatar";
 
 /**
  * Where an expanded row reads an item's detail and a command's output. The owner's rows read them
@@ -61,6 +63,10 @@ export interface TimelineRowSharedState {
   onRespondToApproval:
     | ((requestId: RuntimeRequestId, decision: ProviderApprovalDecision) => Promise<unknown>)
     | undefined;
+  onCiteAssistantText:
+    | ((citation: AssistantCitation, sourceAnchor?: AssistantCitationSourceAnchor) => boolean)
+    | undefined;
+  onAskAssistantTextInSideChat: ((citation: AssistantCitation) => boolean) | undefined;
   citationRequest: AssistantCitationTarget | null;
   /** Absent hides "Reply", as in the guest view. */
   onReplyToResponse: ((response: ResponseContextRecord) => boolean) | undefined;
@@ -68,12 +74,15 @@ export interface TimelineRowSharedState {
   timestampFormat: TimestampFormat;
   routeThreadKey: string;
   threadRef: ScopedThreadRef | null;
+  readAloudEnabled: boolean;
   markdownCwd: string | undefined;
   resolvedTheme: "light" | "dark";
   workspaceRoot: string | undefined;
   /** Bare commands on this host run in cmd or PowerShell. */
   windowsHost?: boolean;
-  skills: ReadonlyArray<ServerProviderSkill>;
+  /** The host's `windowsDrivePaths` capability; on `false` a prose `C:\x` is read aloud as written. */
+  windowsDrivePaths?: boolean | undefined;
+  skills: ReadonlyArray<ProviderMentionSkill>;
   runs: ReadonlyArray<HandoffTimelineRun>;
   activeThreadEnvironmentId: EnvironmentId;
   onRevertToTurnCount: (targetTurnCount: number, messageId: MessageId) => void;
@@ -93,6 +102,7 @@ export interface TimelineRowSharedState {
   renderHtmlRender: ((row: Extract<TimelineRow, { kind: "html-render" }>) => ReactNode) | undefined;
   /** Unset, expanded rows read detail and command output from the environment. */
   turnItemSource: TurnItemSource | undefined;
+  subagentRequests?: ReadonlyMap<ThreadId, "approval" | "user_input"> | undefined;
   onOpenThread: (
     threadId: OrchestrationV2TurnItem["threadId"],
     environmentId?: EnvironmentId,

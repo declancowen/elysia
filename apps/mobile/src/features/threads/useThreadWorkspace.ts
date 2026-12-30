@@ -1,7 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeProjectRef } from "@elysiatools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@elysiatools/client-runtime/state/shell";
-import { missingWorkspacePath, type EnvironmentId } from "@elysiatools/contracts";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { missingWorkspacePath } from "@elysiatools/contracts/orchestrationV2";
 
 import { useProject } from "../../state/entities";
 import { filesystemEnvironment } from "../../state/filesystem";

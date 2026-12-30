@@ -1,4 +1,7 @@
-import type { ThreadLinkedPullRequest, ThreadPullRequestLink } from "@elysiatools/contracts";
+import type {
+  ThreadLinkedPullRequest,
+  ThreadPullRequestLink,
+} from "@elysiatools/contracts/threadPullRequest";
 
 import { parseUrl } from "./url.ts";
 

@@ -8,69 +8,40 @@
   "0d4569fb5cff90e0": "Checking for a newer version…",
   "be924a534cb8ecc5": ["Version ", ["version"], " is available. It can contain a fix."],
   "72dea87608e4858d": ["Update to ", ["version"]],
-  "1843f35037dbf009": ["Downloading ", ["version"], ". Elysia restarts when the download is done."],
-  "8ff3444c67416f00": [
-    "Downloading ",
-    ["version"],
-    " (",
-    ["percent"],
-    "%). Elysia restarts when the download is done."
-  ],
-  "bf2b26aeee1552f1": [
-    "Version ",
-    ["version"],
-    " started correctly on this computer. Download it and install it to go back."
-  ],
-  "518893f91e445430": ["Download ", ["version"]],
-  "60372d4553a730fd": "Get a different version from the releases page.",
   "c53bda742e62e95f": "Open releases",
   "c5822aa4ad1d54f3": "Your organization's managed policy stopped Elysia from starting. Send the details below to your IT administrator.",
   "f7ec995ae31d4579": "Elysia could not start",
   "2a1bb6d6e945a5e9": "Copy details",
   "36376190a4b2e0fa": "Quit",
   "8ac85f6f6b935f15": "The server wrote no output.",
-  "d6403b2006aed346": [
-    "Version ",
-    ["version"],
-    ". Elysia tries again in the background. Logs: ",
-    ["logDir"]
-  ],
+  "d6403b2006aed346": ["Version ", ["version"], ". Elysia tries again in the background. Logs: ", ["logDir"]],
   "4f12f349194f1c68": "WSL backend is still unavailable",
   "148abe81f13f8991": "Elysia will use the Windows backend for this launch and retry WSL the next time the app starts.",
   "1d2cdba7f33a334f": "WSL backend couldn't start",
   "446ce868e5c6826f": "Falling back to the Windows backend so Elysia can open. Re-enable the WSL backend from Settings > Sharing & access once the WSL distro is fixed.",
-  "469ce6256ad663e2": "Another Elysia server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `elysia update`. If the older launcher cannot update, run `elysia service uninstall` and optionally reinstall with `elysia service install` from a current CLI. Use a current Elysia server CLI if `elysia` is missing or outdated, and pass `--base-dir` with the service's Elysia home to each command. Then reopen Elysia. You can also choose a separate Elysia home with `--base-dir`.",
-  "efde1ef87085afb0": [
-    "The Elysia background service is using this Elysia home (PID ",
-    ["pid"],
-    ", port ",
-    ["port"],
-    ", version ",
-    ["version"],
-    "). Stop it with `elysia service uninstall`, passing `--base-dir` with this Elysia home, and reopen Elysia. You can also choose a separate Elysia home with the --base-dir option."
+  "72dbc96d506039c3": "Another process is using this data directory, or a background service is configured for it. Identify its owner before stopping it. If it is an Elysia service, try `elysia update`; if its launcher cannot update, run `elysia service uninstall` and optionally reinstall with `elysia service install` from a current Elysia CLI. Pass `--base-dir` with the service's Elysia home to each command, then reopen Elysia. You can also set a separate ELYSIA_HOME.",
+  "b33a263156acca03": [
+    "Another process is using this data directory, or a background service is configured for it. Identify its owner before stopping it. If it is an Elysia service, try `elysia update`; if its launcher cannot update, run `elysia service uninstall` and optionally reinstall with `elysia service install` from a current Elysia CLI. Pass `",
+    ["flag"],
+    "` to each command, then reopen Elysia. You can also set a separate ELYSIA_HOME."
   ],
-  "17375061696be7de": [
-    "The Elysia background service is using this Elysia home (PID ",
-    ["pid"],
-    ", port ",
-    ["port"],
-    "). Stop it with `elysia service uninstall`, passing `--base-dir` with this Elysia home, and reopen Elysia. You can also choose a separate Elysia home with the --base-dir option."
-  ],
-  "657097cc5028f18c": [
+  "a984242c33ad0e4f": ["The Elysia background service is using this Elysia home (PID ", ["pid"], ", port ", ["port"], ", version ", ["version"], "). Stop it with `", ["command"], "` and reopen Elysia. You can also choose a separate Elysia home with the --base-dir option."],
+  "0beb6477fcc74008": ["The Elysia background service is using this Elysia home (PID ", ["pid"], ", port ", ["port"], "). Stop it with `", ["command"], "` and reopen Elysia. You can also choose a separate Elysia home with the --base-dir option."],
+  "6a1b1748b2a7c351": [
     "Another Elysia server (for example `elysia serve`, or one started over SSH) is using this Elysia home (PID ",
     ["pid"],
     ", port ",
     ["port"],
     ", version ",
     ["version"],
-    "). If a Elysia app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Elysia. You can also choose a separate Elysia home with the --base-dir option."
+    "). If an Elysia app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Elysia. You can also choose a separate Elysia home with the --base-dir option."
   ],
-  "236c624a6bc0b73c": [
+  "f1c7f09e2227aa8a": [
     "Another Elysia server (for example `elysia serve`, or one started over SSH) is using this Elysia home (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    "). If a Elysia app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Elysia. You can also choose a separate Elysia home with the --base-dir option."
+    "). If an Elysia app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Elysia. You can also choose a separate Elysia home with the --base-dir option."
   ],
   "90ccaf218f2b1927": "Set up Screen Recording",
   "bec9cd92b8557fb9": "Set up Accessibility",
@@ -133,17 +104,7 @@
   "2a756fa33474e953": "Restart",
   "ff98238d55935e08": "Update check failed",
   "fd5639b545281ae6": "Could not check for updates.",
-  "e370358afa225f8f": [
-    "This ",
-    ["build"],
-    " build can't update from the ",
-    ["saved"],
-    " track on its own. Switch the update track back to ",
-    ["build"],
-    ", or use Review beside Update track to retry the switch to ",
-    ["saved"],
-    "."
-  ],
+  "e370358afa225f8f": ["This ", ["build"], " build can't update from the ", ["saved"], " track on its own. Switch the update track back to ", ["build"], ", or use Review beside Update track to retry the switch to ", ["saved"], "."],
   "1f5f812f6dfbddce": "An unknown error occurred. Please try again later.",
   "21f3082feec7a4a3": "Updates unavailable",
   "f50c240922fc42a6": "Automatic updates are not available right now.",
@@ -213,5 +174,25 @@
   "699e785bd8e7ccee": "Copy Email Address",
   "7b82ecc522028dbb": "Copy Image",
   "a99041bf11de0677": "Desktop config",
-  "4188ef53a7b02ef1": "Images"
+  "4188ef53a7b02ef1": "Images",
+  "a296e790f9a214aa": ["Switch to ", ["requestedApp"], "?"],
+  "0ce4afa127b42905": ["Switching will close ", ["runningApp"], ". Commands in local terminals will stop, and running agents may be interrupted."],
+  "ca6445ddae9080f7": ["Switch to ", ["requestedApp"]],
+  "a1f25b9eb19f653d": ["Can't switch to ", ["requestedApp"]],
+  "e596d72661bcd5cc": "Check that the app is still installed and you have permission to open it.",
+  "bc6141a0927f0417": [["runningApp"], " will close after this message. Open ", ["requestedApp"], " yourself to continue."],
+  "6c20f0e321c37953": ["Downloading ", ["version"], "."],
+  "c94fd55a1205c79a": ["Downloading ", ["version"], " (", ["percent"], "%)."],
+  "542df728e6d87def": "Check the releases page for updates.",
+  "7ac6c5e098aabe51": "wslpath timed out waiting for WSL to respond.",
+  "25f1e9cf03084c51": "This version of Elysia does not support the database’s migration history. Use the build that last wrote to the database or install a compatible update.",
+  "4b99117c06a10209": ["Version ", ["version"], ". Logs: ", ["logDir"]],
+  "98f22d2462790e6b": "Turn off local environment?",
+  "2f69faff138d34b4": "The background service is already running, so Elysia can't start its own server. The service keeps running, and you can connect to it in Settings → Environments.",
+  "ef38662af2745542": "Turn off and open",
+  "1cf3eda3c00343a1": "If you extracted an AppImage, point your shortcut to the original AppImage or install the .deb on Ubuntu or Debian. If you used a package manager, update through it.",
+  "e7526290d42a763c": ["Open ", ["appName"]],
+  "c38ec1ad5100c82e": "Manual update required",
+  "50423d47fe8e463f": "This copy can’t install updates. Run the AppImage directly or install the .deb on Ubuntu or Debian.",
+  "9836bb67559ddebc": "Open downloads"
 }

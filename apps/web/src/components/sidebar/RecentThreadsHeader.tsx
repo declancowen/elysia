@@ -1,5 +1,5 @@
 import { T, useGT } from "gt-react";
-import { type EnvironmentId } from "@elysiatools/contracts";
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import { PlusIcon } from "~/icons";
 import { useScratchProject } from "~/hooks/useScratchProject";
 import { Button } from "../ui/button";

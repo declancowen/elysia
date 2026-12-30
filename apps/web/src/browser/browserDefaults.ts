@@ -2,16 +2,20 @@ import {
   DEFAULT_BROWSER_PROFILE_ID,
   resolveBrowserProfiles,
   type BrowserProfile,
-  type DesktopPreviewTabDefaults,
-  type PreviewAppearancePreference,
-  type PreviewViewportSetting,
-  type PreviewZoomFactor,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/browserProfile";
+import type { DesktopPreviewTabDefaults } from "@elysiatools/contracts/ipc";
+import type {
+  PreviewAppearancePreference,
+  PreviewViewportSetting,
+  PreviewZoomFactor,
+} from "@elysiatools/contracts/preview";
+
 import {
   ensureClientSettingsHydrated,
   getClientSettings,
   useClientSettings,
 } from "~/hooks/useSettings";
+
 import { resolveResponsiveBrowserViewportSize } from "./browserViewportLayout";
 
 export interface BrowserDefaults {

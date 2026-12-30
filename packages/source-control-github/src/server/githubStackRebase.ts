@@ -1,28 +1,27 @@
-import { APP_NAME } from "@elysiatools/contracts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Base64 from "effect/encoding/Base64";
-
 import * as GitHubAppAccess from "./GitHubAppAccess.ts";
 import * as SourceControlHost from "@elysiatools/source-control-core/server/SourceControlHost";
-
+import { APP_NAME } from "@elysiatools/contracts/forkPolicy";
 export interface CascadeLayer {
   readonly number: number;
   readonly headBranch: string;
   readonly headSha: string;
 }
-
 export class GitHubStackRebaseConflictError extends Schema.TaggedError<GitHubStackRebaseConflictError>()(
   "GitHubStackRebaseConflictError",
-  { number: Schema.Int, completed: Schema.Int },
+  {
+    number: Schema.Int,
+    completed: Schema.Int,
+  },
 ) {
   override get message(): string {
     return `PR #${this.number} conflicts with the layer below it. ${this.completed} layers were rebased; resolve #${this.number} with \`gh stack rebase\` and push.`;
   }
 }
-
 export class GitHubStackRebaseGitError extends Schema.TaggedError<GitHubStackRebaseGitError>()(
   "GitHubStackRebaseGitError",
   { step: Schema.String, number: Schema.Int, completed: Schema.Int, cause: Schema.Defect() },
@@ -31,11 +30,9 @@ export class GitHubStackRebaseGitError extends Schema.TaggedError<GitHubStackReb
     return `Stack rebase stopped at PR #${this.number} while ${this.step}. ${this.completed} layers were rebased.`;
   }
 }
-
 function remoteUrl(host: string, repository: string): string {
   return `https://${host.trim().toLowerCase()}/${repository}.git`;
 }
-
 export const cascadeRebaseStack = Effect.fn("cascadeRebaseStack")(function* (input: {
   readonly host: string;
   readonly repository: string;
@@ -70,13 +67,16 @@ export const cascadeRebaseStack = Effect.fn("cascadeRebaseStack")(function* (inp
   const authorization = `AUTHORIZATION: basic ${Base64.encode(`x-access-token:${Redacted.value(token)}`)}`;
   const env = {
     GIT_TERMINAL_PROMPT: "0",
-    GIT_CONFIG_COUNT: "3",
+    GIT_CONFIG_COUNT: "4",
     GIT_CONFIG_KEY_0: `http.${remote}.extraheader`,
     GIT_CONFIG_VALUE_0: authorization,
     GIT_CONFIG_KEY_1: "user.name",
     GIT_CONFIG_VALUE_1: APP_NAME,
     GIT_CONFIG_KEY_2: "user.email",
     GIT_CONFIG_VALUE_2: "noreply@localhost",
+    // Commits are made as T3 Code, which the user's signing key cannot sign for.
+    GIT_CONFIG_KEY_3: "commit.gpgsign",
+    GIT_CONFIG_VALUE_3: "false",
   };
   const git = (args: ReadonlyArray<string>, allowNonZeroExit = false) =>
     process.run({
@@ -85,12 +85,11 @@ export const cascadeRebaseStack = Effect.fn("cascadeRebaseStack")(function* (inp
       args,
       cwd: directory,
       env,
-      timeoutMs: 120_000,
+      timeoutMs: 120000,
       ...(allowNonZeroExit ? { allowNonZeroExit: true } : {}),
     });
   const failed = (step: string, number: number, completed: number) => (cause: unknown) =>
     new GitHubStackRebaseGitError({ step, number, completed, cause });
-
   yield* git(["init", "--quiet"]).pipe(Effect.mapError(failed("preparing", first.number, 0)));
   yield* git(["remote", "add", "origin", remote]).pipe(
     Effect.mapError(failed("preparing", first.number, 0)),
@@ -105,7 +104,6 @@ export const cascadeRebaseStack = Effect.fn("cascadeRebaseStack")(function* (inp
       (layer) => `+refs/heads/${layer.headBranch}:refs/remotes/origin/${layer.headBranch}`,
     ),
   ]).pipe(Effect.mapError(failed("fetching", first.number, 0)));
-
   let parentOld = `origin/${input.base}`;
   let parentNew = `origin/${input.base}`;
   // A squash or rebase merge leaves the merged layer's commits outside the base's history.
@@ -132,8 +130,17 @@ export const cascadeRebaseStack = Effect.fn("cascadeRebaseStack")(function* (inp
       Effect.mapError(failed("rebasing", layer.number, index)),
     );
     if (rebase.exitCode !== 0) {
+      const unmerged = yield* git(["ls-files", "--unmerged"], true).pipe(
+        Effect.map((result) => result.stdout.trim() !== ""),
+        Effect.orElseSucceed(() => false),
+      );
       yield* git(["rebase", "--abort"], true).pipe(Effect.ignore);
-      return yield* new GitHubStackRebaseConflictError({ number: layer.number, completed: index });
+      if (unmerged)
+        return yield* new GitHubStackRebaseConflictError({
+          number: layer.number,
+          completed: index,
+        });
+      return yield* failed("rebasing", layer.number, index)(rebase);
     }
     const rebased = (yield* git(["rev-parse", "HEAD"]).pipe(
       Effect.mapError(failed("rebasing", layer.number, index)),

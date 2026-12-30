@@ -1,6 +1,8 @@
 import { parseScopedProjectKey, scopedProjectKey } from "@elysiatools/client-runtime/environment";
-import type { EnvironmentId, ProjectCloneSnapshot, ProjectId } from "@elysiatools/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import type { EnvironmentId, ProjectId } from "@elysiatools/contracts/baseSchemas";
+import type { ProjectCloneSnapshot } from "@elysiatools/contracts/projectClone";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import { appAtomRegistry } from "./registry.ts";
 import { serverEnvironment } from "./server.ts";

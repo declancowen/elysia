@@ -17,8 +17,10 @@ import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@elysiatools/client-runtime/state/runtime";
-import type { AuthMcpClientAccess, EnvironmentId } from "@elysiatools/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import type { AuthMcpClientAccess } from "@elysiatools/contracts/auth";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import * as Result from "effect/Result";
 import { useState } from "react";
 

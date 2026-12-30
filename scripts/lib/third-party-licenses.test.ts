@@ -1,14 +1,12 @@
-import * as NodeURL from "node:url";
-// @effect-diagnostics nodeBuiltinImport:off - Tests exercise the Node filesystem build boundary.
-
+// oxlint-disable effecttsgo/node-builtin-import -- Tests exercise the Node filesystem build boundary.
 import * as NodeFSP from "node:fs/promises";
-import * as NodeChildProcess from "node:child_process";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
-
 import { afterEach, describe, expect, it } from "vite-plus/test";
-
 import { generateThirdPartyLicenseManifest } from "./third-party-licenses.js";
+import * as NodeURL from "node:url";
+import * as NodeChildProcess from "node:child_process";
+
 const REPOSITORY_ROOT = NodePath.resolve(
   NodePath.dirname(NodeURL.fileURLToPath(import.meta.url)),
   "../..",
@@ -235,6 +233,33 @@ describe("third-party license generation", () => {
         },
       ],
     });
+  });
+
+  it("lists every package behind sibling symlinked bundled modules", async () => {
+    const { dependencyRoot, root } = await createFixture();
+    const otherRoot = NodePath.join(root, "node_modules", "other-dependency");
+    await writeJson(NodePath.join(otherRoot, "package.json"), {
+      name: "other-dependency",
+      version: "2.0.0",
+      license: "MIT",
+    });
+    await NodeFSP.writeFile(NodePath.join(otherRoot, "LICENSE"), "Other license\n", "utf8");
+    await NodeFSP.writeFile(NodePath.join(otherRoot, "index.js"), "export {};\n", "utf8");
+    const links = NodePath.join(root, "node_modules", ".links");
+    await NodeFSP.mkdir(links);
+    await NodeFSP.symlink(NodePath.join(dependencyRoot, "index.js"), NodePath.join(links, "a.js"));
+    await NodeFSP.symlink(NodePath.join(otherRoot, "index.js"), NodePath.join(links, "b.js"));
+
+    const manifest = await generateThirdPartyLicenseManifest({
+      packageManifests: [],
+      bundleName: "web",
+      bundledModuleIds: [NodePath.join(links, "a.js"), NodePath.join(links, "b.js")],
+    });
+
+    expect(manifest.entries.map((entry) => entry.name)).toEqual([
+      "demo-dependency",
+      "other-dependency",
+    ]);
   });
 
   it("fails when a production package has no distributable notice text", async () => {

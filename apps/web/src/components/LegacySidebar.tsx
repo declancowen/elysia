@@ -1,5 +1,6 @@
-import { T, Var, msg, useGT, useMessages, plural, part } from "gt-react";
-import { m, type MessageResolver } from "../i18n/messages";
+import { resolveSidebarThreadStatus, ThreadTopStatusLabel } from "./sidebar/SidebarThreadRow";
+import { T, Var, msg, useGT, useMessages, plural, part, mSource } from "gt-react";
+import { type MessageResolver } from "../i18n/messages";
 import {
   closestCorners,
   type CollisionDetection,
@@ -35,16 +36,14 @@ import { resolveThreadCurrentPullRequestLink } from "@elysiatools/client-runtime
 import {
   AuthOrchestrationOperateScope,
   AuthPreviewOperateScope,
-  type ContextMenuItem,
-  type EnvironmentId,
-  ProjectId,
-  type ResolvedKeybindingsConfig,
-  resolveEnvironmentMachineKind,
-  type ScopedThreadRef,
-  type SidebarProjectGroupingMode,
-  SINGLE_PROVIDER_UI,
-  ThreadId,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/auth";
+import { type ContextMenuItem } from "@elysiatools/contracts/ipc";
+import { type EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import { type ResolvedKeybindingsConfig } from "@elysiatools/contracts/keybindings";
+import { resolveEnvironmentMachineKind } from "@elysiatools/contracts/server";
+import { type ScopedThreadRef } from "@elysiatools/contracts/environment";
+import { type SidebarProjectGroupingMode } from "@elysiatools/contracts/settings";
+import { SINGLE_PROVIDER_UI } from "@elysiatools/contracts/forkPolicy";
 import {
   MAX_SIDEBAR_THREAD_PREVIEW_COUNT,
   MIN_SIDEBAR_THREAD_PREVIEW_COUNT,
@@ -136,8 +135,7 @@ import {
   readThreadShell,
   useDelegatedUnderParent,
   useProjects,
-  useThreadShells,
-  useThreadShellsForProjectRefs,
+  useVisibleThreadShells,
   waitForProjectRemoval,
 } from "../state/entities";
 import {
@@ -152,7 +150,7 @@ import { projectEnvironment } from "../state/projects";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { readEnvironmentScope, useEnvironmentScope } from "../state/session";
 import { useThreadRunningTerminalIds } from "../state/terminalSessions";
-import { threadEnvironment, useEnvironmentThread } from "../state/threads";
+import { environmentThreadShells, threadEnvironment, useEnvironmentThread } from "../state/threads";
 import { useAtomCommand } from "../state/use-atom-command";
 import {
   ORCHESTRATION_OPERATE_DENIED_MESSAGE,
@@ -215,7 +213,6 @@ import {
   isDesktopUpdateButtonDisabled,
   resolveDesktopUpdateButtonAction,
   shouldShowArm64IntelBuildWarning,
-  shouldToastDesktopUpdateActionResult,
 } from "./desktopUpdate.logic";
 import { showDesktopUpdateDownloadedToast } from "./desktopUpdate.toast";
 import { openDiscoveredPort } from "./preview/openDiscoveredPort";
@@ -228,7 +225,11 @@ import {
 } from "./sidebar/SidebarChrome";
 import { SidebarOrderedList, SidebarOrderedRow } from "./sidebar/SidebarOrderedList";
 import { SidebarSectionHeader, useSidebarSectionExpansion } from "./sidebar/SidebarSectionHeader";
-import { SidebarTreeConnector, SIDEBAR_TREE_ROW_CLASS_NAME } from "./sidebar/SidebarTreeConnector";
+import {
+  SidebarTreeConnector,
+  SidebarProjectTreeConnector,
+  SIDEBAR_TREE_ROW_CLASS_NAME,
+} from "./sidebar/SidebarTreeConnector";
 import { type SidebarRouteReveal, useActiveRowReveal } from "./sidebar/routeReveal";
 import { buildThreadPinMenuItems } from "./threadActionMenu.logic";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "./ui/alert";
@@ -316,7 +317,7 @@ function projectExpansionPreferenceKeys(project: SidebarProjectSnapshot): string
 }
 function projectGroupingModeDescription(
   mode: SidebarProjectGroupingMode,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   switch (mode) {
     case "repository":
@@ -406,12 +407,12 @@ interface SidebarThreadRowProps {
   onFileDropThreads: (threadRef: ScopedThreadRef, files: File[]) => void;
   sortable?: boolean;
 }
-function checkTaskPermission(environmentId: EnvironmentId): boolean {
+function checkTaskPermission(environmentId: EnvironmentId, messages: MessageResolver): boolean {
   if (readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return true;
   toastManager.add(
     stackedThreadToast({
       type: "error",
-      title: m(msg("Action unavailable")),
+      title: messages(msg("Action unavailable")),
       description: ORCHESTRATION_OPERATE_DENIED_MESSAGE,
     }),
   );
@@ -425,6 +426,7 @@ const RevealActiveRowContext = createContext<(row: HTMLElement | null, threadKey
 
 const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowProps) {
   const gt = useGT();
+  const messages = useMessages();
   const codeWorkspace = useCodeWorkspace();
   const dragKey = scopedThreadKey(scopeThreadRef(props.thread.environmentId, props.thread.id));
   const sortable = useSortable({
@@ -491,12 +493,12 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
     ? (remoteEnvLabel ?? (isDesktopLocalThread ? "Local" : "Remote"))
     : null;
   const isThreadRunning = !threadRuntimeCanArchive(thread.runtime);
-  const threadStatus = resolveThreadStatusPill({
-    thread: {
-      ...thread,
-      lastVisitedAt,
-    },
-  });
+  const { status: threadListStatus, topStatus: threadStatus } = resolveSidebarThreadStatus(
+    thread,
+    lastVisitedAt,
+    null,
+    gt,
+  );
   const linkedPullRequestStatus = useLinkedThreadPullRequest(
     thread.environmentId,
     thread.linkedPullRequest,
@@ -706,7 +708,7 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
   const handleStartArchiveConfirmation = (event: React.MouseEvent<HTMLButtonElement>) => {
     event.preventDefault();
     event.stopPropagation();
-    if (!checkTaskPermission(thread.environmentId)) return;
+    if (!checkTaskPermission(thread.environmentId, messages)) return;
     setConfirmingArchiveThreadKey(threadKey);
     requestAnimationFrame(() => {
       confirmArchiveButtonRefs.current.get(threadKey)?.focus();
@@ -738,7 +740,10 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
       onMouseLeave={handleMouseLeave}
       onBlurCapture={handleBlurCapture}
     >
-      <div className={props.tree ? SIDEBAR_TREE_ROW_CLASS_NAME : undefined}>
+      <div
+        data-sidebar-tree-row={props.tree ? "" : undefined}
+        className={props.tree ? SIDEBAR_TREE_ROW_CLASS_NAME : undefined}
+      >
         {props.tree ? <SidebarTreeConnector {...props.tree} /> : null}
         {/* A thread row is the legacy sidebar's own control (a focusable div that hosts nested
           links and buttons), not a SidebarMenuSubButton, so it owns its look here. */}
@@ -756,6 +761,7 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
           className={cn(
             "relative isolate flex h-8 w-full min-w-0 cursor-pointer select-none items-center gap-2 overflow-hidden rounded-md px-2.5 text-left text-xs outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring group-data-[collapsible=icon]:hidden [&>span:last-child]:truncate [&>svg:not([class*='size-'])]:size-4 [&>svg]:shrink-0 [&>svg]:text-sidebar-foreground",
             props.indented && !props.tree && "pl-8.5",
+            props.tree && "ps-2",
             isActive
               ? "bg-sidebar-row-active font-medium text-sidebar-foreground hover:bg-sidebar-row-active"
               : isSelected
@@ -818,11 +824,13 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
                 <PullRequestGlyph.pullRequest className="size-3" />
               </a>
             ) : null}
-            {threadStatus && <ThreadStatusLabel status={threadStatus} />}
             {canOperateThread && renamingThreadKey === threadKey ? (
               <input
                 ref={handleRenameInputRef}
-                className="min-w-0 flex-1 truncate rounded border border-ring bg-transparent px-0.5 text-sm outline-none"
+                className={cn(
+                  "min-w-0 flex-1 truncate rounded border border-ring bg-transparent px-0.5 outline-none",
+                  "text-sm",
+                )}
                 value={renamingTitle}
                 onChange={handleRenameInputChange}
                 onKeyDown={handleRenameInputKeyDown}
@@ -835,7 +843,7 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
                 <TooltipTrigger
                   render={
                     <span
-                      className="min-w-0 flex-1 truncate text-sm"
+                      className={cn("min-w-0 flex-1 truncate", "text-sm")}
                       data-testid={`thread-title-${thread.id}`}
                     >
                       {thread.title}
@@ -874,6 +882,13 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
                 threadRef={threadRef}
                 terminalIds={runningTerminalIds}
                 onThreadActivate={navigateToThread}
+              />
+            ) : null}
+            {threadStatus ? (
+              <ThreadTopStatusLabel
+                topStatus={threadStatus}
+                status={threadListStatus}
+                thread={thread}
               />
             ) : null}
             <div
@@ -1131,10 +1146,8 @@ const SidebarProjectThreadList = memo(function SidebarProjectThreadList(
   const showLessButtonRender = <button type="button" />;
   return (
     <div
-      className={cn(
-        indented && shouldShowThreadPanel && "mt-1",
-        props.connected && (indented ? "mt-[2px]" : "-mt-[2px]"),
-      )}
+      data-sidebar-tree-children={props.connected ? "" : undefined}
+      className={cn(!props.connected && indented && shouldShowThreadPanel && "mt-1")}
     >
       <SidebarMenu
         ref={attachThreadListAutoAnimateRef}
@@ -1300,7 +1313,9 @@ function useProjectThreads(project: SidebarProjectSnapshot, pinnedOnly: boolean)
   const threadSortOrder = useClientSettings<SidebarThreadSortOrder>(
     (settings) => settings.sidebarThreadSortOrder,
   );
-  const sidebarThreads = useThreadShellsForProjectRefs(project.memberProjectRefs);
+  const sidebarThreads = useAtomValue(
+    environmentThreadShells.threadShellsForProjectRefsAtom(project.memberProjectRefs),
+  );
   const threadLastVisitedAts = useUiStateStore(
     useShallow((state) =>
       sidebarThreads.map(
@@ -1630,7 +1645,7 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
     suppressProjectClickAfterDragRef.current = false;
   };
   const openProjectRenameDialog = (member: SidebarProjectGroupMember) => {
-    if (!checkTaskPermission(member.environmentId)) return;
+    if (!checkTaskPermission(member.environmentId, messages)) return;
     setProjectRenameTarget(member);
     setProjectRenameTitle(member.title);
   };
@@ -1672,7 +1687,7 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
     return result;
   };
   const handleRemoveProject = async (member: SidebarProjectGroupMember) => {
-    if (!checkTaskPermission(member.environmentId)) return;
+    if (!checkTaskPermission(member.environmentId, messages)) return;
     const api = readLocalApi();
     if (!api) {
       return;
@@ -1699,7 +1714,7 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
                 await new Promise<void>((resolve) => {
                   window.setTimeout(resolve, 180);
                 });
-                if (!checkTaskPermission(member.environmentId)) return;
+                if (!checkTaskPermission(member.environmentId, messages)) return;
                 const latestProjectThreads = Array.from(readSidebarThreadByKey().values()).filter(
                   (thread) =>
                     thread.environmentId === memberProjectRef.environmentId &&
@@ -1966,7 +1981,7 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
   };
   const handleThreadFileDrop = async (threadRef: ScopedThreadRef, files: File[]) => {
     const dropId = queuePendingFileDrop({
-      threadRef,
+      target: threadRef,
       files,
     });
     const targetPathname = router.buildLocation({
@@ -2068,7 +2083,9 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
     }
     if (
       (clicked === "archive" || clicked === "delete") &&
-      !selectedThreadEntries.every(({ threadRef }) => checkTaskPermission(threadRef.environmentId))
+      !selectedThreadEntries.every(({ threadRef }) =>
+        checkTaskPermission(threadRef.environmentId, messages),
+      )
     ) {
       return;
     }
@@ -2081,7 +2098,7 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
       }
       if (
         !selectedThreadEntries.every(({ threadRef }) =>
-          checkTaskPermission(threadRef.environmentId),
+          checkTaskPermission(threadRef.environmentId, messages),
         )
       ) {
         return;
@@ -2135,7 +2152,9 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
       if (!confirmed) return;
     }
     if (
-      !selectedThreadEntries.every(({ threadRef }) => checkTaskPermission(threadRef.environmentId))
+      !selectedThreadEntries.every(({ threadRef }) =>
+        checkTaskPermission(threadRef.environmentId, messages),
+      )
     ) {
       return;
     }
@@ -2257,7 +2276,7 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
     }
   };
   const attemptArchiveThread = async (threadRef: ScopedThreadRef) => {
-    if (!checkTaskPermission(threadRef.environmentId)) return;
+    if (!checkTaskPermission(threadRef.environmentId, messages)) return;
     const result = await archiveThread(threadRef);
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
@@ -2276,7 +2295,7 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
   };
   const startThreadRename = (threadKey: string, title: string) => {
     const threadRef = parseScopedThreadKey(threadKey);
-    if (!threadRef || !checkTaskPermission(threadRef.environmentId)) return;
+    if (!threadRef || !checkTaskPermission(threadRef.environmentId, messages)) return;
     setRenamingThreadKey(threadKey);
     setRenamingTitle(title);
     renamingCommittedRef.current = false;
@@ -2565,7 +2584,7 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
         return;
       }
       if (clicked !== "delete") return;
-      if (!checkTaskPermission(threadRef.environmentId)) return;
+      if (!checkTaskPermission(threadRef.environmentId, messages)) return;
       if (appSettingsConfirmThreadDelete) {
         const confirmed = await api.dialogs.confirm(
           [
@@ -2580,7 +2599,7 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
           return;
         }
       }
-      if (!checkTaskPermission(threadRef.environmentId)) return;
+      if (!checkTaskPermission(threadRef.environmentId, messages)) return;
       const result = await deleteThread(threadRef);
       if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
         const error = squashAtomCommandFailure(result);
@@ -2597,7 +2616,13 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
   return (
     <>
       {!hideProjectHeader ? (
-        <div className="group/project-header relative">
+        <div
+          data-sidebar-tree-project={SINGLE_PROVIDER_UI && !pinnedOnly ? "" : undefined}
+          className={cn(
+            "group/project-header relative",
+            SINGLE_PROVIDER_UI && !pinnedOnly && "py-0.5",
+          )}
+        >
           <SidebarMenuButton
             ref={isManualProjectSorting ? dragHandleProps?.setActivatorNodeRef : undefined}
             className={isManualProjectSorting ? "cursor-grab active:cursor-grabbing" : undefined}
@@ -2607,6 +2632,7 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
             onClick={handleProjectButtonClick}
             onKeyDown={handleProjectButtonKeyDown}
             aria-expanded={projectExpanded}
+            data-sidebar-tree-project-surface=""
             onContextMenu={handleProjectButtonContextMenu}
           >
             <span className="flex size-4 shrink-0 items-center justify-center text-sidebar-foreground">
@@ -2634,6 +2660,13 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
               the row's end (two slots on touch, where both stay visible). */}
             <span aria-hidden className="w-4 shrink-0 max-sm:w-10" />
           </SidebarMenuButton>
+          {SINGLE_PROVIDER_UI &&
+          !pinnedOnly &&
+          projectExpanded &&
+          shouldShowThreadPanel &&
+          renderedThreads.length > 0 ? (
+            <SidebarProjectTreeConnector />
+          ) : null}
           {/* Environment badge – visible by default, crossfades with the
             "new thread" button on hover using the same pointer-events +
             opacity pattern as the thread row archive/timestamp swap. */}
@@ -2663,7 +2696,7 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
           <Tooltip>
             <TooltipTrigger
               render={
-                <div className="pointer-events-none absolute top-[calc(50%+1px)] right-0.5 -translate-y-1/2 opacity-0 transition-opacity duration-150 max-sm:pointer-events-auto max-sm:opacity-100 group-hover/project-header:pointer-events-auto group-hover/project-header:opacity-100 group-focus-within/project-header:pointer-events-auto group-focus-within/project-header:opacity-100">
+                <div className="pointer-events-none absolute top-1/2 right-0.5 z-10 -translate-y-1/2 opacity-0 transition-opacity duration-150 max-sm:pointer-events-auto max-sm:opacity-100 group-hover/project-header:pointer-events-auto group-hover/project-header:opacity-100 group-focus-within/project-header:pointer-events-auto group-focus-within/project-header:opacity-100">
                   <button
                     type="button"
                     aria-label={gt`Create new thread in ${{ project: project.displayName }}`}
@@ -2688,7 +2721,7 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
       <SidebarProjectThreadList
         projectKey={project.projectKey}
         projectExpanded={projectExpanded}
-        connected={SINGLE_PROVIDER_UI && !pinnedOnly}
+        connected={SINGLE_PROVIDER_UI && !pinnedOnly && (hideProjectHeader || projectExpanded)}
         indented={!hideProjectHeader}
         hasOverflowingThreads={!hideProjectHeader && hasOverflowingThreads}
         hiddenThreadStatus={hiddenThreadStatus}
@@ -3212,7 +3245,7 @@ const SidebarProjectsContent = memo(function SidebarProjectsContent(
   const { expanded: pinnedExpanded, setExpanded: setPinnedExpanded } =
     useSidebarSectionExpansion("sidebar-pinned");
   const projectsWithPins = new Set(
-    useThreadShells()
+    useVisibleThreadShells()
       .filter((thread) => thread.archivedAt === null && thread.pinnedAt != null)
       .map((thread) => scopedProjectKey(scopeProjectRef(thread.environmentId, thread.projectId))),
   );
@@ -3563,7 +3596,7 @@ function useSortedLegacySidebarProjects(input: {
   } = input;
   const allProjects = useProjects();
   const delegatedUnderParent = useDelegatedUnderParent();
-  const sidebarThreads = selectNonAgentProjectItems(useThreadShells(), allProjects);
+  const sidebarThreads = selectNonAgentProjectItems(useVisibleThreadShells(), allProjects);
   const sidebarProjectByKey = new Map(
     sidebarProjects.map((project) => [project.projectKey, project] as const),
   );
@@ -3624,7 +3657,7 @@ function useLegacySidebarThreads(input: {
   } = input;
   const allProjects = useProjects();
   const delegatedUnderParent = useDelegatedUnderParent();
-  const sidebarThreads = selectNonAgentProjectItems(useThreadShells(), allProjects);
+  const sidebarThreads = selectNonAgentProjectItems(useVisibleThreadShells(), allProjects);
   const projectExpandedById = useUiStateStore((store) => store.projectExpandedById);
   const sidebarThreadByKey = new Map(
     sidebarThreads.map(
@@ -3740,6 +3773,7 @@ export default function LegacySidebar({
   routeReveal?: SidebarRouteReveal;
 } = {}) {
   const gt = useGT();
+  const messages = useMessages();
   const [localRouteReveal] = useState<SidebarRouteReveal>(() => ({
     observedKey: null,
     pendingKey: null,
@@ -3775,7 +3809,7 @@ export default function LegacySidebar({
   const [desktopUpdateActionPending, setDesktopUpdateActionPending] = useState(false);
   const clearSelection = useThreadSelectionStore((s) => s.clearSelection);
   const platform = navigator.platform;
-  const { orderedProjects, physicalToLogicalKey, projectPhysicalKeyByScopedRef, sidebarProjects } =
+  const { physicalToLogicalKey, projectPhysicalKeyByScopedRef, sidebarProjects } =
     useLegacySidebarProjects();
   const { sortedProjects } = useSortedLegacySidebarProjects({
     sidebarProjects,
@@ -3835,11 +3869,11 @@ export default function LegacySidebar({
     const activeProject = sidebarProjects.find((project) => project.projectKey === active.id);
     const overProject = sidebarProjects.find((project) => project.projectKey === over.id);
     if (!activeProject || !overProject) return;
-    const activeMemberKeys = activeProject.memberProjects.map(
-      (member) => member.physicalProjectKey,
+    reorderProjects(
+      sidebarProjects,
+      sidebarProjects.indexOf(activeProject),
+      sidebarProjects.indexOf(overProject),
     );
-    const overMemberKeys = overProject.memberProjects.map((member) => member.physicalProjectKey);
-    reorderProjects(orderedProjects.map(getProjectOrderKey), activeMemberKeys, overMemberKeys);
     if (SINGLE_PROVIDER_UI)
       updateClientSettings({
         sidebarProjectSortOrder: "manual",
@@ -3987,9 +4021,8 @@ export default function LegacySidebar({
         .downloadUpdate()
         .then((result) => {
           if (result.completed) {
-            showDesktopUpdateDownloadedToast(bridge, result.state);
+            showDesktopUpdateDownloadedToast(messages);
           }
-          if (!shouldToastDesktopUpdateActionResult(result)) return;
           const actionError = getDesktopUpdateActionError(result);
           if (!actionError) return;
           toastManager.add(
@@ -4048,7 +4081,6 @@ export default function LegacySidebar({
       void bridge
         .installUpdate()
         .then((result) => {
-          if (!shouldToastDesktopUpdateActionResult(result)) return;
           const actionError = getDesktopUpdateActionError(result);
           if (!actionError) return;
           toastManager.add(

@@ -1,11 +1,8 @@
-import {
-  DEFAULT_SERVER_SETTINGS,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  isEnabledProviderDriver,
-  type ServerConfig,
-} from "@elysiatools/contracts";
+import { DEFAULT_SERVER_SETTINGS } from "@elysiatools/contracts/settings";
+import { ProjectId } from "@elysiatools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import { isEnabledProviderDriver } from "@elysiatools/contracts/forkPolicy";
+import { type ServerConfig } from "@elysiatools/contracts/server";
 import { expect, it } from "vite-plus/test";
 
 import {

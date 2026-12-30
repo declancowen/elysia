@@ -1,13 +1,8 @@
 import { expect, it } from "@effect/vitest";
-import {
-  EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
-  RunId,
-  ThreadId,
-  PageId,
-  type OrchestrationV2ThreadShell,
-} from "@elysiatools/contracts";
+import { EnvironmentId, ProjectId, RunId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import { PageId } from "@elysiatools/contracts/page";
+import { type OrchestrationV2ThreadShell } from "@elysiatools/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";

@@ -1,7 +1,9 @@
-import type { ProjectTrackedFolder } from "@elysiatools/contracts";
-import { hasTrailingPathSeparator } from "@elysiatools/client-runtime/state/projects";
+import type { ProjectTrackedFolder } from "@elysiatools/contracts/project";
+import {
+  hasTrailingPathSeparator,
+  resolveProjectPathForDispatch,
+} from "@elysiatools/client-runtime/state/projects";
 import { splitsSurrogatePair } from "@elysiatools/shared/assistantCitations";
-import { resolveProjectPathForDispatch } from "@elysiatools/client-runtime/state/projects";
 
 import { fileBasename, isAbsolutePath, workspaceRelativeFilePath } from "@elysiatools/shared/path";
 

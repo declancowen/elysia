@@ -1,4 +1,3 @@
-import { writeElysiaQuerySettings } from "../provider/ElysiaQuerySettings.ts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -7,17 +6,13 @@ import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
-
-import {
-  type ClaudeSettings,
-  type ProviderSetupError,
-  TextGenerationError,
-} from "@elysiatools/contracts";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import { TextGenerationError } from "@elysiatools/contracts/git";
+import { type ClaudeSettings } from "@elysiatools/contracts/settings";
+import { imageMimeTypeFromBytes } from "@elysiatools/shared/image";
 import { resolveSpawnCommand } from "@elysiatools/shared/shell";
 import { deepMerge } from "@elysiatools/shared/Struct";
-import { imageMimeTypeFromBytes } from "@elysiatools/shared/image";
-
 import * as TextGenerationOperations from "@elysiatools/provider-core/server/textGenerationOperations";
 import {
   normalizeCliError,
@@ -30,23 +25,27 @@ import {
 } from "@elysiatools/shared/model";
 import {
   BUNDLED_CLAUDE_MODEL_CATALOG,
-  type ClaudeModelCatalog,
   getClaudeCatalogModelCapabilities,
   normalizeClaudeCatalogEffort,
   resolveClaudeCatalogApiModelId,
   resolveClaudeCatalogEffort,
   resolveClaudeModelSlug,
   scopeClaudeModelCatalog,
+  type ClaudeModelCatalog,
 } from "../provider/ClaudeModelCatalog.ts";
-import { elysiaModelEnvironment } from "../provider/ElysiaModelCatalog.ts";
 import {
   hasClaudeManagedMcpConfig,
   makeClaudeEnvironment,
 } from "../provider/Drivers/ClaudeHome.ts";
-import { readClaudeUserSettings } from "../provider/Drivers/ClaudeSkills.ts";
-import { readClaudeLaunchArgSettings } from "../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
+import {
+  readClaudeLaunchArgSettings,
+  readClaudeUserSettings,
+} from "../provider/Drivers/ClaudeSkills.ts";
 import { resolveAttachmentPath } from "../attachmentStore.ts";
 import * as ServerConfig from "../config.ts";
+import { writeElysiaQuerySettings } from "../provider/ElysiaQuerySettings.ts";
+import { type ProviderSetupError } from "@elysiatools/contracts/providerSetup";
+import { elysiaModelEnvironment } from "../provider/ElysiaModelCatalog.ts";
 
 const CLAUDE_TIMEOUT_MS = 180_000;
 /** `--tools` takes bare names; patterns go in the allow list. */
@@ -537,5 +536,6 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
     "ClaudeTextGeneration",
     <S extends Schema.Top>(request: TextGenerationOperations.Request<S>) =>
       Effect.scoped(runClaudeJson(request)),
+    { enforcesOutputSchema: true },
   );
 });

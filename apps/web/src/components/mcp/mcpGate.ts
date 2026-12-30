@@ -1,34 +1,61 @@
+import type {
+  EnvironmentCloudLinkStateResult,
+  EnvironmentConnectReachability,
+} from "@elysiatools/contracts/environmentHttp";
+import type { Discovery } from "@elysiatools/client-runtime/relay";
+import type { RelayManagedEndpoint } from "@elysiatools/contracts/relay";
+import { mSource, msg } from "gt-react";
 import {
-  type EnvironmentCloudLinkStateResult,
-  type EnvironmentConnectReachability,
-} from "@elysiatools/contracts";
-import { type Discovery } from "@elysiatools/client-runtime/relay";
-import { type RelayManagedEndpoint } from "@elysiatools/contracts/relay";
-import { msg } from "gt-react";
-import { isManagedTunnelActive, elysiaConnectMcpUrl } from "~/cloud/elysiaConnectState";
-import { m, type MessageResolver } from "~/i18n/messages";
-
-type Unreachable = Extract<EnvironmentConnectReachability, { readonly status: "unreachable" }>;
-
+  elysiaConnectMcpUrl,
+  isManagedTunnelActive,
+} from "@elysiatools/client-runtime/elysia-connect-state";
+import type { MessageResolver } from "~/i18n/messages";
+type Unreachable = Extract<
+  EnvironmentConnectReachability,
+  {
+    readonly status: "unreachable";
+  }
+>;
 /**
  * What stands between the user and the wizard's steps. Only `open` lets them go on: cloud apps
  * need a public address, so the environment must answer on its Connections tunnel.
  */
 export type McpGate =
-  | { readonly kind: "checking" }
-  | { readonly kind: "sign-in" }
+  | {
+      readonly kind: "checking";
+    }
+  | {
+      readonly kind: "sign-in";
+    }
   /**
    * `relay`: Connections reports the saved machine offline, or its list could not be read; both
    * keep a retry. Null when that list shows nothing wrong, so the user should reconnect.
    */
-  | { readonly kind: "disconnected"; readonly relay: "offline" | "failed" | null }
-  | { readonly kind: "update" }
-  | { readonly kind: "no-relay-read" }
-  | { readonly kind: "error"; readonly message: string }
-  | { readonly kind: "turn-on" }
-  | { readonly kind: "offline"; readonly reachability: Unreachable | null }
-  | { readonly kind: "open"; readonly mcpUrl: string };
-
+  | {
+      readonly kind: "disconnected";
+      readonly relay: "offline" | "failed" | null;
+    }
+  | {
+      readonly kind: "update";
+    }
+  | {
+      readonly kind: "no-relay-read";
+    }
+  | {
+      readonly kind: "error";
+      readonly message: string;
+    }
+  | {
+      readonly kind: "turn-on";
+    }
+  | {
+      readonly kind: "offline";
+      readonly reachability: Unreachable | null;
+    }
+  | {
+      readonly kind: "open";
+      readonly mcpUrl: string;
+    };
 export function resolveMcpGate(
   input: {
     /** Undefined until Connections sign-in has loaded. */
@@ -43,7 +70,9 @@ export function resolveMcpGate(
     readonly thisMachine: boolean;
     /** The account's machines on Connections, where a saved machine's address and health come from. */
     readonly relay:
-      | { readonly status: "loading" | "failed" }
+      | {
+          readonly status: "loading" | "failed";
+        }
       | {
           readonly status: "listed";
           readonly endpoint: RelayManagedEndpoint | undefined;
@@ -52,54 +81,107 @@ export function resolveMcpGate(
     /** A check run for this gate: its answer, "checking" until it has one, or null if it failed. */
     readonly reachability: EnvironmentConnectReachability | "checking" | null;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): McpGate {
-  if (input.signedIn === undefined) return { kind: "checking" };
-  if (!input.signedIn) return { kind: "sign-in" };
+  if (input.signedIn === undefined)
+    return {
+      kind: "checking",
+    };
+  if (!input.signedIn)
+    return {
+      kind: "sign-in",
+    };
   const { relay } = input;
   if (!input.connected) {
-    if (input.thisMachine) return { kind: "disconnected", relay: null };
+    if (input.thisMachine)
+      return {
+        kind: "disconnected",
+        relay: null,
+      };
     // Connections checks only its own tunnels; a publish-only link's check always fails.
     const availability =
       relay.status === "listed" && relay.endpoint?.providerKind === "cloudflare_tunnel"
         ? relay.availability
         : undefined;
     // A refresh empties the list first, so wait for it instead of flashing "Connect first".
-    if (relay.status === "loading" || availability === "checking") return { kind: "checking" };
+    if (relay.status === "loading" || availability === "checking")
+      return {
+        kind: "checking",
+      };
     if (relay.status === "failed" || availability === "error") {
-      return { kind: "disconnected", relay: "failed" };
+      return {
+        kind: "disconnected",
+        relay: "failed",
+      };
     }
-    return { kind: "disconnected", relay: availability === "offline" ? "offline" : null };
+    return {
+      kind: "disconnected",
+      relay: availability === "offline" ? "offline" : null,
+    };
   }
-  if (input.approvalCodes === undefined) return { kind: "checking" };
-  if (!input.approvalCodes) return { kind: "update" };
-  if (!input.canReadRelay) return { kind: "no-relay-read" };
-  if (input.linkStateError !== null) return { kind: "error", message: input.linkStateError };
+  if (input.approvalCodes === undefined)
+    return {
+      kind: "checking",
+    };
+  if (!input.approvalCodes)
+    return {
+      kind: "update",
+    };
+  if (!input.canReadRelay)
+    return {
+      kind: "no-relay-read",
+    };
+  if (input.linkStateError !== null)
+    return {
+      kind: "error",
+      message: input.linkStateError,
+    };
   const { linkState } = input;
-  if (linkState === null) return { kind: "checking" };
+  if (linkState === null)
+    return {
+      kind: "checking",
+    };
   // This machine reports its own tunnel and the probe proves it; the list speaks for saved ones.
   const endpoint = !input.thisMachine && relay.status === "listed" ? relay.endpoint : undefined;
-  if (!isManagedTunnelActive(linkState, endpoint?.providerKind)) return { kind: "turn-on" };
+  if (!isManagedTunnelActive(linkState, endpoint?.providerKind))
+    return {
+      kind: "turn-on",
+    };
   if (!input.thisMachine) {
-    if (relay.status === "loading") return { kind: "checking" };
+    if (relay.status === "loading")
+      return {
+        kind: "checking",
+      };
     if (relay.status === "failed")
-      return { kind: "error", message: resolve(msg("Could not reach Connections.")) };
-    if (endpoint === undefined) return { kind: "turn-on" };
+      return {
+        kind: "error",
+        message: resolve(msg("Could not reach Connections.")),
+      };
+    if (endpoint === undefined)
+      return {
+        kind: "turn-on",
+      };
   }
   const { reachability } = input;
-  if (reachability === "checking") return { kind: "checking" };
+  if (reachability === "checking")
+    return {
+      kind: "checking",
+    };
   const mcpUrl = elysiaConnectMcpUrl({
     thisMachine: input.thisMachine,
     tunnelHostname: linkState.tunnelHostname,
     relayEndpoint: endpoint,
   });
-  if (reachability?.status === "reachable" && mcpUrl !== null) return { kind: "open", mcpUrl };
+  if (reachability?.status === "reachable" && mcpUrl !== null)
+    return {
+      kind: "open",
+      mcpUrl,
+    };
   return {
     kind: "offline",
     reachability: reachability?.status === "unreachable" ? reachability : null,
   };
 }
-
 /**
  * What a failed check request leaves: `prior` is the link state from before it, `latest` a read
  * after it (null when unread). The server may still have checked, so a result newer than `prior`
@@ -108,7 +190,10 @@ export function resolveMcpGate(
 export function afterFailedCheck(
   prior: EnvironmentCloudLinkStateResult | null,
   latest: EnvironmentCloudLinkStateResult | null,
-): { readonly result: EnvironmentConnectReachability | null; readonly since: string | null } {
+): {
+  readonly result: EnvironmentConnectReachability | null;
+  readonly since: string | null;
+} {
   const fresh = latest?.reachability;
   const known = prior?.reachability;
   if (
@@ -116,7 +201,10 @@ export function afterFailedCheck(
     prior !== null &&
     (known === undefined || fresh.checkedAt > known.checkedAt)
   ) {
-    return { result: fresh, since: fresh.checkedAt };
+    return {
+      result: fresh,
+      since: fresh.checkedAt,
+    };
   }
   const baseline = latest ?? prior;
   return {

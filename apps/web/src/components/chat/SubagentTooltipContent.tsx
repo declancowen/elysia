@@ -1,21 +1,23 @@
-import {
-  type OrchestrationV2ThreadShell,
-  type OrchestrationV2TurnItemStatus,
-  type OrchestrationProjectShell,
-  type ServerProvider,
-  type ProviderDriverKind,
-  type ProviderInstanceId,
-  type OrchestrationV2Subagent,
-} from "@elysiatools/contracts";
+import type { OrchestrationProjectShell } from "@elysiatools/contracts/orchestrationProject";
+import type {
+  OrchestrationV2Subagent,
+  OrchestrationV2ThreadShell,
+  OrchestrationV2TurnItemStatus,
+} from "@elysiatools/contracts/orchestrationV2";
+import type {
+  ProviderDriverKind,
+  ProviderInstanceId,
+} from "@elysiatools/contracts/providerInstance";
+import type { ServerProvider } from "@elysiatools/contracts/server";
 import {
   resolveSubagentMetadata,
-  subagentDetailPreview,
+  subagentCardPreview,
 } from "@elysiatools/client-runtime/state/subagent-display";
-import { readSelectedEffortValue } from "@elysiatools/client-runtime/state/thread-execution";
+import { formatSelectedEffort } from "@elysiatools/client-runtime/state/thread-execution";
 import { resolveSelectableModel } from "@elysiatools/shared/model";
-import { getTraitsSpeedDisplay, TraitsSpeedIcon } from "./TraitsSpeed";
+import { TraitsSpeedIcon, getTraitsSpeedDisplay } from "./TraitsSpeed";
 import { useGT, useMessages } from "gt-react";
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import {
   BubblesIcon,
   CheckIcon,
@@ -60,12 +62,18 @@ export function SubagentTooltipContent(props: {
     modelLabel,
     modelSlug,
     workspace: metadata,
-  } = resolveSubagentMetadata({ ...props, modelSelection: childSelection }, messages);
+  } = resolveSubagentMetadata(
+    {
+      ...props,
+      modelSelection: props.model?.trim() ? props.modelSelection : childSelection,
+    },
+    messages,
+  );
   const hasProjectRow =
     props.parentThread !== undefined &&
     props.childProject !== undefined &&
     props.childProject.id !== props.parentThread.projectId;
-  const preview = subagentDetailPreview(props);
+  const preview = subagentCardPreview(props);
   const providerModel = props.provider?.models.find((candidate) => candidate.slug === modelSlug);
   const childModel = props.provider
     ? (resolveSelectableModel(
@@ -79,7 +87,7 @@ export function SubagentTooltipContent(props: {
     childModel === modelSlug && childSelection?.instanceId === props.providerInstanceId
       ? childSelection
       : undefined;
-  const effort = readSelectedEffortValue(
+  const effort = formatSelectedEffort(
     matchingSelection,
     providerModel?.capabilities?.optionDescriptors,
   );

@@ -1,4 +1,4 @@
-import type { EnvironmentId, ProjectId } from "@elysiatools/contracts";
+import type { EnvironmentId, ProjectId } from "@elysiatools/contracts/baseSchemas";
 import { useMemo } from "react";
 
 import { useProjects, useThreadShells, useNavigationThreadShells } from "../../state/entities";

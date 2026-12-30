@@ -1,4 +1,4 @@
-import type { PreviewSessionSnapshot } from "@elysiatools/contracts";
+import type { PreviewSessionSnapshot } from "@elysiatools/contracts/preview";
 import { isLoopbackHost } from "@elysiatools/shared/preview";
 import { msg } from "gt-i18n";
 

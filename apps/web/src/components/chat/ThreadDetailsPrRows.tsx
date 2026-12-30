@@ -1,26 +1,23 @@
 import { ThreadDetailsMoreButton } from "./ThreadDetailsControl";
-import type {
-  EnvironmentId,
-  ProjectId,
-  ScopedThreadRef,
-  ThreadPullRequestLink,
-  VcsStatusResult,
-} from "@elysiatools/contracts";
-import { type EnvironmentProject } from "@elysiatools/client-runtime/state/shell";
+import type { EnvironmentId, ProjectId } from "@elysiatools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@elysiatools/contracts/environment";
+import type { VcsStatusResult } from "@elysiatools/contracts/git";
+import type { ThreadPullRequestLink } from "@elysiatools/contracts/threadPullRequest";
+import type { EnvironmentProject } from "@elysiatools/client-runtime/state/shell";
 import {
   pullRequestListLines,
   resolveThreadPullRequestChains,
   threadPullRequestKeyOf,
 } from "@elysiatools/client-runtime/thread-pull-requests";
 
-import { type ComponentProps, type MouseEvent as ReactMouseEvent } from "react";
+import type { ComponentProps, MouseEvent as ReactMouseEvent } from "react";
 import { sourceControlClients } from "@elysiatools/client-runtime/source-control-clients";
 import {
-  findProjectOnChangeRequestHost,
   findProjectForChangeRequest,
+  findProjectOnChangeRequestHost,
 } from "@elysiatools/client-runtime/change-request-links";
 import { useMessages } from "gt-react";
-import { type ComposerThreadTarget } from "~/composerDraftStore";
+import type { ComposerThreadTarget } from "~/composerDraftStore";
 import { useProjects, useQuietThreadShell } from "~/state/entities";
 import { threadEnvironment } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -28,8 +25,8 @@ import { setThreadDetailsExpanded, useThreadDetailsExpanded } from "~/threadDeta
 
 import { useOpenPrLink } from "../../lib/openPullRequestLink";
 import {
-  useLinkedPullRequestStatus,
   prStatusIndicator,
+  useLinkedPullRequestStatus,
   useThreadDisplayedPullRequest,
 } from "../ThreadStatusIndicators";
 import { ThreadDetailsPrRow } from "./ThreadDetailsPrRow";
@@ -119,9 +116,16 @@ export function ThreadDetailsPrRows({
           .filter((link) => threadPullRequestKeyOf(link) !== threadPullRequestKeyOf(currentLink));
   if (rest.length === 0) return currentRow;
 
+  // Open, the toggle stays where it was pressed, above the rows it revealed, so it folds them
+  // without a scroll past the list.
   return (
     <>
       {currentRow}
+      <ThreadDetailsMoreButton
+        expanded={expanded}
+        remaining={rest.length}
+        onToggle={() => setThreadDetailsExpanded(threadRef, "pullRequests", !expanded)}
+      />
       {expanded ? (
         <div data-thread-details-pr-list className="flex flex-col">
           {rest.map((link) => (
@@ -138,11 +142,6 @@ export function ThreadDetailsPrRows({
           ))}
         </div>
       ) : null}
-      <ThreadDetailsMoreButton
-        expanded={expanded}
-        remaining={rest.length}
-        onToggle={() => setThreadDetailsExpanded(threadRef, "pullRequests", !expanded)}
-      />
     </>
   );
 }

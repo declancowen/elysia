@@ -1,4 +1,4 @@
-import { ProjectId } from "@elysiatools/contracts";
+import { ProjectId } from "@elysiatools/contracts/baseSchemas";
 import {
   getLatestThreadForProject,
   sortActiveThreadsByOrderKey,

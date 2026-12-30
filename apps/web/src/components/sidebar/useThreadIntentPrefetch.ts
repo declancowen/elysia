@@ -1,5 +1,6 @@
-import { type ScopedThreadRef } from "@elysiatools/contracts";
+import type { ScopedThreadRef } from "@elysiatools/contracts/environment";
 import { useEffect, useRef } from "react";
+
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { environmentThreadStateAtom } from "~/state/threads";
 

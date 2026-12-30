@@ -1,8 +1,8 @@
 import {
-  AdvertisedEndpoint,
   DesktopServerExposureModeSchema,
   DesktopServerExposureStateSchema,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/ipc";
+import { AdvertisedEndpoint } from "@elysiatools/contracts/remoteAccess";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

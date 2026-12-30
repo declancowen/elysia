@@ -1,24 +1,24 @@
+import { graphemeSegmenter } from "@elysiatools/shared/graphemes";
+import { ProjectId, type CommandId, type EventId } from "@elysiatools/contracts/baseSchemas";
+import { type ThreadEnvMode } from "@elysiatools/contracts/environment";
 import {
-  type CommandId,
-  type ThreadId,
-  type AgentProfile,
-  type EventId,
   MAX_SCRIPT_ID_LENGTH,
-  type ModelSelection,
+  SCRIPT_RUN_COMMAND_PATTERN,
+} from "@elysiatools/contracts/keybindings";
+import { type ModelSelection } from "@elysiatools/contracts/modelSelection";
+import {
   type ProjectIconOverride,
-  ProjectId,
   type ProjectScript,
   type ProjectTrackedFolder,
-  SCRIPT_RUN_COMMAND_PATTERN,
-  type ThreadEnvMode,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/project";
 import { countProjectMonogramGraphemes } from "@elysiatools/shared/projectMonogram";
 import * as DateTime from "effect/DateTime";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-
-import type { UnsequencedProjectEvent } from "../persistence/OrchestrationEventStore.ts";
-import type { ProjectRow } from "./ProjectStore.ts";
+import { type UnsequencedProjectEvent } from "../persistence/OrchestrationEventStore.ts";
+import { type ProjectRow } from "./ProjectStore.ts";
+import { type AgentProfile } from "@elysiatools/contracts/agents";
+import { type ThreadId } from "@elysiatools/contracts/baseSchemas";
 
 export interface ProjectCreateCommand {
   readonly type: "project.create";
@@ -123,7 +123,6 @@ export interface ProjectCommandState {
   readonly workspaceOwner: ProjectRow | undefined;
 }
 
-const monogramSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 const isScriptRunCommand = Schema.is(SCRIPT_RUN_COMMAND_PATTERN);
 
 /** Read state and commit the planned event under the project lock. */
@@ -234,7 +233,7 @@ export function planProjectCommand(input: {
       if (project === undefined) return missingProject();
       if (
         command.projectIcon?.kind === "monogram" &&
-        countProjectMonogramGraphemes(command.projectIcon.text, monogramSegmenter) > 2
+        countProjectMonogramGraphemes(command.projectIcon.text, graphemeSegmenter()) > 2
       ) {
         return invariant("Project monograms must contain at most two characters.");
       }

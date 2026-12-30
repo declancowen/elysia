@@ -1,7 +1,10 @@
+import { RegistryContext } from "@effect/atom-react";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import { environmentThreadShells } from "../state/threads";
 import { act } from "../../test/act";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { beforeEach, expect, it, vi } from "vite-plus/test";
-import { EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts/baseSchemas";
 import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
 import { DraftId } from "../composerDraftStore";
 import { useConversationTabsStore } from "../conversationTabsStore";
@@ -42,6 +45,25 @@ function Observer() {
   useArchivedConversationTabs();
   return null;
 }
+async function observeArchives() {
+  const registry = AtomRegistry.make({
+    initialValues: [[environmentThreadShells.threadShellsAtom, state.threads]],
+  });
+  let view!: ReactTestRenderer;
+  await act(() => {
+    view = create(
+      <RegistryContext.Provider value={registry}>
+        <Observer />
+      </RegistryContext.Provider>,
+    );
+  });
+  return {
+    async [Symbol.asyncDispose]() {
+      await act(() => view.unmount());
+      registry.dispose();
+    },
+  };
+}
 beforeEach(() => {
   state.projects = [];
   state.threads = [];
@@ -60,16 +82,12 @@ it("removes inactive archived tabs without changing the selected conversation or
   store.open(target("one", EnvironmentId.make("other")), true);
   store.open(target("two"), true);
   state.pathname = "/environment/two";
-  let view!: ReactTestRenderer;
-  await act(async () => {
-    view = create(<Observer />);
-  });
+  await using _view = await observeArchives();
   expect(useConversationTabsStore.getState().tabs.map((tab) => tab.target)).toEqual([
     target("one", EnvironmentId.make("other")),
     target("two"),
   ]);
   expect(state.navigate).not.toHaveBeenCalled();
-  await act(async () => view.unmount());
 });
 it("closes the active first tab and selects a survivor, including agent-profile archives", async () => {
   state.threads = [thread("one"), thread("two")];
@@ -85,15 +103,11 @@ it("closes the active first tab and selects a survivor, including agent-profile 
   store.open({ kind: "draft", draftId: DraftId.make("draft") }, true);
   store.open(target("one"));
   state.pathname = "/environment/one";
-  let view!: ReactTestRenderer;
-  await act(async () => {
-    view = create(<Observer />);
-  });
+  await using _view = await observeArchives();
   expect(useConversationTabsStore.getState().tabs).toHaveLength(1);
   expect(state.navigate).toHaveBeenCalledWith(
     expect.objectContaining({ to: "/draft/$draftId", replace: true }),
   );
-  await act(async () => view.unmount());
 });
 it("falls back to Workspace after the final tab archives, while leaving Settings in place", async () => {
   for (const pathname of ["/environment/one", "/settings"]) {
@@ -101,13 +115,9 @@ it("falls back to Workspace after the final tab archives, while leaving Settings
     state.pathname = pathname;
     state.threads = [thread("one", true)];
     useConversationTabsStore.getState().open(target("one"));
-    let view!: ReactTestRenderer;
-    await act(async () => {
-      view = create(<Observer />);
-    });
+    await using _view = await observeArchives();
     expect(useConversationTabsStore.getState().tabs).toHaveLength(0);
     if (pathname === "/settings") expect(state.navigate).not.toHaveBeenCalled();
     else expect(state.navigate).toHaveBeenCalledWith({ to: "/", replace: true });
-    await act(async () => view.unmount());
   }
 });

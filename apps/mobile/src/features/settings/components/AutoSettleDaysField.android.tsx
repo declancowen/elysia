@@ -2,7 +2,7 @@ import { useGT, plural, part } from "gt-react-native";
 import {
   MAX_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
   MIN_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/settings";
 import { View } from "react-native";
 
 import { AppText } from "../../../components/ui/AppText";

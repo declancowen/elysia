@@ -1,12 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
 import { parseScopedProjectKey, scopedProjectKey } from "@elysiatools/client-runtime/environment";
-import {
-  type EnvironmentId,
-  type ProjectCloneSnapshot,
-  type ScopedProjectRef,
-} from "@elysiatools/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@elysiatools/contracts/environment";
+import type { ProjectCloneSnapshot } from "@elysiatools/contracts/projectClone";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { create } from "zustand";
+
 import { environmentServerConfigsAtom } from "./server";
 import { sourceControlEnvironment } from "./sourceControl";
 

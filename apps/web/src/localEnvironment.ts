@@ -1,4 +1,4 @@
-import { CONNECTIONS_ENABLED } from "@elysiatools/contracts";
+import { CONNECTIONS_ENABLED } from "@elysiatools/contracts/forkPolicy";
 
 /**
  * True when the desktop app runs without its local server. The renderer then

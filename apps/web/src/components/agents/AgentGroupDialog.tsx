@@ -1,8 +1,9 @@
-import { T, useGT } from "gt-react";
+import { useMessages, T, useGT } from "gt-react";
+
 import { ChannelFolderPicker } from "./ChannelFolderPicker";
 import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
 import { settlePromise, squashAtomCommandFailure } from "@elysiatools/client-runtime/state/runtime";
-import { type ProjectId } from "@elysiatools/contracts";
+import type { ProjectId } from "@elysiatools/contracts/baseSchemas";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { usePrimaryEnvironmentId } from "../../state/environments";
@@ -32,7 +33,7 @@ import {
   makeAgentGroupProfile,
   resolveAgentGroupSelection,
 } from "./AgentGroupDialog.logic";
-import { type AgentRosterEntry } from "./useAgents";
+import type { AgentRosterEntry } from "./useAgents";
 
 export function AgentGroupDialog({
   agents,
@@ -46,6 +47,7 @@ export function AgentGroupDialog({
   onClose: () => void;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const draft = useAgentDialogStore((state) =>
     page && !existing ? state.channelCreationDraft : null,
   );
@@ -127,6 +129,7 @@ export function AgentGroupDialog({
         selection.lead,
         selectedIds,
         existing?.project.agentProfile ?? undefined,
+        messages,
       );
       const linked = projects.find((project) => project.id === linkedProjectId);
       const agentProfile = {

@@ -1,4 +1,5 @@
-import { ThreadId, type DeviceServiceState } from "@elysiatools/contracts";
+import { ThreadId } from "@elysiatools/contracts/baseSchemas";
+import type { DeviceServiceState } from "@elysiatools/contracts/device";
 import { describe, expect, it } from "vite-plus/test";
 import { selectedThreadDevicePreview, threadDevicePreviews } from "./threadDevicePreviews.ts";
 

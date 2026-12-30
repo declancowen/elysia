@@ -1,13 +1,12 @@
 import { describe, expect, it } from "@effect/vitest";
+import { EnvironmentId, ProjectId } from "@elysiatools/contracts/baseSchemas";
+import type { ServerConfig } from "@elysiatools/contracts/server";
 import {
   DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
   MAX_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
   MIN_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
-  ProjectId,
-  type ServerConfig,
   type ServerSettings,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/settings";
 
 import {
   clampAutoSettleDays,

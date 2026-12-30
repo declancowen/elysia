@@ -5,7 +5,8 @@ import { useBlocker, useNavigate } from "@tanstack/react-router";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { useStableCallback } from "../../hooks/useStableCallback";
-import { PageId, ProjectId, type EnvironmentId, type Page } from "@elysiatools/contracts";
+import { PageId, type Page } from "@elysiatools/contracts/page";
+import { ProjectId, type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,

@@ -1,9 +1,6 @@
-import {
-  SOURCE_CONTROL_MEDIA_ASSET,
-  type AssetResource,
-  type ChatFileAttachment,
-  type EnvironmentId,
-} from "@elysiatools/contracts";
+import { SOURCE_CONTROL_MEDIA_ASSET, type AssetResource } from "@elysiatools/contracts/assets";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { ChatFileAttachment } from "@elysiatools/contracts/chatAttachment";
 import { videoMimeType } from "@elysiatools/shared/video";
 
 import type { DraftComposerFileAttachment } from "./composerImages";

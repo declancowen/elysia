@@ -2,10 +2,10 @@ import {
   codexFeedbackNotice,
   type CodexFeedbackSubmission,
 } from "@elysiatools/client-runtime/state/threads";
+import { mSource, msg } from "gt-react";
 import { MessageSquareIcon } from "~/icons";
-import { msg } from "gt-react";
 import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { type MessageResolver } from "../../i18n/messages";
 import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
 import { type ComposerBannerStackItem } from "./ComposerBannerStack";
@@ -13,7 +13,7 @@ import { type ComposerBannerStackItem } from "./ComposerBannerStack";
 export function feedbackBannerItem(
   submission: CodexFeedbackSubmission,
   onDismiss: () => void,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ComposerBannerStackItem | null {
   const notice = codexFeedbackNotice(submission, resolve);
   if (!notice) return null;
@@ -38,8 +38,9 @@ export function feedbackBannerItem(
             }).catch((error: unknown) => {
               toastManager.add({
                 type: "error",
-                title: m(msg("Could not copy thread ID")),
-                description: error instanceof Error ? error.message : m(msg("An error occurred.")),
+                title: resolve(msg("Could not copy thread ID")),
+                description:
+                  error instanceof Error ? error.message : resolve(msg("An error occurred.")),
               });
             });
           }}

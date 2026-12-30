@@ -1,8 +1,7 @@
-import {
-  EnvironmentId,
-  ProviderDriverKind,
-  type AcpRegistrySearchAgent,
-} from "@elysiatools/contracts";
+import { cloneElement } from "react";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { ProviderDriverKind } from "@elysiatools/contracts/providerInstance";
+import { type AcpRegistrySearchAgent } from "@elysiatools/contracts/acpRegistry";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { createElementTreeRenderer, elementText, visitElements } from "../../test/reactElementTree";
 
@@ -86,6 +85,16 @@ function render(onOpenChange = vi.fn()) {
 }
 
 function findByChildren(tree: ReturnType<typeof render>, children: string) {
+  if (children === "Add provider") {
+    const form = visitElements(tree, (element) => element.type === "form")!;
+    const save = visitElements(tree, (element) => element.props.type === "submit")!;
+    return cloneElement(save, {
+      onClick: () =>
+        (form.props.onSubmit as (event: { preventDefault: () => void }) => void)({
+          preventDefault() {},
+        }),
+    });
+  }
   const clickable = visitElements(
     tree,
     (element) =>
@@ -121,6 +130,7 @@ function renderDialog() {
 }
 
 function button(dialog: unknown, label: string) {
+  if (label === "Add provider") return findByChildren(dialog as ReturnType<typeof render>, label);
   const element = visitElements(
     dialog,
     (entry) =>
@@ -132,7 +142,7 @@ function button(dialog: unknown, label: string) {
 
 function prepareInstance() {
   let dialog = renderDialog();
-  (button(dialog, "Configure manually").props.onClick as () => void)();
+  (button(dialog, "Next").props.onClick as () => void)();
   dialog = renderDialog();
   const label = visitElements(dialog, (entry) => entry.props.placeholder === "e.g. Work");
   if (!label) throw new Error("Missing instance label input.");
@@ -140,7 +150,6 @@ function prepareInstance() {
     target: { value: "Work" },
   });
   dialog = renderDialog();
-  (button(dialog, "Next").props.onClick as () => void)();
   return renderDialog();
 }
 
@@ -158,15 +167,13 @@ describe("AddProviderInstanceDialog environment routing", () => {
     let tree = render();
     const group = visitElements(
       tree,
-      (element) => element.props["aria-labelledby"] === "add-instance-driver-label",
+      (element) => typeof element.type === "function" && element.type.name === "ProviderOptionGrid",
     );
     (group!.props.onValueChange as (value: string) => void)("cursor");
     tree = render();
     (findByChildren(tree, "Next").props.onClick as () => void)();
     tree = render();
-    (findByChildren(tree, "Next").props.onClick as () => void)();
-    tree = render();
-    (findByChildren(tree, "Add instance").props.onClick as () => void)();
+    (findByChildren(tree, "Add provider").props.onClick as () => void)();
     await Promise.resolve();
     expect(settingsHooks.mutate).toHaveBeenCalledWith({
       operation: "create",
@@ -182,12 +189,15 @@ describe("AddProviderInstanceDialog environment routing", () => {
       },
     });
     let tree = render();
-    // Codex offers ChatGPT sign-in first; manual setup keeps the existing CLI flow.
-    (findByChildren(tree, "Configure manually").props.onClick as () => void)();
+    const options = visitElements(
+      tree,
+      (element) => typeof element.type === "function" && element.type.name === "ProviderOptionGrid",
+    )!;
+    (options.props.onValueChange as (value: string) => void)("codex");
     tree = render();
     (findByChildren(tree, "Next").props.onClick as () => void)();
     tree = render();
-    (findByChildren(tree, "Add instance").props.onClick as () => void)();
+    (findByChildren(tree, "Add provider").props.onClick as () => void)();
     await Promise.resolve();
     expect(settingsHooks.mutate).toHaveBeenCalledWith({
       operation: "create",
@@ -195,7 +205,7 @@ describe("AddProviderInstanceDialog environment routing", () => {
       instance: {
         driver: "codex",
         enabled: true,
-        displayName: "Codex",
+        displayName: "Codex 3",
         config: { setupMode: "existing" },
       },
     });
@@ -222,12 +232,10 @@ describe("AddProviderInstanceDialog environment routing", () => {
     expect(
       visitElements(identityStep, (element) => {
         const content = elementText(element.props.children);
-        return content?.includes("4.2.0") === true && content.includes("binary");
+        return content?.includes("4.2.0") === true && content.includes("Kilo Code");
       }),
     ).not.toBeNull();
-    (
-      findByChildren(identityStep, "Continue to sign-in").props.onClick as (() => void) | undefined
-    )?.();
+    (findByChildren(identityStep, "Add provider").props.onClick as (() => void) | undefined)?.();
     expect(settingsHooks.mutate).toHaveBeenCalledWith({
       operation: "create",
       instanceId: "acpRegistry_kilo_code",
@@ -273,15 +281,18 @@ describe("AddProviderInstanceDialog environment routing", () => {
     tree = render();
     const configuration = visitElements(
       tree,
-      (element) => element.props.idPrefix === "add-provider-acpRegistry-manual",
+      (element) => element.props.idPrefix === "add-provider-agentId",
     );
     (configuration!.props.onChange as (value: Record<string, unknown>) => void)({
       agentId: "devin",
     });
     tree = render();
-    (findByChildren(tree, "Next").props.onClick as () => void)();
+    const name = visitElements(tree, (element) => element.props.id === "add-provider-label")!;
+    (name.props.onChange as (event: { target: { value: string } }) => void)({
+      target: { value: "Custom" },
+    });
     tree = render();
-    (findByChildren(tree, "Continue to sign-in").props.onClick as () => void)();
+    (findByChildren(tree, "Add provider").props.onClick as () => void)();
     await Promise.resolve();
     await Promise.resolve();
     expect(settingsHooks.mutate).toHaveBeenCalledWith({
@@ -290,6 +301,7 @@ describe("AddProviderInstanceDialog environment routing", () => {
       instance: {
         driver: "acpRegistry",
         enabled: true,
+        displayName: "Custom",
         config: { agentId: "devin" },
       },
     });
@@ -314,14 +326,14 @@ describe("AddProviderInstanceDialog environment routing", () => {
     );
     (search!.props.onLocalConfiguration as () => void)();
     tree = render(onOpenChange);
-    (findByChildren(tree, "Next").props.onClick as () => void)();
+    (findByChildren(tree, "Add provider").props.onClick as () => void)();
     tree = render(onOpenChange);
-    expect(findByChildren(tree, "Executable is required.")).not.toBeNull();
+    expect(findByChildren(tree, "Enter the command that starts the agent.")).not.toBeNull();
     expect(settingsHooks.mutate).not.toHaveBeenCalled();
 
     const configuration = visitElements(
       tree,
-      (element) => element.props.idPrefix === "add-provider-acpRegistry-manual",
+      (element) => element.props.idPrefix === "add-provider-command",
     );
     const commandArgs = ["--profile", "acp", " literal $(value) ; ", ""];
     (configuration!.props.onChange as (value: Record<string, unknown>) => void)({
@@ -337,14 +349,12 @@ describe("AddProviderInstanceDialog environment routing", () => {
     const environment = [{ name: "DSH_PROFILE", value: "work", sensitive: false }];
     (environmentEditor!.props.onChange as (value: typeof environment) => void)(environment);
     tree = render(onOpenChange);
-    (findByChildren(tree, "Next").props.onClick as () => void)();
-    tree = render(onOpenChange);
     const label = visitElements(tree, (element) => element.props.id === "add-provider-label");
     (label!.props.onChange as (event: { target: { value: string } }) => void)({
       target: { value: "Deepseek Harness" },
     });
     tree = render(onOpenChange);
-    (findByChildren(tree, "Add instance").props.onClick as () => void)();
+    (findByChildren(tree, "Add provider").props.onClick as () => void)();
     await Promise.resolve();
     await Promise.resolve();
 
@@ -378,9 +388,7 @@ describe("AddProviderInstanceDialog environment routing", () => {
     await selectPreparedAcp();
 
     const identityStep = render(onOpenChange);
-    (
-      findByChildren(identityStep, "Continue to sign-in").props.onClick as (() => void) | undefined
-    )?.();
+    (findByChildren(identityStep, "Add provider").props.onClick as (() => void) | undefined)?.();
     await Promise.resolve();
     await Promise.resolve();
 
@@ -389,48 +397,47 @@ describe("AddProviderInstanceDialog environment routing", () => {
 
   it("adds an instance with the selected environment's provider grant alone", async () => {
     const dialog = prepareInstance();
-    (button(dialog, "Add instance").props.onClick as () => void)();
+    (button(dialog, "Add provider").props.onClick as () => void)();
 
     await Promise.resolve();
     expect(settingsHooks.mutate).toHaveBeenCalledWith({
       operation: "create",
-      instanceId: "codex_work",
+      instanceId: "cursor_work",
       instance: {
-        driver: "codex",
+        driver: "cursor",
         enabled: true,
         displayName: "Work",
-        config: { setupMode: "existing" },
       },
     });
     expect(actions.toast).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "success", title: "Provider instance added" }),
+      expect.objectContaining({ type: "success", title: "Work added" }),
     );
     expect(actions.onOpenChange).toHaveBeenCalledWith(false);
   });
 
   it("rejects a queued save after the provider grant is revoked", () => {
     const dialog = prepareInstance();
-    const save = button(dialog, "Add instance").props.onClick as () => void;
+    const save = button(dialog, "Add provider").props.onClick as () => void;
     actions.canManageProviders = false;
     save();
 
     expect(settingsHooks.mutate).not.toHaveBeenCalled();
     expect(actions.toast).not.toHaveBeenCalled();
     expect(actions.onOpenChange).not.toHaveBeenCalled();
-    expect(button(renderDialog(), "Add instance").props.disabled).toBe(true);
+    expect(button(renderDialog(), "Add provider").props.disabled).toBe(true);
   });
 
   it("keeps a denied draft available when the provider grant arrives", async () => {
     actions.canManageProviders = false;
     let dialog = prepareInstance();
-    (button(dialog, "Add instance").props.onClick as () => void)();
+    (button(dialog, "Add provider").props.onClick as () => void)();
     expect(settingsHooks.mutate).not.toHaveBeenCalled();
     expect(actions.toast).not.toHaveBeenCalled();
 
     actions.canManageProviders = true;
     dialog = renderDialog();
-    expect(button(dialog, "Add instance").props.disabled).toBe(false);
-    (button(dialog, "Add instance").props.onClick as () => void)();
+    expect(button(dialog, "Add provider").props.disabled).toBe(false);
+    (button(dialog, "Add provider").props.onClick as () => void)();
     await Promise.resolve();
     expect(settingsHooks.mutate).toHaveBeenCalledOnce();
     expect(actions.onOpenChange).toHaveBeenCalledWith(false);
@@ -438,8 +445,8 @@ describe("AddProviderInstanceDialog environment routing", () => {
 });
 
 // Retained upstream provider flows run only in this fixture; production stays native-only.
-vi.mock("../../../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
-  ...(await original<typeof import("@elysiatools/contracts")>()),
+vi.mock("@elysiatools/contracts/forkPolicy", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts/forkPolicy")>()),
   SINGLE_PROVIDER_UI: false,
   isEnabledProviderDriver: () => true,
 }));

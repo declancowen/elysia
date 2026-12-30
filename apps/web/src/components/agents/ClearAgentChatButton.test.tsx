@@ -5,7 +5,7 @@ vi.mock("vite-plus/test/browser", () => ({
 import { render as renderUi, type Screen } from "../../../test/render";
 import { act } from "../../../test/act";
 import { expect, it, vi } from "vite-plus/test";
-import { EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts/baseSchemas";
 import { ClearAgentChatButton } from "./ClearAgentChatButton";
 
 // @vitest-environment jsdom

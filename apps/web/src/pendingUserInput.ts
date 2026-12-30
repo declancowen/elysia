@@ -1,10 +1,11 @@
-import {
-  type PreviewAnnotationContextRecord,
-  type PreviewAnnotationPayload,
-  type ReviewCommentContextRecord,
-  type ThreadContextRecord,
-  type UserInputQuestion,
-} from "@elysiatools/contracts";
+import type {
+  PreviewAnnotationContextRecord,
+  ReviewCommentContextRecord,
+  TerminalContextRecord,
+  ThreadContextRecord,
+} from "@elysiatools/contracts/composerContext";
+import type { PreviewAnnotationPayload } from "@elysiatools/contracts/ipc";
+import type { UserInputQuestion } from "@elysiatools/contracts/providerRuntime";
 import {
   projectComposerContextForProvider,
   replaceComposerContextReferences,
@@ -17,25 +18,31 @@ import {
   type PendingUserInputAnswer,
   type PendingUserInputDraftAnswer,
 } from "@elysiatools/client-runtime/state/pending-user-input";
-import { collectInlineContextIds } from "./lib/composerContextReferences";
+
+import { collectInlineContextIds } from "@elysiatools/client-runtime/composer-editor/inline-context-references";
 import {
   previewAnnotationContextRecord,
   reviewCommentContextRecord,
+  terminalContextRecord,
 } from "./lib/composerContextRecords";
-import { type ReviewCommentContext } from "./reviewCommentContext";
+import type { TerminalContextDraft } from "./lib/terminalContext";
+import type { ReviewCommentContext } from "./reviewCommentContext";
 
 type AnswerContextRecord =
   | ThreadContextRecord
   | ReviewCommentContextRecord
-  | PreviewAnnotationContextRecord;
+  | PreviewAnnotationContextRecord
+  | TerminalContextRecord;
 
-// Diff comments and preview annotations land in the thread draft even when their chip is in an answer.
+// Diff comments, preview annotations and terminal excerpts land in the thread draft even when
+// their chip is in an answer.
 export function answerContextRecords(
   questionDraft: { threadContexts: ReadonlyArray<ThreadContextRecord> } | null | undefined,
   threadDraft:
     | {
         reviewComments: ReadonlyArray<ReviewCommentContext>;
         previewAnnotations: ReadonlyArray<PreviewAnnotationPayload>;
+        terminalContexts: ReadonlyArray<TerminalContextDraft>;
       }
     | null
     | undefined,
@@ -46,6 +53,7 @@ export function answerContextRecords(
     ...(threadDraft?.previewAnnotations ?? []).map((annotation) =>
       previewAnnotationContextRecord(annotation),
     ),
+    ...(threadDraft?.terminalContexts ?? []).map(terminalContextRecord),
   ];
 }
 

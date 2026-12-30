@@ -1,4 +1,4 @@
-import { DesktopAppActivationResponse } from "@elysiatools/contracts";
+import { DesktopAppActivationResponse } from "@elysiatools/contracts/desktopAppActivation";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

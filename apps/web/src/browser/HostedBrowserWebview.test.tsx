@@ -1,12 +1,8 @@
 import { act } from "../../test/act";
-import {
-  DEFAULT_CLIENT_SETTINGS,
-  EnvironmentId,
-  FILL_PREVIEW_VIEWPORT,
-  ThreadId,
-  type ClientSettings,
-  type DesktopPreviewBridge,
-} from "@elysiatools/contracts";
+import { DEFAULT_CLIENT_SETTINGS, type ClientSettings } from "@elysiatools/contracts/settings";
+import { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import { FILL_PREVIEW_VIEWPORT } from "@elysiatools/contracts/preview";
+import { type DesktopPreviewBridge } from "@elysiatools/contracts/ipc";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
@@ -32,6 +28,7 @@ vi.mock("~/localApi", () => ({
 }));
 
 vi.mock("~/components/preview/previewBridge", () => ({
+  guestRequests: new Map<string, (url?: string) => boolean>(),
   previewBridge: {
     createTab: mocks.createTab,
     closeTab: mocks.closeTab,
@@ -77,6 +74,7 @@ beforeEach(() => {
   });
 
   vi.stubGlobal("window", globalThis);
+  vi.stubGlobal("document", Object.assign(new EventTarget(), { fullscreenElement: null }));
   const windowEvents = new EventTarget();
   vi.stubGlobal("addEventListener", windowEvents.addEventListener.bind(windowEvents));
   vi.stubGlobal("removeEventListener", windowEvents.removeEventListener.bind(windowEvents));

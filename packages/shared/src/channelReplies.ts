@@ -1,10 +1,9 @@
 import {
   ChannelReply,
   ComposerContextId,
-  type MessageId,
-  type RunId,
   type OrchestrationMessageContext,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/composerContext";
+import { type MessageId, type RunId } from "@elysiatools/contracts/baseSchemas";
 import * as Schema from "effect/Schema";
 import * as Option from "effect/Option";
 

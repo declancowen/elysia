@@ -6,12 +6,11 @@ import {
   reconcileThreadPullRequestSnapshots,
 } from "@elysiatools/client-runtime/state/pull-requests";
 import { threadPullRequestKeyOf } from "@elysiatools/client-runtime/thread-pull-requests";
-import type {
-  EnvironmentId,
-  PullRequestSummary,
-  ThreadPullRequestLink,
-} from "@elysiatools/contracts";
-import { Atom, type AtomRegistry } from "effect/reactivity";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { PullRequestSummary } from "@elysiatools/contracts/pullRequest";
+import type { ThreadPullRequestLink } from "@elysiatools/contracts/threadPullRequest";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { useCallback } from "react";
 
 import { appAtomRegistry } from "./registry.ts";

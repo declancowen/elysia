@@ -1,9 +1,10 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { chooseLoadBalancedEnvironment } from "@elysiatools/client-runtime/load-balancing";
 import { executeAtomQuery } from "@elysiatools/client-runtime/state/runtime";
-import { type EnvironmentId } from "@elysiatools/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 import { useContext } from "react";
+
 import { serverEnvironment } from "../state/server";
 
 // Mirrors the freshness window in chooseLoadBalancedEnvironment.

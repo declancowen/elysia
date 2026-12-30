@@ -1,4 +1,4 @@
-import { type DesktopUpdateChannel, type DesktopUpdateState } from "@elysiatools/contracts";
+import type { DesktopUpdateChannel, DesktopUpdateState } from "@elysiatools/contracts/ipc";
 import { describe, expect, it } from "vite-plus/test";
 
 import { prepareLocalTrackSwitch } from "./updateTrackSwitch.logic";

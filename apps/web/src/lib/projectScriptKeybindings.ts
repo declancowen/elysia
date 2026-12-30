@@ -3,10 +3,11 @@ import {
   type KeybindingCommand,
   type KeybindingRule,
   type ResolvedKeybindingsConfig,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/keybindings";
 import * as Schema from "effect/Schema";
 import { msg } from "gt-react";
-import { m } from "../i18n/messages";
+
+import { translatableError } from "@elysiatools/client-runtime/errors";
 
 const PROJECT_SCRIPT_KEYBINDING_INVALID_MESSAGE = msg("Invalid keybinding.");
 
@@ -27,7 +28,7 @@ export function decodeProjectScriptKeybindingRule(input: {
   if (!normalizedKey) return null;
 
   if (input.command === null) {
-    throw new Error(m(PROJECT_SCRIPT_KEYBINDING_INVALID_MESSAGE));
+    throw translatableError(PROJECT_SCRIPT_KEYBINDING_INVALID_MESSAGE);
   }
 
   const decoded = decodeKeybindingRule({
@@ -35,7 +36,7 @@ export function decodeProjectScriptKeybindingRule(input: {
     command: input.command,
   });
   if (decoded._tag === "None") {
-    throw new Error(m(PROJECT_SCRIPT_KEYBINDING_INVALID_MESSAGE));
+    throw translatableError(PROJECT_SCRIPT_KEYBINDING_INVALID_MESSAGE);
   }
   return decoded.value;
 }

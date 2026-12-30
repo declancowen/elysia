@@ -1,13 +1,14 @@
 import { describe, expect, it } from "@effect/vitest";
 import {
-  EnvironmentId,
-  ThreadId,
   AuthFilesystemReadScope,
   EnvironmentAuthorizationError,
-  type FilesystemEntryMetadata,
-  type FilesystemGetMetadataInput,
-  WS_METHODS,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/auth";
+import { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import type {
+  FilesystemEntryMetadata,
+  FilesystemGetMetadataInput,
+} from "@elysiatools/contracts/filesystem";
+import { WS_METHODS } from "@elysiatools/contracts/rpc";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -15,7 +16,8 @@ import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import * as Schema from "effect/Schema";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import { AVAILABLE_CONNECTION_STATE, BearerConnectionTarget } from "../connection/model.ts";
 import * as EnvironmentRegistry from "../connection/registry.ts";

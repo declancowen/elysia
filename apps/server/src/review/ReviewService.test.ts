@@ -1,33 +1,95 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
-import { ProjectId } from "@elysiatools/contracts";
-
+import { EventId, ProjectId } from "@elysiatools/contracts/baseSchemas";
+import * as HostProcess from "@elysiatools/shared/HostProcess";
 import * as ServerConfig from "../config.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsDriverRegistry from "../vcs/VcsDriverRegistry.ts";
+import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as KnownWorkspaces from "../workspace/KnownWorkspaces.ts";
 import * as ReviewService from "./ReviewService.ts";
-
 function layer(input: {
   readonly workspaceRoot: string;
   readonly baseDir: string;
-  readonly detectCalls?: Array<{ readonly cwd: string }>;
+  readonly detectCalls?: Array<{
+    readonly cwd: string;
+  }>;
   readonly worktreesDirectory?: string;
   readonly previousWorktreesDirectories?: ReadonlyArray<string>;
   readonly projectRoots?: ReadonlyArray<string> | "unavailable";
   /** Tracked by the first project. */
   readonly trackedFolders?: ReadonlyArray<string>;
-  readonly threadWorktrees?: ReadonlyArray<{ worktreePath: string; deleted?: boolean }>;
-  readonly gitWorktrees?: ReadonlyArray<string>;
+  readonly threadWorktrees?: ReadonlyArray<{
+    worktreePath: string;
+    deleted?: boolean;
+  }>;
 }) {
   const projectRoots = input.projectRoots ?? [];
+  const sqlite = SqlitePersistence.layerMemory;
+  const projectStore =
+    projectRoots === "unavailable"
+      ? Layer.effect(
+          ProjectStore.ProjectStoreV2,
+          Effect.map(ProjectStore.ProjectStoreV2, (store) =>
+            ProjectStore.ProjectStoreV2.of({
+              ...store,
+              listShells: () =>
+                Effect.fail(
+                  new ProjectStore.ProjectStoreV2Error({ operation: "list", cause: "offline" }),
+                ),
+            }),
+          ),
+        ).pipe(Layer.provide(ProjectStore.layer), Layer.provide(sqlite))
+      : Layer.effectDiscard(
+          Effect.gen(function* () {
+            const projects = yield* ProjectStore.ProjectStoreV2;
+            for (const [index, root] of projectRoots.entries()) {
+              const id = ProjectId.make(`project-${index}`);
+              yield* projects.apply({
+                aggregateKind: "project",
+                aggregateId: id,
+                sequence: 1,
+                eventId: EventId.make(`event-review-project-${index}`),
+                type: "project.created",
+                occurredAt: "2026-01-01T00:00:00.000Z",
+                commandId: null,
+                causationEventId: null,
+                correlationId: null,
+                metadata: {},
+                payload: {
+                  projectId: id,
+                  title: `Project ${index}`,
+                  workspaceRoot: root,
+                  ...(index === 0 && input.trackedFolders !== undefined
+                    ? {
+                        trackedFolders: input.trackedFolders.map((path) => ({
+                          path,
+                          name: path,
+                        })),
+                      }
+                    : {}),
+                  defaultModelSelection: null,
+                  scripts: [],
+                  createdAt: "2026-01-01T00:00:00.000Z",
+                  updatedAt: "2026-01-01T00:00:00.000Z",
+                },
+              });
+            }
+          }),
+        ).pipe(Layer.provideMerge(ProjectStore.layer), Layer.provide(sqlite));
+  const serverConfig = ServerConfig.layerTest(input.workspaceRoot, input.baseDir);
+  const gitDriver = GitVcsDriver.layer.pipe(
+    Layer.provide(serverConfig),
+    Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+  );
   return ReviewService.layer.pipe(
     Layer.provide(KnownWorkspaces.layer),
     Layer.provide(
@@ -48,63 +110,40 @@ function layer(input: {
             `;
           }
         }),
-      ).pipe(Layer.provideMerge(SqlitePersistence.layerMemory)),
+      ).pipe(Layer.provideMerge(sqlite)),
     ),
+    Layer.provide(projectStore),
     Layer.provide(
-      Layer.mock(ProjectStore.ProjectStoreV2)({
-        listShells: () =>
-          projectRoots === "unavailable"
-            ? Effect.fail(
-                new ProjectStore.ProjectStoreV2Error({ operation: "list", cause: "offline" }),
-              )
-            : Effect.succeed(
-                projectRoots.map((workspaceRoot, index) => ({
-                  id: ProjectId.make(`project-${index}`),
-                  title: `Project ${index}`,
-                  workspaceRoot,
-                  ...(index === 0 && input.trackedFolders !== undefined
-                    ? {
-                        trackedFolders: input.trackedFolders.map((path) => ({
-                          path,
-                          name: path,
-                        })),
-                      }
-                    : {}),
-                  defaultModelSelection: null,
-                  scripts: [],
-                  createdAt: "2026-01-01T00:00:00.000Z",
-                  updatedAt: "2026-01-01T00:00:00.000Z",
-                })),
-              ),
-      }),
-    ),
-    Layer.provide(
-      Layer.mock(VcsDriverRegistry.VcsDriverRegistry)({
-        get: () => Effect.die("unexpected VCS registry get"),
-        resolve: () => Effect.die("unexpected VCS registry resolve"),
-        detect: (request) =>
-          Effect.sync(() => {
-            input.detectCalls?.push({ cwd: request.cwd });
-            return null;
+      Layer.effect(
+        VcsDriverRegistry.VcsDriverRegistry,
+        Effect.map(VcsDriverRegistry.VcsDriverRegistry, (registry) =>
+          VcsDriverRegistry.VcsDriverRegistry.of({
+            ...registry,
+            detect: (request) =>
+              Effect.suspend(() => {
+                input.detectCalls?.push({ cwd: request.cwd });
+                return registry.detect(request);
+              }),
           }),
-      }),
+        ),
+      ).pipe(
+        Layer.provide(VcsDriverRegistry.layer),
+        Layer.provide(VcsProcess.layer),
+        Layer.provide(serverConfig),
+        Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+      ),
     ),
-    Layer.provide(
-      Layer.mock(GitVcsDriver.GitVcsDriver)({
-        listWorktreePaths: () => Effect.succeed([...(input.gitWorktrees ?? [])]),
-      }),
-    ),
+    Layer.provide(gitDriver),
     Layer.provide(
       ServerSettings.ServerSettingsService.layerTest({
         worktreesDirectory: input.worktreesDirectory ?? "",
         previousWorktreesDirectories: [...(input.previousWorktreesDirectories ?? [])],
       }),
     ),
-    Layer.provide(ServerConfig.layerTest(input.workspaceRoot, input.baseDir)),
+    Layer.provide(serverConfig),
     Layer.provideMerge(NodeServices.layer),
   );
 }
-
 describe("ReviewService", () => {
   it.effect("rejects diff preview cwd outside the configured workspace roots", () =>
     Effect.gen(function* () {
@@ -114,13 +153,13 @@ describe("ReviewService", () => {
       });
       const outsideRoot = yield* fs.makeTempDirectoryScoped({ prefix: "elysia-review-outside-" });
       const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "elysia-review-base-" });
-      const detectCalls: Array<{ readonly cwd: string }> = [];
-
+      const detectCalls: Array<{
+        readonly cwd: string;
+      }> = [];
       const error = yield* Effect.gen(function* () {
         const review = yield* ReviewService.ReviewService;
         return yield* review.getDiffPreview({ cwd: outsideRoot }).pipe(Effect.flip);
       }).pipe(Effect.provide(layer({ workspaceRoot, baseDir, detectCalls })));
-
       assert.strictEqual(error._tag, "VcsRepositoryDetectionError");
       assert.strictEqual(error.operation, "ReviewService.getDiffPreview");
       assert.match(
@@ -130,46 +169,44 @@ describe("ReviewService", () => {
       assert.deepStrictEqual(detectCalls, []);
     }).pipe(Effect.provide(NodeServices.layer)),
   );
-
-  it.effect("allows previous custom worktree locations but never a filesystem root", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const workspaceRoot = yield* fs.makeTempDirectoryScoped({
-        prefix: "elysia-review-workspace-",
-      });
-      const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "elysia-review-base-" });
-      const previous = yield* fs.makeTempDirectoryScoped({
-        prefix: "elysia-review-old-worktrees-",
-      });
-      const outsideRoot = yield* fs.makeTempDirectoryScoped({ prefix: "elysia-review-outside-" });
-
-      const result = yield* Effect.gen(function* () {
-        const review = yield* ReviewService.ReviewService;
-        return yield* review.getDiffPreview({ cwd: previous });
-      }).pipe(
-        Effect.provide(
-          layer({
-            workspaceRoot,
-            baseDir,
-            worktreesDirectory: "/",
-            previousWorktreesDirectories: [previous],
-          }),
-        ),
-      );
-      assert.strictEqual(result.cwd, previous);
-
-      const rootLink = `${baseDir}/root-link`;
-      yield* fs.symlink("/", rootLink);
-      for (const worktreesDirectory of ["/", rootLink]) {
-        const error = yield* Effect.gen(function* () {
+  it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
+    "allows previous custom worktree locations but never a filesystem root",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const workspaceRoot = yield* fs.makeTempDirectoryScoped({
+          prefix: "elysia-review-workspace-",
+        });
+        const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "elysia-review-base-" });
+        const previous = yield* fs.makeTempDirectoryScoped({
+          prefix: "elysia-review-old-worktrees-",
+        });
+        const outsideRoot = yield* fs.makeTempDirectoryScoped({ prefix: "elysia-review-outside-" });
+        const result = yield* Effect.gen(function* () {
           const review = yield* ReviewService.ReviewService;
-          return yield* review.getDiffPreview({ cwd: outsideRoot }).pipe(Effect.flip);
-        }).pipe(Effect.provide(layer({ workspaceRoot, baseDir, worktreesDirectory })));
-        assert.strictEqual(error._tag, "VcsRepositoryDetectionError");
-      }
-    }).pipe(Effect.provide(NodeServices.layer)),
+          return yield* review.getDiffPreview({ cwd: previous });
+        }).pipe(
+          Effect.provide(
+            layer({
+              workspaceRoot,
+              baseDir,
+              worktreesDirectory: "/",
+              previousWorktreesDirectories: [previous],
+            }),
+          ),
+        );
+        assert.strictEqual(result.cwd, previous);
+        const rootLink = `${baseDir}/root-link`;
+        yield* fs.symlink("/", rootLink);
+        for (const worktreesDirectory of ["/", rootLink]) {
+          const error = yield* Effect.gen(function* () {
+            const review = yield* ReviewService.ReviewService;
+            return yield* review.getDiffPreview({ cwd: outsideRoot }).pipe(Effect.flip);
+          }).pipe(Effect.provide(layer({ workspaceRoot, baseDir, worktreesDirectory })));
+          assert.strictEqual(error._tag, "VcsRepositoryDetectionError");
+        }
+      }).pipe(Effect.provide(NodeServices.layer)),
   );
-
   it.effect("allows registered project roots outside the server cwd", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -181,13 +218,11 @@ describe("ReviewService", () => {
       const sibling = `${projectRoot}-sibling`;
       yield* fs.makeDirectory(sibling);
       yield* Effect.addFinalizer(() => fs.remove(sibling, { recursive: true }).pipe(Effect.ignore));
-
       const review = (cwd: string, projectRoots: ReadonlyArray<string> | "unavailable") =>
         Effect.gen(function* () {
           const service = yield* ReviewService.ReviewService;
           return yield* service.getDiffPreview({ cwd });
         }).pipe(Effect.provide(layer({ workspaceRoot, baseDir, projectRoots })));
-
       assert.strictEqual((yield* review(projectRoot, [projectRoot])).cwd, projectRoot);
       assert.strictEqual((yield* review(projectChild, [projectRoot])).cwd, projectChild);
       const dottedChild = `${projectRoot}/..feature`;
@@ -203,7 +238,6 @@ describe("ReviewService", () => {
       }
     }).pipe(Effect.provide(NodeServices.layer)),
   );
-
   it.effect("allows a project's tracked folders outside the project folder", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -219,7 +253,6 @@ describe("ReviewService", () => {
       yield* fs.makeDirectory(nested, { recursive: true });
       yield* fs.makeDirectory(untracked);
       yield* fs.symlink(repository, linked);
-
       const review = (
         cwd: string,
         trackedFolders: ReadonlyArray<string>,
@@ -229,7 +262,6 @@ describe("ReviewService", () => {
           const service = yield* ReviewService.ReviewService;
           return yield* service.getDiffPreview({ cwd });
         }).pipe(Effect.provide(layer({ workspaceRoot, baseDir, projectRoots, trackedFolders })));
-
       assert.strictEqual((yield* review(repository, [repository])).cwd, repository);
       assert.strictEqual((yield* review(nested, [repository])).cwd, nested);
       // Tracked under a symlink's name, reached by the real path, and the reverse.
@@ -249,19 +281,43 @@ describe("ReviewService", () => {
       }
     }).pipe(Effect.provide(NodeServices.layer)),
   );
-
   it.effect("allows the worktree a thread is bound to, and nothing else outside the project", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const workspaceRoot = yield* fs.makeTempDirectoryScoped({ prefix: "t3-review-workspace-" });
       const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-review-base-" });
       const project = yield* fs.makeTempDirectoryScoped({ prefix: "t3-review-project-" });
-      const bound = yield* fs.makeTempDirectoryScoped({ prefix: "t3-review-bound-" });
-      const deleted = yield* fs.makeTempDirectoryScoped({ prefix: "t3-review-deleted-" });
+      const worktreesParent = yield* fs.makeTempDirectoryScoped({ prefix: "t3-review-worktrees-" });
+      const bound = `${worktreesParent}/bound`;
+      const deleted = `${worktreesParent}/deleted`;
       const unbound = yield* fs.makeTempDirectoryScoped({ prefix: "t3-review-unbound-" });
       const claimed = yield* fs.makeTempDirectoryScoped({ prefix: "t3-review-claimed-" });
+      yield* Effect.gen(function* () {
+        const git = yield* GitVcsDriver.GitVcsDriver;
+        const run = (...args: ReadonlyArray<string>) =>
+          git.execute({ operation: "ReviewService.test.git", cwd: project, args });
+        yield* run("init", "-b", "main");
+        yield* run(
+          "-c",
+          "user.name=ReviewService",
+          "-c",
+          "user.email=review@example.test",
+          "commit",
+          "--allow-empty",
+          "-m",
+          "init",
+        );
+        yield* run("worktree", "add", "--detach", bound);
+        yield* run("worktree", "add", "--detach", deleted);
+      }).pipe(
+        Effect.provide(
+          GitVcsDriver.layer.pipe(
+            Layer.provide(ServerConfig.layerTest(workspaceRoot, baseDir)),
+            Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+          ),
+        ),
+      );
       yield* fs.makeDirectory(`${bound}/sub`);
-
       const review = (cwd: string) =>
         Effect.gen(function* () {
           const service = yield* ReviewService.ReviewService;
@@ -272,7 +328,6 @@ describe("ReviewService", () => {
               workspaceRoot,
               baseDir,
               projectRoots: [project],
-              gitWorktrees: [project, bound, deleted],
               threadWorktrees: [
                 { worktreePath: bound },
                 { worktreePath: claimed },
@@ -283,7 +338,6 @@ describe("ReviewService", () => {
             }),
           ),
         );
-
       for (const cwd of [bound, `${bound}/sub`]) {
         assert.strictEqual((yield* review(cwd)).cwd, cwd);
       }

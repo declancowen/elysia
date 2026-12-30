@@ -1,6 +1,7 @@
 import { render as renderUi } from "../../test/render";
 import { act } from "../../test/act";
-import { EnvironmentId, type AuthEnvironmentScope } from "@elysiatools/contracts";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { type AuthEnvironmentScope } from "@elysiatools/contracts/auth";
 import { useThreadFindHighlights } from "./chat/threadFindHighlights";
 import { searchableMessageSegments } from "@elysiatools/shared/threadFindText";
 import { countThreadSearchOccurrences } from "@elysiatools/shared/threadSearch";
@@ -79,7 +80,7 @@ vi.mock("../state/use-atom-query-runner", () => ({ useAtomQueryRunner: () => vi.
 vi.mock("../state/use-atom-command", () => ({ useAtomCommand: () => vi.fn() }));
 vi.mock("../state/session", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../state/session")>();
-  const { AuthStandardClientScopes } = await import("@elysiatools/contracts");
+  const { AuthStandardClientScopes } = await import("@elysiatools/contracts/auth");
   const grantedScopes = new Set<AuthEnvironmentScope>(AuthStandardClientScopes);
   const hasScope = (environmentId: EnvironmentId | null, scope: AuthEnvironmentScope) =>
     environmentId !== null && grantedScopes.has(scope);
@@ -287,7 +288,7 @@ describe("ChatMarkdown favicon privacy", () => {
         renderer = create(markdown("https://example.com"));
       });
       expect(renderer!.root.findAllByType("img").map((image) => image.props.src)).toEqual([
-        "https://www.google.com/s2/favicons?domain=example.com&sz=32",
+        "https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&nfrp=2&url=http%3A%2F%2Fexample.com&size=32",
       ]);
       for (const url of ["http://192.168.1.10:8080", "http://localhost:3000", "http://home.arpa"]) {
         await act(async () => {
@@ -585,12 +586,11 @@ describe("ChatMarkdown skill chips", () => {
             cwd="/tmp/project"
             text={text}
             skills={[
-              { name: "2spec", displayName: "2Spec", path: "/tmp/skill/SKILL.md", enabled: true },
+              { name: "2spec", displayName: "2Spec", path: "/tmp/skill/SKILL.md" },
               {
                 name: "20k",
                 displayName: "MoneySkill",
                 path: "/tmp/skill/SKILL.md",
-                enabled: true,
               },
             ]}
           />,
@@ -611,12 +611,12 @@ describe("ChatMarkdown skill chips", () => {
 });
 
 describe("ChatMarkdown file option chips", () => {
-  it("keeps the fallback button text selectable", () => {
+  it("keeps the fallback file link text selectable", () => {
     const html = renderToStaticMarkup(
       <ChatMarkdown cwd="/tmp/project" text="[Source](/tmp/project/src/main.ts)" />,
     );
 
-    expect(html).toContain("<button");
+    expect(html).toContain("<a ");
     expect(html).toContain('aria-haspopup="menu"');
     expect(html).toContain("select-text");
   });
@@ -880,7 +880,7 @@ describe("ChatMarkdown Windows file links", () => {
       <ChatMarkdown
         cwd="C:/Users/shawn/project"
         environmentId={environmentId}
-        text="[Open](C:/Users/shawn/project/src/main.ts)"
+        text="[main.ts](C:/Users/shawn/project/src/main.ts)"
         lineBreaks={!parseRawHtml}
         parseRawHtml={parseRawHtml}
       />,
@@ -895,7 +895,7 @@ describe("ChatMarkdown Windows file links", () => {
       <ChatMarkdown
         cwd="C:/Users/shawn/project"
         environmentId={environmentId}
-        text={String.raw`[Open](C:\Users\shawn\project\src\main.ts)`}
+        text={String.raw`[main.ts](C:\Users\shawn\project\src\main.ts)`}
         lineBreaks={!parseRawHtml}
         parseRawHtml={parseRawHtml}
       />,
@@ -929,7 +929,7 @@ describe("ChatMarkdown Windows file links", () => {
         <ChatMarkdown
           cwd="C:/Users/shawn/project"
           environmentId={environmentId}
-          text={String.raw`[Source](C:\Users\shawn\project\src\index.ts) and [Test](C:\Users\shawn\project\test\index.ts)`}
+          text={String.raw`[index.ts](C:\Users\shawn\project\src\index.ts) and [index.ts](C:\Users\shawn\project\test\index.ts)`}
           lineBreaks={!parseRawHtml}
           parseRawHtml={parseRawHtml}
         />,
@@ -948,7 +948,7 @@ describe("ChatMarkdown Windows file links", () => {
         <ChatMarkdown
           cwd="C:/Users/shawn/project"
           environmentId={environmentId}
-          text={`[Source](${path}) and \`${path}\``}
+          text={`[main.ts](${path}) and \`${path}\``}
           lineBreaks={!parseRawHtml}
           parseRawHtml={parseRawHtml}
         />,
@@ -964,7 +964,7 @@ describe("ChatMarkdown Windows file links", () => {
       <ChatMarkdown
         cwd="C:/Users/shawn/project"
         environmentId={environmentId}
-        text={"[Open][source]\n\n[source]: C:/Users/shawn/project/src/main.ts"}
+        text={"[main.ts][source]\n\n[source]: C:/Users/shawn/project/src/main.ts"}
         lineBreaks={!parseRawHtml}
         parseRawHtml={parseRawHtml}
       />,
@@ -1017,6 +1017,7 @@ it("opens a disclosure only when find selects a match inside it", async () => {
     searching?: boolean;
   }) {
     useThreadFindHighlights({
+      navigationId: 0,
       container,
       query: searching ? "needle" : "",
       activeRowId: "row",
@@ -1086,6 +1087,7 @@ it("keeps Mermaid diagrams rendered until find selects a match in their source",
   const diagram = "```mermaid\ngraph TD; Alpha-->Beta\n```";
   function Probe({ query }: { query: string }) {
     useThreadFindHighlights({
+      navigationId: 0,
       container,
       query,
       activeRowId: "row",
@@ -1181,6 +1183,7 @@ it.each([
     await using root = await renderUi(null, { container, router: false });
     function Probe() {
       useThreadFindHighlights({
+        navigationId: 0,
         container,
         query,
         activeRowId: "row",

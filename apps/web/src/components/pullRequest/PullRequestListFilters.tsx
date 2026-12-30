@@ -1,37 +1,16 @@
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { Spinner } from "~/components/ui/spinner";
-import { T, msg, useGT, useMessages } from "gt-react";
+import { selectProjectGroupingSettings } from "@elysiatools/client-runtime/state/project-grouping";
+import { type EnvironmentId, type ProjectId } from "@elysiatools/contracts/baseSchemas";
 import {
-  MenuRadioItemIndicator,
-  Menu,
-  MenuCheckboxItem,
-  MenuGroupLabel,
-  MenuItem,
-  MenuPopup,
-  MenuRadioGroup,
-  MenuRadioItem,
-  MenuSearchInput,
-  MenuSeparator,
-  MenuSub,
-  MenuSubPopup,
-  MenuSubTrigger,
-  MenuTrigger,
-} from "../ui/menu";
-import { Tooltip, TooltipTrigger, TooltipPopup } from "../ui/tooltip";
-
-import {
-  SINGLE_PROVIDER_UI,
-  type EnvironmentId,
-  type ProjectId,
+  type PullRequestActor,
   type PullRequestFilterOptionsInput,
   type PullRequestInvolvement,
+  type PullRequestLabel,
   type PullRequestListFilters,
   type PullRequestListState,
-  type SourceControlProviderKind,
-  type PullRequestActor,
-  type PullRequestLabel,
-} from "@elysiatools/contracts";
-
+} from "@elysiatools/contracts/pullRequest";
+import { type SourceControlProviderKind } from "@elysiatools/contracts/sourceControl";
 import {
   CircleCheckIcon,
   CircleDashedIcon,
@@ -45,24 +24,41 @@ import {
   TagIcon,
   UserRoundIcon,
 } from "~/icons";
-import { plural, part } from "gt-react";
-
+import { T, msg, part, plural, useGT, useMessages } from "gt-react";
 import { type ElementType, useState } from "react";
+import { useClientSettings } from "~/hooks/useSettings";
+import { textDirection } from "~/textDirection";
 import { getSourceControlPresentationForKind } from "~/sourceControlPresentation";
+import { useProjectIconFallbacks } from "~/state/projects";
 import { useDebouncedValue } from "~/state/queries";
 import { type EnvironmentQueryTarget, usePullRequestFilterOptions } from "~/state/pullRequests";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
 import { Button } from "../ui/button";
-
+import {
+  Menu,
+  MenuCheckboxItem,
+  MenuGroupLabel,
+  MenuItem,
+  MenuPopup,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuRadioItemIndicator,
+  MenuSearchInput,
+  MenuSeparator,
+  MenuSub,
+  MenuSubPopup,
+  MenuSubTrigger,
+  MenuTrigger,
+} from "../ui/menu";
 import {
   pullRequestAuthorChoices,
-  selectedPullRequestAuthor,
-  selectedPullRequestLabels,
   pullRequestLabelChoices,
   pullRequestLabelColor,
   rememberPullRequestAuthors,
   rememberPullRequestLabels,
+  selectedPullRequestAuthor,
+  selectedPullRequestLabels,
   type PullRequestAuthorFacet,
   type PullRequestLabelFacet,
 } from "./pullRequestList.logic";
@@ -70,13 +66,23 @@ import { resolveFilterOptions } from "./pullRequestListOptions";
 import { PullRequestActorAvatar } from "./pullRequestPresentation";
 import { PullRequestGlyph } from "./pullRequestIcons";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import type { Unresolved } from "~/i18n/messages";
+import { type Unresolved } from "~/i18n/messages";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { SINGLE_PROVIDER_UI } from "@elysiatools/contracts/forkPolicy";
+
+type ProjectFilterProject = ProjectFaviconProject & { readonly id: ProjectId };
+
+function ProjectFilterIcon({ project }: { project: ProjectFilterProject }) {
+  const groupingSettings = useClientSettings(selectProjectGroupingSettings);
+  const iconFallbacks = useProjectIconFallbacks(project, groupingSettings);
+  return <ProjectFavicon project={project} fallbackProjects={iconFallbacks} className="size-3.5" />;
+}
 
 export interface PullRequestFilterOption<Value extends string> {
   readonly value: Value;
   readonly label: string;
   readonly Icon: ElementType<{ className?: string }>;
-  readonly project?: ProjectFaviconProject;
+  readonly project?: ProjectFilterProject;
   readonly unavailable?: string | undefined;
 }
 
@@ -86,7 +92,7 @@ export function PullRequestFilterOptionIcon<Value extends string>({
   option: PullRequestFilterOption<Value>;
 }) {
   return option.project ? (
-    <ProjectFavicon project={option.project} className="size-3.5" />
+    <ProjectFilterIcon project={option.project} />
   ) : (
     <option.Icon aria-hidden className="size-3.5" />
   );
@@ -120,9 +126,13 @@ export function PullRequestSearchInput({
   label: string;
   placeholder: string;
   onChange: (value: string) => void;
-  onSubmit: (value: string) => void;
+  /** Returns true when it acted on the value instead of searching it, which empties the field. */
+  onSubmit: (value: string) => boolean | void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
+  const submit = (next: string) => {
+    if (onSubmit(next) === true) setDraft("");
+  };
   return (
     <InputGroup
       variant={SINGLE_PROVIDER_UI ? "filled" : "default"}
@@ -142,12 +152,12 @@ export function PullRequestSearchInput({
           setDraft(event.currentTarget.value);
           onChange(event.currentTarget.value);
           if ((event.nativeEvent as InputEvent).inputType === "insertFromPaste") {
-            onSubmit(event.currentTarget.value);
+            submit(event.currentTarget.value);
           }
         }}
         onKeyDown={(event) => {
           const composing = event.nativeEvent.isComposing || event.keyCode === 229;
-          if (event.key === "Enter" && !composing) onSubmit(event.currentTarget.value);
+          if (event.key === "Enter" && !composing) submit(event.currentTarget.value);
           if (event.key !== "Escape" || event.defaultPrevented) return;
           if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
           if (!composing && !event.currentTarget.value) return;
@@ -249,7 +259,14 @@ function PullRequestFilterRadioGroup<Value extends string>({
           </MenuRadioItem>
         );
         if (!option.unavailable) return item;
-        return <SharedTooltipTrigger key={option.value} render={item} label={option.unavailable} />;
+        return (
+          <SharedTooltipTrigger
+            key={option.value}
+            render={item}
+            label={option.unavailable}
+            disabled={false}
+          />
+        );
       })}
     </MenuRadioGroup>
   );
@@ -490,7 +507,12 @@ function PullRequestLabelChoices({
                   className="size-2.5 shrink-0 rounded-full bg-muted-foreground"
                   {...(dot ? { style: { backgroundColor: dot } } : {})}
                 />
-                <span className="min-w-0 flex-1 truncate">{option.name}</span>
+                <span
+                  className="min-w-0 flex-1 truncate text-left"
+                  dir={textDirection(option.name)}
+                >
+                  {option.name}
+                </span>
                 {option.count > 0 ? (
                   <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
                     {option.count}
@@ -595,7 +617,7 @@ export function PullRequestFiltersMenu({
   server: EnvironmentId | undefined;
   serverOptions: ReadonlyArray<PullRequestFilterOption<string>>;
   onServer: (server: EnvironmentId | undefined) => void;
-  projects: ReadonlyArray<ProjectFaviconProject & { readonly id: ProjectId }>;
+  projects: ReadonlyArray<ProjectFilterProject>;
   projectId: ProjectId | undefined;
   projectEnvironmentId: EnvironmentId | undefined;
   unavailable: ReadonlyMap<string, string>;
@@ -604,11 +626,12 @@ export function PullRequestFiltersMenu({
   const gt = useGT();
   const resolve = useMessages();
   const selectedLabels = (filters.labels ?? []).flatMap((group) => group);
+  const showsServerFilter = serverOptions.length > 2;
   const filterCount = [
     state !== "open",
     involvement !== "all",
     host,
-    server,
+    showsServerFilter && server,
     projectId,
     filters.draft,
     filters.review,
@@ -739,7 +762,7 @@ export function PullRequestFiltersMenu({
             />
           </>
         ) : null}
-        {serverOptions.length > 2 ? (
+        {showsServerFilter ? (
           <>
             <MenuSeparator />
             <PullRequestFilterRadioSubmenu

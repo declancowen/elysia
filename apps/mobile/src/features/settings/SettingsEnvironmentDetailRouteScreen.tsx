@@ -1,40 +1,43 @@
+import { providerUpdateCheckFailed } from "@elysiatools/client-runtime/provider-update";
 import { errorDisplayMessage } from "@elysiatools/client-runtime/errors";
-import { serverUpdateFailureText } from "@elysiatools/client-runtime/state/server";
-import { T, useGT, useMessages, Var } from "gt-react-native";
+import { isProviderCheckPending } from "@elysiatools/client-runtime/state/provider-instance-display";
+import {
+  refusedUpdateReason,
+  serverUpdateFailureText,
+  splitMoreInfoLink,
+} from "@elysiatools/client-runtime/state/server";
+import { T, Var, useGT, useMessages } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtom, useAtomValue } from "@effect/atom-react";
-import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import {
-  AuthProvidersManageScope,
-  AuthOrchestrationReadScope,
-  type EnvironmentId,
-  type ServerProvider,
-} from "@elysiatools/contracts";
+import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
+import { AuthOrchestrationReadScope, AuthProvidersManageScope } from "@elysiatools/contracts/auth";
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { type ServerProvider } from "@elysiatools/contracts/server";
 import { settlePromise, squashAtomCommandFailure } from "@elysiatools/client-runtime/state/runtime";
 import { managedUpdatesDenial } from "@elysiatools/client-runtime/contract-labels";
 import { sessionPermissionsUnavailableMessage } from "@elysiatools/shared/authScopeOptions";
 import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { m } from "../../i18n/messages";
-
 import { AppText as Text } from "../../components/ui/AppText";
 import { ProviderIcon } from "../../components/ProviderIcon";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentPresentations } from "../../state/presentation";
 import { serverEnvironment } from "../../state/server";
-import { environmentSession, useEnvironmentScope, readEnvironmentScope } from "../../state/session";
+import { environmentSession, readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
 import { ConnectionEnvironmentRow } from "../connection/ConnectionEnvironmentRow";
 import { EnvironmentRoutesSection } from "./EnvironmentRoutesSection";
 import { OutdatedServerUpdateSection } from "./OutdatedServerUpdateSection";
+import { SharedThreadsSection } from "./SharedThreadsSection";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
+import { ListRow } from "../../components/ui/ListRow";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
@@ -44,7 +47,6 @@ import {
   supportsEnvironmentUpdate,
 } from "./environment-maintenance";
 import { environmentReleaseCheckAtom, releaseCheckValue } from "./environmentUpdateCheck";
-
 export function SettingsEnvironmentDetailRouteScreen({
   route,
 }: StaticScreenProps<{
@@ -57,7 +59,6 @@ export function SettingsEnvironmentDetailRouteScreen({
     />
   );
 }
-
 function EnvironmentDetail({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const gt = useGT();
   const messages = useMessages();
@@ -90,7 +91,6 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
     mode: "promiseExit",
   });
   const release = releaseCheckValue(releaseCheck);
-
   const connected = environment?.isEnabled === true && environment.connectionState === "connected";
   const allowed =
     !AsyncResult.isFailure(sessionResult) && canMaintainEnvironment(session, connected);
@@ -116,7 +116,16 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
   const supportUrl = managedPolicy?.supportUrl;
   // The server refuses checks and installs; say so instead of offering them.
   const updatesDenial = managedUpdatesDenial(managedPolicy, messages);
-
+  const parsedError = error ? splitMoreInfoLink(error) : null;
+  const refusal = checkedRelease?.targetVersion
+    ? refusedUpdateReason(config, checkedRelease.targetVersion)
+    : null;
+  const updateFailure =
+    updateState.status === "failed"
+      ? splitMoreInfoLink(serverUpdateFailureText(updateState, messages))
+      : refusal !== null
+        ? splitMoreInfoLink(refusal)
+        : null;
   async function run(label: string, action: () => Promise<void>) {
     if (pendingRef.current) return;
     pendingRef.current = true;
@@ -128,18 +137,16 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
     setPending(null);
     reportFailure(result);
   }
-
   function reportFailure(result: Awaited<ReturnType<typeof settlePromise>>) {
     if (AsyncResult.isFailure(result)) {
       const cause = squashAtomCommandFailure(result);
       setError(
         cause instanceof Error
-          ? (errorDisplayMessage(cause, m) ?? cause.message)
+          ? (errorDisplayMessage(cause, messages) ?? cause.message)
           : gt`The action could not be completed. Try again.`,
       );
     }
   }
-
   function requestServerUpdate() {
     const targetVersion = checkedRelease?.targetVersion;
     if (disabled || !targetVersion || !capabilities || !supportsEnvironmentUpdate(capabilities))
@@ -149,10 +156,17 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
         ? gt`Update ${{ environment: environment.environmentLabel }}?`
         : gt`Update environment?`,
       capabilities.serverSelfUpdate === "desktop-managed"
-        ? gt`Install ${{ product: "T3 Code" }} ${{ version: targetVersion }}. The desktop app will close and relaunch. Running threads may be interrupted.`
-        : gt`Install ${{ product: "T3 Code" }} ${{ version: targetVersion }}. The server will restart and reconnect. Running threads may be interrupted.`,
+        ? gt`Install ${{ product: "T3 Code" }} ${{
+            version: targetVersion,
+          }}. The desktop app will close and relaunch. Running threads may be interrupted.`
+        : gt`Install ${{ product: "T3 Code" }} ${{
+            version: targetVersion,
+          }}. The server will restart and reconnect. Running threads may be interrupted.`,
       [
-        { text: gt`Cancel`, style: "cancel" },
+        {
+          text: gt`Cancel`,
+          style: "cancel",
+        },
         {
           text: gt({ context: "verb, install an update" })`Update`,
           onPress: () =>
@@ -172,13 +186,16 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                 input: { targetVersion },
               });
               if (AsyncResult.isFailure(result)) throw squashAtomCommandFailure(result);
-              setNotice(gt`Updated to ${{ version: result.value.targetVersion }}.`);
+              setNotice(
+                gt`Updated to ${{
+                  version: result.value.targetVersion,
+                }}.`,
+              );
             }),
         },
       ],
     );
   }
-
   function requestProviderUpdate(provider: ServerProvider, updateTarget?: "runtime") {
     const instanceId = provider.instanceId;
     if (
@@ -213,7 +230,6 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
       reportFailure(result);
     });
   }
-
   return (
     <SettingsScreen title={environment?.environmentLabel ?? gt`Environment`}>
       <ScreenScrollView
@@ -256,6 +272,15 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                 navigation.navigate("SettingsEnvironmentNew", { routeFor: environmentId })
               }
             />
+            <SettingsSection>
+              <ListRow
+                icon="person.2"
+                label={gt`Sharing & access`}
+                description={gt`Clients and pairing links`}
+                onPress={() => navigation.navigate("SettingsAccess", { scope: environmentId })}
+              />
+            </SettingsSection>
+            {connected ? <SharedThreadsSection environmentId={environmentId} /> : null}
             {outdated ? (
               <OutdatedServerUpdateSection
                 environmentId={environmentId}
@@ -280,9 +305,21 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                   : gt`This connection does not have permission to manage the environment.`}
               </Text>
             ) : null}
-            {error ? (
+            {parsedError ? (
               <Text selectable className="px-2 text-sm text-danger-foreground">
-                {error}
+                {parsedError.text}
+                {parsedError.moreInfoUrl ? (
+                  <>
+                    {" "}
+                    <Text
+                      accessibilityRole="link"
+                      className="underline"
+                      onPress={() => void tryOpenExternalUrl(parsedError.moreInfoUrl!)}
+                    >
+                      {gt`More info`}
+                    </Text>
+                  </>
+                ) : null}
               </Text>
             ) : null}
             {notice ? <Text className="px-2 text-sm text-foreground-muted">{notice}</Text> : null}
@@ -291,9 +328,15 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                 <SettingsSection title="Elysia">
                   <View className="gap-1 p-4">
                     <Text className="text-base text-foreground">
-                      <T>
-                        Version <Var>{version}</Var>
-                      </T>
+                      {connected ? (
+                        <T>
+                          Version <Var>{version}</Var>
+                        </T>
+                      ) : (
+                        gt`Last known host version ${{
+                          version: config.environment.serverVersion,
+                        }}`
+                      )}
                     </Text>
                     {managedPolicy ? (
                       <Text className="text-sm text-foreground-muted">
@@ -311,15 +354,17 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                           ? gt`Restarting and reconnecting…`
                           : gt`Downloading update…`}
                       </Text>
-                    ) : updateState.status === "failed" ? (
+                    ) : updateFailure ? (
                       <Text selectable className="text-sm text-danger-foreground">
-                        {serverUpdateFailureText(updateState, messages)}
+                        {updateFailure.text}
                       </Text>
                     ) : null}
                     {checkedRelease && !updatesDenial ? (
                       <Text className="text-sm text-foreground-muted">
                         {checkedRelease.targetVersion
-                          ? gt`Version ${{ version: checkedRelease.targetVersion }} is available.`
+                          ? gt`Version ${{
+                              version: checkedRelease.targetVersion,
+                            }} is available.`
                           : gt`You are up to date.`}
                       </Text>
                     ) : null}
@@ -333,6 +378,13 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                       </Text>
                     ) : null}
                   </View>
+                  {updateFailure?.moreInfoUrl ? (
+                    <SettingsActionRow
+                      icon="safari"
+                      label={gt`More info`}
+                      onPress={() => void tryOpenExternalUrl(updateFailure.moreInfoUrl!)}
+                    />
+                  ) : null}
                   {supportUrl ? (
                     <SettingsActionRow
                       icon="questionmark.bubble"
@@ -359,10 +411,13 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                   )}
                   {checkedRelease?.targetVersion &&
                   !updatesDenial &&
+                  refusal === null &&
                   supportsEnvironmentUpdate(config.environment.capabilities) ? (
                     <SettingsActionRow
                       icon="arrow.up.circle"
-                      label={gt`Update to ${{ version: checkedRelease.targetVersion }}`}
+                      label={gt`Update to ${{
+                        version: checkedRelease.targetVersion,
+                      }}`}
                       disabled={disabled}
                       loading={pending === "server" || running}
                       onPress={requestServerUpdate}
@@ -405,15 +460,25 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                             </Text>
                           </View>
                           <Text className="text-sm text-foreground-muted">
-                            {provider.versionAdvisory?.latestVersion
+                            {provider.versionAdvisory?.latestVersion &&
+                            !providerUpdateCheckFailed(
+                              provider.versionAdvisory,
+                              provider.compatibilityAdvisory,
+                            )
                               ? gt`${{
                                   version: provider.installed
                                     ? (provider.version ?? gt`Version unknown`)
-                                    : gt`Not installed`,
+                                    : provider.driver !== "acpRegistry" &&
+                                        isProviderCheckPending(provider)
+                                      ? gt`Checking…`
+                                      : gt`Not installed`,
                                 }} · Latest ${{ latest: provider.versionAdvisory.latestVersion }}`
                               : provider.installed
                                 ? (provider.version ?? gt`Version unknown`)
-                                : gt`Not installed`}
+                                : provider.driver !== "acpRegistry" &&
+                                    isProviderCheckPending(provider)
+                                  ? gt`Checking…`
+                                  : gt`Not installed`}
                           </Text>
                           {provider.updateState && provider.updateState.status !== "idle" ? (
                             <Text
@@ -434,11 +499,23 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                                 }[provider.updateState.status]}
                             </Text>
                           ) : null}
+                          {providerUpdateCheckFailed(
+                            provider.versionAdvisory,
+                            provider.compatibilityAdvisory,
+                          ) ? (
+                            <Text className="text-sm text-foreground-muted">
+                              {gt`Could not check for updates`}
+                            </Text>
+                          ) : null}
                           {provider.runtimeVersion !== undefined ? (
                             <Text selectable className="text-sm text-foreground-muted">
-                              {gt`${{ runtime: "Claude Code" }} runtime · ${{ version: provider.runtimeVersion ?? gt`Version unknown` }}`}
+                              {gt`${{ runtime: "Claude Code" }} runtime · ${{
+                                version: provider.runtimeVersion ?? gt`Version unknown`,
+                              }}`}
                               {provider.runtimeVersionAdvisory?.latestVersion
-                                ? gt` · Latest ${{ version: provider.runtimeVersionAdvisory.latestVersion }}`
+                                ? gt` · Latest ${{
+                                    version: provider.runtimeVersionAdvisory.latestVersion,
+                                  }}`
                                 : ""}
                               {provider.runtimeUpdateState?.message
                                 ? ` · ${provider.runtimeUpdateState.message}`

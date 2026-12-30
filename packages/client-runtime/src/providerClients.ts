@@ -1,13 +1,13 @@
+import { isProviderDriverKind, ProviderDriverKind } from "@elysiatools/contracts/providerInstance";
 import {
   AntigravitySettings,
   ClaudeSettings,
   CodexSettings,
-  isProviderDriverKind,
-  ProviderDriverKind,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/settings";
 import { acpRegistryClient } from "@elysiatools/provider-acp-registry/client";
 import { makeProviderClientRegistry, type ProviderIcon } from "@elysiatools/provider-core/client";
 import { modelShortName } from "@elysiatools/provider-core/modelShortName";
+import { copilotClient } from "@elysiatools/provider-copilot/client";
 import { cursorClient } from "@elysiatools/provider-cursor/client";
 import { fxClient } from "@elysiatools/provider-fx/client";
 import { kiroClient } from "@elysiatools/provider-kiro/client";
@@ -65,12 +65,14 @@ export const providerClients = makeProviderClientRegistry([
   cursorClient,
   fxClient,
   openCodeClient,
+  copilotClient,
   {
     driverKind: ProviderDriverKind.make("antigravity"),
     label: "Antigravity",
     modelFamilies: ["Gemini "],
     acpRegistryAgentIds: ["antigravity-acp"],
     settingsSchema: AntigravitySettings,
+    nativeCommandsShadowSkills: true,
   },
   kiroClient,
   museClient,

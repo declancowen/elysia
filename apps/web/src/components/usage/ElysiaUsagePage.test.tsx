@@ -1,15 +1,13 @@
 import { RegistryContext } from "@effect/atom-react";
-import { AtomRegistry } from "effect/reactivity";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { act } from "../../../test/act";
 import { GTProvider, initializeGT } from "gt-react";
 import { create, type ReactTestRenderer, type ReactTestInstance } from "react-test-renderer";
+import { USAGE_CONTRACT_VERSION, UsageDay, type UsageSummary } from "@elysiatools/contracts/usage";
 import {
-  USAGE_CONTRACT_VERSION,
-  UsageDay,
-  type UsageSummary,
   type ElysiaAccountUsageSnapshot,
   type ElysiaStatsSnapshot,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/elysiaStats";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { ElysiaUsagePage } from "./ElysiaUsagePage";
 

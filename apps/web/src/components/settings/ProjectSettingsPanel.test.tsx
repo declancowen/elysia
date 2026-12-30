@@ -8,20 +8,20 @@ import {
 import {
   AuthOrchestrationOperateScope,
   AuthSettingsWriteScope,
-  DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   type AuthEnvironmentScope,
   type AuthSessionState,
-  type ResolvedKeybindingsConfig,
-  type ServerProvider,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/auth";
+import { DEFAULT_SERVER_SETTINGS } from "@elysiatools/contracts/settings";
+import { EnvironmentId, ProjectId } from "@elysiatools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import { type ResolvedKeybindingsConfig } from "@elysiatools/contracts/keybindings";
+import { type ServerProvider } from "@elysiatools/contracts/server";
 import { DEFAULT_CLIENT_SETTINGS } from "@elysiatools/contracts/settings";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@elysiatools/shared/keybindings";
 import * as Cause from "effect/Cause";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { cloneElement, type ReactElement, type ReactNode } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -62,7 +62,6 @@ const state = vi.hoisted(() => ({
   navigate: vi.fn(),
 }));
 
-vi.mock("~/connection/runtime", () => ({ connectionAtomRuntime: undefined }));
 vi.mock("~/state/olderSettledShelf", () => ({ readUnloadedThreadCount: () => 0 }));
 vi.mock("@elysiatools/client-runtime/state/session", () => ({
   createEnvironmentSessionAtoms: () => ({
@@ -81,9 +80,18 @@ vi.mock("~/state/environments", () => ({
 }));
 vi.mock("~/state/entities", () => ({
   useProjects: () => state.projects,
+  useProjectOrganizationEnvironmentIds: () =>
+    new Set(
+      environments
+        .filter(
+          (environment) => environment.serverConfig.environment.capabilities.projectOrganization,
+        )
+        .map((environment) => environment.environmentId),
+    ),
   useServerConfigs: () =>
     new Map(environments.map((entry) => [entry.environmentId, entry.serverConfig])),
   useThreadShells: () => [],
+  readThreadShells: () => [],
   waitForProjectRemoval: async () => true,
 }));
 vi.mock("~/state/projects", () => ({
@@ -135,6 +143,11 @@ vi.mock("~/lib/composerDraftUploads", () => ({ releaseProjectDraftUploads: state
 vi.mock("~/env", () => ({ isElectron: true }));
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => state.navigate,
+  useRouter: () => ({
+    state: {
+      location: { pathname: "/settings/projects", search: { project: group().projectKey } },
+    },
+  }),
   useLocation: () => "/settings/projects",
 }));
 vi.mock("../ui/toast", () => ({

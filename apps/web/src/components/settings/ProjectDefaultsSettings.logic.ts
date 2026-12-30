@@ -1,13 +1,16 @@
-import { type ModelSelection, type ProjectId, type ServerProvider } from "@elysiatools/contracts";
-import { type UnifiedSettings } from "@elysiatools/contracts/settings";
-import { msg } from "gt-react";
+import type { ProjectId } from "@elysiatools/contracts/baseSchemas";
+import type { ModelSelection } from "@elysiatools/contracts/modelSelection";
+import type { ServerProvider } from "@elysiatools/contracts/server";
+import type { UnifiedSettings } from "@elysiatools/contracts/settings";
+import { mSource, msg } from "gt-react";
+
 import { resolveEffectiveDefaultModelSelection } from "../../modelSelection";
 import {
   resolveDefaultProviderModelSelection,
   resolveProjectDefaultProviderModelSelection,
   type ProviderInstanceEntry,
 } from "../../providerInstances";
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 export interface DefaultModelSettingsPresentation {
   readonly selection: ModelSelection | null;
@@ -22,7 +25,7 @@ export function resolveDefaultModelSettingsPresentation(
     readonly settings: UnifiedSettings;
     readonly projectId: ProjectId | null;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): DefaultModelSettingsPresentation {
   const saved = input.settings.defaultModelSelection;
   if (saved === null) {

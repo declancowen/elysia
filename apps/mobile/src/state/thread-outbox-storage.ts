@@ -1,4 +1,4 @@
-import { EnvironmentId, MessageId, ThreadId } from "@elysiatools/contracts";
+import { EnvironmentId, MessageId, ThreadId } from "@elysiatools/contracts/baseSchemas";
 import * as Schema from "effect/Schema";
 
 import { writeFileAtomically } from "../lib/atomic-file";

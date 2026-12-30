@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { ComposerContextId, EnvironmentId, ThreadId } from "@elysiatools/contracts";
+import type { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import type { ComposerContextId } from "@elysiatools/contracts/composerContext";
 import { ENRICHED_INLINE_FILE_LINK_REGEX, threadChipTargets } from "./enrichedLinkPresentation";
 
 describe("Enriched link presentation", () => {
@@ -52,7 +53,7 @@ describe("Enriched link presentation", () => {
     expect(
       threadChipTargets(
         here,
-        "See [A](t3-thread://v1/thread_a), [A again](t3-thread://v1/thread_a), [B](t3-thread://v1/thread_b) and [D](t3-thread://v2/env-there/thread_d).",
+        "See [A](t3-thread://v1/thread_a), [A again](t3-thread://v1/thread_a), [B](t3-thread://v1/thread_b) and [D](t3-thread://v2/env-there/thread_d), [E](elysia-thread://v2/env-there/thread_e).",
         [
           {
             version: 1,
@@ -72,6 +73,12 @@ describe("Enriched link presentation", () => {
         href: "t3-thread://v2/env-there/thread_d",
         environmentId: there,
         threadId: "thread_d",
+        link: true,
+      },
+      {
+        href: "elysia-thread://v2/env-there/thread_e",
+        environmentId: there,
+        threadId: "thread_e",
         link: true,
       },
       {

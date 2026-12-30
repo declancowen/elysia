@@ -1,4 +1,4 @@
-import { type WorkTask } from "@elysiatools/contracts";
+import { type WorkTask } from "@elysiatools/contracts/workTask";
 
 type TaskDraft = Pick<WorkTask, "title" | "description">;
 

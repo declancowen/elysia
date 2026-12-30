@@ -8,8 +8,8 @@ import {
   ComposerCodeBlockExtension,
   ComposerCodeExtension,
   ComposerListExtensions,
-} from "./composer-rich-text-doc";
-import { composerTextDirections } from "./composer-text-direction";
+} from "@elysiatools/client-runtime/composer-editor/rich-text-doc";
+import { composerTextDirections } from "@elysiatools/client-runtime/composer-editor/text-direction";
 
 const schema = getSchemaByResolvedExtensions(
   resolveExtensions([

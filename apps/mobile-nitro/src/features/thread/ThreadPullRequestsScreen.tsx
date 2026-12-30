@@ -20,11 +20,9 @@ import {
   type PullRequestListLine,
   threadPullRequestKeyOf,
 } from "@elysiatools/client-runtime/thread-pull-requests";
-import {
-  AuthOrchestrationOperateScope,
-  type ScopedThreadRef,
-  type ThreadPullRequestLink,
-} from "@elysiatools/contracts";
+import { AuthOrchestrationOperateScope } from "@elysiatools/contracts/auth";
+import type { ScopedThreadRef } from "@elysiatools/contracts/environment";
+import type { ThreadPullRequestLink } from "@elysiatools/contracts/threadPullRequest";
 import { msg, select } from "gt-i18n";
 import { useState } from "react";
 import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navigation";
@@ -295,9 +293,10 @@ export function ThreadPullRequestsScreen() {
 
   const open = (link: ThreadPullRequestLink) => {
     if (thread === null) return;
-    navigation.replace("PullRequest", {
+    navigation.push("PullRequest", {
       environmentId: thread.environmentId,
       projectId: thread.projectId,
+      fromLinkedList: true,
       host: link.host,
       repository: link.repository,
       number: link.number,

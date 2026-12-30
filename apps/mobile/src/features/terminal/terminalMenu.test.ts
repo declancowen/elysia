@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { DEFAULT_TERMINAL_ID, type ProjectScript } from "@elysiatools/contracts";
+import type { ProjectScript } from "@elysiatools/contracts/project";
+import { DEFAULT_TERMINAL_ID } from "@elysiatools/contracts/terminal";
 
 import { getTerminalLabel } from "@elysiatools/shared/terminalLabels";
 

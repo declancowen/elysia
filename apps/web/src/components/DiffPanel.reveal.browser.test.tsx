@@ -3,16 +3,16 @@ import { act, render as renderUi, type Screen } from "../../test/render";
 import "~/index.css";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
+import { EnvironmentId, RunId, ThreadId } from "@elysiatools/contracts/baseSchemas";
 import {
-  EnvironmentId,
-  RunId,
-  ThreadId,
   type ReviewDiffPreviewResult,
   type ReviewDiffPreviewSource,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/review";
 import { DEFAULT_CLIENT_SETTINGS } from "@elysiatools/contracts/settings";
 import * as DateTime from "effect/DateTime";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 import DiffPanel from "./DiffPanel";
@@ -24,13 +24,17 @@ vi.mock("../hooks/useThreadRouteTarget", () => ({
 }));
 vi.mock("../state/entities", () => ({
   useQuietThreadShell: () => thread,
+  useEnvironmentSupportsReviewFileGroups: () => false,
+  useThreadWorkspace: () => ({ projectId: thread.projectId, worktreePath: thread.worktreePath }),
   useQuietThreadProjection: () => null,
   useThreadCheckpointSummaries: () => turns,
   useProject: () => ({ workspaceRoot: "/repo", repositoryIdentity: null }),
   useQuietThreadVisibleTurnItems: () => [],
 }));
 vi.mock("../state/filesystem", () => ({ useFilesystemReadAccess: () => ({ canReadFiles: true }) }));
-vi.mock("../state/server", () => ({ serverEnvironment: { configValueAtom: () => configAtom } }));
+vi.mock("../state/server", () => ({
+  serverEnvironment: { configValueAtom: () => configAtom },
+}));
 vi.mock("../state/vcs", () => ({ vcsEnvironment: { status: () => null, listRefs: () => null } }));
 vi.mock("../state/review", () => ({
   reviewEnvironment: {
@@ -154,6 +158,7 @@ async function render() {
         <DiffPanel
           visible
           mode="embedded"
+          threadRef={threadRef}
           composerDraftTarget={threadRef}
           workspaceMutationId={null}
         />
@@ -179,6 +184,7 @@ async function expectRevealed(path: string) {
 }
 async function scrollToStart() {
   await act(async () => {
+    viewport().dispatchEvent(new WheelEvent("wheel", { bubbles: true, deltaY: -1 }));
     viewport().scrollTop = 0;
     viewport().dispatchEvent(new Event("scroll"));
   });

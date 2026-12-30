@@ -1,23 +1,26 @@
 import {
-  AuthRelayReadScope,
-  AuthRelayWriteScope,
   AuthAdministrativeClientScopes,
   AuthRelayConfigureScope,
-  EnvironmentId,
-  type EnvironmentCloudLinkStateResult,
-} from "@elysiatools/contracts";
+  AuthRelayReadScope,
+  AuthRelayWriteScope,
+} from "@elysiatools/contracts/auth";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { type EnvironmentCloudLinkStateResult } from "@elysiatools/contracts/environmentHttp";
 import { ManagedRelay } from "@elysiatools/client-runtime/relay";
 import {
   RelayEnvironmentLinkLimitExceededError,
   type RelayManagedEndpointProviderKind,
 } from "@elysiatools/contracts/relay";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useLayoutEffect } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { act, render } from "../../test/render";
-import { CloudEnvironmentLinkError } from "./linkEnvironment";
-import { useCloudLinkController, type CloudLinkDesiredState } from "./useCloudLinkController";
+import {
+  CloudEnvironmentLinkError,
+  type CloudLinkDesiredState,
+} from "@elysiatools/client-runtime/cloud-link";
+import { useCloudLinkController } from "./useCloudLinkController";
 
 const testState = vi.hoisted(() => ({
   scopes: new Set<string>(),

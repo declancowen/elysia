@@ -1,19 +1,20 @@
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { SecretReference, type SecretProviderId } from "@elysiatools/contracts/secretReference";
 import {
-  SecretReference,
-  type EnvironmentId,
   type SecretProviderConfig,
-  type SecretProviderId,
   type SecretProviderKind,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/settings";
 import { builtInSecretProviderDefinitions } from "@elysiatools/secret-provider-definitions/registry";
+import {
+  invalidSecretReferenceText,
+  supportsSecretReferences,
+} from "@elysiatools/client-runtime/secret-request";
 import { useAtomValue } from "@effect/atom-react";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { TypeIcon, KeyRoundIcon, AlertTriangleIcon, CheckIcon, RefreshCwIcon } from "~/icons";
-import { invalidSecretReferenceText } from "@elysiatools/client-runtime/secret-request";
-import { hasFeatureFlag } from "@elysiatools/client-runtime/state/server";
 import { useGT, useMessages } from "gt-react";
-import { useState, type ComponentProps, type ComponentType, type ReactNode } from "react";
+import { AlertTriangleIcon, CheckIcon, KeyRoundIcon, RefreshCwIcon, TypeIcon } from "~/icons";
+import { type ComponentProps, type ComponentType, type ReactNode, useId, useState } from "react";
 import { useEnvironmentSettings } from "../../hooks/useSettings";
 import { OnePasswordIcon } from "../Icons";
 import { serverEnvironment } from "../../state/server";
@@ -41,7 +42,7 @@ export function useSecretSources(environmentId: EnvironmentId): ReadonlyArray<Se
   const providers = useEnvironmentSettings(environmentId, (settings) => settings.secretProviders);
   const supported = useAtomValue(
     serverEnvironment.configValueAtom(environmentId),
-    (config) => hasFeatureFlag(config, "secretProviders") && config?.secretReferences === true,
+    supportsSecretReferences,
   );
   if (!supported) return NO_SECRET_SOURCES;
   return (Object.entries(providers) as Array<[SecretProviderId, SecretProviderConfig]>)
@@ -76,10 +77,7 @@ export function SecretSourceSelect(props: {
   const gt = useGT();
   const { value, sources } = props;
   const known = value === null || sources.some((source) => source.id === value);
-  const title =
-    value === null
-      ? gt({ context: "secret source: a value typed in directly" })`Value`
-      : (sources.find((source) => source.id === value)?.label ?? value);
+  const title = sources.find((source) => source.id === value)?.label ?? value;
   return (
     <Select
       value={value ?? STORED_VALUE}
@@ -90,16 +88,26 @@ export function SecretSourceSelect(props: {
       }
       {...(props.disabled === undefined ? {} : { disabled: props.disabled })}
     >
-      <SelectTrigger
-        size="sm"
-        className="w-auto min-w-0 shrink-0"
-        aria-label={gt`${{ label: props.label }} source`}
-        title={title}
-      >
-        <SelectValue>
-          <SourceIcon icon={value === null ? TypeIcon : known ? OnePasswordIcon : KeyRoundIcon} />
-        </SelectValue>
-      </SelectTrigger>
+      <SharedTooltipTrigger
+        render={
+          <SelectTrigger
+            size="sm"
+            className="w-auto min-w-0 shrink-0"
+            aria-label={gt`${{ label: props.label }} source`}
+          >
+            <SelectValue>
+              <SourceIcon
+                icon={value === null ? TypeIcon : known ? OnePasswordIcon : KeyRoundIcon}
+              />
+            </SelectValue>
+          </SelectTrigger>
+        }
+        label={
+          value === null
+            ? gt`Typed in here. Click to read it from a secret provider.`
+            : gt`Read from ${{ source: title }}. Click to change.`
+        }
+      />
       <SelectPopup align="start" alignItemWithTrigger={false}>
         <SelectItem value={STORED_VALUE}>
           <SourceLabel
@@ -237,6 +245,7 @@ export function SecretSourceInput({
   const messages = useMessages();
   const [pendingProvider, setPendingProvider] = useState<SecretProviderId | null>(null);
   const [rejectedReference, setRejectedReference] = useState<string | null>(null);
+  const rejectedReferenceErrorId = useId();
   const secret = typeof value === "string" ? undefined : value;
   const input = { ...rest, value: typeof value === "string" ? value : "" };
   const provider = pendingProvider ?? secret?.provider ?? null;
@@ -302,6 +311,14 @@ export function SecretSourceInput({
             spellCheck={false}
             aria-label={gt`${{ label }} reference`}
             aria-invalid={rejectedReference !== null}
+            aria-describedby={
+              [
+                input["aria-describedby"],
+                rejectedReference !== null ? rejectedReferenceErrorId : null,
+              ]
+                .filter(Boolean)
+                .join(" ") || undefined
+            }
           />
           {environmentId !== undefined &&
           secret !== undefined &&
@@ -316,7 +333,7 @@ export function SecretSourceInput({
           ) : null}
         </div>
         {rejectedReference !== null ? (
-          <p className="text-2xs text-destructive">
+          <p id={rejectedReferenceErrorId} role="alert" className="text-2xs text-destructive">
             {definition
               ? invalidSecretReferenceText(definition.invalidReferenceMessage, messages)
               : gt`Enter a valid secret reference.`}

@@ -4,7 +4,8 @@ import {
   type HeldWorktreeSetup,
   worktreeSetupSettledTurn,
 } from "@elysiatools/client-runtime/worktree-setup";
-import type { ThreadId, WorktreeSetupSnapshot } from "@elysiatools/contracts";
+import type { ThreadId } from "@elysiatools/contracts/baseSchemas";
+import type { WorktreeSetupSnapshot } from "@elysiatools/contracts/worktreeSetup";
 
 /** A subscription can close or replay an older value during the setup handoff. */
 export function resolveWorktreeSetupSnapshot(

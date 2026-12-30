@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { GitCommandError } from "@elysiatools/contracts";
+import { GitCommandError } from "@elysiatools/contracts/git";
 import * as HostProcess from "@elysiatools/shared/HostProcess";
 import { SpawnExecutableResolution } from "@elysiatools/shared/shell";
 import * as TestSourceControlHost from "@elysiatools/source-control-testing/TestSourceControlHost";

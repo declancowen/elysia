@@ -1,6 +1,6 @@
 import { act } from "../../test/act";
-import { EnvironmentId, ThreadId } from "@elysiatools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { type ComponentProps, type ReactNode } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { expect, it, vi } from "vite-plus/test";
@@ -68,7 +68,10 @@ vi.mock("~/lib/openPullRequestLink", () => ({
 
 it("opens host media through server authorization before the client grant loads", async () => {
   initializeGT({ defaultLocale: "en", locales: ["en"] });
-  vi.stubGlobal("window", { desktopBridge: undefined });
+  vi.stubGlobal("window", {
+    desktopBridge: undefined,
+    location: { origin: "http://localhost", href: "http://localhost/" },
+  });
   mint.mockResolvedValue(
     AsyncResult.success({ relativeUrl: "/api/assets/image.png", expiresAt: 1 }),
   );

@@ -1,11 +1,6 @@
 import { scopedThreadKey } from "@elysiatools/client-runtime/environment";
-import {
-  ProviderInstanceId,
-  EnvironmentId,
-  MessageId,
-  RunId,
-  ThreadId,
-} from "@elysiatools/contracts";
+import { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import { EnvironmentId, MessageId, RunId, ThreadId } from "@elysiatools/contracts/baseSchemas";
 import { createElement, useImperativeHandle } from "react";
 import { act, render } from "../../../test/render";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -58,6 +53,7 @@ function Harness() {
     threadDraftTarget: threadRef,
     activeThreadId: threadRef.threadId,
     serverProjection: null,
+    openQuestionCount: 0,
     promptRef: { current: "" },
     composerRef: { current: null },
   });

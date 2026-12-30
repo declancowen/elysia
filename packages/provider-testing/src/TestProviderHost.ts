@@ -1,4 +1,4 @@
-import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@elysiatools/contracts";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@elysiatools/contracts/settings";
 import {
   noCompatibilityPolicy,
   type ProviderCompatibilityLookup,

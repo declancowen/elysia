@@ -6,8 +6,9 @@ import * as Updates from "expo-updates";
 import { useAtomValue } from "@effect/atom-react";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { AsyncResult, Atom } from "effect/reactivity";
-import { T, useGT } from "gt-react-native";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import { T, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -88,13 +89,17 @@ export function SettingsDiagnosticsRouteScreen() {
   const insets = useSafeAreaInsets();
   const state = useCrashLogState();
   const gt = useGT();
+  const messages = useMessages();
   const [copied, setCopied] = useState(false);
 
   const records = state.status === "ready" ? state.records : [];
   const copyReport = async () => {
-    const ok = await tryCopyTextWithHaptic(formatStartupCrashReport(records, appIdentity()), {
-      target: "crash report",
-    });
+    const ok = await tryCopyTextWithHaptic(
+      formatStartupCrashReport(records, appIdentity(), messages),
+      {
+        target: "crash report",
+      },
+    );
     if (ok) setCopied(true);
   };
 

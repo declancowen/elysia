@@ -1,27 +1,30 @@
 import { textDirection } from "~/textDirection";
 import { useAtomValue } from "@effect/atom-react";
-import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
-import { resolveProjectDisplayTitle } from "@elysiatools/client-runtime/state/project-grouping";
-import { selectProjectGroupingSettings } from "@elysiatools/client-runtime/state/project-grouping";
+import { scopeThreadRef, scopeProjectRef } from "@elysiatools/client-runtime/environment";
+import {
+  resolveProjectDisplayTitle,
+  selectProjectGroupingSettings,
+} from "@elysiatools/client-runtime/state/project-grouping";
+
 import { hostEnvironmentIdAtom } from "../../state/primaryEnvironment";
-import { scopeProjectRef } from "@elysiatools/client-runtime/environment";
+
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@elysiatools/client-runtime/state/runtime";
-import { type EnvironmentProject } from "@elysiatools/client-runtime/state/shell";
-import {
-  AuthOrchestrationOperateScope,
-  SINGLE_PROVIDER_UI,
-  type EditorId,
-  type EnvironmentId,
-  type ProjectScript,
-  type ResolvedKeybindingsConfig,
-  type ThreadId,
-} from "@elysiatools/contracts";
+import type { EnvironmentProject } from "@elysiatools/client-runtime/state/shell";
+import { AuthOrchestrationOperateScope } from "@elysiatools/contracts/auth";
+import { SINGLE_PROVIDER_UI } from "@elysiatools/contracts/forkPolicy";
+import type { EditorId } from "@elysiatools/contracts/editor";
+import type { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import type { ProjectScript } from "@elysiatools/contracts/project";
+import type { ResolvedKeybindingsConfig } from "@elysiatools/contracts/keybindings";
 import { contextMenuSourceOf } from "~/contextMenuSource";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { ChevronDownIcon, ChannelIcon, FolderClosedIcon, MessageCircleIcon } from "~/icons";
+import { thrownErrorMessage } from "@elysiatools/client-runtime/errors";
+import type { ScopedThreadRef } from "@elysiatools/contracts/environment";
+
 import {
   memo,
   useEffect,
@@ -43,7 +46,6 @@ import { useThreadActionMenu } from "~/hooks/useThreadActionMenu";
 import { cn } from "~/lib/utils";
 import { readLocalApi } from "~/localApi";
 import { useProjects } from "../../state/entities";
-import { showContextMenuFallback } from "../../contextMenuFallback";
 import { useRemoteOpenState } from "../../remoteOpen";
 import { usePrimaryEnvironmentId } from "../../state/environments";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
@@ -51,8 +53,10 @@ import { threadEnvironment } from "../../state/threads";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import GitActionsControl from "../GitActionsControl";
 import { ProjectFavicon } from "../ProjectFavicon";
-import ProjectScriptsControl from "../ProjectScriptsControl";
-import type { NewProjectScriptInput, ProjectScriptActionResult } from "../ProjectScriptsControl";
+import ProjectScriptsControl, {
+  type NewProjectScriptInput,
+  type ProjectScriptActionResult,
+} from "../ProjectScriptsControl";
 
 import {
   WorkspaceBreadcrumb,
@@ -70,6 +74,7 @@ import { OpenInPicker } from "./OpenInPicker";
 import { shouldShowOpenInPicker } from "./OpenInPicker.logic";
 import { ThreadOverviewPanel, type ThreadOverviewPanelProps } from "./ThreadOverviewPanel";
 import { canShareWithGuestAtom } from "./guestShareAvailability";
+import { shortcutLabelForCommand } from "../../keybindings";
 import { useChatHeaderColumn } from "./useChatHeaderColumn";
 import { useChatHeaderPanels } from "./useChatHeaderPanels";
 
@@ -98,7 +103,15 @@ interface ChatHeaderProps {
   onTabBarHostChange?: (node: HTMLDivElement | null) => void;
   inlinePanel?: boolean;
   readonly onOpenPullRequest?: ((number: number) => void) | undefined;
-  onNewThreadInProject: () => void;
+  onNewThreadInProject?: (() => void) | undefined;
+  /** Where the thread came from: its parent, the thread it was forked from or that launched it. */
+  originTitle?: string | null;
+  /** How it came from there, for the link's tooltip and accessible name. */
+  originDescription?: string | null;
+  onOpenOrigin?: () => void;
+  /** The origin thread, for its own menu. Omitted when the thread came from a workflow run. */
+  originThreadEnvironmentId?: EnvironmentId | undefined;
+  originThreadId?: ThreadId | undefined;
   onOpenProjectSettings?: (() => void) | undefined;
   onRunProjectScript: (script: ProjectScript) => void;
   onAddProjectScript: (input: NewProjectScriptInput) => Promise<ProjectScriptActionResult>;
@@ -137,6 +150,11 @@ export const ChatHeader = memo(function ChatHeader({
   availableEditors,
   parentThreadLink,
   onOpenThread,
+  originTitle,
+  originDescription,
+  onOpenOrigin,
+  originThreadEnvironmentId,
+  originThreadId,
   rightPanelOpen,
   gitCwd,
   overview,
@@ -165,6 +183,7 @@ export const ChatHeader = memo(function ChatHeader({
   );
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const projectless = activeProject?.isScratch === true;
+  const m = useMessages();
   const projects = useProjects();
   const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
   const activeProjectName = activeProject
@@ -191,6 +210,17 @@ export const ChatHeader = memo(function ChatHeader({
     AuthOrchestrationOperateScope,
   );
   const canShareWithGuest = useAtomValue(canShareWithGuestAtom(activeThreadEnvironmentId));
+  const parentTitle = originTitle ?? parentThreadLink?.title;
+  const openParent =
+    onOpenOrigin ??
+    (parentThreadLink && onOpenThread ? () => onOpenThread(parentThreadLink.threadId) : undefined);
+  const originThreadRef: ScopedThreadRef | null =
+    originThreadEnvironmentId !== undefined && originThreadId !== undefined
+      ? scopeThreadRef(originThreadEnvironmentId, originThreadId)
+      : null;
+  const canShareOriginWithGuest = useAtomValue(
+    canShareWithGuestAtom(originThreadEnvironmentId ?? activeThreadEnvironmentId),
+  );
   const updateThreadMetadata = useOrchestrationCommand(threadEnvironment.updateMetadata, {
     reportFailure: false,
   });
@@ -216,7 +246,6 @@ export const ChatHeader = memo(function ChatHeader({
     renaming.environmentId === activeThreadEnvironmentId
       ? renaming.title
       : null;
-
   const renameCommittedRef = useRef(false);
   const titleButtonRef = useRef<HTMLButtonElement>(null);
   const startRename = () => {
@@ -257,7 +286,7 @@ export const ChatHeader = memo(function ChatHeader({
         toastManager.add({
           type: "error",
           title: gt`Failed to rename thread`,
-          description: error instanceof Error ? error.message : gt`An error occurred.`,
+          description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
         });
       }
     });
@@ -268,6 +297,7 @@ export const ChatHeader = memo(function ChatHeader({
     projectless,
     onStartRename: startRename,
     canShareWithGuest,
+    shortcutLabel: (command) => shortcutLabelForCommand(keybindings, command),
   });
   const titleMenuTimerRef = useRef<number | null>(null);
   const cancelPendingTitleMenu = () => {
@@ -292,6 +322,18 @@ export const ChatHeader = memo(function ChatHeader({
     if (!rect) return;
     openMenu({ x: rect.left, y: rect.bottom + 4 });
   };
+  const { openMenu: openOriginMenu } = useThreadActionMenu({
+    threadRef: originThreadRef,
+    projectCwd: null,
+    canShareWithGuest: canShareOriginWithGuest,
+  });
+  const handleOriginContextMenu = (event: ReactMouseEvent) => {
+    // The header's own handler opens the current thread's menu.
+    event.stopPropagation();
+    if (originThreadRef === null) return;
+    event.preventDefault();
+    openOriginMenu({ x: event.clientX, y: event.clientY }, contextMenuSourceOf(event));
+  };
   const openMenuFromTitle = (event: ReactMouseEvent<HTMLButtonElement>) => {
     // The trailing click of a double-click belongs to rename, not the menu.
     if (isTrailingDoubleClick(event.detail)) return;
@@ -311,7 +353,6 @@ export const ChatHeader = memo(function ChatHeader({
       openTitleMenuNow();
     }, TITLE_MENU_OPEN_DELAY_MS);
   };
-  // A native menu takes the second click, so only the in-page menu lets a double-click reach here.
   const handleTitleDoubleClick = (event: ReactMouseEvent) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     // The chevron is the explicit menu affordance; only the title text renames.
@@ -341,21 +382,23 @@ export const ChatHeader = memo(function ChatHeader({
     if (!isServerThread) {
       const api = readLocalApi();
       if (!api) return;
-      void (SINGLE_PROVIDER_UI ? showContextMenuFallback : api.contextMenu.show)(
-        [
+      void api.contextMenu
+        .show(
+          [
+            {
+              id: "project-settings",
+              label: projectless ? gt`Chat settings` : gt`Project settings`,
+              icon: "settings",
+            },
+          ],
           {
-            id: "project-settings",
-            label: projectless ? gt`Chat settings` : gt`Project settings`,
-            icon: "settings",
+            x: event.clientX,
+            y: event.clientY,
           },
-        ],
-        {
-          x: event.clientX,
-          y: event.clientY,
-        },
-      ).then((action) => {
-        if (action === "project-settings") onOpenProjectSettings?.();
-      });
+        )
+        .then((action) => {
+          if (action === "project-settings") onOpenProjectSettings?.();
+        });
       return;
     }
     openMenu({ x: event.clientX, y: event.clientY }, contextMenuSourceOf(event));
@@ -414,7 +457,9 @@ export const ChatHeader = memo(function ChatHeader({
       {showOpenInPicker && showWorkspaceFiles ? (
         <OpenInPicker
           environmentId={activeThreadEnvironmentId}
-          keybindings={keybindings}
+          openFavoriteEditorShortcutLabel={
+            shortcutLabelForCommand(keybindings, "editor.openFavorite") ?? null
+          }
           availableEditors={availableEditors}
           openInCwd={channelWorkspace ?? openInCwd}
           enableShortcut={false}
@@ -475,7 +520,7 @@ export const ChatHeader = memo(function ChatHeader({
               mainColumnHidden && "hidden",
             )}
           >
-            {parentThreadLink && onOpenThread && !activeProject?.agentProfile ? (
+            {parentTitle && openParent && !activeProject?.agentProfile ? (
               <>
                 <WorkspaceBreadcrumbItem className="min-w-0 shrink">
                   <Tooltip>
@@ -483,20 +528,23 @@ export const ChatHeader = memo(function ChatHeader({
                       render={
                         <button
                           type="button"
-                          aria-label={gt`Open parent thread: ${{ title: parentThreadLink.title }}`}
-                          onClick={() => onOpenThread(parentThreadLink.threadId)}
+                          aria-label={
+                            originDescription ?? gt`Open parent thread: ${{ title: parentTitle }}`
+                          }
+                          onClick={openParent}
+                          onContextMenu={handleOriginContextMenu}
                           className="inline-flex min-w-0 max-w-full cursor-pointer items-center rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                         />
                       }
                     >
                       <WorkspaceBreadcrumbText
                         className="max-w-40"
-                        dir={textDirection(parentThreadLink.title)}
+                        dir={textDirection(parentTitle)}
                       >
-                        {parentThreadLink.title}
+                        {parentTitle}
                       </WorkspaceBreadcrumbText>
                     </TooltipTrigger>
-                    <TooltipPopup side="top">{parentThreadLink.title}</TooltipPopup>
+                    <TooltipPopup side="top">{parentTitle}</TooltipPopup>
                   </Tooltip>
                 </WorkspaceBreadcrumbItem>
                 <WorkspaceBreadcrumbSeparator>
@@ -629,7 +677,7 @@ export const ChatHeader = memo(function ChatHeader({
         <div
           data-chat-header-actions
           className={cn(
-            "relative flex h-full min-w-0 items-center gap-1 overflow-hidden pr-2 pl-3 [-webkit-app-region:no-drag]",
+            "relative flex h-full min-w-0 items-center gap-1 overflow-hidden pr-2 pl-4 [-webkit-app-region:no-drag]",
             inlinePanel ? "flex-1" : "shrink-0",
           )}
         >

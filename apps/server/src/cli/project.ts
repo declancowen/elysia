@@ -1,16 +1,17 @@
+import { AuthStandardClientScopes } from "@elysiatools/contracts/auth";
+import { CommandId, ProjectId } from "@elysiatools/contracts/baseSchemas";
 import {
-  AuthStandardClientScopes,
-  CommandId,
   EnvironmentHttpCommonError,
+  EnvironmentRequestInvalidError,
+} from "@elysiatools/contracts/environmentHttp";
+import {
   PROJECT_TRACKED_FOLDERS_MAX,
   type ProjectMutation,
   type ProjectSnapshot,
-  ProjectId,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/project";
 import { expandHomePath } from "@elysiatools/provider-core/server/pathExpansion";
-import { splitsSurrogatePair } from "@elysiatools/shared/assistantCitations";
 import * as HostProcess from "@elysiatools/shared/HostProcess";
-import { normalizeProjectPathForComparison } from "@elysiatools/shared/path";
+import { normalizeFileMetadataPath } from "@elysiatools/shared/path";
 import * as Console from "effect/Console";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
@@ -18,40 +19,31 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Predicate from "effect/Predicate";
 import * as References from "effect/References";
 import * as Schema from "effect/Schema";
-import { Argument, Command, Flag, GlobalFlag } from "effect/cli";
-import { FetchHttpClient, HttpClient, HttpClientError } from "effect/http";
-
+import * as Argument from "effect/cli/Argument";
+import * as CliError from "effect/cli/CliError";
+import * as Command from "effect/cli/Command";
+import * as Flag from "effect/cli/Flag";
+import * as GlobalFlag from "effect/cli/GlobalFlag";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientError from "effect/http/HttpClientError";
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
-import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
-
 import * as ServerConfig from "../config.ts";
-import * as SqlitePersistence from "../persistence/Sqlite.ts";
-import type * as RuntimeLayer from "../orchestration-v2/runtimeLayer.ts";
-import * as ProjectEnrichmentService from "../project/ProjectEnrichmentService.ts";
-import * as ProjectFaviconResolver from "../project/ProjectFaviconResolver.ts";
-import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
-import * as ProjectService from "../project/ProjectService.ts";
+import { graphemePrefix } from "@elysiatools/shared/graphemes";
 import { projectMutationOperation } from "../project/ProjectMutation.ts";
-import * as ElysiaProjectFileLoader from "../project/ElysiaProjectFileLoader.ts";
-import * as ServerSettings from "../serverSettings.ts";
-import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
-import { discoverFolders, mergeProjectFolders } from "../workspace/WorkspaceFolders.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
-import { type CliAuthLocationFlags, projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
+import { projectLocationFlags, resolveCliAuthConfig, type CliAuthLocationFlags } from "./config.ts";
 import * as RunningServer from "./runningServer.ts";
-
 type ProjectMutationTarget = {
   readonly id: ProjectId;
   readonly title: string;
   readonly workspaceRoot: string;
 };
-
 type ProjectCliDispatchCommand = ProjectMutation;
-
 const isEnvironmentHttpCommonError = Schema.is(EnvironmentHttpCommonError);
-
+const isEnvironmentRequestInvalidError = Schema.is(EnvironmentRequestInvalidError);
 export class ProjectCommandIdGenerationError extends Schema.TaggedError<ProjectCommandIdGenerationError>()(
   "ProjectCommandIdGenerationError",
   {
@@ -63,7 +55,6 @@ export class ProjectCommandIdGenerationError extends Schema.TaggedError<ProjectC
     return "Failed to generate a project command identifier.";
   }
 }
-
 export class ProjectLiveServerDeclaredResponseError extends Schema.TaggedError<ProjectLiveServerDeclaredResponseError>()(
   "ProjectLiveServerDeclaredResponseError",
   {
@@ -77,7 +68,6 @@ export class ProjectLiveServerDeclaredResponseError extends Schema.TaggedError<P
     return `Server request failed (${this.code}, trace ${this.traceId}).`;
   }
 }
-
 export class ProjectLiveServerUndeclaredStatusError extends Schema.TaggedError<ProjectLiveServerUndeclaredStatusError>()(
   "ProjectLiveServerUndeclaredStatusError",
   {
@@ -90,7 +80,6 @@ export class ProjectLiveServerUndeclaredStatusError extends Schema.TaggedError<P
     return `Server request failed with undeclared status ${this.status}.`;
   }
 }
-
 export class ProjectTitleEmptyError extends Schema.TaggedError<ProjectTitleEmptyError>()(
   "ProjectTitleEmptyError",
   {
@@ -101,8 +90,10 @@ export class ProjectTitleEmptyError extends Schema.TaggedError<ProjectTitleEmpty
   override get message(): string {
     return "Project title cannot be empty.";
   }
+  override get [CliError.userMessage]() {
+    return this.message;
+  }
 }
-
 export class ProjectIdentifierEmptyError extends Schema.TaggedError<ProjectIdentifierEmptyError>()(
   "ProjectIdentifierEmptyError",
   {
@@ -113,8 +104,10 @@ export class ProjectIdentifierEmptyError extends Schema.TaggedError<ProjectIdent
   override get message(): string {
     return "Project identifier cannot be empty.";
   }
+  override get [CliError.userMessage]() {
+    return this.message;
+  }
 }
-
 export class ProjectNotFoundError extends Schema.TaggedError<ProjectNotFoundError>()(
   "ProjectNotFoundError",
   {
@@ -128,8 +121,10 @@ export class ProjectNotFoundError extends Schema.TaggedError<ProjectNotFoundErro
   override get message(): string {
     return `No active project found for '${this.identifier}'.`;
   }
+  override get [CliError.userMessage]() {
+    return this.message;
+  }
 }
-
 export class ProjectAmbiguousError extends Schema.TaggedError<ProjectAmbiguousError>()(
   "ProjectAmbiguousError",
   {
@@ -141,8 +136,10 @@ export class ProjectAmbiguousError extends Schema.TaggedError<ProjectAmbiguousEr
   override get message(): string {
     return `'${this.identifier}' matches several projects (${this.workspaceRoots.join(", ")}). Use a project id or one of those paths.`;
   }
+  override get [CliError.userMessage]() {
+    return this.message;
+  }
 }
-
 export class ProjectAlreadyExistsError extends Schema.TaggedError<ProjectAlreadyExistsError>()(
   "ProjectAlreadyExistsError",
   {
@@ -154,8 +151,10 @@ export class ProjectAlreadyExistsError extends Schema.TaggedError<ProjectAlready
   override get message(): string {
     return `An active project already exists for '${this.workspaceRoot}'.`;
   }
+  override get [CliError.userMessage]() {
+    return this.message;
+  }
 }
-
 export class ProjectTooManyTrackedFoldersError extends Schema.TaggedError<ProjectTooManyTrackedFoldersError>()(
   "ProjectTooManyTrackedFoldersError",
   {
@@ -167,8 +166,10 @@ export class ProjectTooManyTrackedFoldersError extends Schema.TaggedError<Projec
   override get message(): string {
     return `--track names ${this.count} folders, but a project tracks at most ${this.max}.`;
   }
+  override get [CliError.userMessage]() {
+    return this.message;
+  }
 }
-
 export class ProjectTrackedFolderEmptyError extends Schema.TaggedError<ProjectTrackedFolderEmptyError>()(
   "ProjectTrackedFolderEmptyError",
   { operation: Schema.Literal("addProject") },
@@ -176,8 +177,26 @@ export class ProjectTrackedFolderEmptyError extends Schema.TaggedError<ProjectTr
   override get message(): string {
     return "--track folder path cannot be empty.";
   }
+  override get [CliError.userMessage]() {
+    return this.message;
+  }
 }
-
+export class ProjectNotEmptyError extends Schema.TaggedError<ProjectNotEmptyError>()(
+  "ProjectNotEmptyError",
+  {
+    operation: Schema.Literal("removeProject"),
+    projectId: ProjectId,
+    title: Schema.String,
+    cause: Schema.Defect(),
+  },
+) {
+  override get message(): string {
+    return `Project ${this.projectId} (${this.title}) is not empty. Pass --force to remove it and its threads.`;
+  }
+  override get [CliError.userMessage]() {
+    return this.message;
+  }
+}
 export class ProjectPathEmptyError extends Schema.TaggedError<ProjectPathEmptyError>()(
   "ProjectPathEmptyError",
   { operation: Schema.Literal("addProject") },
@@ -185,8 +204,21 @@ export class ProjectPathEmptyError extends Schema.TaggedError<ProjectPathEmptyEr
   override get message(): string {
     return "Project path cannot be empty.";
   }
+  override get [CliError.userMessage]() {
+    return this.message;
+  }
 }
-
+export class ProjectPathTrailingWhitespaceError extends Schema.TaggedError<ProjectPathTrailingWhitespaceError>()(
+  "ProjectPathTrailingWhitespaceError",
+  { operation: Schema.Literal("addProject") },
+) {
+  override get message(): string {
+    return "Project paths cannot end in whitespace. Rename the folder before adding it.";
+  }
+  override get [CliError.userMessage]() {
+    return this.message;
+  }
+}
 export const ProjectCommandError = Schema.Union([
   ProjectCommandIdGenerationError,
   ProjectLiveServerDeclaredResponseError,
@@ -198,10 +230,11 @@ export const ProjectCommandError = Schema.Union([
   ProjectAlreadyExistsError,
   ProjectTooManyTrackedFoldersError,
   ProjectTrackedFolderEmptyError,
+  ProjectNotEmptyError,
   ProjectPathEmptyError,
+  ProjectPathTrailingWhitespaceError,
 ]);
 export type ProjectCommandError = typeof ProjectCommandError.Type;
-
 /** Names a server's error answer; unanswered requests pass through for `changeState`. */
 function projectCommandErrorFromServerAnswer<E>(cause: E) {
   if (isEnvironmentHttpCommonError(cause)) {
@@ -221,7 +254,6 @@ function projectCommandErrorFromServerAnswer<E>(cause: E) {
   }
   return cause;
 }
-
 const projectCommandUuid = SecureRandom.SecureRandom.pipe(
   Effect.flatMap((random) => random.uuidV4()),
   Effect.mapError(
@@ -232,54 +264,38 @@ const projectCommandUuid = SecureRandom.SecureRandom.pipe(
       }),
   ),
 );
-
-const makeProjectCliRuntimeLayer = (layerProjectService: typeof RuntimeLayer.layerProjectService) =>
-  layerProjectService.pipe(
-    Layer.provideMerge(ProjectEnrichmentService.layer),
-    Layer.provideMerge(RepositoryIdentityResolver.layer),
-    Layer.provideMerge(
-      ProjectFaviconResolver.layer.pipe(
-        Layer.provide(WorkspacePaths.layer),
-        Layer.provide(ElysiaProjectFileLoader.layer),
-      ),
-    ),
-    Layer.provideMerge(WorkspacePaths.layer),
-    Layer.provideMerge(
-      ServerSettings.layer.pipe(
-        Layer.provide(Layer.merge(ServerSecretStore.layer, ManagedPolicy.layer)),
-      ),
-    ),
-    // Built after acquireServerOwnership; layerCliConfig would contend with this process's own lock.
-    Layer.provideMerge(SqlitePersistence.layerConfig),
-  );
-
 const normalizeWorkspaceRootForProjectCommand = Effect.fn(
   "normalizeWorkspaceRootForProjectCommand",
 )(function* (workspaceRoot: string) {
   const workspacePaths = yield* WorkspacePaths.WorkspacePaths;
-  if (workspaceRoot !== workspaceRoot.trimStart()) {
+  let input = workspaceRoot;
+  if (input !== input.trimStart()) {
     const path = yield* Path.Path;
     const home = yield* HostProcess.HomeDirectory;
-    if (path.parse(expandHomePath(workspaceRoot.trim(), home)).root === "") {
-      // Resolving the relative argument first keeps its leading space inside the absolute path.
-      return yield* workspacePaths.normalizeWorkspaceRoot(path.resolve(workspaceRoot.trimEnd()));
+    if (path.parse(expandHomePath(input.trim(), home)).root !== "") {
+      input = input.trimStart();
     }
   }
-  return yield* workspacePaths.normalizeWorkspaceRoot(workspaceRoot);
+  // Windows drops trailing ASCII spaces, but a non-breaking space can name a different folder.
+  if (yield* HostProcess.isWindows) {
+    input = input.replace(/[ \t\n\v\f\r]+$/, "");
+  }
+  return yield* workspacePaths.normalizeWorkspaceRoot(input);
 });
-
 // An exact match wins; otherwise Windows paths match in any letter case, as the server does.
-const findByWorkspaceRoot = <P extends { readonly workspaceRoot: string }>(
+const findByWorkspaceRoot = <
+  P extends {
+    readonly workspaceRoot: string;
+  },
+>(
   projects: ReadonlyArray<P>,
   workspaceRoot: string,
 ) =>
   projects.find((project) => project.workspaceRoot === workspaceRoot) ??
   projects.find(
     (project) =>
-      normalizeProjectPathForComparison(project.workspaceRoot) ===
-      normalizeProjectPathForComparison(workspaceRoot),
+      normalizeFileMetadataPath(project.workspaceRoot) === normalizeFileMetadataPath(workspaceRoot),
   );
-
 const resolveProjectTitle = Effect.fn("resolveProjectTitle")(function* (
   workspaceRoot: string,
   explicitTitle?: string,
@@ -294,12 +310,10 @@ const resolveProjectTitle = Effect.fn("resolveProjectTitle")(function* (
       title: explicitTitle,
     });
   }
-
   const path = yield* Path.Path;
   const basename = path.basename(workspaceRoot).trim();
   return basename.length > 0 ? basename : "project";
 });
-
 const findActiveProjectTarget = Effect.fn("findActiveProjectTarget")(function* (input: {
   readonly snapshot: ProjectSnapshot;
   readonly identifier: string;
@@ -311,7 +325,6 @@ const findActiveProjectTarget = Effect.fn("findActiveProjectTarget")(function* (
       identifier: input.identifier,
     });
   }
-
   const activeProjects = input.snapshot.projects.filter((project) => project.deletedAt === null);
   const exactIdMatch = activeProjects.find((project) => project.id === trimmedIdentifier);
   if (exactIdMatch) {
@@ -321,7 +334,6 @@ const findActiveProjectTarget = Effect.fn("findActiveProjectTarget")(function* (
       workspaceRoot: exactIdMatch.workspaceRoot,
     } satisfies ProjectMutationTarget;
   }
-
   const normalizedWorkspaceRootResult = yield* Effect.result(
     normalizeWorkspaceRootForProjectCommand(input.identifier),
   );
@@ -331,34 +343,43 @@ const findActiveProjectTarget = Effect.fn("findActiveProjectTarget")(function* (
     normalizedWorkspaceRootResult._tag === "Success"
       ? normalizedWorkspaceRootResult.success
       : normalizedWorkspaceRootResult.failure.normalizedWorkspaceRoot;
-
-  const exactWorkspaceMatch = findByWorkspaceRoot(activeProjects, normalizedWorkspaceRoot);
-
+  // Stored roots are trimmed and the Windows comparison trims too, so a root ending in
+  // whitespace (also from resolving `.`) would match its sibling; only the real path can tell.
+  const exactWorkspaceMatch =
+    normalizedWorkspaceRoot === normalizedWorkspaceRoot.trimEnd()
+      ? findByWorkspaceRoot(activeProjects, normalizedWorkspaceRoot)
+      : undefined;
   // Stored roots keep the path the project was added with, which may pass through a
   // symlink (macOS /tmp), while a shell inside it reports the real folder for `.`.
   const fileSystem = yield* FileSystem.FileSystem;
   const realPath = (value: string) =>
     fileSystem.realPath(value).pipe(Effect.orElseSucceed(() => value));
-  const resolved =
-    exactWorkspaceMatch ??
-    (yield* Effect.gen(function* () {
-      const target = yield* realPath(normalizedWorkspaceRoot);
-      const matches = yield* Effect.filter(activeProjects, (project) =>
-        realPath(project.workspaceRoot).pipe(Effect.map((root) => root === target)),
-      );
-      if (matches.length > 1) {
-        return yield* new ProjectAmbiguousError({
-          operation: "resolveProjectTarget",
-          identifier: trimmedIdentifier,
-          workspaceRoots: matches.map((project) => project.workspaceRoot),
-        });
-      }
-      return matches[0];
-    }));
+  let resolved = exactWorkspaceMatch;
+  if (resolved === undefined) {
+    const target = yield* realPath(normalizedWorkspaceRoot);
+    const matches = yield* Effect.filter(activeProjects, (project) =>
+      realPath(project.workspaceRoot).pipe(Effect.map((root) => root === target)),
+    );
+    if (matches.length > 1) {
+      return yield* new ProjectAmbiguousError({
+        operation: "resolveProjectTarget",
+        identifier: trimmedIdentifier,
+        workspaceRoots: matches.map((project) => project.workspaceRoot),
+      });
+    }
+    resolved = matches[0];
+  }
   if (!resolved) {
+    // An unreadable path may still belong to a project, so report why it could not be checked.
+    if (
+      normalizedWorkspaceRootResult._tag === "Failure" &&
+      normalizedWorkspaceRootResult.failure._tag === "WorkspaceRootStatFailedError"
+    ) {
+      return yield* normalizedWorkspaceRootResult.failure;
+    }
     return yield* new ProjectNotFoundError({
       operation: "resolveProjectTarget",
-      identifier: trimmedIdentifier,
+      identifier: input.identifier,
       activeProjectCount: activeProjects.length,
       normalizedWorkspaceRoot,
       ...(normalizedWorkspaceRootResult._tag === "Failure"
@@ -366,14 +387,12 @@ const findActiveProjectTarget = Effect.fn("findActiveProjectTarget")(function* (
         : {}),
     });
   }
-
   return {
     id: resolved.id,
     title: resolved.title,
     workspaceRoot: resolved.workspaceRoot,
   } satisfies ProjectMutationTarget;
 });
-
 const runProjectMutation = Effect.fn("runProjectMutation")(function* (
   flags: CliAuthLocationFlags,
   run: (input: {
@@ -394,7 +413,6 @@ const runProjectMutation = Effect.fn("runProjectMutation")(function* (
   const logLevel = yield* GlobalFlag.LogLevel;
   const config = yield* resolveCliAuthConfig(flags, logLevel);
   const minimumLogLevel = config.logLevel;
-
   return yield* Effect.gen(function* () {
     const output = yield* RunningServer.changeState({
       scopes: AuthStandardClientScopes,
@@ -407,10 +425,10 @@ const runProjectMutation = Effect.fn("runProjectMutation")(function* (
             >[0]),
         });
       }, Effect.mapError(projectCommandErrorFromServerAnswer)),
-      locally: Effect.promise(() => import("../orchestration-v2/runtimeLayer.ts")).pipe(
-        Effect.flatMap(({ layerProjectService }) =>
+      locally: Effect.promise(() => import("./projectOffline.ts")).pipe(
+        Effect.flatMap(({ layerProjectOffline, projectService }) =>
           Effect.gen(function* () {
-            const projects = yield* ProjectService.ProjectService;
+            const projects = yield* projectService;
             return yield* run({
               snapshot: yield* projects.snapshot,
               dispatch: (command) =>
@@ -418,7 +436,7 @@ const runProjectMutation = Effect.fn("runProjectMutation")(function* (
             });
           }).pipe(
             Effect.provide(
-              makeProjectCliRuntimeLayer(layerProjectService).pipe(
+              layerProjectOffline.pipe(
                 Layer.provide(ServerConfig.layer(config)),
                 Layer.provide(Layer.succeed(References.MinimumLogLevel, minimumLogLevel)),
               ),
@@ -432,14 +450,12 @@ const runProjectMutation = Effect.fn("runProjectMutation")(function* (
     Effect.scoped,
     Effect.provide(
       Layer.mergeAll(EnvironmentAuth.layerRuntime, WorkspacePaths.layer).pipe(
-        Layer.provideMerge(FetchHttpClient.layer),
         Layer.provideMerge(ServerConfig.layer(config)),
         Layer.provide(Layer.succeed(References.MinimumLogLevel, minimumLogLevel)),
       ),
     ),
   );
 });
-
 const projectAddCommand = Command.make("add", {
   ...projectLocationFlags,
   workspaceRoot: Argument.String("path").pipe(
@@ -474,6 +490,10 @@ const projectAddCommand = Command.make("add", {
         ) => Effect.Effect<void, Error, FileSystem.FileSystem | HttpClient.HttpClient | Path.Path>;
       }) {
         const workspaceRoot = yield* normalizeWorkspaceRootForProjectCommand(flags.workspaceRoot);
+        // Stored project roots are trimmed, so saving this path could register its sibling.
+        if (workspaceRoot !== workspaceRoot.trimEnd()) {
+          return yield* new ProjectPathTrailingWhitespaceError({ operation: "addProject" });
+        }
         const existingProject = findByWorkspaceRoot(
           snapshot.projects.filter((project) => project.deletedAt === null),
           workspaceRoot,
@@ -486,7 +506,7 @@ const projectAddCommand = Command.make("add", {
             const name = (path.basename(resolved) || resolved).trim() || "folder";
             return {
               path: resolved,
-              name: name.slice(0, splitsSurrogatePair(name, 128) ? 127 : 128).trim(),
+              name: graphemePrefix(name, 128).trim(),
             };
           })
           .filter(
@@ -531,9 +551,11 @@ const projectAddCommand = Command.make("add", {
             workspaceRoot,
           });
         }
-
         const title = yield* resolveProjectTitle(workspaceRoot, Option.getOrUndefined(flags.title));
         // Found here, not by a running server: this command runs on the server's machine.
+        const { discoverFolders, mergeProjectFolders } = yield* Effect.promise(
+          () => import("../workspace/WorkspaceFolders.ts"),
+        );
         const found = yield* discoverFolders(workspaceRoot);
         if (named.length > PROJECT_TRACKED_FOLDERS_MAX) {
           return yield* new ProjectTooManyTrackedFoldersError({
@@ -561,7 +583,6 @@ const projectAddCommand = Command.make("add", {
     );
   }),
 );
-
 const projectRemoveCommand = Command.make("remove", {
   ...projectLocationFlags,
   project: Argument.String("project").pipe(
@@ -594,13 +615,27 @@ const projectRemoveCommand = Command.make("remove", {
           commandId: CommandId.make(yield* projectCommandUuid),
           projectId: project.id,
           force: flags.force,
-        });
+        }).pipe(
+          Effect.catchIf(
+            (cause) =>
+              Predicate.isTagged(cause, "ProjectNotEmptyError") ||
+              (isEnvironmentRequestInvalidError(cause) && cause.reason === "project_not_empty"),
+            (cause) =>
+              Effect.fail(
+                new ProjectNotEmptyError({
+                  operation: "removeProject",
+                  projectId: project.id,
+                  title: project.title,
+                  cause,
+                }),
+              ),
+          ),
+        );
         return `Removed project ${project.id} (${project.title}).`;
       }),
     ),
   ),
 );
-
 const projectRenameCommand = Command.make("rename", {
   ...projectLocationFlags,
   project: Argument.String("project").pipe(
@@ -629,7 +664,6 @@ const projectRenameCommand = Command.make("rename", {
         if (nextTitle === project.title) {
           return `Project ${project.id} is already named ${nextTitle}.`;
         }
-
         yield* dispatch({
           type: "project.update",
           commandId: CommandId.make(yield* projectCommandUuid),
@@ -641,7 +675,6 @@ const projectRenameCommand = Command.make("rename", {
     ),
   ),
 );
-
 export const projectCommand = Command.make("project").pipe(
   Command.withDescription("Manage projects."),
   Command.withSubcommands([projectAddCommand, projectRemoveCommand, projectRenameCommand]),

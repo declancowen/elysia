@@ -1,22 +1,21 @@
+import { msg, useMessages } from "gt-react";
+import { thrownErrorMessage } from "@elysiatools/client-runtime/errors";
 import {
   type EnvironmentThreadShell,
   type ThreadStructure,
 } from "@elysiatools/client-runtime/state/shell";
-import { msg } from "gt-react";
-import { thrownErrorMessage } from "@elysiatools/client-runtime/errors";
-import { m } from "~/i18n/messages";
 import { type ComposerThreadTarget, useComposerDraftStore } from "../../composerDraftStore";
 import { type ComposerHandleRef } from "../../composerHandleContext";
-import { type SessionPhase, type ChatMessage } from "../../types";
+import { type ChatMessage, type SessionPhase } from "../../types";
 import { useStableCallback } from "../../hooks/useStableCallback";
+import { AuthOrchestrationOperateScope } from "@elysiatools/contracts/auth";
 import {
-  AuthOrchestrationOperateScope,
   type EnvironmentId,
   type MessageId,
-  type ScopedThreadRef,
-  type ThreadId,
   type RunId,
-} from "@elysiatools/contracts";
+  type ThreadId,
+} from "@elysiatools/contracts/baseSchemas";
+import { type ScopedThreadRef } from "@elysiatools/contracts/environment";
 import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import {
@@ -43,7 +42,7 @@ interface TimelineRewindInput {
   readonly routeThreadRef: ScopedThreadRef;
   readonly routeThreadKey: string;
   readonly currentRouteThreadKeyRef: { readonly current: string | null };
-  readonly serverProjection: ThreadStructure | null;
+  readonly serverProjection: Pick<ThreadStructure, "checkpoints" | "checkpointScopes"> | null;
   readonly activeThread: EnvironmentThreadShell | undefined;
   readonly timelineMessages: ReadonlyArray<ChatMessage>;
   readonly phase: SessionPhase;
@@ -63,6 +62,7 @@ interface TimelineRewindInput {
  * the composer) and forking a new thread from a run.
  */
 export function useTimelineRewind(input: TimelineRewindInput) {
+  const m = useMessages();
   const {
     environmentId,
     routeThreadRef,

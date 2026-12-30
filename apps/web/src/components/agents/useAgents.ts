@@ -1,10 +1,12 @@
+import { environmentThreadShells } from "../../state/threads";
+import { useAtomValue } from "@effect/atom-react";
 import { agentThreadIsBusy, getAgentConversation, isAgentProject } from "../../agentPresentation";
-import { useProjects, useThreadShells } from "../../state/entities";
+import { useProjects } from "../../state/entities";
 import { type SidebarThreadSummary } from "../../types";
 
 export function useAgents() {
   const projects = useProjects();
-  const threads = useThreadShells();
+  const threads = useAtomValue(environmentThreadShells.threadShellsAtom);
   const threadsByProject = new Map<string, SidebarThreadSummary[]>();
   for (const thread of threads) {
     const key = `${thread.environmentId}:${thread.projectId}`;

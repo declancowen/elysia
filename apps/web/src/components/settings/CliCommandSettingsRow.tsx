@@ -1,6 +1,7 @@
 import { thrownErrorMessage } from "@elysiatools/client-runtime/errors";
 import { msg, T, useMessages } from "gt-react";
 import { useState } from "react";
+
 import {
   desktopCliCommandStateAtom,
   getDesktopCliCommandBridge,
@@ -8,19 +9,20 @@ import {
 } from "~/state/desktopCliCommand";
 import { useEnvironmentQuery } from "~/state/query";
 import { Button } from "../ui/button";
-import { m } from "../../i18n/messages";
+
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 
 const FAILURE_TITLES = {
-  install: msg("Could not install t3"),
-  uninstall: msg("Could not remove t3"),
-  addToPath: msg("Could not add t3 to PATH"),
+  install: msg("Could not install elysia"),
+  uninstall: msg("Could not remove elysia"),
+  addToPath: msg("Could not add elysia to PATH"),
 } as const;
 
-/** The desktop `t3` command's state, and its actions with a toast on failure. */
+/** The desktop `elysia` command's state, and its actions with a toast on failure. */
 export function useDesktopCliCommand() {
+  const m = useMessages();
   const bridge = getDesktopCliCommandBridge();
   const query = useEnvironmentQuery(bridge ? desktopCliCommandStateAtom : null);
   const [pending, setPending] = useState(false);
@@ -61,25 +63,37 @@ export function CliCommandSettingsRow() {
   const installed = state.installedPath !== null;
   const description = state.shadowedBy
     ? resolve(
-        msg`Another t3 at ${{ path: state.shadowedBy }} runs first in a new terminal. Remove it to use Elysia's.`,
+        msg`Another elysia at ${{ path: state.shadowedBy }} runs first in a new terminal. Remove it to use Elysia's.`,
       )
-    : !installed
-      ? resolve(msg("Run Elysia's CLI as `t3` from any terminal."))
-      : state.onPath
+    : state.wslDistro !== undefined
+      ? !installed
         ? resolve(
-            msg`Installed at ${{ path: state.installedPath }}. Open a new terminal to use it.`,
+            msg`Run Elysia's CLI as \`elysia\` from any terminal in WSL (${{ distro: state.wslDistro }}).`,
           )
-        : state.pathSetup?.added
+        : state.onPath
           ? resolve(
-              msg`Installed at ${{ path: state.installedPath }} and added to PATH in ${{ file: state.pathSetup.file }}. Open a new terminal to use it.`,
+              msg`Installed in WSL (${{ distro: state.wslDistro }}) at ${{ path: state.installedPath }}. Open a new WSL terminal to use it.`,
             )
-          : state.pathSetup
+          : resolve(
+              msg`Installed in WSL (${{ distro: state.wslDistro }}) at ${{ path: state.installedPath }}, which is not on your PATH yet. Add its folder to your PATH to run \`elysia\`.`,
+            )
+      : !installed
+        ? resolve(msg("Run Elysia's CLI as `elysia` from any terminal."))
+        : state.onPath
+          ? resolve(
+              msg`Installed at ${{ path: state.installedPath }}. Open a new terminal to use it.`,
+            )
+          : state.pathSetup?.added
             ? resolve(
-                msg`Installed at ${{ path: state.installedPath }}, which is not on your PATH yet.`,
+                msg`Installed at ${{ path: state.installedPath }} and added to PATH in ${{ file: state.pathSetup.file }}. Open a new terminal to use it.`,
               )
-            : resolve(
-                msg`Installed at ${{ path: state.installedPath }}, which is not on your PATH yet. Add its folder to your PATH to run \`t3\`.`,
-              );
+            : state.pathSetup
+              ? resolve(
+                  msg`Installed at ${{ path: state.installedPath }}, which is not on your PATH yet.`,
+                )
+              : resolve(
+                  msg`Installed at ${{ path: state.installedPath }}, which is not on your PATH yet. Add its folder to your PATH to run \`elysia\`.`,
+                );
 
   return (
     <SettingsRow
@@ -99,8 +113,8 @@ export function CliCommandSettingsRow() {
             onClick={() => run(installed ? "uninstall" : "install")}
           >
             {installed
-              ? resolve(msg({ context: "verb, uninstalls the t3 command" })`Remove`)
-              : resolve(msg({ context: "verb, installs the t3 command" })`Install`)}
+              ? resolve(msg({ context: "verb, uninstalls the elysia command" })`Remove`)
+              : resolve(msg({ context: "verb, installs the elysia command" })`Install`)}
           </Button>
         </div>
       }

@@ -1,12 +1,9 @@
 import { GTProvider } from "gt-react";
 import { act } from "../../test/act";
-import {
-  AuthSourceControlWriteScope,
-  EnvironmentId,
-  ThreadId,
-  type GitRunStackedActionResult,
-} from "@elysiatools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import { AuthSourceControlWriteScope } from "@elysiatools/contracts/auth";
+import { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import { type GitRunStackedActionResult } from "@elysiatools/contracts/git";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import GitActionsControl from "./GitActionsControl";
 import { cloneElement, createElement, memo, type ReactElement, type ReactNode } from "react";
@@ -40,6 +37,7 @@ vi.mock("~/state/session", async (original) => ({
     (environmentId === "environment" ? state.scopes : state.primaryScopes).has(scope),
 }));
 vi.mock("~/state/presentation", () => ({
+  useEnvironmentConnection: () => ({ isReady: true, connection: { phase: "connected" } }),
   useEnvironmentPresentation: () => ({
     isReady: true,
     presentation: { connection: { phase: "connected" } },
@@ -82,12 +80,14 @@ vi.mock("~/composerDraftStore", () => ({
   useComposerDraftStore: (
     select: (store: {
       getDraftSession: () => null;
+      getDraftThread: () => null;
       getDraftThreadByRef: () => null;
       setDraftThreadContext: () => void;
     }) => unknown,
   ) =>
     select({
       getDraftSession: () => null,
+      getDraftThread: () => null,
       getDraftThreadByRef: () => null,
       setDraftThreadContext: () => {},
     }),

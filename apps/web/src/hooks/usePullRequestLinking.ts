@@ -1,8 +1,6 @@
-import {
-  type EnvironmentId,
-  type ScopedThreadRef,
-  type ThreadPullRequestLink,
-} from "@elysiatools/contracts";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@elysiatools/contracts/environment";
+import type { ThreadPullRequestLink } from "@elysiatools/contracts/threadPullRequest";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -17,9 +15,9 @@ import {
 } from "@elysiatools/client-runtime/thread-pull-requests";
 import { sourceControlClients } from "@elysiatools/client-runtime/source-control-clients";
 import { useAtomValue } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
-import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
+import * as Atom from "effect/reactivity/Atom";
+import { useMessages, msg } from "gt-react";
+
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { environmentServerConfigsAtom } from "~/state/server";
 import { threadEnvironment } from "~/state/threads";
@@ -37,6 +35,7 @@ const linkModeAtom = Atom.family((environmentId: EnvironmentId | null) =>
 );
 
 export function usePullRequestLinking(environmentId: EnvironmentId | null | undefined) {
+  const m = useMessages();
   const mode = useAtomValue(linkModeAtom(environmentId ?? null));
   const link = useAtomCommand(threadEnvironment.linkPullRequest, { reportFailure: false });
   const unlink = useAtomCommand(threadEnvironment.unlinkPullRequest, { reportFailure: false });

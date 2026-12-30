@@ -1,19 +1,17 @@
 // @vitest-environment jsdom
 import { act, render as renderDom } from "../../../test/render";
 import { type ReactNode } from "react";
+import { DEFAULT_CLIENT_SETTINGS, DEFAULT_SERVER_SETTINGS } from "@elysiatools/contracts/settings";
 import {
-  DEFAULT_CLIENT_SETTINGS,
-  DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ThreadId,
   ScheduledTaskId,
-  type ScheduledTask,
-  type ModelSelection,
-  type ServerProvider,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import { type ScheduledTask } from "@elysiatools/contracts/scheduledTask";
+import { type ModelSelection } from "@elysiatools/contracts/modelSelection";
+import { type ServerProvider } from "@elysiatools/contracts/server";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { type Project } from "../../types";
 import { ScheduledTaskEditor } from "./ScheduledTaskEditor";
@@ -437,6 +435,7 @@ it.each([false, true])(
           lastRunStatus: "never",
           lastRunError: null,
           runCount: 0,
+          sendMode: "queue",
         }
       : null;
     if (task) {

@@ -1,6 +1,7 @@
-import { m } from "~/i18n/messages";
-import { msg } from "gt-react";
-import { SINGLE_PROVIDER_UI, type ScopedProjectRef } from "@elysiatools/contracts";
+import { getMessages, msg } from "gt-react";
+
+import { SINGLE_PROVIDER_UI } from "@elysiatools/contracts/forkPolicy";
+import type { ScopedProjectRef } from "@elysiatools/contracts/environment";
 import { showContextMenuFallback } from "../../contextMenuFallback";
 import { readLocalApi } from "../../localApi";
 import { toastManager } from "../ui/toast";
@@ -12,6 +13,7 @@ export async function showAgentContextMenu(
   channel = false,
   onOpenInNewTab?: () => Promise<boolean>,
 ) {
+  const m = await getMessages();
   const api = readLocalApi();
   if (!api) return false;
   try {

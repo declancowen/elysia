@@ -1,8 +1,6 @@
-import type {
-  ProviderUsageLimitsUpdate,
-  ServerProvider,
-  ServerSettingsError,
-} from "@elysiatools/contracts";
+import type { ProviderUsageLimitsUpdate } from "@elysiatools/contracts/providerUsageLimits";
+import type { ServerProvider } from "@elysiatools/contracts/server";
+import type { ServerSettingsError } from "@elysiatools/contracts/settings";
 import type * as Effect from "effect/Effect";
 import type * as Stream from "effect/Stream";
 import type { ProviderMaintenanceCapabilities } from "./maintenance.ts";

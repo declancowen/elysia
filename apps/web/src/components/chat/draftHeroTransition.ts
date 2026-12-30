@@ -1,32 +1,25 @@
+export const MOBILE_COMPOSER_VIEW_TRANSITION_NAME = "elysia-mobile-composer";
 import { flushSync } from "react-dom";
-
 export const DRAFT_HERO_TRANSITION_ANIMATION_ID = "t3-draft-hero-transition";
 export const DRAFT_HERO_TRANSITION_EASING = "cubic-bezier(0.4, 0, 0.2, 1)";
-export const MOBILE_COMPOSER_VIEW_TRANSITION_NAME = "elysia-mobile-composer";
 export const MOBILE_DRAFT_HEADLINE_VIEW_TRANSITION_NAME = "elysia-mobile-draft-headline";
 const MOBILE_COMPOSER_TRANSITION_DURATION_PROPERTY = "--mobile-composer-transition-duration";
-
 type ComposerViewTransition = {
   readonly finished: Promise<void>;
 };
-
 let activeMobileComposerTransition: Promise<void> | null = null;
-
 type ComposerViewTransitionDocument = Document & {
   startViewTransition?: (update: () => void | Promise<void>) => ComposerViewTransition;
 };
-
 export async function waitForDraftHeroTransition(): Promise<void> {
   const mobileComposerTransition = activeMobileComposerTransition;
   if (typeof document === "undefined" || typeof document.getAnimations !== "function") {
     await mobileComposerTransition;
     return;
   }
-
   const activeTransitions = document
     .getAnimations()
     .filter((animation) => animation.id === DRAFT_HERO_TRANSITION_ANIMATION_ID);
-
   await Promise.all([
     mobileComposerTransition,
     ...activeTransitions.map(async (animation) => {
@@ -36,18 +29,19 @@ export async function waitForDraftHeroTransition(): Promise<void> {
     }),
   ]);
 }
-
 // Only a mobile view transition flushes `update` (its new snapshot must show it) and returns a
 // promise; otherwise it runs inline so its state batches with the caller's. Errors never block.
 export function runMobileComposerTransition(
   update: () => void,
-  options: { active: boolean; durationMs: number },
+  options: {
+    active: boolean;
+    durationMs: number;
+  },
 ): Promise<void> | undefined {
   if (typeof document === "undefined" || typeof window === "undefined") {
     runInlineUpdate(update);
     return;
   }
-
   const transitionDocument = document as ComposerViewTransitionDocument;
   const mobileViewport = window.matchMedia?.("(max-width: 639px)").matches ?? false;
   const prefersReducedMotion =
@@ -57,7 +51,6 @@ export function runMobileComposerTransition(
     runInlineUpdate(update);
     return;
   }
-
   return new Promise<void>((resolveUpdated) => {
     let updateStarted = false;
     const runUpdate = () => {
@@ -72,13 +65,11 @@ export function runMobileComposerTransition(
     void runViewTransition(startViewTransition, runUpdate, options.durationMs);
   });
 }
-
 function runInlineUpdate(update: () => void) {
   try {
     update();
   } catch {}
 }
-
 async function runViewTransition(
   startViewTransition: (update: () => void) => ComposerViewTransition,
   runUpdate: () => void,

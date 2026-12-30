@@ -1,4 +1,5 @@
-import { READ_ALOUD_SPEEDS, type EnvironmentId, type ThreadId } from "@elysiatools/contracts";
+import type { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import { READ_ALOUD_SPEEDS } from "@elysiatools/contracts/readAloud";
 import { useGT } from "gt-react-native";
 import { memo, useEffect, useSyncExternalStore } from "react";
 import { Pressable, View } from "react-native";

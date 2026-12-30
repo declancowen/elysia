@@ -1,4 +1,4 @@
-import type { OrchestrationV2WorkflowAgent } from "@elysiatools/contracts";
+import type { OrchestrationV2WorkflowAgent } from "@elysiatools/contracts/orchestrationV2";
 
 import { field, text } from "./unknownField.ts";
 

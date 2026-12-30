@@ -1,40 +1,43 @@
-import { EXTERNAL_USAGE_SOURCES_ENABLED } from "@elysiatools/contracts";
+import { type ProviderDriverKind } from "@elysiatools/contracts/providerInstance";
 import {
-  DEFAULT_PROVIDER_HEALTH_REFRESH_INTERVAL,
   HttpQuotaResponse,
   UsageLimitSourceError,
-  type UsageLimitSourceConsumeResetCreditInput,
   type ProviderConsumeResetCreditResult,
-  type ProviderDriverKind,
-  type ServerSettings,
-  UsageLimitSourceConfig,
-  settingsSecretLiteral,
-  type UsageLimitSourceId,
+  type UsageLimitSourceConsumeResetCreditInput,
   type UsageLimitSourceSnapshot,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/providerUsageLimits";
+import {
+  DEFAULT_PROVIDER_HEALTH_REFRESH_INTERVAL,
+  UsageLimitSourceConfig,
+  type ServerSettings,
+} from "@elysiatools/contracts/settings";
+import { settingsSecretLiteral } from "@elysiatools/contracts/settingsSecretValue";
+import { type UsageLimitSourceId } from "@elysiatools/contracts/usageLimitSourceId";
 import { resolveServerBackgroundActivitySettings } from "@elysiatools/shared/backgroundActivitySettings";
-import { hubRoutes } from "@elysiatools/shared/usageLimits";
+import { hubRoutes, windowLimitsModel } from "@elysiatools/shared/usageLimits";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
+import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as HttpClientError from "effect/http/HttpClientError";
-import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
-
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as SecretResolver from "@elysiatools/secret-provider-core/server/SecretResolver";
 import * as SecretResolverLayer from "../secrets/SecretResolver.ts";
 import { resolveSettingsSecrets } from "../secrets/settingsSecretValue.ts";
 import * as Settings from "../serverSettings.ts";
-import { windowLimitsModel } from "../provider/claudeUsageLimits.ts";
 import { makeCliproxyApi } from "./cliproxyApi.ts";
-
+import { EXTERNAL_USAGE_SOURCES_ENABLED } from "@elysiatools/contracts/forkPolicy";
 const decodeHttpQuotaJson = Schema.decodeUnknownEffect(Schema.fromJsonString(HttpQuotaResponse));
 const decodeHttpQuotaResponse = Effect.fn("UsageLimitSources.decodeHttpQuotaResponse")(function* (
   response: HttpClientResponse.HttpClientResponse,
@@ -61,7 +64,6 @@ const decodeHttpQuotaResponse = Effect.fn("UsageLimitSources.decodeHttpQuotaResp
   );
   return yield* decodeHttpQuotaJson(text);
 });
-
 export class UsageLimitSources extends Context.Service<
   UsageLimitSources,
   {
@@ -73,7 +75,6 @@ export class UsageLimitSources extends Context.Service<
     ) => Effect.Effect<ProviderConsumeResetCreditResult, UsageLimitSourceError>;
   }
 >()("@elysiatools/server/usage/UsageLimitSources") {}
-
 function sourceLabel(id: string, config: UsageLimitSourceConfig): string {
   if (config.label) return config.label;
   const fallback = id.trim() || "Usage limit source";
@@ -83,7 +84,6 @@ function sourceLabel(id: string, config: UsageLimitSourceConfig): string {
     return fallback;
   }
 }
-
 /**
  * A refused read of one account keeps its last good reading, as provider probes keep their bars
  * (see ServerProviderUsageLimits); a reading with none to keep stays listed as unreadable.
@@ -115,12 +115,14 @@ function keepLastGoodReadings(
         );
         if (!last || last.usageLimits.unavailable) return account;
         // Only the reading is lent; an unread model list stays unknown.
-        return { ...last, models: account.models };
+        return {
+          ...last,
+          models: account.models,
+        };
       }),
     };
   });
 }
-
 function samePlainValue(left: unknown, right: unknown): boolean {
   if (Object.is(left, right)) return true;
   if (typeof left !== "object" || typeof right !== "object" || left === null || right === null) {
@@ -149,7 +151,6 @@ function samePlainValue(left: unknown, right: unknown): boolean {
   }
   return true;
 }
-
 function watchedUsageLimitSettings(
   settings: Pick<ServerSettings, "usageLimitSources" | "secretProviders">,
 ) {
@@ -161,13 +162,13 @@ function watchedUsageLimitSettings(
     ...(hasEnabledSecretSource ? { secretProviders: settings.secretProviders } : {}),
   };
 }
-
 function missingManagementKey(config: UsageLimitSourceConfig): string {
   return typeof config.managementKey === "string"
     ? "No management key configured."
     : "Could not read the management key from its secret provider.";
 }
-
+// Each hub read makes management calls for every account, so minute-long health checks read it less often.
+const HUB_AUTOMATIC_READ_INTERVAL_MS = 5 * 60000;
 /** @public */
 export const make = Effect.gen(function* () {
   const api = yield* makeCliproxyApi;
@@ -186,7 +187,6 @@ export const make = Effect.gen(function* () {
     PubSub.unbounded<ReadonlyArray<UsageLimitSourceSnapshot>>(),
     PubSub.shutdown,
   );
-
   const readSource = Effect.fn("UsageLimitSources.readSource")(function* (
     id: UsageLimitSourceId,
     config: UsageLimitSourceConfig,
@@ -217,10 +217,18 @@ export const make = Effect.gen(function* () {
     const managementKey = yield* readManagementKey(config);
     if (config.kind === "http") {
       if (!url || !/^https?:$/.test(url.protocol) || url.username || url.password) {
-        return { ...base, accounts: [], error: "Invalid HTTP quota source URL." };
+        return {
+          ...base,
+          accounts: [],
+          error: "Invalid HTTP quota source URL.",
+        };
       }
       if (typeof config.managementKey !== "string" && !managementKey) {
-        return { ...base, accounts: [], error: "Could not resolve the quota source token." };
+        return {
+          ...base,
+          accounts: [],
+          error: "Could not resolve the quota source token.",
+        };
       }
       const request = HttpClientRequest.get(url).pipe(
         HttpClientRequest.setHeader("Accept", "application/json"),
@@ -239,18 +247,34 @@ export const make = Effect.gen(function* () {
           Effect.result,
         );
       return result._tag === "Success"
-        ? { ...base, accounts: [], quotaAccounts: result.success.accounts }
-        : { ...base, accounts: [], error: "Could not read the HTTP quota source." };
+        ? {
+            ...base,
+            accounts: [],
+            quotaAccounts: result.success.accounts,
+          }
+        : {
+            ...base,
+            accounts: [],
+            error: "Could not read the HTTP quota source.",
+          };
     }
     if (managementKey.length === 0) {
-      return { ...base, accounts: [], error: missingManagementKey(config) };
+      return {
+        ...base,
+        accounts: [],
+        error: missingManagementKey(config),
+      };
     }
     const accounts = yield* api
       .readAccounts({ url: config.url, managementKey })
       .pipe(Effect.result);
     if (accounts._tag === "Failure") {
       yield* Effect.logDebug("usage limit source read failed", { id, cause: accounts.failure });
-      return { ...base, accounts: [], error: accounts.failure.detail };
+      return {
+        ...base,
+        accounts: [],
+        error: accounts.failure.detail,
+      };
     }
     const { unreadProviders } = accounts.success;
     return {
@@ -259,7 +283,6 @@ export const make = Effect.gen(function* () {
       ...(unreadProviders.length > 0 ? { unreadProviders } : {}),
     };
   });
-
   const publish = Effect.fn("UsageLimitSources.publish")(function* (
     next: ReadonlyArray<UsageLimitSourceSnapshot>,
   ) {
@@ -268,29 +291,44 @@ export const make = Effect.gen(function* () {
     );
     if (changed) yield* PubSub.publish(changes, next);
   });
-
   // Serialize refreshes so slow old-settings reads cannot resurrect removed sources after newer refreshes.
   const refreshLock = yield* Semaphore.make(1);
-  const refresh = Effect.gen(function* () {
-    const settings = yield* settingsService.getSettings.pipe(
-      Effect.orElseSucceed((): ServerSettings | null => null),
-    );
-    const entries = Object.entries(settings?.usageLimitSources ?? {}).filter(
-      ([, config]) => EXTERNAL_USAGE_SOURCES_ENABLED && config.enabled,
-    );
-    const snapshots = yield* Effect.forEach(
-      entries,
-      ([id, config]) => readSource(id as UsageLimitSourceId, config),
-      { concurrency: "unbounded" },
-    );
-    yield* publish(keepLastGoodReadings(yield* Ref.get(stateRef), snapshots));
-  }).pipe(refreshLock.withPermits(1), Effect.ignoreCause({ log: true }));
-
+  const refreshSources = Effect.fn("UsageLimitSources.refresh")(
+    function* (automatic: boolean) {
+      const settings = yield* settingsService.getSettings.pipe(
+        Effect.orElseSucceed((): ServerSettings | null => null),
+      );
+      const entries = Object.entries(settings?.usageLimitSources ?? {}).filter(
+        ([, config]) => EXTERNAL_USAGE_SOURCES_ENABLED && config.enabled,
+      );
+      const previous = yield* Ref.get(stateRef);
+      const now = DateTime.toEpochMillis(yield* DateTime.now);
+      const snapshots = yield* Effect.forEach(
+        entries,
+        ([id, config]) => {
+          const last =
+            automatic && config.kind === "cliproxy"
+              ? previous.find((source) => source.id === id)
+              : undefined;
+          return last && now - Date.parse(last.checkedAt) < HUB_AUTOMATIC_READ_INTERVAL_MS
+            ? Effect.succeed(last)
+            : readSource(id as UsageLimitSourceId, config);
+        },
+        { concurrency: "unbounded" },
+      );
+      yield* publish(keepLastGoodReadings(yield* Ref.get(stateRef), snapshots));
+    },
+    refreshLock.withPermits(1),
+    Effect.ignoreCause({ log: true }),
+  );
+  const refresh = refreshSources(false);
+  const automaticRefresh = refreshSources(true);
   // Shares the refresh lock so a stale in-flight read cannot overwrite a redemption.
   const consumeResetCredit = Effect.fn("UsageLimitSources.consumeResetCredit")(function* (
     input: UsageLimitSourceConsumeResetCreditInput,
   ) {
     const settings = yield* settingsService.getSettings.pipe(
+      // oxlint-disable-next-line elysia/require-error-cause -- RPC wire error with no cause field; clients show only this detail
       Effect.mapError(() => new UsageLimitSourceError({ detail: "Could not read hub settings." })),
     );
     const config = settings.usageLimitSources[input.sourceId];
@@ -314,11 +352,26 @@ export const make = Effect.gen(function* () {
     yield* publish(previous.map((source) => (source.id === input.sourceId ? snapshot : source)));
     return result;
   }, refreshLock.withPermits(1));
-
   const emptyWatchedSettings = {
     usageLimitSources: {} as ServerSettings["usageLimitSources"],
   };
-  const settingsChanges = yield* settingsService.subscribeChanges;
+  const intervalOf = (settings: ServerSettings) =>
+    Duration.toMillis(
+      resolveServerBackgroundActivitySettings(settings).providerHealthRefreshInterval,
+    );
+  const intervalChanges = yield* Queue.sliding<void>(1);
+  const lastInterval = yield* Ref.make<number | undefined>(undefined);
+  const settingsChanges = (yield* settingsService.subscribeChanges).pipe(
+    Stream.tap((settings) =>
+      Ref.getAndSet(lastInterval, intervalOf(settings)).pipe(
+        Effect.flatMap((previous) =>
+          previous === intervalOf(settings)
+            ? Effect.void
+            : Queue.offer(intervalChanges, undefined).pipe(Effect.asVoid),
+        ),
+      ),
+    ),
+  );
   yield* Stream.concat(
     Stream.fromEffect(
       settingsService.getSettings.pipe(
@@ -333,7 +386,6 @@ export const make = Effect.gen(function* () {
     Stream.runForEach(() => refresh),
     Effect.forkScoped,
   );
-
   const interval = settingsService.getSettings.pipe(
     Effect.map(
       (settings) => resolveServerBackgroundActivitySettings(settings).providerHealthRefreshInterval,
@@ -342,20 +394,25 @@ export const make = Effect.gen(function* () {
   );
   yield* Effect.forever(
     interval.pipe(
-      Effect.flatMap((wait) => Effect.sleep(Duration.isPositive(wait) ? wait : "60 seconds")),
-      Effect.andThen(interval),
+      Effect.tap((wait) => Ref.set(lastInterval, Duration.toMillis(wait))),
+      Effect.flatMap((wait) =>
+        // oxlint-disable-next-line effecttsgo/race-first-with-sleep-to-timeout -- races the interval against a settings-change signal, not a timeout
+        Effect.raceFirst(
+          Effect.sleep(Duration.isPositive(wait) ? wait : "60 seconds").pipe(Effect.as(true)),
+          Queue.take(intervalChanges).pipe(Effect.as(false)),
+        ),
+      ),
+      Effect.flatMap((elapsed) => (elapsed ? interval : Effect.succeed(Duration.zero))),
       Effect.flatMap((current) =>
         Duration.isPositive(current)
           ? backgroundPolicy.shouldRunScopeWork({ type: "provider-status" })
           : Effect.succeed(false),
       ),
-      Effect.flatMap((shouldRun) => (shouldRun ? refresh : Effect.void)),
+      Effect.flatMap((shouldRun) => (shouldRun ? automaticRefresh : Effect.void)),
       Effect.ignoreCause({ log: true }),
     ),
   ).pipe(Effect.forkScoped);
-
   yield* refresh.pipe(Effect.forkScoped);
-
   return {
     current: Ref.get(stateRef),
     consumeResetCredit,
@@ -373,11 +430,9 @@ export const make = Effect.gen(function* () {
     },
   } satisfies UsageLimitSources["Service"];
 });
-
 export const layer = Layer.effect(UsageLimitSources, make).pipe(
   Layer.provide(SecretResolverLayer.layer),
 );
-
 /** A hub returns a usage limit only when every account it routes the model to is spent. */
 export function hubPoolResetAt(
   sources: ReadonlyArray<UsageLimitSourceSnapshot>,
@@ -402,7 +457,6 @@ export function hubPoolResetAt(
   }
   return earliest === null ? null : DateTime.formatIso(DateTime.makeUnsafe(earliest));
 }
-
 export class UsageLimitResetFallback extends Context.Reference<{
   readonly resetAt: (
     driver: ProviderDriverKind,
@@ -410,9 +464,10 @@ export class UsageLimitResetFallback extends Context.Reference<{
     model: string | null,
   ) => Effect.Effect<string | null>;
 }>("@elysiatools/server/usage/UsageLimitResetFallback", {
-  defaultValue: () => ({ resetAt: () => Effect.succeed(null) }),
+  defaultValue: () => ({
+    resetAt: () => Effect.succeed(null),
+  }),
 }) {}
-
 export const layerResetFallback = Layer.effect(
   UsageLimitResetFallback,
   Effect.gen(function* () {

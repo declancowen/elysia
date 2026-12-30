@@ -1,19 +1,21 @@
-import { type Msg } from "gt-react";
-import { useRef } from "react";
-import { type BackgroundActivityProfile } from "@elysiatools/contracts";
-import { DEFAULT_UNIFIED_SETTINGS } from "@elysiatools/contracts/settings";
-import { resolveServerBackgroundActivitySettings } from "@elysiatools/shared/backgroundActivitySettings";
+import { backgroundActivityOverrideSettings } from "@elysiatools/client-runtime/provider-advanced";
 import {
-  useScopedSettingsWriteAllowed,
   useScopedSettings,
   useScopedSettingsMixed,
+  useScopedSettingsWriteAllowed,
   useUpdateScopedSettings,
 } from "./useScopedSettings";
 import { SettingsIcon } from "~/icons";
-import { msg, T, useGT, useMessages } from "gt-react";
-import { useState } from "react";
+import { T, msg, plural, type Msg, useGT, useMessages } from "gt-react";
+import { useRef, useState } from "react";
+import {
+  DEFAULT_UNIFIED_SETTINGS,
+  type BackgroundActivityProfile,
+} from "@elysiatools/contracts/settings";
+import { resolveServerBackgroundActivitySettings } from "@elysiatools/shared/backgroundActivitySettings";
 import * as Duration from "effect/Duration";
 import * as Equal from "effect/Equal";
+import { useSettingsScope } from "./SettingsScopeContext";
 import { Button } from "../ui/button";
 import {
   Dialog,
@@ -27,13 +29,11 @@ import {
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
 import {
-  backgroundActivityOverrideSettings,
+  PROVIDER_HEALTH_INTERVAL_STEP_SECONDS,
   backgroundActivitySharedPolicySettings,
   durationToSeconds,
-  PROVIDER_HEALTH_INTERVAL_STEP_SECONDS,
   resolveBackgroundActivityProfileOption,
 } from "./SettingsPanels.logic";
-import { useSettingsScope } from "./SettingsScopeContext";
 import { IntervalSecondsField } from "./IntervalSecondsField";
 import { PolicyTooltip, SettingResetButton, SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
@@ -164,7 +164,7 @@ function BackgroundActivityAdvancedDialog({
               >
                 <SelectTrigger
                   size="sm"
-                  className="w-full sm:w-40"
+                  className="w-full shrink-0 sm:w-auto"
                   aria-label={gt`Shared background policy`}
                 >
                   <SelectValue>{m(BACKGROUND_ACTIVITY_PROFILE_LABELS[activeProfile])}</SelectValue>
@@ -214,7 +214,7 @@ function BackgroundActivityAdvancedDialog({
                   }
                 />
                 <span className="text-xs text-muted-foreground">
-                  <T>seconds</T>
+                  {gt`${plural({ count: automaticGitFetchIntervalSeconds }, { one: "second", other: "seconds" })}`}
                 </span>
               </div>
             </div>
@@ -253,7 +253,7 @@ function BackgroundActivityAdvancedDialog({
                   }
                 />
                 <span className="text-xs text-muted-foreground">
-                  <T>seconds</T>
+                  {gt`${plural({ count: providerHealthRefreshIntervalSeconds }, { one: "second", other: "seconds" })}`}
                 </span>
               </div>
             </div>
@@ -289,7 +289,7 @@ function BackgroundActivityAdvancedDialog({
                   }
                 />
                 <span className="text-xs text-muted-foreground">
-                  <T>seconds</T>
+                  {gt`${plural({ count: hostPowerMonitorActiveIntervalSeconds }, { one: "second", other: "seconds" })}`}
                 </span>
               </div>
             </div>
@@ -325,7 +325,7 @@ function BackgroundActivityAdvancedDialog({
                   }
                 />
                 <span className="text-xs text-muted-foreground">
-                  <T>seconds</T>
+                  {gt`${plural({ count: hostPowerMonitorIdleIntervalSeconds }, { one: "second", other: "seconds" })}`}
                 </span>
               </div>
             </div>
@@ -334,7 +334,7 @@ function BackgroundActivityAdvancedDialog({
               {BACKGROUND_ACTIVITY_BOOLEAN_OVERRIDES.map(({ key, label }) => (
                 <label
                   key={key}
-                  className="flex items-center justify-between gap-3 border-b px-4 py-3 last:border-b-0 sm:border-r sm:even:border-r-0"
+                  className="flex items-center justify-between gap-3 border-b px-4 py-3 last:border-b-0 sm:border-r sm:even:border-r-0 sm:nth-last-2:odd:border-b-0"
                 >
                   <span className="text-sm font-medium">{m(label)}</span>
                   <Switch
@@ -438,7 +438,7 @@ export function BackgroundActivitySettingsRow() {
             <SelectTrigger
               ref={profileTriggerRef}
               size="sm"
-              className="w-full sm:w-40"
+              className="w-full sm:w-auto sm:min-w-40"
               aria-label={gt`Background activity profile`}
             >
               <SelectValue>

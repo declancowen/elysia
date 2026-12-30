@@ -1,10 +1,9 @@
+import type { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@elysiatools/contracts/environment";
 import {
-  type EnvironmentId,
   isListedThreadLineage,
   type OrchestrationV2ThreadShell,
-  type ScopedThreadRef,
-  type ThreadId,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/orchestrationV2";
 
 import { threadKey } from "./entities.ts";
 

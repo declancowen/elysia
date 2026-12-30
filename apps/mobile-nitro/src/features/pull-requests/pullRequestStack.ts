@@ -5,8 +5,9 @@ import {
 } from "@elysiatools/client-runtime/pull-request-stack";
 import { sourceControlClients } from "@elysiatools/client-runtime/source-control-clients";
 import { threadPullRequestLinkMode } from "@elysiatools/client-runtime/thread-pull-request-compatibility";
-import type { PullRequestDetail, PullRequestStack } from "@elysiatools/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import type { PullRequestDetail, PullRequestStack } from "@elysiatools/contracts/pullRequest";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { msg, select } from "gt-i18n";
 import { useCallback, useMemo, useRef } from "react";
 

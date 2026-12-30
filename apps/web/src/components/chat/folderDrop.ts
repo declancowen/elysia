@@ -1,10 +1,8 @@
 import type { PreparedConnection } from "@elysiatools/client-runtime/connection";
-import {
-  PRIMARY_LOCAL_ENVIRONMENT_ID,
-  type EnvironmentId,
-  type ProviderRuntimeModeLimit,
-  type RuntimeMode,
-} from "@elysiatools/contracts";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { PRIMARY_LOCAL_ENVIRONMENT_ID } from "@elysiatools/contracts/ipc";
+import type { RuntimeMode } from "@elysiatools/contracts/providerPolicy";
+import type { ProviderRuntimeModeLimit } from "@elysiatools/contracts/server";
 
 import { desktopLocalBackendId, isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
 import { isLoopbackHostname } from "~/environments/primary/target";
@@ -19,6 +17,11 @@ export function folderDropTarget(input: {
   connection: Pick<PreparedConnection, "target" | "httpBaseUrl"> | null;
   isDesktopRenderer: boolean;
   primaryRunsInWsl: boolean;
+  /**
+   * False where a path would replace an upload that works. A saved loopback address can be a
+   * forward to another machine, which does not share this disk.
+   */
+  trustSavedLoopback?: boolean;
 }): FolderDropTarget {
   if (
     !input.localEnvironmentDisabled &&
@@ -36,7 +39,9 @@ export function folderDropTarget(input: {
     return "local";
   }
   if (input.connection === null) return "remote";
-  return isSavedLoopbackConnection(input.connection) ? "local" : "remote";
+  return input.trustSavedLoopback !== false && isSavedLoopbackConnection(input.connection)
+    ? "local"
+    : "remote";
 }
 
 // A direct saved connection to loopback shares the desktop's filesystem; SSH forwards do not.

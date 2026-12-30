@@ -5,13 +5,16 @@ import {
   canEditPullRequestMaintainerEdits,
   canResolvePullRequestThread,
 } from "@elysiatools/client-runtime/pull-request-editing";
-import { canReactPullRequestComment } from "@elysiatools/client-runtime/pull-request-reactions";
+import {
+  canReactPullRequestComment,
+  canReactPullRequestDescription,
+} from "@elysiatools/client-runtime/pull-request-reactions";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   PullRequestComment,
   PullRequestDetail,
   PullRequestReviewThread,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/pullRequest";
 
 import { useMemo } from "react";
 
@@ -89,7 +92,7 @@ export function usePullRequestPermissions(
         pr?.capabilities.labels === true &&
         pr.viewerPermissions.labels !== false,
       canSetLabels,
-      canReact: connected && canSetReaction && pr?.capabilities.reactions === true,
+      canReact: connected && canSetReaction && pr !== null && canReactPullRequestDescription(pr),
       canReactComment: (comment: Pick<PullRequestComment, "kind">) =>
         connected && canSetReaction && pr !== null && canReactPullRequestComment(pr, comment),
       canRequestReviewers:

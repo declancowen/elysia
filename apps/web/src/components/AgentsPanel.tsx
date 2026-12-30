@@ -9,7 +9,7 @@ import {
   formatSubagentModelLabel,
   formatSubagentTokenCount,
 } from "@elysiatools/client-runtime/state/subagentRuntime";
-import { type EnvironmentId, type ThreadId } from "@elysiatools/contracts";
+import { type EnvironmentId, type ThreadId } from "@elysiatools/contracts/baseSchemas";
 import { BubblesIcon, Braces, Check, ChevronDown, ChevronRight, X } from "~/icons";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "~/lib/utils";

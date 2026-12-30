@@ -1,12 +1,8 @@
 import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
-import {
-  DEFAULT_CLIENT_SETTINGS,
-  EnvironmentId,
-  ThreadId,
-  type ClientSettings,
-  type DesktopPreviewBridge,
-  type PreviewSessionSnapshot,
-} from "@elysiatools/contracts";
+import { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import type { DesktopPreviewBridge } from "@elysiatools/contracts/ipc";
+import type { PreviewSessionSnapshot } from "@elysiatools/contracts/preview";
+import { DEFAULT_CLIENT_SETTINGS, type ClientSettings } from "@elysiatools/contracts/settings";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { act, fakeTimers, render } from "../../test/render";
 import {

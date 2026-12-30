@@ -1,16 +1,14 @@
+import "../../../test/upstreamUiPolicy";
 import { act, render as renderUi, type Screen } from "../../../test/render";
-import { cloneElement, type ReactElement, type ReactNode } from "react";
+import { type ReactElement, type ReactNode } from "react";
 import { scopedThreadKey } from "@elysiatools/client-runtime/environment";
-import {
-  EnvironmentId,
-  ThreadId,
-  type ModelSelection,
-  type ScopedThreadRef,
-  type ProviderOptionDescriptor,
-  type OrchestrationV2ContextTransfer,
-} from "@elysiatools/contracts";
+import { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import { type ModelSelection } from "@elysiatools/contracts/modelSelection";
+import { type ScopedThreadRef } from "@elysiatools/contracts/environment";
+import { type ProviderOptionDescriptor } from "@elysiatools/contracts/model";
+import { type OrchestrationV2ContextTransfer } from "@elysiatools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { expect, it, vi } from "vite-plus/test";
 import "~/index.css";
 import { ThreadRelationshipsPanel } from "./ThreadRelationshipsControl";
@@ -19,6 +17,8 @@ import { orchestrationEnvironment } from "../../state/orchestration";
 
 const state = vi.hoisted(() => ({
   stopWorkflowLabel: "environment-data:orchestration:stop-workflow",
+  revision: 0,
+  listeners: new Set<() => void>(),
   projection: null as unknown,
   projections: null as Map<string, unknown> | null,
   navigate: vi.fn(),
@@ -35,25 +35,52 @@ vi.mock(import("@tanstack/react-router"), async (original) => {
   const actual = await original();
   return { ...actual, useNavigate: (() => state.navigate) as never };
 });
-vi.mock(import("../../state/entities"), () => ({
-  useQuietThreadProjection: ((ref: ScopedThreadRef | null) =>
+vi.mock(import("../../state/entities"), async () => {
+  const { useSyncExternalStore } = await import("react");
+  const { hasAnyThreadSubagents } =
+    await import("@elysiatools/client-runtime/state/thread-subagents");
+  const projectionFor = (ref: ScopedThreadRef | null) =>
     ref === null
       ? undefined
-      : {
-          projection: state.projections
-            ? state.projections.get(scopedThreadKey(ref))
-            : state.projection,
-        }) as never,
-  useThreadRelationshipShells: ((ref: { readonly environmentId: string }) =>
+      : state.projections
+        ? state.projections.get(scopedThreadKey(ref))
+        : state.projection;
+  const shellsFor = (ref: { readonly environmentId: string }) =>
     (state.shells as ReadonlyArray<{ readonly environmentId: string; readonly source: unknown }>)
       .filter((shell) => shell.environmentId === ref.environmentId)
-      .map((shell) => shell.source)) as never,
-  useProjects: (() => state.projects) as never,
-  useQuietThreadShell: () => null,
-  useReopenedRemoteTasks: () => new Set(),
-  useHiddenThreadKeys: () => new Set(),
-  useAnyEnvironmentHiding: () => false,
-}));
+      .map((shell) => shell.source);
+  return {
+    useQuietThreadProjection: ((ref: ScopedThreadRef | null) =>
+      ref === null ? null : { projection: projectionFor(ref) }) as never,
+    useThreadOutline: ((ref: ScopedThreadRef | null) => {
+      useSyncExternalStore(
+        (listener) => {
+          state.listeners.add(listener);
+          return () => state.listeners.delete(listener);
+        },
+        () => state.revision,
+      );
+      return ref === null ? null : { projection: projectionFor(ref) };
+    }) as never,
+    useThreadRelationshipShells: shellsFor as never,
+    useThreadHasSubagents: ((ref: ScopedThreadRef | null) =>
+      ref !== null &&
+      hasAnyThreadSubagents({
+        currentThreadId: ref.threadId,
+        projection: projectionFor(ref) as never,
+        shells: shellsFor(ref) as never,
+        childShellsComplete: false,
+      })) as never,
+    useSubagentChildShellsComplete: () => false,
+    useProjects: (() => state.projects) as never,
+    useQuietThreadShell: () => null,
+    useQuietThreadShellSelector: ((_ref: unknown, select: (shell: null) => unknown) =>
+      select(null)) as never,
+    useReopenedRemoteTasks: () => new Set(),
+    useHiddenThreadKeys: () => new Set(),
+    useAnyEnvironmentHiding: () => false,
+  };
+});
 vi.mock(import("../../state/environments"), () => ({
   useEnvironments: () => ({
     environments: [],
@@ -63,7 +90,9 @@ vi.mock(import("../../state/environments"), () => ({
   }),
   usePrimaryEnvironment: () => null,
   useEnvironment: () => null,
-  useEnvironmentProviders: (() =>
+  useEnvironmentLabel: () => null,
+  useEnvironmentConnected: () => false,
+  useEnvironmentProvidersIgnoringCheckedAt: (() =>
     new Map(
       [...state.configs].map(([id, config]) => [id, (config as { providers: unknown }).providers]),
     )) as never,
@@ -97,14 +126,17 @@ vi.mock(import("../ui/tooltip"), async () => {
 
 let root: Screen;
 let container: HTMLElement;
-let current: ReactElement;
 
 async function render(element: ReactElement) {
-  current = element;
   await root.rerender(element);
+  await update();
 }
-// The mocked hooks read `state` while rendering, so a new element picks up changes.
-const update = () => root.rerender(cloneElement(current));
+// Notify the mocked outline subscription so memoized panels observe changed fixture data.
+const update = () =>
+  act(() => {
+    state.revision += 1;
+    for (const listener of state.listeners) listener();
+  });
 const click = (element: HTMLElement) => act(async () => element.click());
 const buttons = () => [...container.querySelectorAll("button")];
 const allByLabel = (label: string) =>
@@ -152,6 +184,8 @@ async function setup() {
   __setClientSettingsForTests({ ...settings, sideThreadOpenTarget: "main" });
   resources.defer(async () => {
     vi.unstubAllGlobals();
+    state.revision = 0;
+    state.listeners.clear();
     state.shells = [];
     state.projects = [];
     state.configs.clear();

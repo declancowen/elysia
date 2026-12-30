@@ -1,3 +1,4 @@
+import { DEV_PROXIED_PATH_PREFIXES } from "@elysiatools/shared/devProxy";
 import { beforeEach, expect, it } from "vite-plus/test";
 import { useConversationTabsStore } from "./conversationTabsStore";
 import { surfaceTabForLocation } from "./surfaceTabs";
@@ -28,7 +29,10 @@ it("keeps shared surfaces distinct and restores scoped settings without duplicat
 
 it("keeps the rail's MCP surface separate from MCP settings", () => {
   const store = useConversationTabsStore.getState();
-  const workspace = surfaceTabForLocation("/mcp", {})!;
+  const workspace = surfaceTabForLocation("/integrations/mcp", {})!;
+  expect(workspace).toEqual({ kind: "surface", path: "/integrations/mcp", title: "MCP" });
+  expect(surfaceTabForLocation("/mcp", {})).toBeNull();
+  expect(DEV_PROXIED_PATH_PREFIXES.some((prefix) => workspace.path.startsWith(prefix))).toBe(false);
   const settings = surfaceTabForLocation("/settings/mcp", {})!;
   store.open(workspace, true);
   store.open(settings, true);

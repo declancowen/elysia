@@ -1,4 +1,4 @@
-import { resolveEnvironmentMachineKind } from "@elysiatools/contracts";
+import { resolveEnvironmentMachineKind } from "@elysiatools/contracts/server";
 import { msg, T, useGT, useMessages } from "gt-react";
 import {
   useClientSettings,

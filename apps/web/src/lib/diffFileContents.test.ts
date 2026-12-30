@@ -1,7 +1,8 @@
-import { type FileDiffMetadata } from "@pierre/diffs";
-import { EnvironmentId } from "@elysiatools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { FileDiffMetadata } from "@pierre/diffs";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { describe, expect, it } from "vite-plus/test";
+
 import { createGitDiffFileContentsLoader } from "./diffFileContents";
 import { getRenderablePatch } from "./diffRendering";
 
@@ -74,6 +75,11 @@ describe("createGitDiffFileContentsLoader", () => {
       name: "changed hunk lines without moving them",
       oldLines: originalLines,
       newLines: changedLines.map((line, index) => (index === 30 ? "edited since" : line)),
+    },
+    {
+      name: "only differ in a non-breaking space",
+      oldLines: originalLines,
+      newLines: changedLines.map((line, index) => (index === 30 ? "line\u00a031" : line)),
     },
   ])("rejects contents that $name", async ({ oldLines, newLines }) => {
     const loader = loaderReturning(toContents(oldLines), toContents(newLines));

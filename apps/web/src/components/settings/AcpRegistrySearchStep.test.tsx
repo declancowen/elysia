@@ -1,4 +1,5 @@
-import { EnvironmentId, type AcpRegistrySearchAgent } from "@elysiatools/contracts";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { type AcpRegistrySearchAgent } from "@elysiatools/contracts/acpRegistry";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { GTProvider } from "gt-react";
 import { expect, it, vi } from "vite-plus/test";

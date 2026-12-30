@@ -1,4 +1,4 @@
-import type { ProviderInstanceEnvironment } from "@elysiatools/contracts";
+import type { ProviderInstanceEnvironment } from "@elysiatools/contracts/providerInstance";
 import { stripAppImageRuntimeEnv } from "@elysiatools/shared/appImageRuntimeEnv";
 import * as HostProcess from "@elysiatools/shared/HostProcess";
 import { vendorCliInstallDirectories } from "@elysiatools/shared/vendorCliInstall";

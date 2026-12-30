@@ -1,11 +1,7 @@
 import { T, useGT } from "gt-react";
-import {
-  ProjectId,
-  type EnvironmentId,
-  type AgentGetDelegationResult,
-  type MessageId,
-  type ScopedThreadRef,
-} from "@elysiatools/contracts";
+import { ProjectId, type EnvironmentId, type MessageId } from "@elysiatools/contracts/baseSchemas";
+import { type AgentGetDelegationResult } from "@elysiatools/contracts/agents";
+import { type ScopedThreadRef } from "@elysiatools/contracts/environment";
 import { scopeProjectRef } from "@elysiatools/client-runtime/environment";
 import { CircleCheckIcon, CircleAlertIcon, SquareIcon, ChannelIcon } from "~/icons";
 import { delegatedAgentsFromTurnItems } from "@elysiatools/shared/agentMentions";

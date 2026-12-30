@@ -141,7 +141,7 @@ describe("Sidebar", () => {
       expect(sidebar.dataset.state).toBe("expanded");
       dispatch(rail, "pointerdown", 280);
       dispatch(rail, "pointermove", 0);
-      await vi.waitFor(() => expect(container.getBoundingClientRect().right).toBe(0));
+      await vi.waitFor(() => expect(container.getBoundingClientRect().right).toBe(leftOffset));
       dispatch(rail, "pointerup", 0);
       await vi.waitFor(() => expect(sidebar.dataset.state).toBe("collapsed"));
       expect(container.getBoundingClientRect().right).toBe(leftOffset);
@@ -235,6 +235,10 @@ describe("Sidebar", () => {
   );
 });
 
+function SidebarLayoutProbe() {
+  return <p>{useSidebar().isMobile ? "Narrow layout" : "Wide layout"}</p>;
+}
+
 it("restores collapsed and expanded desktop state after remounting", async () => {
   await page.viewport(1280, 800);
   const storageKey = "sidebar_persistence_test";
@@ -312,4 +316,25 @@ it("keeps closed mobile sheet contents mounted and reports the sheet only while 
   await userEvent.keyboard("{Escape}");
   await expect.element(sheetMounted).toHaveTextContent("false");
   expect(document.querySelector('[data-mobile="true"]')?.textContent).toContain("Sheet contents");
+});
+
+it("does not reopen the narrow sidebar after the window was widened", async () => {
+  await page.viewport(504, 892);
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarTrigger />
+      <SidebarLayoutProbe />
+    </SidebarProvider>,
+    { router: false /* no routes involved */ },
+  );
+  const trigger = screen.getByRole("button", { name: "Toggle Sidebar" });
+  await expect.element(trigger).toHaveAttribute("aria-pressed", "false");
+  await userEvent.click(trigger);
+  await expect.element(trigger).toHaveAttribute("aria-pressed", "true");
+
+  await page.viewport(1440, 900);
+  await expect.element(screen.getByText("Wide layout")).toBeVisible();
+  await page.viewport(504, 892);
+  await expect.element(screen.getByText("Narrow layout")).toBeVisible();
+  await expect.element(trigger).toHaveAttribute("aria-pressed", "false");
 });

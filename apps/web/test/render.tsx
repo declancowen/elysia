@@ -5,11 +5,8 @@ import {
   RouterProvider,
   type AnyRouter,
 } from "@tanstack/react-router";
-import { getTranslationsSnapshot } from "gt-react";
-import { GTProvider } from "gt-react";
-import { createContext } from "react";
-import { use } from "react";
-import type { ReactNode } from "react";
+import { setLocale, GTProvider } from "gt-react";
+import { createContext, use, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { vi } from "vite-plus/test";
 
@@ -81,17 +78,11 @@ export async function render(
   // The router element is created once so a rerender updates the tree instead of remounting it.
   const routerElement = router && <RouterProvider router={router} />;
   // Loaded first, so GT's provider renders the language at once instead of its fallback.
-  const translations = locale === false ? undefined : await getTranslationsSnapshot(locale);
+  if (locale !== false) await setLocale(locale);
   const wrap = (node: ReactNode) => {
     const routed = routerElement ? <RoutedUi value={node}>{routerElement}</RoutedUi> : node;
     // GT's hooks need its provider, as in the app.
-    return locale === false ? (
-      routed
-    ) : (
-      <GTProvider locale={locale} translations={translations}>
-        {routed}
-      </GTProvider>
-    );
+    return locale === false ? routed : <GTProvider>{routed}</GTProvider>;
   };
 
   let mounted = true;

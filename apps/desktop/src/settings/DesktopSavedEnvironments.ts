@@ -1,4 +1,5 @@
-import { EnvironmentId, type PersistedSavedEnvironmentRecord } from "@elysiatools/contracts";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { PersistedSavedEnvironmentRecord } from "@elysiatools/contracts/ipc";
 import { fromLenientJson } from "@elysiatools/shared/schemaJson";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

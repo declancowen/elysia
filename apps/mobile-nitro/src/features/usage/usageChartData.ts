@@ -1,4 +1,4 @@
-import type { UsageProviderKind } from "@elysiatools/contracts";
+import type { UsageProviderKind } from "@elysiatools/contracts/usage";
 import type { DailyTotals } from "@elysiatools/shared/usageMerge";
 
 import { PROVIDER_ORDER } from "./usageProviders.ts";

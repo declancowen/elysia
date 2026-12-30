@@ -1,17 +1,17 @@
-import { RightPanelSheet } from "~/components/RightPanelSheet";
-import { isMacPlatform } from "~/lib/utils";
-import { act } from "../../../test/render";
 import { expect, it, vi } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
-import { render } from "../../../test/render";
-import { page } from "vite-plus/test/browser";
+import { useState } from "react";
+import { page, userEvent } from "vite-plus/test/browser";
+import { act, render } from "../../../test/render";
 import "~/index.css";
 import PdfViewer from "./PdfViewer";
+import { type PdfViewState } from "./PdfViewer";
+import { readPdfBinaryAsset } from "./pdfDocument";
+import { RightPanelSheet } from "~/components/RightPanelSheet";
+import { isMacPlatform } from "~/lib/utils";
 function setup(page: number) {
   findGate.page = page;
   findGate.opened = new Promise((resolve) => (findGate.open = resolve));
 }
-
 // Vite serves the worker module through its transform with an inline source map (6.8 MB for
 // a 1.3 MB file), which dominated this test under CPU contention. A blob of the raw file is the
 // same code without the dev-server cost.
@@ -21,9 +21,9 @@ vi.mock(import("pdfjs-dist/build/pdf.worker.min.mjs?url"), async () => {
     default: URL.createObjectURL(new Blob([source], { type: "text/javascript" })),
   };
 });
-
 // Holds one page's Find text until the test opens it, so a scan can be observed mid-flight.
 const findGate = vi.hoisted(() => ({ page: 0, open: () => {}, opened: Promise.resolve() }));
+const textReads = vi.hoisted(() => ({ count: 0 }));
 vi.mock(import("./pdfDocument"), async (importOriginal) => {
   const actual = await importOriginal();
   return {
@@ -34,8 +34,11 @@ vi.mock(import("./pdfDocument"), async (importOriginal) => {
         const getPage = document.getPage.bind(document);
         document.getPage = async (number) => {
           const page = await getPage(number);
+          // pdf.js returns the same page object on every call, so wrap it once.
+          if (Object.hasOwn(page, "getTextContent")) return page;
           const getTextContent = page.getTextContent.bind(page);
           page.getTextContent = async (params) => {
+            textReads.count++;
             if (number === findGate.page) await findGate.opened;
             return getTextContent(params);
           };
@@ -47,11 +50,15 @@ vi.mock(import("./pdfDocument"), async (importOriginal) => {
     },
   };
 });
-
 // Page 1 is a short banner whose title is drawn in two runs with a font change, so pdf.js
 // splits it into two text spans. Page 2 is a letter page rotated a quarter turn.
 function testPdf(
-  pages: { box: string; rotate: number; text: string; annots?: string }[] = [
+  pages: {
+    box: string;
+    rotate: number;
+    text: string;
+    annots?: string;
+  }[] = [
     {
       box: "0 0 612 140",
       rotate: 0,
@@ -83,17 +90,17 @@ function testPdf(
     .join("")}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
   return new Blob([source], { type: "application/pdf" });
 }
-
 it("fits the width, then finds split and rotated text and jumps to its page", async () => {
+  textReads.count = 0;
   const url = URL.createObjectURL(testPdf());
   try {
     const container = document.createElement("div");
     container.style.cssText = "display:flex;width:500px;height:600px";
-    await using screen = await render(<PdfViewer src={url} title="Planning PDF" />, {
-      container,
-    });
+    container.role = "dialog";
+    container.tabIndex = -1;
+    await using screen = await render(<PdfViewer src={url} title="Planning PDF" />, { container });
     // The milestone is pdf.js booting its worker and parsing the document, not a frame count.
-    await expect.element(screen.getByText("1 / 2 pages"), { timeout: 10_000 }).toBeVisible();
+    await expect.element(screen.getByText("1 / 2 pages"), { timeout: 10000 }).toBeVisible();
     const region = screen.container.querySelector<HTMLElement>('[role="region"]')!;
     // Fit width follows the measured viewport, which settles once the scrollbar appears.
     await vi.waitFor(() => {
@@ -101,10 +108,10 @@ it("fits the width, then finds split and rotated text and jumps to its page", as
       expect(canvas.getBoundingClientRect().width).toBe(region.clientWidth - 32);
       expect(region.scrollWidth).toBe(region.clientWidth);
     });
-
     const find = screen.getByRole("searchbox", { name: "Find in PDF" });
     await expect.element(find).not.toBeInTheDocument();
-    region.focus();
+    // A file dialog opens with focus outside the viewer.
+    container.focus();
     await userEvent.keyboard("{ControlOrMeta>}f{/ControlOrMeta}");
     await expect.element(find).toHaveFocus();
     await find.fill("quarterly outlook");
@@ -114,10 +121,12 @@ it("fits the width, then finds split and rotated text and jumps to its page", as
         Array.from(region.querySelectorAll(".pdf-find-match"), (span) => span.textContent),
       ).toEqual(["Quarter", "ly outlook"]),
     );
-
+    await vi.waitFor(() => expect(textReads.count).toBe(2));
     await find.fill("budget");
     await expect.element(screen.getByText("2 / 2 pages")).toBeVisible();
     await expect.element(screen.getByRole("status")).toHaveTextContent("1/1");
+    // Refining the query reuses each page's text from the first search.
+    expect(textReads.count).toBe(2);
     const rotated = await vi.waitFor(() => {
       const span = Array.from(region.querySelectorAll("[data-pdf-text-layer] span")).find(
         (node) => node.textContent === "Budget and risks",
@@ -142,28 +151,26 @@ it("fits the width, then finds split and rotated text and jumps to its page", as
     selection.addRange(range);
     expect(selection.toString()).toBe("Budget and risks");
     selection.removeAllRanges();
-
     await find.fill(" ");
-    await expect.element(screen.getByRole("status")).toHaveTextContent("0/0");
+    await expect.element(screen.getByRole("status")).not.toBeInTheDocument();
+    await vi.waitFor(() => expect(region.querySelector(".pdf-find-match")).toBeNull());
   } finally {
     URL.revokeObjectURL(url);
   }
 });
-
 it("keeps the painted page while its width changes, then repaints it without a blank frame", async () => {
   const url = URL.createObjectURL(testPdf());
   try {
     const container = document.createElement("div");
     container.style.cssText = "display:flex;width:500px;height:600px";
     await using screen = await render(<PdfViewer src={url} title="Resized PDF" />, { container });
-    await expect.element(screen.getByText("1 / 2 pages"), { timeout: 10_000 }).toBeVisible();
+    await expect.element(screen.getByText("1 / 2 pages"), { timeout: 10000 }).toBeVisible();
     const region = screen.container.querySelector<HTMLElement>('[role="region"]')!;
     const canvas = region.querySelector<HTMLCanvasElement>('canvas[aria-label="Page 1"]')!;
     const bitmapWidth = () =>
       Math.ceil((region.clientWidth - 32) * Math.min(2, window.devicePixelRatio));
     await vi.waitFor(() => expect(canvas.width).toBe(bitmapWidth()));
     const painted = canvas.width;
-
     // A canvas loses its pixels when its bitmap is resized, so read them as soon as that happens.
     const repainted = new Promise<number[]>((resolve) =>
       new MutationObserver(() =>
@@ -175,14 +182,12 @@ it("keeps the painted page while its width changes, then repaints it without a b
     await resized;
     expect(canvas.getBoundingClientRect().width).toBe(region.clientWidth - 32);
     expect(canvas.width).toBe(painted);
-
     expect(await repainted).toEqual([255, 255, 255, 255]);
     expect(canvas.width).toBe(bitmapWidth());
   } finally {
     URL.revokeObjectURL(url);
   }
 });
-
 it("keeps the page in view, with its painted canvas, when the pane narrows", async () => {
   const page = { box: "0 0 612 792", rotate: 0, text: "BT /F1 24 Tf 30 700 Td (Text) Tj ET" };
   const url = URL.createObjectURL(testPdf(Array.from({ length: 6 }, () => page)));
@@ -197,11 +202,10 @@ it("keeps the page in view, with its painted canvas, when the pane narrows", asy
       />,
       { container },
     );
-    await expect.element(screen.getByText("4 / 6 pages"), { timeout: 10_000 }).toBeVisible();
+    await expect.element(screen.getByText("4 / 6 pages"), { timeout: 10000 }).toBeVisible();
     const region = screen.container.querySelector<HTMLElement>('[role="region"]')!;
     const canvas = region.querySelector<HTMLCanvasElement>('canvas[aria-label="Page 4"]')!;
     await vi.waitFor(() => expect(canvas.width).toBeGreaterThan(300));
-
     container.style.width = "300px";
     await vi.waitFor(() => {
       const top = region.getBoundingClientRect().top;
@@ -215,7 +219,6 @@ it("keeps the page in view, with its painted canvas, when the pane narrows", asy
     URL.revokeObjectURL(url);
   }
 });
-
 it("jumps to the first hit while still counting and keeps later manual navigation", async () => {
   setup(4);
   const page = (text: string) => ({
@@ -239,7 +242,6 @@ it("jumps to the first hit while still counting and keeps later manual navigatio
     await screen.getByRole("searchbox", { name: "Find in PDF" }).fill("needle");
     await expect.element(screen.getByText("2 / 4 pages")).toBeVisible();
     await expect.element(screen.getByRole("status")).toHaveTextContent("Searching…");
-
     await screen.getByRole("button", { name: "Next page", exact: true }).click();
     await expect.element(screen.getByText("3 / 4 pages")).toBeVisible();
     findGate.open();
@@ -250,7 +252,6 @@ it("jumps to the first hit while still counting and keeps later manual navigatio
     URL.revokeObjectURL(url);
   }
 });
-
 it("restores page, within-page offset and zoom after a remount", async () => {
   const url = URL.createObjectURL(testPdf());
   const viewer = (mount: number, positionKey: string) => (
@@ -273,12 +274,10 @@ it("restores page, within-page offset and zoom after a remount", async () => {
     await scrolled;
     await vi.waitFor(() => expect(region().scrollTop).toBeCloseTo(top, 0));
     const zoom = screen.container.textContent!.match(/\d+%/)![0];
-
     await screen.rerender(viewer(2, "restore:a"));
     await expect.element(screen.getByText("2 / 2 pages")).toBeVisible();
     await vi.waitFor(() => expect(region().scrollTop).toBeCloseTo(top, 0));
     await vi.waitFor(() => expect(screen.container.textContent).toContain(zoom));
-
     await screen.getByRole("button", { name: "Fit width", exact: true }).click();
     await vi.waitFor(() => {
       const canvas = region().querySelector("canvas")!;
@@ -296,7 +295,6 @@ it("restores page, within-page offset and zoom after a remount", async () => {
         0,
       );
     });
-
     await screen.rerender(viewer(4, "restore:b"));
     await expect.element(screen.getByText("1 / 2 pages")).toBeVisible();
     await expect.element(screen.getByText("Fit width")).toBeVisible();
@@ -304,7 +302,6 @@ it("restores page, within-page offset and zoom after a remount", async () => {
     URL.revokeObjectURL(url);
   }
 });
-
 it("follows a link to another page and exposes a web link", async () => {
   const url = URL.createObjectURL(
     testPdf([
@@ -347,7 +344,6 @@ it("follows a link to another page and exposes a web link", async () => {
     URL.revokeObjectURL(url);
   }
 });
-
 it("Cmd/Ctrl+A after clicking the page text selects only the PDF", async () => {
   const url = URL.createObjectURL(testPdf());
   try {
@@ -359,7 +355,7 @@ it("Cmd/Ctrl+A after clicking the page text selects only the PDF", async () => {
         </div>
       </>,
     );
-    await expect.element(screen.getByText("1 / 2 pages"), { timeout: 10_000 }).toBeVisible();
+    await expect.element(screen.getByText("1 / 2 pages"), { timeout: 10000 }).toBeVisible();
     const region = screen.container.querySelector<HTMLElement>('[role="region"]')!;
     const title = await vi.waitFor(() => {
       const span = Array.from(region.querySelectorAll("[data-pdf-text-layer] span")).find(
@@ -381,7 +377,6 @@ it("Cmd/Ctrl+A after clicking the page text selects only the PDF", async () => {
     URL.revokeObjectURL(url);
   }
 });
-
 it("Escape in Find in PDF clears it without closing the panel sheet", async () => {
   const url = URL.createObjectURL(testPdf());
   const onCloseSheet = vi.fn();
@@ -403,14 +398,16 @@ it("Escape in Find in PDF clears it without closing the panel sheet", async () =
       // Safari ends the composition just before the Escape keydown.
       await act(() => {
         find.element().dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
-        find
-          .element()
-          .dispatchEvent(new KeyboardEvent("keydown", { ...composition, bubbles: true }));
+        find.element().dispatchEvent(
+          new KeyboardEvent("keydown", {
+            ...composition,
+            bubbles: true,
+          }),
+        );
       });
       await expect.element(find).toHaveValue("quarterly");
     }
     expect(find.element().getAttribute("type")).toBe("text");
-
     await userEvent.keyboard("{Escape}");
     await expect.element(find).not.toBeInTheDocument();
     await expect.element(page.getByRole("region", { name: "Planning PDF" })).toHaveFocus();
@@ -421,15 +418,45 @@ it("Escape in Find in PDF clears it without closing the panel sheet", async () =
     URL.revokeObjectURL(url);
   }
 });
-
+it("uses Shift+Enter to go backward through matching PDF pages", async () => {
+  const pdf = testPdf(
+    [1, 2, 3].map((page) => ({
+      box: "0 0 612 792",
+      rotate: 0,
+      text: `BT /F1 24 Tf 30 700 Td (Budget page ${page}) Tj ET`,
+    })),
+  );
+  const url = URL.createObjectURL(pdf);
+  try {
+    const container = document.createElement("div");
+    container.style.cssText = "display:flex;width:500px;height:600px";
+    await using screen = await render(<PdfViewer src={url} title="Budget PDF" />, { container });
+    await expect.element(screen.getByText("1 / 3 pages"), { timeout: 10000 }).toBeVisible();
+    (screen.getByRole("region", { name: "Budget PDF" }).element() as HTMLElement).focus();
+    await userEvent.keyboard("{ControlOrMeta>}f{/ControlOrMeta}");
+    const find = screen.getByRole("searchbox", { name: "Find in PDF" });
+    await find.fill("budget");
+    const status = screen.getByRole("status");
+    await expect.element(status).toHaveTextContent("1/3");
+    await userEvent.keyboard("{Shift>}{Enter}{/Shift}");
+    await expect.element(status).toHaveTextContent("3/3");
+    await expect.element(screen.getByText("3 / 3 pages")).toBeVisible();
+    await userEvent.keyboard("{Enter}");
+    await expect.element(status).toHaveTextContent("1/3");
+    await userEvent.keyboard("{Enter}");
+    await expect.element(status).toHaveTextContent("2/3");
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+});
 it("offers to load a large remote PDF and reports an unavailable PDF separately", async () => {
   const url = "https://files.example.test/planning.pdf";
-  const fetch = vi.fn<typeof globalThis.fetch>().mockImplementation(
-    async () =>
-      new Response(testPdf(), {
-        headers: { "content-length": String(51 * 1024 * 1024) },
-      }),
-  );
+  const fetch = vi
+    .fn<typeof globalThis.fetch>()
+    .mockImplementation(
+      async () =>
+        new Response(testPdf(), { headers: { "content-length": String(51 * 1024 * 1024) } }),
+    );
   const originalFetch = globalThis.fetch;
   vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
     input === url ? fetch(input, init) : originalFetch(input, init),
@@ -453,13 +480,11 @@ it("offers to load a large remote PDF and reports an unavailable PDF separately"
       .element(screen.getByRole("searchbox", { name: "Find in PDF" }))
       .not.toBeInTheDocument();
     await screen.getByRole("button", { name: "Load anyway" }).click();
-    await expect.element(screen.getByText("1 / 2 pages"), { timeout: 10_000 }).toBeVisible();
+    await expect.element(screen.getByText("1 / 2 pages"), { timeout: 10000 }).toBeVisible();
     await expect.element(saveFile).toBeVisible();
-
     await screen.rerender(<PdfViewer key="local" src={url} title="Local PDF" isLocalFile />);
-    await expect.element(screen.getByText("1 / 2 pages"), { timeout: 10_000 }).toBeVisible();
+    await expect.element(screen.getByText("1 / 2 pages"), { timeout: 10000 }).toBeVisible();
     expect(fetch).toHaveBeenCalledTimes(3);
-
     fetch.mockResolvedValueOnce(new Response(null, { status: 404 }));
     await screen.rerender(<PdfViewer key="missing" src={url} title="Missing PDF" />);
     await expect
@@ -469,7 +494,9 @@ it("offers to load a large remote PDF and reports an unavailable PDF separately"
     await expect
       .element(screen.getByRole("button", { name: "Load anyway" }))
       .not.toBeInTheDocument();
-
+    // The document had not loaded when the connection came back.
+    await screen.rerender(<PdfViewer key="missing" src={url} title="Missing PDF" reconnects={1} />);
+    await expect.element(screen.getByRole("button", { name: "Load anyway" })).toBeVisible();
     fetch
       .mockResolvedValueOnce(new Response(null, { status: 413 }))
       .mockResolvedValueOnce(
@@ -481,4 +508,134 @@ it("offers to load a large remote PDF and reports an unavailable PDF separately"
   } finally {
     vi.unstubAllGlobals();
   }
+});
+it("zooms on a trackpad pinch, which Chromium sends as a ctrl wheel", async () => {
+  const url = URL.createObjectURL(testPdf());
+  try {
+    const container = document.createElement("div");
+    container.style.cssText = "display:flex;width:500px;height:600px";
+    await using screen = await render(<PdfViewer src={url} title="Pinch PDF" />, { container });
+    await expect.element(screen.getByText("1 / 2 pages"), { timeout: 10000 }).toBeVisible();
+    const region = screen.container.querySelector<HTMLElement>('[role="region"]')!;
+    const page = await vi.waitFor(() => {
+      const canvas = region.querySelector<HTMLCanvasElement>('canvas[aria-label="Page 1"]')!;
+      expect(canvas.getBoundingClientRect().width).toBe(region.clientWidth - 32);
+      return canvas;
+    });
+    const fitted = page.getBoundingClientRect().width;
+    const { left, top } = page.getBoundingClientRect();
+    const pinch = new WheelEvent("wheel", {
+      deltaY: -50,
+      ctrlKey: true,
+      clientX: left + 20,
+      clientY: top + 20,
+      bubbles: true,
+      cancelable: true,
+    });
+    page.dispatchEvent(pinch);
+    // Without preventDefault the browser zooms the whole app instead of the PDF.
+    expect(pinch.defaultPrevented).toBe(true);
+    await expect
+      .element(screen.getByRole("button", { name: "Fit width" }))
+      .not.toHaveTextContent("Fit width");
+    await vi.waitFor(() =>
+      expect(
+        region.querySelector('canvas[aria-label="Page 1"]')!.getBoundingClientRect().width,
+      ).toBeGreaterThan(fitted),
+    );
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+});
+it("zooms on a Safari trackpad pinch, which arrives as gesture events", async () => {
+  const url = URL.createObjectURL(testPdf());
+  try {
+    const container = document.createElement("div");
+    container.style.cssText = "display:flex;width:500px;height:600px";
+    await using screen = await render(<PdfViewer src={url} title="Gesture PDF" />, { container });
+    await expect.element(screen.getByText("1 / 2 pages"), { timeout: 10000 }).toBeVisible();
+    const region = screen.container.querySelector<HTMLElement>('[role="region"]')!;
+    const page = await vi.waitFor(() => {
+      const canvas = region.querySelector<HTMLCanvasElement>('canvas[aria-label="Page 1"]')!;
+      expect(canvas.getBoundingClientRect().width).toBe(region.clientWidth - 32);
+      return canvas;
+    });
+    const fitted = page.getBoundingClientRect().width;
+    const { left, top } = page.getBoundingClientRect();
+    const gesture = (type: string, scale: number) => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.assign(event, { scale, clientX: left + 20, clientY: top + 20 });
+      page.dispatchEvent(event);
+      return event;
+    };
+    expect(gesture("gesturestart", 1).defaultPrevented).toBe(true);
+    expect(gesture("gesturechange", 1.2).defaultPrevented).toBe(true);
+    await expect
+      .element(screen.getByRole("button", { name: "Fit width" }))
+      .not.toHaveTextContent("Fit width");
+    await vi.waitFor(() =>
+      expect(
+        region.querySelector('canvas[aria-label="Page 1"]')!.getBoundingClientRect().width,
+      ).toBeGreaterThan(fitted),
+    );
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+});
+it("keeps the point under a pinch in place when the parent stores each view change", async () => {
+  const url = URL.createObjectURL(
+    testPdf([
+      { box: "0 0 612 792", rotate: 0, text: "BT /F1 24 Tf 30 700 Td (One) Tj ET" },
+      { box: "0 0 612 792", rotate: 0, text: "BT /F1 24 Tf 30 700 Td (Two) Tj ET" },
+    ]),
+  );
+  // Like BrowserDocumentFrame: the parent re-renders the viewer on every view change.
+  function Host() {
+    const [view, setView] = useState<PdfViewState>({ page: 0, offset: 0, zoom: null, left: 0 });
+    return <PdfViewer src={url} title="Host PDF" initialView={view} onViewChange={setView} />;
+  }
+  try {
+    const container = document.createElement("div");
+    container.style.cssText = "display:flex;width:500px;height:600px";
+    await using screen = await render(<Host />, { container });
+    await expect.element(screen.getByText("1 / 2 pages"), { timeout: 10000 }).toBeVisible();
+    const region = screen.container.querySelector<HTMLElement>('[role="region"]')!;
+    const canvas = () => region.querySelector<HTMLCanvasElement>('canvas[aria-label="Page 1"]')!;
+    await vi.waitFor(() =>
+      expect(canvas().getBoundingClientRect().width).toBe(region.clientWidth - 32),
+    );
+    const start = canvas().getBoundingClientRect();
+    const x = start.left + start.width / 2;
+    const y = start.top + start.height * 0.6;
+    // Screen position of the page point that started under the pointer.
+    const fraction = (y - start.top) / start.height;
+    const pointY = () => {
+      const { top, height } = canvas().getBoundingClientRect();
+      return top + fraction * height;
+    };
+    for (let step = 0; step < 3; step++) {
+      const width = canvas().getBoundingClientRect().width;
+      canvas().dispatchEvent(
+        new WheelEvent("wheel", {
+          deltaY: -25,
+          ctrlKey: true,
+          clientX: x,
+          clientY: y,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+      await vi.waitFor(() => expect(canvas().getBoundingClientRect().width).toBeGreaterThan(width));
+    }
+    expect(Math.abs(pointY() - y)).toBeLessThan(3);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+});
+it("decodes inlined PDF binary assets without fetch, which desktop's CSP blocks for data URLs", async () => {
+  const bytes = new Uint8Array([0, 1, 2, 253, 254, 255]);
+  const dataUrl = `data:application/octet-stream;base64,${btoa(String.fromCharCode(...bytes))}`;
+  using fetch = vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("Failed to fetch"));
+  expect(await readPdfBinaryAsset(dataUrl, "cmaps")).toEqual(bytes);
+  expect(fetch).not.toHaveBeenCalled();
 });

@@ -9,8 +9,8 @@ import { SourceControlWritingSettingsSection } from "./SourceControlWritingSetti
 
 type WritingStyle = typeof DEFAULT_UNIFIED_SETTINGS.sourceControlWritingStyle;
 // Retained upstream fixtures opt in here; shipped Elysia policy stays unchanged.
-vi.mock("@elysiatools/contracts", async (original) => ({
-  ...(await original<typeof import("@elysiatools/contracts")>()),
+vi.mock("@elysiatools/contracts/forkPolicy", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts/forkPolicy")>()),
   SINGLE_PROVIDER_UI: false,
 }));
 

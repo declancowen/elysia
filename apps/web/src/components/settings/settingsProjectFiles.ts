@@ -1,16 +1,17 @@
 import {
   ELYSIA_PROJECT_FILE_NAME,
-  type EnvironmentId,
   LEGACY_PROJECT_FILE_NAME,
   type ElysiaProjectFile,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/elysiaProjectFile";
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import {
   isMissingProjectFileError,
   parseElysiaProjectFile,
 } from "@elysiatools/shared/elysiaProjectFile";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { getProjectFileQueryAtom, optimisticFileAtom } from "../files/projectFilesQueryState";
 
 export type ProjectFileMember = readonly [

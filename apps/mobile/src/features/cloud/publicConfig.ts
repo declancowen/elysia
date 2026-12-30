@@ -1,4 +1,4 @@
-import { CONNECTIONS_ENABLED } from "@elysiatools/contracts";
+import { CONNECTIONS_ENABLED } from "@elysiatools/contracts/forkPolicy";
 import Constants from "expo-constants";
 import { relayClerkTokenOptions } from "@elysiatools/shared/relayAuth";
 import { normalizeSecureRelayUrl } from "@elysiatools/shared/relayUrl";

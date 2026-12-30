@@ -3,10 +3,11 @@ import {
   createPreviewStreamClient,
   type PreviewStreamClient,
 } from "@elysiatools/client-runtime/preview/server-browser-stream";
-import { type EnvironmentId, type ThreadId } from "@elysiatools/contracts";
+import type { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
 import { scopedThreadKey } from "@elysiatools/client-runtime/environment";
 import { previewPdfAssetUrl } from "@elysiatools/shared/preview";
 import { useSyncExternalStore } from "react";
+
 import { readPreviewStreamAccess } from "~/state/previewStream";
 import { readPreparedConnection } from "~/state/session";
 import { previewStateAtom, type ThreadPreviewState } from "~/previewStateStore";

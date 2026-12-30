@@ -5,18 +5,18 @@ vi.mock("vite-plus/test/browser", () => ({
 import { render as renderUi, type Screen } from "../../../test/render";
 import { act } from "../../../test/act";
 import { makeThreadFixture } from "../../test-fixtures";
-import {
-  EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
-  ThreadId,
-  type AgentProfile,
-} from "@elysiatools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import { type AgentProfile } from "@elysiatools/contracts/agents";
 import { useConversationTabsStore } from "../../conversationTabsStore";
 import { scopeThreadRef, scopeProjectRef } from "@elysiatools/client-runtime/environment";
 import { type AtomCommandResult } from "@elysiatools/client-runtime/state/runtime";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import { appAtomRegistry } from "../../rpc/atomRegistry";
+import { RegistryContext } from "@effect/atom-react";
+import { environmentThreadShells } from "../../state/threads";
 import { expect, it, vi } from "vite-plus/test";
 import Edit03Icon from "@hugeicons/core-free-icons/Edit03Icon";
 import ArchiveOff03Icon from "@hugeicons/core-free-icons/ArchiveOff03Icon";
@@ -51,8 +51,8 @@ const state = vi.hoisted(() => ({
   setOpenMobile: vi.fn(),
   elysia: true,
 }));
-vi.mock("@elysiatools/contracts", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@elysiatools/contracts")>()),
+vi.mock("@elysiatools/contracts/forkPolicy", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts/forkPolicy")>()),
   get SINGLE_PROVIDER_UI() {
     return state.elysia;
   },
@@ -62,7 +62,10 @@ vi.mock("../../state/entities", () => ({
   useThreadShells: () => state.threads,
 }));
 vi.mock("../../state/projects", () => ({ projectEnvironment: { update: "update" } }));
-vi.mock("../../state/threads", () => ({ threadEnvironment: { unarchive: "unarchive" } }));
+vi.mock("../../state/threads", () => ({
+  threadEnvironment: { unarchive: "unarchive" },
+  environmentThreadShells: { threadShellsAtom: Atom.make<ReadonlyArray<SidebarThreadSummary>>([]) },
+}));
 vi.mock("../../state/use-atom-command", () => ({
   useAtomCommand: (command: string) => (command === "update" ? state.update : state.unarchive),
 }));
@@ -134,15 +137,21 @@ const initialExpansion = useUiStateStore.getState().projectExpandedById;
 let host: HTMLDivElement;
 let root: Screen;
 async function render(current = true, roster = false) {
+  appAtomRegistry.set(
+    environmentThreadShells.threadShellsAtom as Atom.Writable<ReadonlyArray<SidebarThreadSummary>>,
+    state.threads,
+  );
   await act(async () =>
     root.rerender(
-      roster ? (
-        <AgentRoster />
-      ) : (
-        <AgentDetailsPopover
-          projectRef={current ? scopeProjectRef(environmentId, projectId) : null}
-        />
-      ),
+      <RegistryContext value={appAtomRegistry}>
+        {roster ? (
+          <AgentRoster />
+        ) : (
+          <AgentDetailsPopover
+            projectRef={current ? scopeProjectRef(environmentId, projectId) : null}
+          />
+        )}
+      </RegistryContext>,
     ),
   );
 }

@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  ASSISTANT_CITATION_CONTEXT_LENGTH,
-  EnvironmentId,
-  MessageId,
-  ThreadId,
-} from "@elysiatools/contracts";
+import { ASSISTANT_CITATION_CONTEXT_LENGTH } from "@elysiatools/contracts/assistantCitations";
+import { EnvironmentId, MessageId, ThreadId } from "@elysiatools/contracts/baseSchemas";
 import {
   formatAssistantCitationHref,
   parseAssistantCitationHref,

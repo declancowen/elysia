@@ -1,12 +1,16 @@
 import { describe, expect, it, vi } from "vite-plus/test";
+import { ProviderDriverKind, ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import { type ServerProvider } from "@elysiatools/contracts/server";
+import { type ModelOption } from "../../lib/modelOptions";
 import {
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
-} from "@elysiatools/contracts";
-
+  buildComposerModelItems,
+  buildComposerSlashCommandItems,
+  detectComposerMenuTrigger,
+  resolveComposerCommandSelection,
+} from "./use-composer-command-menu";
+import { ProjectId } from "@elysiatools/contracts/baseSchemas";
 import { mentionedAgentProjectIds } from "@elysiatools/shared/agentMentions";
+
 vi.mock("react-native", () => ({ Alert: { alert: vi.fn() } }));
 
 vi.mock("../../state/queries", () => ({
@@ -15,10 +19,13 @@ vi.mock("../../state/queries", () => ({
 }));
 vi.mock("../../state/use-composer-drafts", () => ({
   getComposerDraftSnapshot: vi.fn(),
+  composerContextImportsAtom: undefined,
+  setComposerContextImporting: vi.fn(),
   setComposerDraftContext: vi.fn(),
   useComposerDraftSelection: vi.fn(),
 }));
 vi.mock("../../lib/uuid", () => ({ uuidv4: () => "context-id" }));
+vi.mock("../../state/projects", () => ({ projectEnvironment: { readFile: vi.fn() } }));
 vi.mock("../../state/server", () => ({
   serverEnvironment: {
     providersValueAtom: vi.fn(),
@@ -26,14 +33,6 @@ vi.mock("../../state/server", () => ({
   },
 }));
 vi.mock("../../state/entities", () => ({ useProjects: () => [], useThreadShells: () => [] }));
-
-import type { ModelOption } from "../../lib/modelOptions";
-import {
-  buildComposerModelItems,
-  buildComposerSlashCommandItems,
-  detectComposerMenuTrigger,
-  resolveComposerCommandSelection,
-} from "./use-composer-command-menu";
 
 describe("detectComposerMenuTrigger", () => {
   it.each([
@@ -165,6 +164,18 @@ describe("mobile model mentions", () => {
       ["model:opencode:traex/gpt-6.1", "OpenCode · Traex"],
       ["model:traex:gpt-6.1", "Traex"],
     ]);
+  });
+
+  it("finds a catalog slug even when the saved selection uses its default alias", () => {
+    const instanceId = ProviderInstanceId.make("opencode");
+    const slug = "moonshotai/kimi-k2.5";
+    const saved = option(`opencode:${slug}`, {
+      label: "Kimi K2.5",
+      selection: { instanceId, model: "default" },
+    });
+    const items = buildComposerModelItems([saved], slug, [provider(instanceId)]);
+
+    expect(items.map((item) => item.id)).toEqual([`model:${saved.key}`]);
   });
 
   it.each([

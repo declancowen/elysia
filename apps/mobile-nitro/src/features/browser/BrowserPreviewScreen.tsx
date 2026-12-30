@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, ThreadId } from "@elysiatools/contracts";
+import type { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
 import { normalizePreviewUrl, previewPdfAssetUrl } from "@elysiatools/shared/preview";
 import { msg } from "gt-i18n";
 import { useEffect, useRef, useState } from "react";
@@ -80,6 +80,7 @@ export function BrowserPreviewScreen(props?: {
   const selectTab = (next: string) => {
     setPictureInPicture(NO_PICTURE_IN_PICTURE);
     setSelectedTabId(next);
+    if (inspector === undefined) navigation.setParams({ tabId: next });
   };
   const live = (focused && foreground) || pictureInPicture.active;
   const ready = streaming && canControl;

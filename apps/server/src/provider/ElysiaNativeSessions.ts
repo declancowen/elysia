@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - native SDK transcript boundary needs streaming Node readers.
+// oxlint-disable effecttsgo/node-builtin-import -- native SDK transcript boundary needs streaming Node readers.
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";

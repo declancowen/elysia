@@ -1,5 +1,5 @@
 import { expect, it } from "vite-plus/test";
-import { MessageId, RunId } from "@elysiatools/contracts";
+import { MessageId, RunId } from "@elysiatools/contracts/baseSchemas";
 import { withChannelReply } from "@elysiatools/shared/channelReplies";
 import { type ChatMessage } from "~/types";
 import { type MessagesTimelineRow } from "./MessagesTimeline.logic";

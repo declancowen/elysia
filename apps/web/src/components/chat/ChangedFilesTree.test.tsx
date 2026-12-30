@@ -1,4 +1,4 @@
-import { RunId } from "@elysiatools/contracts";
+import { RunId } from "@elysiatools/contracts/baseSchemas";
 import { renderEnglishMarkup as renderToStaticMarkup } from "../../test/englishUi";
 import { describe, expect, it } from "vite-plus/test";
 import { ChangedFilesCard } from "./ChangedFilesTree";

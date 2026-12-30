@@ -1,7 +1,8 @@
 import { GTProvider } from "gt-react";
 import { createElement } from "react";
 import { act } from "../../test/act";
-import { ProjectId, ThreadId, type VcsStatusResult } from "@elysiatools/contracts";
+import { ProjectId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import { type VcsStatusResult } from "@elysiatools/contracts/git";
 import { type ComponentProps, type ReactNode } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, expect, it, vi } from "vite-plus/test";
@@ -11,7 +12,11 @@ import { ThreadRowLeadingStatus } from "./ThreadStatusIndicators";
 
 const state = vi.hoisted(() => ({ queries: [] as string[] }));
 
-vi.mock("../state/entities", () => ({ useProject: () => null, useServerConfigs: () => new Map() }));
+vi.mock("../state/entities", () => ({
+  useServerConfigEnvironmentIds: () => new Set(),
+  useProject: () => null,
+  useServerConfigs: () => new Map(),
+}));
 vi.mock("../uiStateStore", () => ({ useUiStateStore: () => undefined }));
 vi.mock("../state/vcs", async () => {
   const { AsyncResult, Atom } = await import("effect/reactivity");
@@ -46,7 +51,7 @@ vi.mock("../state/vcs", async () => {
 vi.mock("../state/pullRequests", async (importOriginal) => {
   const original = await importOriginal<typeof import("../state/pullRequests")>();
   const { AsyncResult, Atom } = await import("effect/reactivity");
-  const { ProjectId } = await import("@elysiatools/contracts");
+  const { ProjectId } = await import("@elysiatools/contracts/baseSchemas");
   const received = new Map<number, ReturnType<typeof summary>>();
   function summary(number: number) {
     return {

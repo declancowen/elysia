@@ -1,9 +1,9 @@
 import { msg, useMessages } from "gt-react";
 import { useAtomValue } from "@effect/atom-react";
-import {
-  type AtomCommandFailure,
-  type AtomCommandResult,
-  type AtomCommandSuccess,
+import type {
+  AtomCommandFailure,
+  AtomCommandResult,
+  AtomCommandSuccess,
 } from "@elysiatools/client-runtime/state/runtime";
 import {
   VcsActionUnavailableError,
@@ -14,17 +14,19 @@ import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
   EnvironmentAuthorizationError,
-  type EnvironmentId,
-  type GitResolvePullRequestResult,
-  type SourceControlCloneProtocol,
-  type SourceControlProviderKind,
-  type SourceControlRepositoryVisibility,
-  type ThreadId,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import type { GitResolvePullRequestResult } from "@elysiatools/contracts/git";
+import type {
+  SourceControlCloneProtocol,
+  SourceControlProviderKind,
+  SourceControlRepositoryVisibility,
+} from "@elysiatools/contracts/sourceControl";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+
 import { appAtomRegistry } from "../rpc/atomRegistry";
-import { m } from "../i18n/messages";
+
 import { gitEnvironment } from "./git";
 import { useEnvironmentQuery } from "./query";
 import { readEnvironmentScope, useEnvironmentScope } from "./session";
@@ -81,6 +83,7 @@ function useAction<
   readonly action: (...args: TArgs) => Promise<R>;
   readonly managedExternally?: boolean;
 }): SourceControlActionState<TArgs, R> {
+  const m = useMessages();
   const isAllowed = useEnvironmentScope(input.scope.environmentId, AuthSourceControlWriteScope);
   const operation = ACTION_OPERATION[input.kind];
   const state = useAtomValue(vcsActionManager.stateAtom(input.scope));
@@ -243,6 +246,7 @@ export function useSourceControlPublishRepositoryAction(scope: SourceControlActi
     provider: SourceControlProviderKind;
     repository: string;
     visibility: SourceControlRepositoryVisibility;
+    expectedHost?: string;
     remoteName: string;
     protocol: SourceControlCloneProtocol;
   }) => {
@@ -279,6 +283,7 @@ export function useSourceControlPublishRepositoryAction(scope: SourceControlActi
 }
 
 export function usePreparePullRequestThreadAction(scope: SourceControlActionScope) {
+  const m = useMessages();
   const preparePullRequestThread = useAtomCommand(gitEnvironment.preparePullRequestThread, {
     reportFailure: false,
   });

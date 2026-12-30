@@ -1,6 +1,6 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { ProviderInstanceId } from "@elysiatools/contracts";
+import { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
 import { totalTokens } from "@elysiatools/provider-core/server/usage";
 import * as HostProcess from "@elysiatools/shared/HostProcess";
 import { SpawnExecutableResolution } from "@elysiatools/shared/shell";

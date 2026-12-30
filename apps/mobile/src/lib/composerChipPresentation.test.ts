@@ -1,4 +1,4 @@
-import { mFallback } from "gt-react-native";
+import { mSource } from "gt-react-native";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { MessageResolver } from "../i18n/messages";
@@ -21,7 +21,7 @@ describe("composerChipSizeSuffix", () => {
       message: Parameters<MessageResolver>[0],
       options?: Record<string, unknown>,
     ) => {
-      const translated = mFallback(message, options);
+      const translated = mSource(message, options);
       return typeof translated === "string"
         ? translated.replace(/KB$/, "Ko").replace(/MB$/, "Mo")
         : translated;

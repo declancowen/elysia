@@ -1,5 +1,6 @@
-import { type EnvironmentId } from "@elysiatools/contracts";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import { type ReactNode, useState } from "react";
+
 import { useAssetUrlState } from "~/assets/assetUrls";
 import { observeIntersection } from "~/lib/observeIntersection";
 

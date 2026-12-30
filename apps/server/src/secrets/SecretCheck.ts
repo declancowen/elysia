@@ -1,4 +1,5 @@
-import type { SecretReference, SecretSourceCheckResult } from "@elysiatools/contracts";
+import type { SecretReference } from "@elysiatools/contracts/secretReference";
+import type { SecretSourceCheckResult } from "@elysiatools/contracts/settingsSecretValue";
 import * as SecretResolver from "@elysiatools/secret-provider-core/server/SecretResolver";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

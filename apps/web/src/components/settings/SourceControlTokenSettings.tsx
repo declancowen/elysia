@@ -1,11 +1,11 @@
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { type SecretReference } from "@elysiatools/contracts/secretReference";
 import {
-  type EnvironmentId,
   isSecretReference,
-  type SecretReference,
   type SettingsSecretValue,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/settingsSecretValue";
+import { T, Var, useGT } from "gt-react";
 import { ExternalLinkIcon } from "~/icons";
-import { T, useGT, Var } from "gt-react";
 import { useState } from "react";
 import { useEnvironmentSettings } from "../../hooks/useSettings";
 import {
@@ -127,6 +127,7 @@ export function SourceControlTokenSettings({
               <T>Host</T>
             </Label>
             <Input
+              dir="ltr"
               id={`${definition.kind}-token-host-${environmentId}`}
               autoComplete="off"
               size="sm"

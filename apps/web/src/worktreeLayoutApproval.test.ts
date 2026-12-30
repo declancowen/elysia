@@ -1,12 +1,11 @@
 import {
   AuthFilesystemReadScope,
   AuthTerminalOperateScope,
-  EnvironmentId,
-  ProjectId,
   type AuthEnvironmentScope,
-  type ManagedPolicySummary,
-  type WorktreeLayoutCommand,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/auth";
+import { EnvironmentId, ProjectId } from "@elysiatools/contracts/baseSchemas";
+import type { ManagedPolicySummary } from "@elysiatools/contracts/managedPolicy";
+import type { WorktreeLayoutCommand } from "@elysiatools/contracts/workspaceFolders";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   ensureWorktreeLayoutApproved,

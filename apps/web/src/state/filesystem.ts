@@ -2,10 +2,12 @@ import {
   createFilesystemEnvironmentAtoms,
   resolveFilesystemReadAccess,
 } from "@elysiatools/client-runtime/state/filesystem";
-import { type EnvironmentId } from "@elysiatools/contracts";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+
 import { connectionAtomRuntime } from "../connection/runtime";
-import { m, type MessageResolver } from "../i18n/messages";
-import { useEnvironmentPresentation } from "./presentation";
+import { useMessages } from "gt-react";
+import type { MessageResolver } from "../i18n/messages";
+import { useEnvironmentConnection } from "./presentation";
 import { useEnvironmentQuery } from "./query";
 import { environmentSession } from "./session";
 
@@ -13,17 +15,19 @@ export const filesystemEnvironment = createFilesystemEnvironmentAtoms(connection
 
 export function useFilesystemReadAccess(
   environmentId: EnvironmentId | null,
-  resolve: MessageResolver = m,
+  providedResolve?: MessageResolver,
 ) {
+  const currentMessages = useMessages();
+  const resolve = providedResolve ?? currentMessages;
   const session = useEnvironmentQuery(
     environmentId === null ? null : environmentSession.sessionStateAtom(environmentId),
     resolve,
   );
-  const environment = useEnvironmentPresentation(environmentId);
+  const environment = useEnvironmentConnection(environmentId);
   return resolveFilesystemReadAccess(
     {
       isCatalogReady: environment.isReady,
-      connection: environment.presentation?.connection ?? null,
+      connection: environment.connection,
       session: session.data,
       sessionError: session.error,
     },

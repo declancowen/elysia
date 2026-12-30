@@ -1,4 +1,4 @@
-import type { OrchestrationV2ThreadStreamItem } from "@elysiatools/contracts";
+import type { OrchestrationV2ThreadStreamItem } from "@elysiatools/contracts/orchestrationV2";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";

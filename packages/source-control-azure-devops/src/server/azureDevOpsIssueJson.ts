@@ -16,7 +16,7 @@ import type {
   IssueReaction,
   IssueReactionContent,
   IssueState,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/issue";
 import { decodeJsonResult } from "@elysiatools/shared/schemaJson";
 import type { TrackerIssueSummary } from "@elysiatools/source-control-core/server/IssueTracker";
 

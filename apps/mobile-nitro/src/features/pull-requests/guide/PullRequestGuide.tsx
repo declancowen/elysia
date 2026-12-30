@@ -1,5 +1,5 @@
 import type { DiffRow } from "@elysiatools/client-runtime/review-guide-tour";
-import type { PullRequestReviewGuideStop } from "@elysiatools/contracts";
+import type { PullRequestReviewGuideStop } from "@elysiatools/contracts/pullRequestReviewGuide";
 import { msg, plural, part } from "gt-i18n";
 import { Text, View } from "nitro-ui-renderer";
 

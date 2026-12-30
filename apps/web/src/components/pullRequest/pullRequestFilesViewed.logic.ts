@@ -1,7 +1,7 @@
-import {
-  type PullRequestFileViewedState,
-  type PullRequestFilesViewedResult,
-} from "@elysiatools/contracts";
+import type {
+  PullRequestFileViewedState,
+  PullRequestFilesViewedResult,
+} from "@elysiatools/contracts/pullRequest";
 
 export type FileViewedStates = ReadonlyMap<string, PullRequestFileViewedState>;
 

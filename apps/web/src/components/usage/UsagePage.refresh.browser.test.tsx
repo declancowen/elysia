@@ -1,7 +1,9 @@
 import { RegistryContext } from "@effect/atom-react";
-import { EnvironmentId, ProviderInstanceId, USAGE_CONTRACT_VERSION } from "@elysiatools/contracts";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import { USAGE_CONTRACT_VERSION } from "@elysiatools/contracts/usage";
 import { mergeUsage } from "@elysiatools/shared/usageMerge";
-import { type Atom } from "effect/reactivity";
+import type * as Atom from "effect/reactivity/Atom";
 import { StrictMode } from "react";
 import { act, render } from "../../../test/render";
 import { expect, it, vi } from "vite-plus/test";
@@ -250,8 +252,8 @@ it("keeps manual refresh busy until the already-running automatic check settles"
 });
 
 // Retained upstream UI cases opt into providers and connections disabled in Elysia.
-vi.mock("../../../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
-  ...(await original<typeof import("@elysiatools/contracts")>()),
+vi.mock("@elysiatools/contracts/forkPolicy", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts/forkPolicy")>()),
   SINGLE_PROVIDER_UI: false,
   isEnabledProviderDriver: () => true,
   CONNECTIONS_ENABLED: true,

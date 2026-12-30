@@ -4,22 +4,21 @@ import { findErrorTraceId } from "@elysiatools/client-runtime/errors";
 import { ManagedRelay, relayRequestFailureDetail } from "@elysiatools/client-runtime/relay";
 import { executeConnectedEnvironmentHttpRequest } from "@elysiatools/client-runtime/state/environmentHttpAuth";
 import { createEnvironmentCommand } from "@elysiatools/client-runtime/state/runtime";
+import { AuthRelayConfigureScope, AuthRelayWriteScope } from "@elysiatools/contracts/auth";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import {
-  AuthRelayConfigureScope,
-  AuthRelayWriteScope,
-  EnvironmentCloudEndpointUnavailableError,
   EnvironmentHttpBadRequestError,
   EnvironmentHttpConflictError,
   EnvironmentHttpForbiddenError,
   EnvironmentHttpInternalServerError,
   EnvironmentHttpUnauthorizedError,
-  type EnvironmentId,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/environmentConnectHttp";
+import { EnvironmentCloudEndpointUnavailableError } from "@elysiatools/contracts/environmentHttp";
 import {
   RelayOkResponse,
   type RelayManagedEndpointProviderKind,
 } from "@elysiatools/contracts/relay";
-import type { HttpClientResponse } from "effect/http";
+import type * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";

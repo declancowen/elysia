@@ -1,11 +1,9 @@
 import { T, useMessages } from "gt-react";
 import { CheckIcon } from "~/icons";
 import { type ReactNode, useRef, useState } from "react";
-import {
-  AuthProvidersManageScope,
-  type EnvironmentId,
-  type ServerProvider,
-} from "@elysiatools/contracts";
+import { AuthProvidersManageScope } from "@elysiatools/contracts/auth";
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { type ServerProvider } from "@elysiatools/contracts/server";
 import {
   isAtomCommandInterrupted,
   settlePromise,

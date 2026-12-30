@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
-import { type DesktopEnvironmentBootstrap } from "@elysiatools/contracts";
-import { Atom } from "effect/reactivity";
+import type { DesktopEnvironmentBootstrap } from "@elysiatools/contracts/ipc";
+import * as Atom from "effect/reactivity/Atom";
+
 import { readDesktopSecondaryBootstraps } from "./desktopLocal";
 
 const DESKTOP_LOCAL_BOOTSTRAP_POLL_MS = 2_000;

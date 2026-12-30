@@ -1,8 +1,7 @@
-import { CONNECTIONS_ENABLED } from "@elysiatools/contracts";
+import { copyFile, removeStaleCopies } from "./methods/copyFile.ts";
 import { startFileDrag } from "./methods/fileDrag.ts";
 import * as Effect from "effect/Effect";
-
-import { receiveProviderAuthCallback, cancelProviderAuthCallback } from "./methods/providerAuth.ts";
+import { cancelProviderAuthCallback, receiveProviderAuthCallback } from "./methods/providerAuth.ts";
 import {
   appleSpeechAvailable,
   appleSpeechPrepare,
@@ -42,60 +41,63 @@ import {
   setUpdateChannel,
 } from "./methods/updates.ts";
 import {
+  allowThreadPopout,
+  checkSystemPermission,
+  chooseCustomFrontend,
+  flushLocalStorage,
   getAppBranding,
-  isCustomFrontend,
-  restoreBundledFrontend,
   getDatabaseMigrationProgress,
-  getLocalEnvironmentBootstraps,
   getLocalEnvironmentBearerToken,
-  installRelayTelemetryEnabled,
-  getSystemLocale,
+  getLocalEnvironmentBootstraps,
   getPreferredSystemLanguages,
   getPrimaryPasteEnabled,
+  getSystemLocale,
   getWindowFullscreenState,
+  installRelayTelemetryEnabled,
+  isCustomFrontend,
   openExternal,
-  readMedia,
-  writeClipboardPng,
-  restartAudioService,
   openSystemSettings,
-  checkSystemPermission,
   pasteAsText,
-  probeRemoteEditors,
-  revealWindow,
-  allowThreadPopout,
-  revealThreadPopout,
   pickFolder,
-  toLocalBackendPath,
   pickProjectFavicon,
   pickThemeFiles,
+  probeRemoteEditors,
+  readMedia,
+  restartAudioService,
+  restoreBundledFrontend,
+  revealThreadPopout,
+  revealWindow,
   setTheme,
   syncHtmlFullscreen,
-  showContextMenu,
+  takeWslImagePaste,
+  toLocalBackendPath,
+  writeClipboardPng,
 } from "./methods/window.ts";
 import {
   acknowledgeSnapShot,
+  applySnapShotConfig,
   checkSnapShotShortcut,
   dismissSnapShotAnimation,
   getSnapShotState,
-  setupSnapShot,
-  previewSnapShotConfig,
-  applySnapShotConfig,
   listPendingSnapShots,
+  previewSnapShotConfig,
   readSnapShot,
   requestSnapShotPermissions,
   setSnapShotAnimationDestination,
   setSnapShotShortcutSuppressed,
+  setupSnapShot,
 } from "./methods/snapShot.ts";
 import * as PreviewIpc from "./methods/preview.ts";
 import * as AppActivationIpc from "./methods/appActivation.ts";
 import * as WebLinksIpc from "./methods/webLinks.ts";
 import { getWslState, setWslBackendEnabled, setWslDistro, setWslOnly } from "./methods/wsl.ts";
 import {
+  addCliCommandToPath,
   getCliCommandState,
   installCliCommand,
   uninstallCliCommand,
-  addCliCommandToPath,
 } from "./methods/cliCommand.ts";
+import { CONNECTIONS_ENABLED } from "@elysiatools/contracts/forkPolicy";
 
 export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers")(function* () {
   const ipc = yield* DesktopIpc.DesktopIpc;
@@ -109,6 +111,7 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handleSync(getAppBranding);
   yield* ipc.handleSync(isCustomFrontend);
   yield* ipc.handle(restoreBundledFrontend);
+  yield* ipc.handle(chooseCustomFrontend);
   yield* ipc.handle(getDatabaseMigrationProgress);
   yield* installRelayTelemetryEnabled();
   yield* ipc.handleSync(getSystemLocale);
@@ -122,6 +125,8 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handle(getLocalEnvironmentBearerToken);
 
   yield* ipc.handle(startFileDrag);
+  yield* ipc.handle(copyFile);
+  yield* removeStaleCopies.pipe(Effect.forkScoped);
   yield* ipc.handle(restartAudioService);
   yield* ipc.handle(getClientSettings);
   yield* ipc.handle(setClientSettings);
@@ -167,9 +172,9 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handle(pickProjectFavicon);
   yield* ipc.handle(pickThemeFiles);
   yield* ipc.handle(setTheme);
-  yield* ipc.handle(showContextMenu);
   yield* ipc.handle(openExternal);
   yield* ipc.handle(readMedia);
+  yield* ipc.handle(takeWslImagePaste);
   yield* ipc.handle(writeClipboardPng);
   yield* ipc.handle(receiveProviderAuthCallback);
   yield* ipc.handle(cancelProviderAuthCallback);
@@ -179,6 +184,7 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handle(appleSpeechPrepare);
   yield* ipc.handle(appleSpeechTranscribe);
   yield* ipc.handle(pasteAsText);
+  yield* ipc.handle(flushLocalStorage);
   yield* ipc.handle(revealWindow);
   yield* ipc.handle(allowThreadPopout);
   yield* ipc.handle(revealThreadPopout);

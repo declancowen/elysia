@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, PreviewSessionSnapshot, ThreadId } from "@elysiatools/contracts";
+import type { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import type { PreviewSessionSnapshot } from "@elysiatools/contracts/preview";
 import { previewPdfAssetUrl } from "@elysiatools/shared/preview";
 import { useState } from "react";
 import { View } from "nitro-ui-renderer";

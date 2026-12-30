@@ -1,5 +1,5 @@
 import type { ProjectGroupingSettings } from "@elysiatools/client-runtime/state/project-grouping";
-import type { SidebarProjectGroupingMode } from "@elysiatools/contracts";
+import type { SidebarProjectGroupingMode } from "@elysiatools/contracts/settings";
 
 import type { Preferences } from "../persistence/mobile-preferences";
 

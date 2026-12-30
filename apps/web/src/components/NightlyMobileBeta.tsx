@@ -1,7 +1,6 @@
-import { msg, T, useGT } from "gt-react";
-import { m } from "~/i18n/messages";
+import { msg, T, useGT, useMessages } from "gt-react";
 
-import { CONNECTIONS_ENABLED } from "@elysiatools/contracts";
+import { CONNECTIONS_ENABLED } from "@elysiatools/contracts/forkPolicy";
 import { parseSemver } from "@elysiatools/shared/semver";
 import { useNavigate } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
@@ -57,6 +56,7 @@ function dismissNotice() {
  * corner button, swipe, Dismiss, or the action) hides it for good on this client.
  */
 export function NightlyMobileBetaNotice() {
+  const m = useMessages();
   const navigate = useNavigate();
 
   // oxlint-disable-next-line elysia/no-unreasoned-state-sync -- Publish a one-time compatibility notice through the imperative toast manager.
@@ -89,7 +89,7 @@ export function NightlyMobileBetaNotice() {
         secondaryActionVariant: "ghost",
       },
     });
-  }, [navigate]);
+  }, [m, navigate]);
 
   return null;
 }

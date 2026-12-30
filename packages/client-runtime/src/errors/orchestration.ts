@@ -1,7 +1,5 @@
-import {
-  OrchestrationDispatchCommandError,
-  OrchestrationV2ThreadLaunchError,
-} from "@elysiatools/contracts";
+import { OrchestrationDispatchCommandError } from "@elysiatools/contracts/orchestrationDispatch";
+import { OrchestrationV2ThreadLaunchError } from "@elysiatools/contracts/orchestrationV2";
 import * as Schema from "effect/Schema";
 
 const isOrchestrationDispatchCommandError = Schema.is(OrchestrationDispatchCommandError);

@@ -1,4 +1,4 @@
-import type { HostPressureAgent } from "@elysiatools/contracts";
+import type { HostPressureAgent } from "@elysiatools/contracts/resourceTelemetry";
 import { formatBytes } from "@elysiatools/shared/formatBytes";
 import { part, plural, type useGT } from "gt-react-native";
 

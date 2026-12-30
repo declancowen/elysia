@@ -1,14 +1,11 @@
-import { scopedThreadKey } from "@elysiatools/client-runtime/environment";
+import type { ScopedThreadRef } from "@elysiatools/contracts/environment";
 import { offersLinkedEnvironments } from "@elysiatools/client-runtime/link-request";
 import { createThreadHandoffEnvironmentAtoms } from "@elysiatools/client-runtime/state/peerLinks";
-import {
-  CONNECTIONS_ENABLED,
-  type EnvironmentId,
-  type ScopedThreadRef,
-} from "@elysiatools/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
+import { CONNECTIONS_ENABLED } from "@elysiatools/contracts/forkPolicy";
 
-import { registerThreadOverlay } from "../components/chat/threadOverlayRetention";
+import { createThreadDialog } from "../components/chat/threadOverlayRetention";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentPresentations } from "./presentation";
@@ -31,25 +28,9 @@ export function readCanMoveThreads(environmentId: EnvironmentId): boolean {
   return appAtomRegistry.get(canMoveThreadsAtom(environmentId));
 }
 
-/**
- * Which thread has the "Continue on another machine" dialog open. The thread menu and the
- * command palette both close as their command runs, so the root renders the dialog once.
- */
-export const threadHandoffDialogThreadAtom = Atom.make<ScopedThreadRef | null>(null).pipe(
-  Atom.keepAlive,
-  Atom.withLabel("thread-handoff:dialog-thread"),
-);
-
-registerThreadOverlay((threadKey) => {
-  const current = appAtomRegistry.get(threadHandoffDialogThreadAtom);
-  if (current !== null && scopedThreadKey(current) !== threadKey) {
-    appAtomRegistry.set(threadHandoffDialogThreadAtom, null);
-  }
-});
-
+export const threadHandoffDialog = createThreadDialog("thread-handoff:dialog-thread");
 export function openThreadHandoffDialog(threadRef: ScopedThreadRef): void {
-  if (!readCanMoveThreads(threadRef.environmentId)) return;
-  appAtomRegistry.set(threadHandoffDialogThreadAtom, threadRef);
+  if (readCanMoveThreads(threadRef.environmentId)) threadHandoffDialog.open(threadRef);
 }
 
 /** Failed moves this client closed, hidden until the environment clears them. */

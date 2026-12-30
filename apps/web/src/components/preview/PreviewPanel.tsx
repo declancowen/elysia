@@ -1,12 +1,12 @@
 import { useGT } from "gt-react";
-import {
-  AuthPreviewOperateScope,
-  type PreviewAnnotationPayload,
-  type ScopedThreadRef,
-} from "@elysiatools/contracts";
-import { type ComposerImageAttachment } from "~/composerDraftStore";
+import { AuthPreviewOperateScope } from "@elysiatools/contracts/auth";
+import type { ScopedThreadRef } from "@elysiatools/contracts/environment";
+import type { PreviewAnnotationPayload } from "@elysiatools/contracts/ipc";
+
+import type { ComposerImageAttachment } from "~/composerDraftStore";
 import { usePreviewAvailable } from "~/browser/previewRuntime";
 import { useEnvironmentScope } from "~/state/session";
+
 import { PreviewPanelShell, type PreviewPanelMode } from "./PreviewPanelShell";
 import { PreviewView } from "./PreviewView";
 

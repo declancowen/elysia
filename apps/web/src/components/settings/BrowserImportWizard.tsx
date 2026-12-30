@@ -1,24 +1,22 @@
 import { PermissionChecklist, PermissionContinueButton } from "../permissions/PermissionChecklist";
 import { usePermissionStatus } from "../permissions/usePermissionStatus";
-import { type BrowserImportSource, BROWSER_IMPORT_FAILURE_COPY } from "@elysiatools/contracts";
+import {
+  BROWSER_IMPORT_FAILURE_COPY,
+  type BrowserImportSource,
+} from "@elysiatools/contracts/browserImport";
 import { ArrowDownIcon, ArrowRightIcon, CheckIcon, HardDriveIcon } from "~/icons";
 import { browserImportFailureMessage } from "@elysiatools/client-runtime/contract-labels";
 import { useRef, useState } from "react";
-import { msg } from "gt-react";
-import { T } from "gt-react";
-import { useGT } from "gt-react";
-import { useMessages } from "gt-react";
-import { Var } from "gt-react";
-import { plural } from "gt-react";
-import { part } from "gt-react";
+import { T, Var, msg, part, plural, useGT, useMessages } from "gt-react";
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 import type { MessageResolver } from "~/i18n/messages";
 import { cn, randomUUID } from "~/lib/utils";
 import { Button } from "../ui/button";
 import {
   Dialog,
+  DialogAction,
   DialogClose,
   DialogDescription,
-  DialogAction,
   DialogFooter,
   DialogHeader,
   DialogPanel,
@@ -27,25 +25,23 @@ import {
 } from "../ui/dialog";
 import { Spinner } from "../ui/spinner";
 import {
-  initialWizardStep,
-  initialTargetSelection,
   canCloseWizard,
-  isRetryableReason,
   formatSkippedDomains,
   fullDiskAccessRecheckStep,
+  initialTargetSelection,
+  initialWizardStep,
+  isRetryableReason,
   outcomeToStep,
   refreshedSourceProfileDirectory,
   refreshedSourceStep,
   resolveWizardTarget,
   type ImportOutcome,
+  type WizardStep,
   type WizardTarget,
   type WizardTargetProfile,
   type WizardTargetSelection,
-  type WizardStep,
 } from "./browserImportWizard.logic";
-
 export type { WizardTarget } from "./browserImportWizard.logic";
-
 interface BrowserImportWizardProps {
   readonly source: BrowserImportSource;
   readonly destinationEnvironmentName: string;
@@ -60,7 +56,6 @@ interface BrowserImportWizardProps {
   readonly onCheckFullDiskAccess?: (() => Promise<boolean>) | undefined;
   readonly onClose: () => void;
 }
-
 export function BrowserImportWizard({
   source: initialSource,
   destinationEnvironmentName,
@@ -85,7 +80,6 @@ export function BrowserImportWizard({
   const newProfileId = useRef(`profile-${randomUUID()}`);
   // Guard synchronously so a second click's refusal cannot leave the importing step during the first write.
   const importInFlight = useRef(false);
-
   const runImport = () => {
     if (importInFlight.current) return;
     const chosen = resolveWizardTarget(target, newProfileId.current, targetProfiles);
@@ -106,7 +100,6 @@ export function BrowserImportWizard({
         importInFlight.current = false;
       });
   };
-
   const recheckSource = (
     check: "browser" | "fullDiskAccess",
     nextStep: (refreshed: BrowserImportSource | undefined) => WizardStep,
@@ -126,7 +119,6 @@ export function BrowserImportWizard({
   };
   const recheckAfterQuit = () => recheckSource("browser", refreshedSourceStep);
   const recheckFullDiskAccess = () => recheckSource("fullDiskAccess", fullDiskAccessRecheckStep);
-
   return (
     <Dialog open onOpenChange={(open) => (open || !canCloseWizard(step) ? undefined : onClose())}>
       <DialogPopup className="max-w-lg" showCloseButton={canCloseWizard(step)}>
@@ -189,7 +181,6 @@ export function BrowserImportWizard({
     </Dialog>
   );
 }
-
 function QuitStep({
   source,
   onCancel,
@@ -225,21 +216,23 @@ function QuitStep({
     </>
   );
 }
-
-function cookieCountLabel(count: number | undefined, resolve: MessageResolver): string | undefined {
+function cookieCountLabel(
+  count: number | undefined,
+  resolve: MessageResolver,
+  formatCount: (value: number) => string,
+): string | undefined {
   if (count === undefined) return undefined;
   if (count === 0) return resolve(msg("no cookies"));
   return resolve(
     msg`${plural(
       { count },
       {
-        one: part`${{ formatted: count.toLocaleString() }} cookie`,
-        other: part`${{ formatted: count.toLocaleString() }} cookies`,
+        one: part`${{ formatted: formatCount(count) }} cookie`,
+        other: part`${{ formatted: formatCount(count) }} cookies`,
       },
     )}`,
   );
 }
-
 type ConfigureStepProps = {
   readonly source: BrowserImportSource;
   readonly destinationEnvironmentName: string;
@@ -253,7 +246,6 @@ type ConfigureStepProps = {
   readonly onCancel: () => void;
   readonly onImport: () => void;
 };
-
 function FullDiskAccessStep({
   source,
   onCancel,
@@ -272,9 +264,14 @@ function FullDiskAccessStep({
   const gt = useGT();
   const [opening, setOpening] = useState(false);
   const [openingError, setOpeningError] = useState<string | null>(null);
-  const permission = usePermissionStatus(async () => ({ fullDiskAccess: await onCheck() }), {
-    fullDiskAccess: false,
-  });
+  const permission = usePermissionStatus(
+    async () => ({
+      fullDiskAccess: await onCheck(),
+    }),
+    {
+      fullDiskAccess: false,
+    },
+  );
   const allow = () => {
     if (opening) return;
     setOpening(true);
@@ -362,6 +359,7 @@ function ConfigureStep({
 }: ConfigureStepProps) {
   const gt = useGT();
   const m = useMessages();
+  const formatCount = new Intl.NumberFormat(useFormattingLocale()).format;
   const targetMissing =
     target.kind === "existing" &&
     !targetProfiles.some((profile) => profile.id === target.profileId);
@@ -398,7 +396,7 @@ function ConfigureStep({
                 key={profile.directory}
                 selected={sourceProfileDirectory === profile.directory}
                 title={profile.name}
-                subtitle={cookieCountLabel(profile.cookieCount, m)}
+                subtitle={cookieCountLabel(profile.cookieCount, m, formatCount)}
                 onSelect={() => onSourceProfileChange(profile.directory)}
               />
             ))}
@@ -450,7 +448,6 @@ function ConfigureStep({
     </>
   );
 }
-
 function SelectableTile({
   selected,
   title,
@@ -493,7 +490,6 @@ function SelectableTile({
     </button>
   );
 }
-
 function ImportingStep() {
   return (
     <>
@@ -516,7 +512,6 @@ function ImportingStep() {
     </>
   );
 }
-
 function CheckingStep({
   sourceName,
   check,
@@ -550,7 +545,6 @@ function CheckingStep({
     </>
   );
 }
-
 function DoneStep({
   imported,
   skipped,
@@ -568,6 +562,7 @@ function DoneStep({
 }) {
   const gt = useGT();
   const m = useMessages();
+  const formatCount = new Intl.NumberFormat(useFormattingLocale()).format;
   const environment = destinationEnvironmentName;
   return (
     <>
@@ -577,16 +572,16 @@ function DoneStep({
             ? gt`${plural(
                 { count: imported },
                 {
-                  one: part`Imported ${{ formatted: imported.toLocaleString() }} cookie`,
-                  other: part`Imported ${{ formatted: imported.toLocaleString() }} cookies`,
+                  one: part`Imported ${{ formatted: formatCount(imported) }} cookie`,
+                  other: part`Imported ${{ formatted: formatCount(imported) }} cookies`,
                 },
               )}`
             : skipped > 0
               ? gt`${plural(
                   { count: skipped },
                   {
-                    one: part`Skipped ${{ formatted: skipped.toLocaleString() }} cookie`,
-                    other: part`Skipped ${{ formatted: skipped.toLocaleString() }} cookies`,
+                    one: part`Skipped ${{ formatted: formatCount(skipped) }} cookie`,
+                    other: part`Skipped ${{ formatted: formatCount(skipped) }} cookies`,
                   },
                 )}`
               : gt`No cookies found`}
@@ -597,8 +592,8 @@ function DoneStep({
               ? gt`${plural(
                   { count: skipped },
                   {
-                    one: part`Added to ${{ target: targetName }} for ${{ environment }}. ${{ formatted: skipped.toLocaleString() }} cookie skipped.`,
-                    other: part`Added to ${{ target: targetName }} for ${{ environment }}. ${{ formatted: skipped.toLocaleString() }} cookies skipped.`,
+                    one: part`Added to ${{ target: targetName }} for ${{ environment }}. ${{ formatted: formatCount(skipped) }} cookie skipped.`,
+                    other: part`Added to ${{ target: targetName }} for ${{ environment }}. ${{ formatted: formatCount(skipped) }} cookies skipped.`,
                   },
                 )}`
               : gt`Added to ${{ target: targetName }} for ${{ environment }}.`
@@ -623,7 +618,6 @@ function DoneStep({
     </>
   );
 }
-
 function BlockedStep({
   source,
   reason,

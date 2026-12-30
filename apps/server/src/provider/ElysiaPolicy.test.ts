@@ -1,15 +1,16 @@
 import { isModelSelectionProviderEnabled } from "@elysiatools/shared/serverSettings";
 import {
   DEFAULT_SERVER_SETTINGS,
-  ProviderDriverKind,
-  ProviderInstanceId,
   resolveProviderInstanceEnabled,
+} from "@elysiatools/contracts/settings";
+import { ProviderDriverKind, ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import {
   isConnectionsHttpPath,
   isConnectionsRpcMethod,
   CONNECTIONS_ENABLED,
   UPSTREAM_ANALYTICS_ENABLED,
-  type ServerProvider,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/forkPolicy";
+import { type ServerProvider } from "@elysiatools/contracts/server";
 import { expect, it } from "vite-plus/test";
 import { BUILT_IN_DRIVERS } from "./builtInDrivers.ts";
 import { deriveProviderInstanceConfigMap } from "./ProviderInstanceRegistryHydration.ts";

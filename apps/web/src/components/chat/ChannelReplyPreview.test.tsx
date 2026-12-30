@@ -2,7 +2,7 @@ import { act } from "../../../test/act";
 import { englishUi } from "../../test/englishUi";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, expect, it, vi } from "vite-plus/test";
-import { EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts/baseSchemas";
 import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
 import { type ChatMessage } from "~/types";
 import { ChannelReplyPreview } from "./ChannelReplyPreview";

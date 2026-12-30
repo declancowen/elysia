@@ -1,16 +1,16 @@
 import {
   ELYSIA_PROJECT_FILE_NAME,
   LEGACY_PROJECT_FILE_NAME,
-  type EnvironmentId,
   type ElysiaProjectFile,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/elysiaProjectFile";
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import {
   isMissingProjectFileError,
   parseElysiaProjectFile,
 } from "@elysiatools/shared/elysiaProjectFile";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { executeAtomQuery } from "@elysiatools/client-runtime/state/runtime";
 import {
   getProjectFileQueryAtom,
@@ -25,9 +25,11 @@ export async function readElysiaProjectFile(
 ): Promise<ElysiaProjectFile | null> {
   for (const fileName of [ELYSIA_PROJECT_FILE_NAME, LEGACY_PROJECT_FILE_NAME]) {
     const query = getProjectFileQueryAtom(environmentId, workspaceRoot, fileName);
-    const lastRead = Option.getOrNull(AsyncResult.value(appAtomRegistry.get(query)));
+    const current = appAtomRegistry.get(query);
+    const lastRead = Option.getOrNull(AsyncResult.value(current));
     const refreshWait = AbortSignal.timeout(5_000);
     const result = await executeAtomQuery(appAtomRegistry, query, {
+      refresh: AsyncResult.isFailure(current) && !current.waiting,
       reportDefect: false,
       reportFailure: false,
       signal:

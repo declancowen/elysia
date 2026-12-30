@@ -1,16 +1,16 @@
-import { msg, useMessages, T, useGT } from "gt-react";
-import { m, type MessageResolver } from "~/i18n/messages";
+import { msg, useMessages, T, useGT, mSource } from "gt-react";
+import type { MessageResolver } from "~/i18n/messages";
 
 import { namedClipboardTarget, useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { webhookDeliveryLabel } from "./scheduledTasksSettings.logic";
 import { useState, type ReactNode } from "react";
 import { useAtomValue } from "@effect/atom-react";
-import {
-  CONNECTIONS_ENABLED,
-  type EnvironmentId,
-  type ScheduledTask,
-  type ScheduledTaskWebhookDeliverySummary,
-} from "@elysiatools/contracts";
+import { CONNECTIONS_ENABLED } from "@elysiatools/contracts/forkPolicy";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type {
+  ScheduledTask,
+  ScheduledTaskWebhookDeliverySummary,
+} from "@elysiatools/contracts/scheduledTask";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -42,7 +42,7 @@ import {
 } from "../ui/dialog";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 
-const relativeLabel = (value: string, resolve: MessageResolver = m) => {
+const relativeLabel = (value: string, resolve: MessageResolver = mSource) => {
   const relative = formatRelativeTime(value);
   return relative
     ? relative.suffix

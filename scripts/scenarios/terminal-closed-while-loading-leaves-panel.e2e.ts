@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import { ThreadId } from "@elysiatools/contracts";
+import { ThreadId } from "@elysiatools/contracts/baseSchemas";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 

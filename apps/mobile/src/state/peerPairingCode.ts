@@ -3,7 +3,8 @@ import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@elysiatools/client-runtime/state/runtime";
-import type { AuthMcpClientAccess, EnvironmentId } from "@elysiatools/contracts";
+import type { AuthMcpClientAccess } from "@elysiatools/contracts/auth";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import * as Result from "effect/Result";
 
 import { connectionAtomRuntime } from "../connection/runtime";

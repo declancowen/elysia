@@ -1,5 +1,5 @@
-import type { ExecutionEnvironmentCapabilities } from "@elysiatools/contracts";
-import { ThreadId } from "@elysiatools/contracts";
+import { ThreadId } from "@elysiatools/contracts/baseSchemas";
+import type { ExecutionEnvironmentCapabilities } from "@elysiatools/contracts/environment";
 import { describe, expect, it } from "@effect/vitest";
 import { planThreadPullRequestMutation } from "./threadPullRequestCompatibility.ts";
 

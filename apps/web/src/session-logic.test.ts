@@ -1,34 +1,38 @@
 import {
-  MessageId,
-  RuntimeRequestId,
   CheckpointId,
   CheckpointRef,
   CheckpointScopeId,
+  MessageId,
   NodeId,
   PlanId,
-  ProviderInstanceId,
   ProviderThreadId,
   RunAttemptId,
   RunId,
+  RuntimeRequestId,
   ScheduledTaskId,
   ThreadId,
   TurnItemId,
+} from "@elysiatools/contracts/baseSchemas";
+import {
+  type OrchestrationV2ExecutionNode,
   type OrchestrationV2PlanArtifact,
   type OrchestrationV2ProjectedTurnItem,
-  type OrchestrationV2ExecutionNode,
+  type OrchestrationV2Run,
   type OrchestrationV2RunAttempt,
   type OrchestrationV2TurnItem,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
 import { type ThreadRuntimeSummary } from "@elysiatools/client-runtime/state/shell";
 import { deriveMessagesTimelineRows } from "./components/chat/MessagesTimeline.logic";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 import {
   deriveCanInterruptRunningThread,
+  derivePhase,
+  deriveRevertTurnCountByUserMessageId,
   deriveTimelineEntriesFromVisibleTurnItems,
   deriveTimelineEntriesFromVisibleTurnItemsWithState,
-  deriveRevertTurnCountByUserMessageId,
-  derivePhase,
+  findLatestTaskList,
   isLatestRunSettled,
   selectMessageImageResources,
   type TimelineEntry,
@@ -43,7 +47,6 @@ import {
   withStreamedText,
 } from "./test-fixtures";
 import { type ChatMessage } from "./types";
-
 function streamingPlanArtifact(
   fixture: ReturnType<typeof makeStreamingWorkTimelineFixture>,
   markdown: string,
@@ -59,7 +62,6 @@ function streamingPlanArtifact(
     status,
   };
 }
-
 describe("V2 session presentation", () => {
   it("uses run status as the settlement boundary", () => {
     const runId = RunId.make("run-1");
@@ -76,18 +78,27 @@ describe("V2 session presentation", () => {
     ).toBe(true);
     expect(
       isLatestRunSettled(
-        { runId, status: "running", startedAt: null, completedAt: null },
+        {
+          runId,
+          status: "running",
+          startedAt: null,
+          completedAt: null,
+        },
         { status: "running", activeRunId: runId },
       ),
     ).toBe(false);
     expect(
       isLatestRunSettled(
-        { runId, status: "queued", startedAt: null, completedAt: null },
+        {
+          runId,
+          status: "queued",
+          startedAt: null,
+          completedAt: null,
+        },
         { status: "running", activeRunId: RunId.make("run-active") },
       ),
     ).toBe(false);
   });
-
   it("offers Stop while a run is preparing/starting, not just once it's running (#13392)", () => {
     const runtimeWithStatus = (
       status: ThreadRuntimeSummary["status"],
@@ -101,24 +112,18 @@ describe("V2 session presentation", () => {
       updatedAt: "2026-09-29T00:00:00.000Z",
     });
     const runId = RunId.make("run-stop-while-starting");
-
     for (const status of ["preparing", "starting", "running"] as const) {
       const runtime = runtimeWithStatus(status, runId);
       expect(deriveCanInterruptRunningThread(true, runtime)).toBe(true);
     }
-
     expect(deriveCanInterruptRunningThread(false, runtimeWithStatus("running", runId))).toBe(false);
-
     expect(derivePhase(runtimeWithStatus("queued"))).toBe("connecting");
     expect(deriveCanInterruptRunningThread(true, runtimeWithStatus("queued"))).toBe(false);
     expect(deriveCanInterruptRunningThread(true, runtimeWithStatus("queued", runId))).toBe(true);
-
     expect(derivePhase(runtimeWithStatus("waiting"))).toBe("running");
     expect(deriveCanInterruptRunningThread(true, runtimeWithStatus("waiting"))).toBe(true);
-
     expect(deriveCanInterruptRunningThread(true, null)).toBe(false);
   });
-
   it("assigns run rollback to the turn-start message instead of a later steer", () => {
     const runId = RunId.make("run-steered");
     const turnStartMessageId = MessageId.make("message-turn-start");
@@ -161,7 +166,6 @@ describe("V2 session presentation", () => {
       createdAt: message.createdAt,
       message,
     }));
-
     const targets = deriveRevertTurnCountByUserMessageId({
       timelineEntries,
       threadStartCheckpointAvailable: true,
@@ -177,11 +181,9 @@ describe("V2 session presentation", () => {
         },
       ],
     });
-
     expect([...targets]).toEqual([[turnStartMessageId, 0]]);
     expect(targets.has(steerMessageId)).toBe(false);
   });
-
   describe("revert targets after a rewind", () => {
     const runId = (ordinal: number) => RunId.make(`run-${ordinal}`);
     const turn = (ordinal: number): TimelineEntry[] =>
@@ -219,7 +221,10 @@ describe("V2 session presentation", () => {
     const targets = (
       ordinals: ReadonlyArray<number>,
       checkpoints: ReadonlyArray<ReturnType<typeof checkpoint>>,
-      options: { threadStartCheckpointAvailable?: boolean; unsettledRunId?: RunId } = {},
+      options: {
+        threadStartCheckpointAvailable?: boolean;
+        unsettledRunId?: RunId;
+      } = {},
     ) =>
       Object.fromEntries(
         deriveRevertTurnCountByUserMessageId({
@@ -229,7 +234,6 @@ describe("V2 session presentation", () => {
           unsettledRunId: options.unsettledRunId ?? null,
         }),
       );
-
     it("keeps rewound and stopped runs editable at the previous visible checkpoint", () => {
       // Runs 1 and 3 were rewound; run 5 stopped without capturing a checkpoint.
       expect(targets([2, 4, 5], [checkpoint(2), checkpoint(3, "stale"), checkpoint(4)])).toEqual({
@@ -244,12 +248,8 @@ describe("V2 session presentation", () => {
         "user-2": 1,
       });
       // A failed snapshot capture still pins the conversation; only file restore needs one.
-      expect(targets([1, 2], [checkpoint(1, "error")])).toEqual({
-        "user-1": 0,
-        "user-2": 1,
-      });
+      expect(targets([1, 2], [checkpoint(1, "error")])).toEqual({ "user-1": 0, "user-2": 1 });
     });
-
     it("preserves a notification-only wake run while ignoring inherited and unrelated work", () => {
       const fixture = makeStreamingTimelineFixture();
       const first = fixture.visibleTurnItems[0]!;
@@ -261,7 +261,10 @@ describe("V2 session presentation", () => {
           id: TurnItemId.make("wake-item"),
           runId: runId(2),
           type: "notification" as const,
-          source: { kind: "delegated_task" as const, taskIds: [NodeId.make("task-1")] },
+          source: {
+            kind: "delegated_task" as const,
+            taskIds: [NodeId.make("task-1")],
+          },
           outcome: "unknown" as const,
           summary: "Delegated task finished",
         },
@@ -291,7 +294,6 @@ describe("V2 session presentation", () => {
           tone: "tool",
         },
       };
-
       expect(
         Object.fromEntries(
           deriveRevertTurnCountByUserMessageId({
@@ -316,7 +318,6 @@ describe("V2 session presentation", () => {
         ),
       ).toEqual({ "user-1": 0, "user-3": 2 });
     });
-
     it("hides edit when the predecessor is unavailable or the run is unsettled", () => {
       expect(targets([1, 2], [checkpoint(2)])).toEqual({ "user-1": 0 });
       expect(targets([1, 2], [checkpoint(1, "stale"), checkpoint(2)])).toEqual({ "user-1": 0 });
@@ -328,7 +329,6 @@ describe("V2 session presentation", () => {
         { "user-1": 0 },
       );
     });
-
     it("hides edit for the first run after a history gap until its predecessor loads", () => {
       const prompt = makeStreamingTimelineFixture().visibleTurnItems[0]!;
       if (prompt.item.type !== "user_message") throw new Error("Expected a user message fixture.");
@@ -369,7 +369,6 @@ describe("V2 session presentation", () => {
       expect(rewindTargets([1, 100, 101], true)).toEqual({ "user-1": 0, "user-101": 100 });
       expect(rewindTargets([1, 99, 100, 101], false)["user-100"]).toBe(99);
     });
-
     it("can edit a cancelled run but cannot target its checkpoint without a provider turn", () => {
       expect(
         Object.fromEntries(
@@ -385,7 +384,6 @@ describe("V2 session presentation", () => {
         ),
       ).toEqual({ "user-1": 0, "user-2": 1 });
     });
-
     it("never rewinds to a tracked repository's checkpoint", () => {
       const now = DateTime.makeUnsafe("2026-11-10T00:00:00.000Z");
       const entry = (id: string, scope: string, ordinal: number, appRunOrdinal: number | null) => ({
@@ -429,7 +427,6 @@ describe("V2 session presentation", () => {
       expect(findRevertCheckpoint(projection, 1)?.id).toBe("root-1");
       expect(findRevertCheckpoint(null, 0)).toBeUndefined();
     });
-
     it("leaves inherited history uneditable and restores the first local run to thread start", () => {
       const fixture = makeStreamingTimelineFixture();
       const inheritedEntries = deriveTimelineEntriesFromVisibleTurnItems({
@@ -449,7 +446,6 @@ describe("V2 session presentation", () => {
       ).toEqual({ "user-2": 0 });
     });
   });
-
   it("uses visible turn item order and keeps provider errors in the work log", () => {
     const now = DateTime.makeUnsafe("2026-06-20T00:00:00.000Z");
     const threadId = ThreadId.make("thread-visible");
@@ -551,12 +547,10 @@ describe("V2 session presentation", () => {
       sourceItemId: item.id,
       item,
     }));
-
     const entries = deriveTimelineEntriesFromVisibleTurnItems({
       visibleTurnItems,
       optimisticMessages: [],
     });
-
     expect(entries.map((entry) => [entry.kind, entry.id])).toEqual([
       ["message", userItem.messageId],
       ["event", requestItem.id],
@@ -611,7 +605,6 @@ describe("V2 session presentation", () => {
       }).map((entry) => entry.id),
     ).toEqual([workspacePreparationItem.id]);
   });
-
   it("waits for a dispatched turn item before adding queued input to the timeline", () => {
     const projection = makeThreadProjectionFixture();
     const now = DateTime.makeUnsafe("2026-06-20T00:00:00.000Z");
@@ -627,14 +620,12 @@ describe("V2 session presentation", () => {
       createdAt: DateTime.formatIso(now),
       updatedAt: DateTime.formatIso(now),
     };
-
     expect(
       deriveTimelineEntriesFromVisibleTurnItems({
         visibleTurnItems: [],
         optimisticMessages: [optimisticMessage],
       }),
     ).toEqual([]);
-
     const dispatchedItem = {
       id: TurnItemId.make("item-dispatched-queued"),
       threadId: projection.thread.id,
@@ -701,7 +692,6 @@ describe("V2 session presentation", () => {
       expect(promotedEntries[0].message.senderThreadId).toBe("thread-agent-sender");
     }
   });
-
   it("anchors feedback before later committed turns without reordering canonical history", () => {
     const threadId = ThreadId.make("thread-feedback-order");
     const messageItem = (input: {
@@ -788,7 +778,6 @@ describe("V2 session presentation", () => {
         { ...feedback("optimistic-user", "user"), createdAt: "2026-08-29T00:00:00Z" },
       ],
     });
-
     expect(entries.map((entry) => entry.id)).toEqual([
       "old-user",
       "old-assistant",
@@ -804,7 +793,6 @@ describe("V2 session presentation", () => {
         .every((entry) => entry.kind === "message" && entry.projectedItem === undefined),
     ).toBe(true);
   });
-
   it("uses projected plan status and file contents in timeline entries", () => {
     const now = DateTime.makeUnsafe("2026-06-20T00:00:00.000Z");
     const threadId = ThreadId.make("thread-timeline-artifacts");
@@ -852,7 +840,6 @@ describe("V2 session presentation", () => {
       sourceItemId: item.id,
       item,
     }));
-
     const entries = deriveTimelineEntriesFromVisibleTurnItems({
       visibleTurnItems,
       optimisticMessages: [],
@@ -869,7 +856,6 @@ describe("V2 session presentation", () => {
         },
       ],
     });
-
     expect(entries[0]?.kind).toBe("proposed-plan");
     if (entries[0]?.kind === "proposed-plan") {
       expect(entries[0].proposedPlan.status).toBe("completed");
@@ -881,7 +867,6 @@ describe("V2 session presentation", () => {
       expect(entries[1].entry.changedFiles).toEqual([fileItem.fileName]);
     }
   });
-
   it("resolves attempt identity through V2 execution nodes", () => {
     const now = DateTime.makeUnsafe("2026-06-20T00:00:00.000Z");
     const threadId = ThreadId.make("thread-attempts");
@@ -992,19 +977,22 @@ describe("V2 session presentation", () => {
         item,
       }),
     );
-
     const entries = deriveTimelineEntriesFromVisibleTurnItems({
       visibleTurnItems,
       optimisticMessages: [],
       attempts,
       nodes,
     });
-
     expect(entries.map((entry) => [entry.attempt?.id, entry.attempt?.status])).toEqual([
       [supersededAttemptId, "superseded"],
       [activeAttemptId, "running"],
     ]);
-    const input = { visibleTurnItems, optimisticMessages: [], attempts, nodes };
+    const input = {
+      visibleTurnItems,
+      optimisticMessages: [],
+      attempts,
+      nodes,
+    };
     const previous = deriveTimelineEntriesFromVisibleTurnItemsWithState(input);
     const nextInput = {
       ...input,
@@ -1018,7 +1006,6 @@ describe("V2 session presentation", () => {
     expect(previous.entries.at(-1)?.attempt?.status).toBe("running");
   });
 });
-
 describe("native provider presentation in the v2 timeline", () => {
   const timestamp = DateTime.makeUnsafe("2026-09-04T12:00:00.000Z");
   const base = {
@@ -1044,7 +1031,6 @@ describe("native provider presentation in the v2 timeline", () => {
     sourceItemId: item.id,
     item,
   });
-
   it("keeps async answers in the question row, including incrementally appended replies", () => {
     const requestId = RuntimeRequestId.make("question");
     const question: OrchestrationV2TurnItem = {
@@ -1065,7 +1051,10 @@ describe("native provider presentation in the v2 timeline", () => {
       creationSource: "server",
       attachments: [],
     };
-    const input = { visibleTurnItems: [visible(question)], optimisticMessages: [] };
+    const input = {
+      visibleTurnItems: [visible(question)],
+      optimisticMessages: [],
+    };
     const previous = deriveTimelineEntriesFromVisibleTurnItemsWithState(input);
     const nextInput = { ...input, visibleTurnItems: [...input.visibleTurnItems, visible(reply)] };
     const next = deriveTimelineEntriesFromVisibleTurnItemsWithState(nextInput, previous);
@@ -1081,7 +1070,6 @@ describe("native provider presentation in the v2 timeline", () => {
       deriveTimelineEntriesFromVisibleTurnItemsWithState(questionAfterReply, replyProjection)
         .entries,
     ).toEqual(deriveTimelineEntriesFromVisibleTurnItems(questionAfterReply));
-
     expect(next.entries[0]).toMatchObject({
       kind: "work",
       entry: { questionAnswer: question.questionAnswer },
@@ -1091,7 +1079,6 @@ describe("native provider presentation in the v2 timeline", () => {
         ?.kind,
     ).toBe("message");
   });
-
   it("excludes checkpoint-only work from the timeline", () => {
     const message: OrchestrationV2TurnItem = {
       ...base,
@@ -1128,7 +1115,6 @@ describe("native provider presentation in the v2 timeline", () => {
     });
     expect(rows.map((row) => row.kind)).toEqual(["message"]);
   });
-
   it.each([{ exitCode: 2 }])(
     "keeps completed command failures visible without exposing output: %j",
     (result) => {
@@ -1143,7 +1129,6 @@ describe("native provider presentation in the v2 timeline", () => {
         optimisticMessages: [],
       });
       if (entry?.kind !== "work") throw new Error("Expected a command work entry");
-
       expect(entry.entry.detail).toBeUndefined();
       expect(entry.entry.command).toBe("foo");
       expect(entry.entry.toolLifecycleStatus).toBe("completed");
@@ -1152,7 +1137,6 @@ describe("native provider presentation in the v2 timeline", () => {
     },
   );
 });
-
 describe("HTML renders in the timeline", () => {
   const runId = RunId.make("render-run");
   const at = (second: number) =>
@@ -1180,7 +1164,11 @@ describe("HTML renders in the timeline", () => {
     sourceItemId: item.id,
     item,
   });
-  const htmlRender = { attachmentId: "render-thread-chart.html", title: "Chart", height: 420 };
+  const htmlRender = {
+    attachmentId: "render-thread-chart.html",
+    title: "Chart",
+    height: 420,
+  };
   const renderCall = (
     status: OrchestrationV2TurnItem["status"],
     output?: unknown,
@@ -1240,7 +1228,6 @@ describe("HTML renders in the timeline", () => {
       turnDiffSummaries: [],
       supportsConversationRollback: false,
     }).map((row) => row.kind);
-
   it("shows a completed render in place, above the reply, through the turn fold", () => {
     const entries = turn(
       renderCall("completed", { structuredContent: { htmlRender }, content: [] }),
@@ -1260,7 +1247,6 @@ describe("HTML renders in the timeline", () => {
       "message",
     ]);
   });
-
   it("shows a sent message in place through the turn fold, and only once sent", () => {
     const sentMessage = "Draft reply:\n\n> Thanks, Thursday works.";
     const send = (
@@ -1283,7 +1269,6 @@ describe("HTML renders in the timeline", () => {
     expect(rowsFor(entries, false)).toEqual(["message", "turn-fold", "sent-message", "message"]);
     expect(turn(send("running")).some((entry) => entry.kind === "sent-message")).toBe(false);
   });
-
   it("hosts a captured MCP app after its tool row, from any provider's tool", () => {
     const mcpApp = {
       attachmentId: "render-thread-app-html",
@@ -1302,7 +1287,6 @@ describe("HTML renders in the timeline", () => {
     });
     expect(rowsFor(entries, false)).toEqual(["message", "turn-fold", "mcp-app", "message"]);
   });
-
   it.each([
     ["errored", "completed", { structuredContent: { htmlRender }, isError: true }],
   ] as const)("keeps a %s call in the work log", (_label, status, output) => {
@@ -1311,7 +1295,6 @@ describe("HTML renders in the timeline", () => {
     expect(entries.find((entry) => entry.id === "render")?.kind).toBe("work");
   });
 });
-
 describe("incremental v2 timeline entries", () => {
   it("retains history and attachment previews through decoded streaming updates", () => {
     const fixture = makeStreamingTimelineFixture("Partial");
@@ -1366,7 +1349,6 @@ describe("incremental v2 timeline entries", () => {
     expect(nextMessage.projectedItem).toBe(nextItem);
     expect(nextMessage.message.text).toBe("Next token");
     expect(beforeMessage.message.text).toBe("Partial");
-
     const renewedInput = {
       ...nextInput,
       attachmentUrlById: new Map([[attachment.id, "https://renewed.test/image"]]),
@@ -1374,7 +1356,13 @@ describe("incremental v2 timeline entries", () => {
     const renewed = deriveTimelineEntriesFromVisibleTurnItemsWithState(renewedInput, next);
     expect(renewed.entries).toEqual(deriveTimelineEntriesFromVisibleTurnItems(renewedInput));
     expect(renewed.entries.at(-1)).toMatchObject({
-      message: { attachments: [{ previewUrl: "https://renewed.test/image" }] },
+      message: {
+        attachments: [
+          {
+            previewUrl: "https://renewed.test/image",
+          },
+        ],
+      },
     });
     expect(nextMessage.message.attachments?.[0]).toMatchObject({
       previewUrl: "https://server.test/image",
@@ -1386,10 +1374,72 @@ describe("incremental v2 timeline entries", () => {
     if (restoredMessage.kind !== "message") throw new Error("Expected assistant entry");
     expect(restoredMessage.message.attachments?.[0]).not.toHaveProperty("previewUrl");
   });
-
+  it("reuses exact unchanged work entries when a turn end rebuilds every entry", () => {
+    const fixture = makeStreamingTimelineFixture("Partial");
+    const notification: OrchestrationV2ProjectedTurnItem = {
+      position: 2,
+      visibility: "local",
+      sourceThreadId: fixture.threadId,
+      sourceItemId: TurnItemId.make("history-notification"),
+      item: {
+        ...fixture.base("history-notification", fixture.historyRunId, 2),
+        type: "notification",
+        source: {
+          kind: "delegated_task",
+          taskIds: [NodeId.make("task-1")],
+        },
+        outcome: "unknown",
+        summary: "Delegated task finished",
+      },
+    };
+    const visibleTurnItems = fixture.visibleTurnItems.toSpliced(2, 0, notification);
+    const input = {
+      visibleTurnItems,
+      optimisticMessages: [],
+      locale: "en-US",
+    };
+    const previous = deriveTimelineEntriesFromVisibleTurnItemsWithState(input);
+    const settled = visibleTurnItems.map((row) => {
+      if (row.item.type === "assistant_message" && row.item.streaming) {
+        return { ...row, item: { ...row.item, streaming: false, status: "completed" as const } };
+      }
+      return row.item.id === "live-work" ? { ...row, item: { ...row.item } } : row;
+    });
+    const workEntry = (entries: ReadonlyArray<TimelineEntry>, id: string) => {
+      const entry = entries.find((candidate) => candidate.id === id);
+      if (entry?.kind !== "work") throw new Error(`Expected work entry ${id}`);
+      return entry.entry;
+    };
+    const nextInput = { ...input, visibleTurnItems: settled };
+    const next = deriveTimelineEntriesFromVisibleTurnItemsWithState(nextInput, previous);
+    expect(next.entries).toEqual(deriveTimelineEntriesFromVisibleTurnItems(nextInput));
+    expect(workEntry(next.entries, "history-work")).toBe(
+      workEntry(previous.entries, "history-work"),
+    );
+    expect(workEntry(next.entries, "history-notification")).toBe(
+      workEntry(previous.entries, "history-notification"),
+    );
+    // A same-ID item with a new row is projected again, never matched by ID.
+    expect(workEntry(next.entries, "live-work")).not.toBe(workEntry(previous.entries, "live-work"));
+    const relocalizedInput = {
+      ...nextInput,
+      locale: "fr",
+      visibleTurnItems: fixture.visibleTurnItems,
+    };
+    const relocalized = deriveTimelineEntriesFromVisibleTurnItemsWithState(relocalizedInput, next);
+    expect(relocalized.entries).toEqual(
+      deriveTimelineEntriesFromVisibleTurnItems(relocalizedInput),
+    );
+    expect(workEntry(relocalized.entries, "history-work")).not.toBe(
+      workEntry(next.entries, "history-work"),
+    );
+  });
   it("appends committed items in canonical order even when their timestamps go backwards", () => {
     const fixture = makeStreamingTimelineFixture("Partial");
-    const input = { visibleTurnItems: fixture.visibleTurnItems, optimisticMessages: [] };
+    const input = {
+      visibleTurnItems: fixture.visibleTurnItems,
+      optimisticMessages: [],
+    };
     const previous = deriveTimelineEntriesFromVisibleTurnItemsWithState(input);
     const last = fixture.visibleTurnItems.at(-1)!;
     const appended = {
@@ -1410,12 +1460,14 @@ describe("incremental v2 timeline entries", () => {
     for (const [index, entry] of previous.entries.entries())
       expect(next.entries[index]).toBe(entry);
   });
-
   it.each(["completion", "provenance", "ordering", "attachment", "run"] as const)(
     "rebuilds entries for a %s change instead of retaining stale v2 metadata",
     (change) => {
       const fixture = makeStreamingTimelineFixture("Partial");
-      const input = { visibleTurnItems: fixture.visibleTurnItems, optimisticMessages: [] };
+      const input = {
+        visibleTurnItems: fixture.visibleTurnItems,
+        optimisticMessages: [],
+      };
       const previous = deriveTimelineEntriesFromVisibleTurnItemsWithState(input);
       const last = fixture.visibleTurnItems.at(-1)!;
       if (last.item.type !== "assistant_message") throw new Error("Expected assistant fixture");
@@ -1453,7 +1505,6 @@ describe("incremental v2 timeline entries", () => {
       expect(next.entries.at(-1)).not.toBe(previous.entries.at(-1));
     },
   );
-
   it("deduplicates optimistic sends when committed items arrive and retains anchored ordering", () => {
     const fixture = makeStreamingTimelineFixture();
     const input = {
@@ -1496,7 +1547,6 @@ describe("incremental v2 timeline entries", () => {
       "live-assistant",
     ]);
   });
-
   it("keeps every other entry when streaming plan text changes", () => {
     const fixture = makeStreamingWorkTimelineFixture("proposed_plan");
     // Codex emits `plan.updated` with each delta, so the artifact array is rebuilt too.
@@ -1531,7 +1581,6 @@ describe("incremental v2 timeline entries", () => {
       }
     }
   });
-
   it("rebuilds the plan entry when only its artifact status changes", () => {
     const fixture = makeStreamingWorkTimelineFixture("proposed_plan");
     const visibleTurnItems = withStreamedText(
@@ -1557,7 +1606,6 @@ describe("incremental v2 timeline entries", () => {
     });
   });
 });
-
 describe("image asset requests", () => {
   const image = {
     type: "image" as const,
@@ -1566,7 +1614,6 @@ describe("image asset requests", () => {
     mimeType: "image/png",
     sizeBytes: 42,
   };
-
   it("requests the whole row's gallery and crops without signing local preview IDs", () => {
     const attachments = Object.freeze([
       image,
@@ -1579,7 +1626,6 @@ describe("image asset requests", () => {
       { ...image, type: "future", id: "unknown" },
       image,
     ]);
-
     expect(selectMessageImageResources(attachments)).toEqual([
       { _tag: "attachment", attachmentId: "image" },
       { _tag: "attachment", attachmentId: "second" },
@@ -1588,7 +1634,6 @@ describe("image asset requests", () => {
     ]);
   });
 });
-
 it("renders automatic completion as a work entry instead of a user bubble", () => {
   const now = DateTime.makeUnsafe("2026-09-09T00:00:00Z");
   const item = {
@@ -1607,7 +1652,10 @@ it("renders automatic completion as a work entry instead of a user bubble", () =
     completedAt: now,
     updatedAt: now,
     type: "notification" as const,
-    source: { kind: "delegated_task" as const, taskIds: [NodeId.make("task-1")] },
+    source: {
+      kind: "delegated_task" as const,
+      taskIds: [NodeId.make("task-1")],
+    },
     outcome: "unknown" as const,
     summary: "Delegated task finished",
   };
@@ -1648,7 +1696,77 @@ it("renders automatic completion as a work entry instead of a user bubble", () =
     })[0]?.kind,
   ).toBe("message");
 });
-
+describe("findLatestTaskList", () => {
+  const projection = makeThreadProjectionFixture();
+  const runId = RunId.make("todo-run");
+  const at = DateTime.makeUnsafe("2026-12-01T00:00:00.000Z");
+  const withRun = (status: OrchestrationV2Run["status"]) => ({
+    ...projection,
+    runs: [
+      {
+        id: runId,
+        threadId: projection.thread.id,
+        ordinal: 1,
+        providerInstanceId: projection.thread.providerInstanceId,
+        modelSelection: projection.thread.modelSelection,
+        providerThreadId: null,
+        userMessageId: MessageId.make("todo-user"),
+        rootNodeId: null,
+        activeAttemptId: null,
+        status,
+        requestedAt: at,
+        startedAt: at,
+        completedAt: status === "running" ? null : at,
+        checkpointId: null,
+        contextHandoffId: null,
+      } satisfies OrchestrationV2Run,
+    ],
+    plans: [
+      {
+        id: PlanId.make("todo-plan"),
+        threadId: projection.thread.id,
+        runId,
+        nodeId: NodeId.make("todo-node"),
+        kind: "todo_list",
+        status: "active",
+        steps: [
+          { id: "1", text: "Say hello", status: "completed" },
+          { id: "2", text: "Count to three", status: "running" },
+          { id: "3", text: "Name a color", status: "pending" },
+        ],
+      } satisfies OrchestrationV2PlanArtifact,
+    ],
+  });
+  const statuses = (status: OrchestrationV2Run["status"]) =>
+    findLatestTaskList(withRun(status))?.steps.map((step) => step.status);
+  it("keeps the running step while its run is active", () => {
+    expect(statuses("running")).toEqual(["completed", "running", "pending"]);
+  });
+  it("stops showing a step as running once its run has ended", () => {
+    expect(statuses("completed")).toEqual(["completed", "pending", "pending"]);
+    expect(statuses("interrupted")).toEqual(["completed", "pending", "pending"]);
+  });
+  const withLaterRun = (reportedByRunId: RunId | undefined) => {
+    const ended = withRun("completed");
+    const laterRunId = RunId.make("todo-later-run");
+    const [plan] = ended.plans;
+    const projectionWithLaterRun: Parameters<typeof findLatestTaskList>[0] = {
+      ...ended,
+      runs: [...ended.runs, { ...ended.runs[0]!, id: laterRunId, ordinal: 2, status: "running" }],
+      plans: [reportedByRunId === undefined ? plan! : { ...plan!, reportedByRunId }],
+    };
+    return findLatestTaskList(projectionWithLaterRun)?.steps.map((step) => step.status);
+  };
+  it("follows the run that reported the list, not the run that first wrote it", () => {
+    expect(withLaterRun(RunId.make("todo-later-run"))).toEqual(["completed", "running", "pending"]);
+  });
+  it("stops a list its own ended run reported while an unrelated run works", () => {
+    expect(withLaterRun(runId)).toEqual(["completed", "pending", "pending"]);
+  });
+  it("keeps a list from an older server live while any run is active", () => {
+    expect(withLaterRun(undefined)).toEqual(["completed", "running", "pending"]);
+  });
+});
 describe("shared group reply author", () => {
   it("preserves the member identity when rebuilding a committed assistant timeline", () => {
     const now = DateTime.makeUnsafe("2026-10-03T12:00:00Z");
@@ -1677,7 +1795,13 @@ describe("shared group reply author", () => {
     };
     const entries = deriveTimelineEntriesFromVisibleTurnItems({
       visibleTurnItems: [
-        { position: 0, visibility: "local", sourceThreadId: threadId, sourceItemId: item.id, item },
+        {
+          position: 0,
+          visibility: "local",
+          sourceThreadId: threadId,
+          sourceItemId: item.id,
+          item,
+        },
       ],
       optimisticMessages: [],
     });

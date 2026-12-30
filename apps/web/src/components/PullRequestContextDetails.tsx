@@ -1,4 +1,4 @@
-import type { PullRequestContextMetadata } from "@elysiatools/contracts";
+import type { PullRequestContextMetadata } from "@elysiatools/contracts/composerContext";
 import { sourceControlClients } from "@elysiatools/client-runtime/source-control-clients";
 import { useGT, useMessages, select } from "gt-react";
 import { ArrowRightIcon } from "~/icons";

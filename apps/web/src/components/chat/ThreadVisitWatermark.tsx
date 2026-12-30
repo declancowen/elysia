@@ -3,14 +3,16 @@ import { scopedThreadKey } from "@elysiatools/client-runtime/environment";
 import { parseThreadKey, threadKey } from "@elysiatools/client-runtime/state/entities";
 import { threadWokeAt } from "@elysiatools/client-runtime/state/thread-settled";
 import { createThreadVisitTracker } from "@elysiatools/client-runtime/state/thread-visits";
-import { type ScopedThreadRef } from "@elysiatools/contracts";
-import { Atom } from "effect/reactivity";
+import type { ScopedThreadRef } from "@elysiatools/contracts/environment";
+import * as Atom from "effect/reactivity/Atom";
+
 import { environmentCatalog } from "../../connection/catalog";
 import { useThreadHtmlPreviewTheme } from "../../hooks/useHtmlRenderTheme";
 import { getDocumentActivity, subscribeDocumentActivity } from "../../lib/documentActivity";
 import { useOwnerWindow } from "../../lib/ownerWindow";
 import { useUiStateStore } from "../../uiStateStore";
 import { environmentThreadShells, threadEnvironment } from "../../state/threads";
+import { threadOpens } from "~/state/threadOpens";
 
 // A thread pop-out is viewed through its own window, so each window has its own tracker.
 const threadVisitTrackers = new WeakMap<Window, ReturnType<typeof createThreadVisitTracker>>();
@@ -44,6 +46,7 @@ function threadVisitTrackerFor(view: Window) {
     return activity.visible && activity.focused;
   };
   const tracker = createThreadVisitTracker({
+    threadOpens,
     threadShellAtom: (ref) => wakeAwareVisitShell(threadKey(ref)),
     sessionGenerationAtom: environmentCatalog.sessionGenerationAtom,
     visit: threadEnvironment.visit,

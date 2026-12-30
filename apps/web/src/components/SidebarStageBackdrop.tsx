@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { type EnvironmentIdentificationMode } from "@elysiatools/contracts";
+import type { EnvironmentIdentificationMode } from "@elysiatools/contracts/settings";
 import { useId } from "react";
 import { APP_STAGE_LABEL } from "../branding";
 import { resolveServerBackedAppStageLabel } from "../branding.logic";
@@ -32,8 +32,10 @@ export function resolveEnvironmentIdentificationPillLabel(
 }
 
 export function useEnvironmentStageLabel(): string {
-  const primaryServerVersion =
-    useAtomValue(primaryServerConfigAtom)?.environment.serverVersion ?? null;
+  const primaryServerVersion = useAtomValue(
+    primaryServerConfigAtom,
+    (config) => config?.environment.serverVersion ?? null,
+  );
 
   return resolveServerBackedAppStageLabel({
     primaryServerVersion,

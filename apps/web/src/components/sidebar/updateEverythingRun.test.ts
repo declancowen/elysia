@@ -1,9 +1,7 @@
-import {
-  EnvironmentId,
-  type ServerConfig,
-  type ServerSelfUpdateOutcome,
-} from "@elysiatools/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { ServerConfig, ServerSelfUpdateOutcome } from "@elysiatools/contracts/server";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { serverEnvironment } from "~/state/server";
@@ -121,6 +119,7 @@ describe("startDesktopUpdateLaunchNotice", () => {
           description: expect.objectContaining({
             props: expect.objectContaining({ children: "Slow: candidate-exited:1" }),
           }),
+          data: expect.objectContaining({ copyText: "Slow: candidate-exited:1" }),
         }),
       );
     } finally {
@@ -163,7 +162,7 @@ describe("retryFailedUpdateRunServers", () => {
     });
     setUpdateEverythingRun(() => ({
       localVersion: null,
-      phase: "servers",
+      phase: "updating",
       restartAt: null,
       machines: [...serverVersions.keys()].map(failedMachine),
     }));

@@ -1,6 +1,6 @@
-import { type EnvironmentId, type SourceControlSignInPrompt } from "@elysiatools/contracts";
 import { thrownErrorMessage } from "@elysiatools/client-runtime/errors";
-import { m } from "~/i18n/messages";
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { type SourceControlSignInPrompt } from "@elysiatools/contracts/sourceControl";
 import {
   readHostCredentialSettings,
   type SourceControlAppSignIn,
@@ -8,9 +8,9 @@ import {
 } from "@elysiatools/client-runtime/source-control-clients";
 import { useAtomValue } from "@effect/atom-react";
 import * as Cause from "effect/Cause";
+import { T, Var, msg, type M, useGT, useMessages } from "gt-react";
 import { CheckIcon, CopyIcon, ExternalLinkIcon } from "~/icons";
-import { msg, T, useGT, Var } from "gt-react";
-import { useState, type ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { ElysiaAppIcon } from "~/components/ElysiaAppIcon";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useClientSettings, useEnvironmentSettings } from "../../hooks/useSettings";
@@ -29,7 +29,7 @@ type SignInState =
   | { readonly status: "waiting"; readonly prompt: SourceControlSignInPrompt }
   | { readonly status: "failed"; readonly message: string };
 
-const failureMessage = (cause: Cause.Cause<unknown>) => {
+const failureMessage = (cause: Cause.Cause<unknown>, m: M) => {
   const error = Cause.squash(cause);
   return error instanceof Error ? (thrownErrorMessage(error, m) ?? error.message) : String(error);
 };
@@ -94,6 +94,7 @@ export function SourceControlAppSignInSettings({
   readonly account: string | null;
   readonly onChanged: () => void;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const expiryTime = (expiresAt: number) =>
@@ -130,7 +131,7 @@ export function SourceControlAppSignInSettings({
     const input = { provider: definition.kind, host };
     const started = await start({ environmentId, input });
     if (started._tag !== "Success") {
-      setState({ status: "failed", message: failureMessage(started.cause) });
+      setState({ status: "failed", message: failureMessage(started.cause, m) });
       return;
     }
     const prompt = started.value;
@@ -141,7 +142,7 @@ export function SourceControlAppSignInSettings({
       if (current.status !== "waiting" || current.prompt !== prompt) return current;
       return finished._tag === "Success"
         ? { status: "idle" }
-        : { status: "failed", message: failureMessage(finished.cause) };
+        : { status: "failed", message: failureMessage(finished.cause, m) };
     });
     if (finished._tag === "Success") onChanged();
   };
@@ -239,7 +240,7 @@ export function SourceControlAppSignInSettings({
             <Button
               size="icon-xs"
               variant="ghost"
-              aria-label={gt`Copy code`}
+              aria-label={isCopied ? gt`Copied` : gt`Copy code`}
               onClick={() => copyToClipboard(waiting.userCode, undefined)}
             >
               {isCopied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}

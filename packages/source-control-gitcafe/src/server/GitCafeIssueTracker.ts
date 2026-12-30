@@ -4,12 +4,10 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import {
   IsoDateTime,
-  IssueTrackerKind,
   PositiveInt,
   TrimmedNonEmptyString,
-  type IssueComment,
-  type IssueState,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/baseSchemas";
+import { IssueTrackerKind, type IssueComment, type IssueState } from "@elysiatools/contracts/issue";
 import {
   IssueTrackerError,
   type IssueScopeTarget,

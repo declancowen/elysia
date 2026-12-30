@@ -1,13 +1,8 @@
 import * as Effect from "effect/Effect";
 import { describe, expect, it, vi } from "vite-plus/test";
-import {
-  type AgentProfile,
-  type RuntimeMode,
-  type EnvironmentId,
-  type ProjectId,
-} from "@elysiatools/contracts";
-import { readPendingWorkspaceDefault } from "../lib/draftWorkspaceDefaults";
-import { resolveDefaultProjectRef, useNewThreadHandler } from "./useHandleNewThread";
+import type { EnvironmentId, ProjectId } from "@elysiatools/contracts/baseSchemas";
+import type { RuntimeMode } from "@elysiatools/contracts/providerPolicy";
+import type { AgentProfile } from "@elysiatools/contracts/agents";
 
 const testState = vi.hoisted(() => {
   type ProjectFile = { readonly defaultThreadEnvMode?: "local" | "worktree" } | null;
@@ -212,11 +207,6 @@ vi.mock("@elysiatools/client-runtime/environment", () => ({
   scopeProjectRef: (environmentId: string, projectId: string) => ({ environmentId, projectId }),
   scopeThreadRef: (environmentId: string, threadId: string) => ({ environmentId, threadId }),
 }));
-vi.mock("@elysiatools/contracts", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@elysiatools/contracts")>()),
-  DEFAULT_RUNTIME_MODE: "default",
-  DEFAULT_SERVER_SETTINGS: {},
-}));
 vi.mock("@elysiatools/shared/projectSettings", () => ({
   resolveProjectSettings: (
     settings: Record<string, unknown>,
@@ -330,6 +320,12 @@ vi.mock("./useSettings", () => ({ useClientSettings: () => ({}), getClientSettin
 vi.mock("./useThreadRouteTarget", () => ({ useThreadRouteTarget: () => null }));
 vi.mock("./useRegularProjects", () => ({ useRegularProjects: () => testState.projects }));
 
+import {
+  addPreparingComposerImages,
+  cancelPreparingComposerImages,
+} from "../components/chat/preparingComposerImages";
+import { readPendingWorkspaceDefault } from "../lib/draftWorkspaceDefaults";
+import { resolveDefaultProjectRef, useNewThreadHandler } from "./useHandleNewThread";
 describe("new threads from a persistent agent", () => {
   it("opens Recent instead of adding a second conversation to the agent", async () => {
     testState.reset(null);
@@ -388,6 +384,22 @@ describe.each([
     },
   ],
 ])("useNewThreadHandler with a %s draft", (_, draft) => {
+  it("pins a checkout draft to its initiating environment before navigation", async () => {
+    testState.reset(draft);
+    const projectRef = { environmentId: "environment-ssh", projectId: "project-remote" } as never;
+    const opened = await useNewThreadHandler()(projectRef, { environmentSelection: "manual" });
+    const assigned = testState.draftStore.setLogicalProjectDraftThreadId;
+    expect(assigned).toHaveBeenCalledWith(
+      "remote-project",
+      projectRef,
+      opened?.draftId,
+      expect.objectContaining({ environmentSelection: "manual" }),
+    );
+    expect(assigned.mock.invocationCallOrder[0]).toBeLessThan(
+      testState.router.navigate.mock.invocationCallOrder[0]!,
+    );
+  });
+
   it("opens the draft before the project file is read, then applies its workspace default", async () => {
     testState.reset(draft, { envMode: null, startFromOrigin: false });
     const opened = await useNewThreadHandler()({
@@ -420,6 +432,31 @@ describe.each([
 });
 
 describe("useNewThreadHandler", () => {
+  it("leaves a draft with a preparing screenshot on its original machine", async () => {
+    const draftId = "draft-image";
+    testState.reset({
+      draftId,
+      environmentId: "environment-primary",
+      promotedTo: null,
+      threadId: "thread-image",
+    });
+    const file = new File(["image"], "screenshot.png", { type: "image/png" });
+    addPreparingComposerImages(draftId, [{ id: "image", name: file.name, file, hidden: false }]);
+    try {
+      const opened = await useNewThreadHandler()(
+        { environmentId: "environment-ssh", projectId: "project-remote" } as never,
+        { prompt: "Review this issue" },
+      );
+      expect(opened?.draftId).toBe("draft-delayed");
+      expect(testState.draftStore.setPrompt).toHaveBeenCalledExactlyOnceWith(
+        "draft-delayed",
+        "Review this issue",
+      );
+    } finally {
+      cancelPreparingComposerImages(draftId);
+    }
+  });
+
   it("seeds the prompt into the empty draft that is already open", async () => {
     testState.reset(null);
     testState.openEmptyDraft("draft-open");

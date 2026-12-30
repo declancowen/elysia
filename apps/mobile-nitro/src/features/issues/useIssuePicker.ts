@@ -8,8 +8,9 @@ import {
 } from "@elysiatools/client-runtime/issue-selection";
 import type { SelectionDraft } from "@elysiatools/client-runtime/pull-request-selection";
 import { runAtomCommand } from "@elysiatools/client-runtime/state/runtime";
-import type { IssueDetail } from "@elysiatools/contracts";
-import { AsyncResult, type Atom } from "effect/reactivity";
+import type { IssueDetail } from "@elysiatools/contracts/issue";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import type * as Atom from "effect/reactivity/Atom";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { commandError, formatQueryError, issues } from "../../state/forge.ts";

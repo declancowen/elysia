@@ -1,23 +1,29 @@
+import { resolveTextGenerationProvider } from "@elysiatools/client-runtime/provider-instance-settings";
+import { type ProjectId } from "@elysiatools/contracts/baseSchemas";
 import {
   DEFAULT_TEXT_GENERATION_MODEL,
   DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER,
-  defaultInstanceIdForDriver,
-  type ModelSelection,
-  type ProjectId,
+} from "@elysiatools/contracts/model";
+import { type ModelSelection } from "@elysiatools/contracts/modelSelection";
+import {
   ProviderDriverKind,
   ProviderInstanceId,
-  type ServerProvider,
-  type ServerSettings,
-} from "@elysiatools/contracts";
+  defaultInstanceIdForDriver,
+} from "@elysiatools/contracts/providerInstance";
+import { type ServerProvider } from "@elysiatools/contracts/server";
 import {
-  type CustomModelDefinition,
+  UnifiedSettings,
+  type ClientSettings,
+  type ServerSettings,
+} from "@elysiatools/contracts/settings";
+import {
   createModelSelection,
   normalizeCustomModelSlug,
   readCustomModelEntries,
   resolveSelectableModel,
+  type CustomModelDefinition,
 } from "@elysiatools/shared/model";
 import { getComposerProviderState } from "./components/chat/composerProviderState";
-import { type ClientSettings, UnifiedSettings } from "@elysiatools/contracts/settings";
 import { resolveModelPreferences } from "@elysiatools/shared/serverSettings";
 import * as Arr from "effect/Array";
 import * as Equal from "effect/Equal";
@@ -31,18 +37,16 @@ import {
 } from "./providerModels";
 import { ModelEsque } from "./components/chat/providerIconUtils";
 import {
-  type ProviderInstanceEntry,
-  deriveProviderInstanceEntries,
   NO_PROVIDER_MODEL_SELECTION,
+  deriveProviderInstanceEntries,
   resolveDefaultProviderModelSelection,
   resolveProjectDefaultProviderModelSelection,
+  type ProviderInstanceEntry,
 } from "./providerInstances";
-import { sortModelsForProviderInstance } from "./modelOrdering";
+import { MAX_CUSTOM_MODEL_LENGTH } from "@elysiatools/client-runtime/custom-model-editor";
+import { sortModelsForProviderInstance } from "@elysiatools/client-runtime/model-ordering";
 import { resolveModelShortName } from "@elysiatools/client-runtime/provider-clients";
-
-export const MAX_CUSTOM_MODEL_LENGTH = 256;
 const DEFAULT_TEXT_GENERATION_INSTANCE_ID = ProviderInstanceId.make("claudeAgent");
-
 // Legacy per-driver buckets would leak custom-instance models into stock instances.
 export function readInstanceCustomModels(
   settings: UnifiedSettings,
@@ -61,7 +65,6 @@ export function readInstanceCustomModels(
   }
   return [];
 }
-
 export interface AppModelOption {
   slug: string;
   name: string;
@@ -72,9 +75,9 @@ export interface AppModelOption {
   isCustom: boolean;
   isDefault?: boolean;
   isLegacy?: boolean;
+  notice?: string;
   isUnavailable?: boolean;
 }
-
 function appendUnavailableDynamicModelSelection(
   options: AppModelOption[],
   rawModels: ReadonlyArray<ServerProvider["models"][number]>,
@@ -86,14 +89,19 @@ function appendUnavailableDynamicModelSelection(
   const slug = normalizeCustomModelSlug(selectedModel);
   if (!slug) return options;
   if (isRuntimeModelDefaultAlias(provider, slug)) return options;
-
   if (resolveSelectableModel(provider, slug, rawModels) !== null) return options;
   if (hiddenModels.includes(slug)) return options;
   if (options.some((option) => option.slug === slug)) return options;
-
-  return [...options, { slug, name: slug, isCustom: false, isUnavailable: true }];
+  return [
+    ...options,
+    {
+      slug,
+      name: slug,
+      isCustom: false,
+      isUnavailable: true,
+    },
+  ];
 }
-
 function toAppModelOption(
   model: ServerProvider["models"][number],
   driverKind: ProviderDriverKind,
@@ -110,38 +118,41 @@ function toAppModelOption(
   if (model.badge) option.badge = model.badge;
   if (model.isDefault) option.isDefault = true;
   if (model.isLegacy) option.isLegacy = true;
+  if (model.notice) option.notice = model.notice;
   return option;
 }
-
 function readInstanceModelPreferences(
   settings: UnifiedSettings,
   instanceId: ProviderInstanceId,
-): { readonly hiddenModels: ReadonlyArray<string>; readonly modelOrder: ReadonlyArray<string> } {
+): {
+  readonly hiddenModels: ReadonlyArray<string>;
+  readonly modelOrder: ReadonlyArray<string>;
+} {
   const preferences = settings.providerModelPreferences?.[instanceId];
   return preferences?.hiddenModels ? preferences : { hiddenModels: [], modelOrder: [] };
 }
-
 function applyInstanceModelPreferences(
   options: ReadonlyArray<AppModelOption>,
   preferences: {
     readonly hiddenModels: ReadonlyArray<string>;
     readonly modelOrder: ReadonlyArray<string>;
   },
+  keptSlug?: string | null,
 ): AppModelOption[] {
   const hiddenModels = new Set(preferences.hiddenModels);
   return sortModelsForProviderInstance(
-    options.filter((option) => option.isCustom || !hiddenModels.has(option.slug)),
+    options.filter(
+      (option) => option.isCustom || !hiddenModels.has(option.slug) || option.slug === keptSlug,
+    ),
     { modelOrder: preferences.modelOrder },
   );
 }
-
 function normalizeCustomModelEntries(
   models: ReadonlyArray<CustomModelDefinition>,
   builtInModelSlugs: ReadonlySet<string>,
 ): CustomModelDefinition[] {
   const normalizedModels: CustomModelDefinition[] = [];
   const seen = new Set<string>();
-
   for (const candidate of models) {
     if (
       candidate.slug.length > MAX_CUSTOM_MODEL_LENGTH ||
@@ -150,14 +161,11 @@ function normalizeCustomModelEntries(
     ) {
       continue;
     }
-
     seen.add(candidate.slug);
     normalizedModels.push(candidate);
   }
-
   return normalizedModels;
 }
-
 function getAppModelOptions(
   settings: UnifiedSettings,
   providers: ReadonlyArray<ServerProvider>,
@@ -175,14 +183,12 @@ function getAppModelOptions(
       model.isCustom ? Result.failVoid : Result.succeed(model.slug),
     ),
   );
-
   const defaultInstanceId = defaultInstanceIdForDriver(provider);
   const customModels = readInstanceCustomModels(settings, defaultInstanceId, provider);
   for (const entry of normalizeCustomModelEntries(customModels, builtInModelSlugs)) {
     if (seen.has(entry.slug)) {
       continue;
     }
-
     seen.add(entry.slug);
     const shortName = resolveModelShortName(entry, provider);
     options.push({
@@ -192,7 +198,6 @@ function getAppModelOptions(
       ...(shortName ? { shortName } : {}),
     });
   }
-
   const preferences = readInstanceModelPreferences(settings, defaultInstanceId);
   return appendUnavailableDynamicModelSelection(
     applyInstanceModelPreferences(options, preferences),
@@ -202,11 +207,14 @@ function getAppModelOptions(
     preferences.hiddenModels,
   );
 }
-
 export function getAppModelOptionsForInstance(
   settings: UnifiedSettings,
   entry: ProviderInstanceEntry,
   selectedModel?: string | null,
+  // Started threads and saved tasks keep a model the user hid later; hiding only affects new choices.
+  listOptions?: {
+    readonly keepHiddenSelection?: boolean;
+  },
 ): AppModelOption[] {
   const options: AppModelOption[] = entry.models
     .filter((model) => !model.isCustom)
@@ -217,13 +225,11 @@ export function getAppModelOptionsForInstance(
       model.isCustom ? Result.failVoid : Result.succeed(model.slug),
     ),
   );
-
   const customModels = readInstanceCustomModels(settings, entry.instanceId, entry.driverKind);
   for (const custom of normalizeCustomModelEntries(customModels, builtInModelSlugs)) {
     if (seen.has(custom.slug)) {
       continue;
     }
-
     seen.add(custom.slug);
     const shortName = resolveModelShortName(custom, entry.driverKind);
     options.push({
@@ -233,17 +239,19 @@ export function getAppModelOptionsForInstance(
       ...(shortName ? { shortName } : {}),
     });
   }
-
   const preferences = readInstanceModelPreferences(settings, entry.instanceId);
   return appendUnavailableDynamicModelSelection(
-    applyInstanceModelPreferences(options, preferences),
+    applyInstanceModelPreferences(
+      options,
+      preferences,
+      listOptions?.keepHiddenSelection ? selectedModel : null,
+    ),
     entry.models,
     entry.driverKind,
     selectedModel,
     preferences.hiddenModels,
   );
 }
-
 export function resolveAppModelSelection(
   provider: ProviderDriverKind,
   settings: UnifiedSettings,
@@ -257,13 +265,15 @@ export function resolveAppModelSelection(
     getDefaultServerModel(providers, resolvedProvider)
   );
 }
-
 export function resolveAppModelSelectionForInstance(
   instanceId: ProviderInstanceId,
   settings: UnifiedSettings,
   providers: ReadonlyArray<ServerProvider>,
   selectedModel: string | null | undefined,
-  resolutionOptions?: { readonly preserveUnavailableSelection?: boolean },
+  resolutionOptions?: {
+    readonly preserveUnavailableSelection?: boolean;
+    readonly preserveHiddenSelection?: boolean;
+  },
 ): string | null {
   const entry = deriveProviderInstanceEntries(providers).find(
     (candidate) => candidate.instanceId === instanceId,
@@ -272,7 +282,10 @@ export function resolveAppModelSelectionForInstance(
   const options = getAppModelOptionsForInstance(
     settings,
     entry,
-    resolutionOptions?.preserveUnavailableSelection ? selectedModel : null,
+    resolutionOptions?.preserveUnavailableSelection || resolutionOptions?.preserveHiddenSelection
+      ? selectedModel
+      : null,
+    { keepHiddenSelection: resolutionOptions?.preserveHiddenSelection === true },
   );
   const resolvedSelection = resolveSelectableModel(entry.driverKind, selectedModel, options);
   if (resolvedSelection) {
@@ -292,7 +305,6 @@ export function resolveAppModelSelectionForInstance(
   }
   return options.find((option) => option.isDefault)?.slug ?? options[0]?.slug ?? null;
 }
-
 // New drafts carry the stored selection; capabilities resolve its raw options later.
 export function resolveEffectiveDefaultModelSelection(
   settings: UnifiedSettings,
@@ -306,9 +318,13 @@ export function resolveEffectiveDefaultModelSelection(
     selection.model,
     { preserveUnavailableSelection: true },
   );
-  return model === null || model === selection.model ? selection : { ...selection, model };
+  return model === null || model === selection.model
+    ? selection
+    : {
+        ...selection,
+        model,
+      };
 }
-
 export function defaultModelSelectionsAreMixed(
   clientSettings: ClientSettings,
   targets: ReadonlyArray<{
@@ -340,12 +356,14 @@ export function defaultModelSelectionsAreMixed(
   });
   return selections.some((selection) => !Equal.equals(selection, selections[0]));
 }
-
 export function getCustomModelOptionsByInstance(
   settings: UnifiedSettings,
   providers: ReadonlyArray<ServerProvider>,
   selectedInstanceId?: ProviderInstanceId | null,
   selectedModel?: string | null,
+  listOptions?: {
+    readonly keepHiddenSelection?: boolean;
+  },
 ): ReadonlyMap<ProviderInstanceId, ReadonlyArray<ModelEsque>> {
   const out = new Map<ProviderInstanceId, ReadonlyArray<ModelEsque>>();
   for (const entry of deriveProviderInstanceEntries(providers)) {
@@ -355,12 +373,12 @@ export function getCustomModelOptionsByInstance(
         settings,
         entry,
         entry.instanceId === selectedInstanceId ? selectedModel : null,
+        listOptions,
       ),
     );
   }
   return out;
 }
-
 function getTextGenerationModelOptionsForInstance(
   settings: UnifiedSettings,
   entry: ProviderInstanceEntry,
@@ -376,7 +394,6 @@ function getTextGenerationModelOptionsForInstance(
     (option) => !unsupported.has(option.slug),
   );
 }
-
 export function getTextGenerationModelOptionsByInstance(
   settings: UnifiedSettings,
   providers: ReadonlyArray<ServerProvider>,
@@ -396,11 +413,9 @@ export function getTextGenerationModelOptionsByInstance(
     ]),
   );
 }
-
 export function selectsPlanAgent(options: ModelSelection["options"]): boolean {
   return options?.some((option) => option.id === "agent" && option.value === "plan") ?? false;
 }
-
 export function resolveAppModelSelectionState(
   settings: UnifiedSettings,
   providers: ReadonlyArray<ServerProvider>,
@@ -411,19 +426,16 @@ export function resolveAppModelSelectionState(
     instanceId: DEFAULT_TEXT_GENERATION_INSTANCE_ID,
     model: DEFAULT_TEXT_GENERATION_MODEL,
   };
-  const supportedProviders = providers.filter(
-    (provider) => provider.supportsTextGeneration !== false,
+  const entries = scopedEntries ?? deriveProviderInstanceEntries(providers);
+  const eligibleIds = new Set(
+    entries.filter((entry) => entry.enabled).map((entry) => entry.instanceId),
   );
-  const entries = deriveProviderInstanceEntries(supportedProviders).filter(
-    (entry) =>
-      !scopedEntries ||
-      scopedEntries.some((scoped) => scoped.instanceId === entry.instanceId && scoped.enabled),
+  const provider = resolveTextGenerationProvider(
+    selection.instanceId,
+    providers.filter((candidate) => eligibleIds.has(candidate.instanceId)),
   );
-  const selectedEntry = entries.find(
-    (entry) => entry.instanceId === selection.instanceId && entry.enabled && entry.isAvailable,
-  );
-  const entry =
-    selectedEntry ?? entries.find((candidate) => candidate.enabled && candidate.isAvailable);
+  const entry = provider && entries.find((entry) => entry.instanceId === provider.instanceId);
+  const selectedEntry = entry?.instanceId === selection.instanceId ? entry : undefined;
   if (entry) {
     const selectedModel = selectedEntry ? selection.model : null;
     // Use the cheap generation default; the catalog default is the expensive chat flagship.
@@ -450,9 +462,7 @@ export function resolveAppModelSelectionState(
       modelOptions: selectedEntry ? selection.options : undefined,
       includePlanAgent: selectsPlanAgent(selection.options),
     });
-
     return createModelSelection(entry.instanceId, model, modelOptionsForDispatch);
   }
-
   return NO_PROVIDER_MODEL_SELECTION;
 }

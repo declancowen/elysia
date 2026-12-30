@@ -1,6 +1,7 @@
-import { m } from "../i18n/messages";
-import { msg } from "gt-react-native";
-import type { CommandId, MessageId, OrchestrationMessageContext } from "@elysiatools/contracts";
+import type { MessageResolver } from "../i18n/messages";
+import { mSource, msg } from "gt-react-native";
+import type { CommandId, MessageId } from "@elysiatools/contracts/baseSchemas";
+import type { OrchestrationMessageContext } from "@elysiatools/contracts/composerContext";
 import type { DraftComposerAttachment } from "./composerImages";
 
 export interface AgentMentionDraft {
@@ -9,8 +10,13 @@ export interface AgentMentionDraft {
   readonly attachments: ReadonlyArray<DraftComposerAttachment>;
 }
 
-export function agentMentionInputError(text: string): string | null {
-  return text.length > 64_000 ? m(msg("Keep the message at or below 64000 characters.")) : null;
+export function agentMentionInputError(
+  text: string,
+  resolve: MessageResolver = mSource,
+): string | null {
+  return text.length > 64_000
+    ? resolve(msg("Keep the message at or below 64000 characters."))
+    : null;
 }
 
 /** Upload bookkeeping and composer settings do not change the message being delegated. */

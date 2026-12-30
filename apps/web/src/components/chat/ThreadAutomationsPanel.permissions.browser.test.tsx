@@ -1,9 +1,5 @@
-import {
-  EnvironmentId,
-  ThreadId,
-  ScheduledTaskId,
-  type ScheduledTask,
-} from "@elysiatools/contracts";
+import { EnvironmentId, ScheduledTaskId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import type { ScheduledTask } from "@elysiatools/contracts/scheduledTask";
 import { expect, it, vi } from "vite-plus/test";
 import { act, render as renderUi } from "../../../test/render";
 import { ThreadAutomationsPanel } from "./ThreadAutomationsPanel";

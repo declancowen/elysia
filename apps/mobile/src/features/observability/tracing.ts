@@ -1,4 +1,4 @@
-import { UPSTREAM_ANALYTICS_ENABLED } from "@elysiatools/contracts";
+import { UPSTREAM_ANALYTICS_ENABLED } from "@elysiatools/contracts/forkPolicy";
 import * as RelayTracing from "@elysiatools/shared/relayTracing";
 import {
   type ReleaseChannel,
@@ -52,7 +52,7 @@ export function layerFromConfig(config: TracingConfig | null, resource: TracingR
       client: `mobile-${resource.appVariant}`,
       attributes: channel && releaseResourceAttributes(channel),
     },
-    { isEnabled: connectionTracesEnabled },
+    { consent: RelayTracing.makeConsent(connectionTracesEnabled) },
   );
 }
 

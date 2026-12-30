@@ -1,15 +1,12 @@
-#!/usr/bin/env node
-// GitHub archives avoid npm scanning delays; output <output-dir>/elysia/ and elysia.tgz.
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
-
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as HostProcess from "@elysiatools/shared/HostProcess";
 import { fromJsonStringPretty } from "@elysiatools/shared/schemaJson";
 import serverPackageJson from "../apps/server/package.json" with { type: "json" };
-
 import { windowsSystemTar } from "./lib/windows-tar.ts";
 
 export const NPM_LAUNCHER_PACKAGE_NAME = "elysia";

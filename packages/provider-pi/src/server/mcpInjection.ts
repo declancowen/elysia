@@ -1,4 +1,4 @@
-import { trimUnescapedCliArgEdges } from "@elysiatools/contracts";
+import { trimUnescapedCliArgEdges } from "@elysiatools/contracts/baseSchemas";
 import { tokenizeCliArgs } from "@elysiatools/shared/cliArgs";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

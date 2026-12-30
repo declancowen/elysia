@@ -1,4 +1,4 @@
-import { type PreviewAnnotationPayload } from "@elysiatools/contracts";
+import type { PreviewAnnotationPayload } from "@elysiatools/contracts/ipc";
 import { describe, expect, it } from "vite-plus/test";
 import { type ComposerImageAttachment } from "../../composerDraftStore";
 import { buildMessageContext, previewAnnotationContextId } from "../../lib/composerContextRecords";

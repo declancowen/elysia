@@ -1,11 +1,8 @@
 // @vitest-environment jsdom
 import { GTProvider } from "gt-react";
 import { act } from "../../../test/act";
-import {
-  DEFAULT_CLIENT_SETTINGS,
-  DEFAULT_UNIFIED_SETTINGS,
-  type DeviceServiceState,
-} from "@elysiatools/contracts";
+import { DEFAULT_CLIENT_SETTINGS, DEFAULT_UNIFIED_SETTINGS } from "@elysiatools/contracts/settings";
+import { type DeviceServiceState } from "@elysiatools/contracts/device";
 import {
   createMemoryHistory,
   createRootRoute,

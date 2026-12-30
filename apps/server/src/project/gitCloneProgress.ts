@@ -1,4 +1,4 @@
-import type { ProjectCloneStage } from "@elysiatools/contracts";
+import type { ProjectCloneStage } from "@elysiatools/contracts/projectClone";
 
 export interface GitCloneProgressLine {
   readonly stage: ProjectCloneStage;

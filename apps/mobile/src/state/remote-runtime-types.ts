@@ -1,6 +1,7 @@
 import { type EnvironmentConnectionPhase } from "@elysiatools/client-runtime/connection";
 import type { MarkedText } from "@elysiatools/client-runtime/errors";
-import { EnvironmentId, ThreadId, type ServerConfig } from "@elysiatools/contracts";
+import { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import type { ServerConfig } from "@elysiatools/contracts/server";
 
 export interface EnvironmentRuntimeState {
   readonly connectionState: EnvironmentConnectionPhase;

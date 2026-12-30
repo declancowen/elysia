@@ -1,9 +1,6 @@
-import {
-  EnvironmentId,
-  ThreadId,
-  type DeviceServiceState,
-  type ScopedThreadRef,
-} from "@elysiatools/contracts";
+import { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import type { DeviceServiceState } from "@elysiatools/contracts/device";
+import type { ScopedThreadRef } from "@elysiatools/contracts/environment";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 
@@ -24,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   shutdown: vi.fn<(request: unknown) => Promise<CommandResult>>(),
   openDevice: vi.fn(),
   closeSurface: vi.fn(),
+  closeStoppedDevice: vi.fn(),
 }));
 const phone = {
   hostId: "local",
@@ -95,10 +93,12 @@ vi.mock("~/rightPanelStore", () => ({
       byThreadKey: {},
       openDevice: mocks.openDevice,
       closeSurface: mocks.closeSurface,
+      closeStoppedDevice: mocks.closeStoppedDevice,
     }),
     subscribe: () => () => undefined,
   },
   rightPanelHostRef: (ref: unknown) => ref,
+  startPanelOpen: () => (open: () => void) => open(),
   selectThreadRightPanelState: () => ({
     isOpen: true,
     activeSurfaceId: "device",

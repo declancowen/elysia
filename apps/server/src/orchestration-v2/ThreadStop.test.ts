@@ -1,3 +1,4 @@
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { vi } from "vite-plus/test";
 import { assert, it } from "@effect/vitest";
 import { AgentScope } from "@elysiatools/shared/AgentScope";
@@ -8,10 +9,7 @@ import {
   EventId,
   MessageId,
   NodeId,
-  type OrchestrationV2DomainEvent,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderSessionId,
   ProviderThreadId,
   ProviderTurnId,
@@ -19,7 +17,9 @@ import {
   ScheduledTaskId,
   ThreadId,
   TurnItemId,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/baseSchemas";
+import { type OrchestrationV2DomainEvent } from "@elysiatools/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Option from "effect/Option";
@@ -34,24 +34,16 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 import * as EventStore from "./EventStore.ts";
 import * as TestClock from "effect/testing/TestClock";
-import { McpSchema, McpServer } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as McpServer from "effect/ai/McpServer";
 
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
-import * as HandoffTestkit from "../peer/handoff/ThreadHandoff.testkit.ts";
-import * as PeerForwarding from "../peer/PeerForwarding.ts";
-import * as PeerLinkRequests from "../peer/PeerLinkRequests.ts";
-import * as PeerLinks from "../peer/PeerLinks.ts";
-import * as RemoteDelegation from "../peer/RemoteDelegation.ts";
+import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
-import * as ProjectService from "../project/ProjectService.ts";
-import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
-import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
-import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
-import { CLAUDE_PROVIDER } from "./Adapters/ClaudeAdapterV2.ts";
-import { CodexProviderCapabilitiesV2 } from "./Adapters/CodexAdapterV2.ts";
+import { CLAUDE_PROVIDER } from "./Adapters/ClaudeAdapter.ts";
+import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
 import * as CommandReceiptStore from "./CommandReceiptStore.ts";
 import { OrchestrationEffectRequestV2 } from "./EffectOutbox.ts";
 import * as Orchestrator from "./Orchestrator.ts";
@@ -62,8 +54,7 @@ import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import { pendingStoppedDelegatedTasks } from "./RestartBackgroundNote.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
-import * as ThreadLaunchService from "./ThreadLaunchService.ts";
-import * as ProviderReplayHarness from "./testkit/ProviderReplayHarness.ts";
+import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import { checkpointWorkspace } from "@elysiatools/provider-testing/replayWorkspace";
 import type * as ProviderAdapter from "@elysiatools/provider-core/server/ProviderAdapter";
 
@@ -72,10 +63,10 @@ const modelSelection = { instanceId, model: "gpt-5.1-codex" };
 const adapter = {
   instanceId,
   driver: ProviderDriverKind.make("codex"),
-  getCapabilities: () => Effect.succeed(CodexProviderCapabilitiesV2),
+  getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
   planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" as const }),
   openSession: () => Effect.die("Runs here never reach a provider"),
-} as ProviderAdapter.ProviderAdapterV2["Service"];
+} as ProviderAdapter.ProviderAdapter["Service"];
 const layerDatabase = SqlitePersistence.layerMemory;
 const layerTest = ThreadManagementService.layer.pipe(
   Layer.provideMerge(
@@ -919,7 +910,7 @@ it.effect(
           status: "ready",
           cwd: "/repo",
           model: modelSelection.model,
-          capabilities: CodexProviderCapabilitiesV2,
+          capabilities: CodexProviderCapabilities,
           createdAt: now,
           updatedAt: now,
           lastError: null,
@@ -1841,10 +1832,10 @@ it.effect.each([
       const otherInstanceId = ProviderInstanceId.make("codex-other");
       const eventQueues = new Map<
         ProviderSessionId,
-        Queue.Queue<ProviderAdapter.ProviderAdapterV2Event>
+        Queue.Queue<ProviderAdapter.ProviderAdapterEvent>
       >();
-      const started: Array<ProviderAdapter.ProviderAdapterV2TurnInput> = [];
-      const interrupted: Array<ProviderAdapter.ProviderAdapterV2InterruptInput> = [];
+      const started: Array<ProviderAdapter.ProviderAdapterTurnInput> = [];
+      const interrupted: Array<ProviderAdapter.ProviderAdapterInterruptInput> = [];
       const interruptStarted = yield* Deferred.make<void>();
       let opened = 0;
       // Fresh context on a one-thread-per-session provider puts the follow-up on its own session.
@@ -1852,16 +1843,16 @@ it.effect.each([
       // run's session to Force stop, as pending background work would.
       const adapterCapabilities = freshContext
         ? {
-            ...CodexProviderCapabilitiesV2,
+            ...CodexProviderCapabilities,
             sessions: {
-              ...CodexProviderCapabilitiesV2.sessions,
+              ...CodexProviderCapabilities.sessions,
               supportsMultipleProviderThreadsPerSession: false,
             },
           }
-        : CodexProviderCapabilitiesV2;
+        : CodexProviderCapabilities;
       const liveAdapter = (
         instanceId: ProviderInstanceId,
-      ): ProviderAdapter.ProviderAdapterV2["Service"] => ({
+      ): ProviderAdapter.ProviderAdapter["Service"] => ({
         ...adapter,
         instanceId,
         getCapabilities: () => Effect.succeed(adapterCapabilities),
@@ -1869,7 +1860,7 @@ it.effect.each([
           Effect.gen(function* () {
             opened += 1;
             const now = yield* DateTime.now;
-            const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
+            const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterEvent>();
             eventQueues.set(input.providerSessionId, events);
             return {
               instanceId,
@@ -1882,7 +1873,7 @@ it.effect.each([
                 status: "ready",
                 cwd,
                 model: modelSelection.model,
-                capabilities: CodexProviderCapabilitiesV2,
+                capabilities: CodexProviderCapabilities,
                 createdAt: now,
                 updatedAt: now,
                 lastError: null,
@@ -1965,6 +1956,10 @@ it.effect.each([
           });
         }),
       );
+      const layerLiveAdapters = ProviderAdapterRegistry.layerFromAdapters([
+        liveAdapter(instanceId),
+        liveAdapter(otherInstanceId),
+      ]);
       const layerLive = ThreadManagementService.layer.pipe(
         Layer.provide(layerSessionsStartingFollowUpFirst),
         Layer.provideMerge(
@@ -1978,10 +1973,7 @@ it.effect.each([
             EffectOutbox.layer.pipe(Layer.provide(layerDatabase)),
             ProviderReplayHarness.layerWithRegistry(
               { name: "thread-stop-force-stop-follow-up" },
-              ProviderAdapterRegistry.layerFromAdapters([
-                liveAdapter(instanceId),
-                liveAdapter(otherInstanceId),
-              ]),
+              layerLiveAdapters,
               { databaseLayer: layerDatabase, runEffectWorker: false },
             ),
           ),
@@ -1991,20 +1983,16 @@ it.effect.each([
       );
       const layerMcp = McpHttpServer.layerOrchestratorToolkit.pipe(
         Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
-        Layer.provide(Layer.mock(ThreadLaunchService.ThreadLaunchService)({})),
-        Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)({})),
-        Layer.provide(Layer.mock(ProviderRegistry.ProviderRegistry)({})),
-        Layer.provide(Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({})),
-        Layer.provide(Layer.mock(ScheduledTaskService.ScheduledTaskService)({})),
-        Layer.provide(Layer.mock(ProjectService.ProjectService)({})),
-        Layer.provide(Layer.mock(SecretRequests.SecretRequests)({})),
-        Layer.provide(Layer.mock(RemoteDelegation.RemoteDelegation)({})),
-        Layer.provide(HandoffTestkit.layerUnused),
-        Layer.provide(Layer.mock(PeerForwarding.PeerForwarding)({})),
-        Layer.provide(Layer.mock(PeerLinkRequests.PeerLinkRequests)({})),
-        Layer.provide(Layer.mock(PeerLinks.PeerLinks)({})),
-        Layer.provide(NodeCrypto.layer),
+        Layer.provide(McpToolkitSupport.layerMcpToolkitSupport),
         Layer.provideMerge(layerLive),
+        Layer.provide(
+          McpToolkitSupport.makeMcpTestBaseLayer({
+            databaseLayer: layerDatabase,
+            adapterRegistry: layerLiveAdapters,
+            runEffectWorker: false,
+          }),
+        ),
+        Layer.provide(FetchHttpClient.layer),
       );
 
       yield* Effect.gen(function* () {
@@ -2087,7 +2075,7 @@ it.effect.each([
               assert.deepInclude(stop.structuredContent, { runId, status: "interrupt_requested" });
               const stopWorker = yield* worker.drain().pipe(Effect.forkScoped);
               yield* Deferred.await(interruptStarted);
-              yield* TestClock.adjust(ProviderSessionManager.PROVIDER_INTERRUPT_TIMEOUT_MS);
+              yield* TestClock.adjust("1 minute");
               yield* Fiber.join(stopWorker);
               assert.lengthOf(interrupted, 1);
               assert.equal(
@@ -2283,7 +2271,7 @@ it.effect(
 
 // Retained fake Codex behavior; native UI, connection and privacy policy stays real.
 vi.mock("../../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
-  ...(await original<typeof import("@elysiatools/contracts")>()),
+  ...(await original<typeof import("@elysiatools/contracts/forkPolicy")>()),
   isEnabledProviderDriver: () => true,
 }));
 it.effect("Stop reaches the provider while a steer on the same turn is still running", () =>
@@ -2291,12 +2279,12 @@ it.effect("Stop reaches the provider while a steer on the same turn is still run
     const cwd = yield* checkpointWorkspace("thread-stop-behind-steer");
     const driver = adapter.driver;
     const steerStarted = yield* Deferred.make<void>();
-    const blockingSteerAdapter: ProviderAdapter.ProviderAdapterV2["Service"] = {
+    const blockingSteerAdapter: ProviderAdapter.ProviderAdapter["Service"] = {
       ...adapter,
       openSession: (input) =>
         Effect.gen(function* () {
           const now = yield* DateTime.now;
-          const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
+          const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterEvent>();
           return {
             instanceId,
             driver,
@@ -2308,7 +2296,7 @@ it.effect("Stop reaches the provider while a steer on the same turn is still run
               status: "ready",
               cwd,
               model: modelSelection.model,
-              capabilities: CodexProviderCapabilitiesV2,
+              capabilities: CodexProviderCapabilities,
               createdAt: now,
               updatedAt: now,
               lastError: null,

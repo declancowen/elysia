@@ -1,5 +1,6 @@
 import { parseFragment, type DefaultTreeAdapterTypes } from "parse5";
-import { ComposerContextId, type WorkTask } from "@elysiatools/contracts";
+import { ComposerContextId } from "@elysiatools/contracts/composerContext";
+import { type WorkTask } from "@elysiatools/contracts/workTask";
 import { formatComposerContextReference } from "@elysiatools/shared/composerContextReferences";
 
 function descriptionText(description: string): string {

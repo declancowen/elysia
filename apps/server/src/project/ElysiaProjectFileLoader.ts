@@ -10,8 +10,9 @@ import {
   ELYSIA_PROJECT_FILE_NAME,
   LEGACY_PROJECT_FILE_NAME,
   type ElysiaProjectFile,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/elysiaProjectFile";
 import { ElysiaProjectFileFromJson } from "@elysiatools/shared/elysiaProjectFile";
+import { projectFileProbe } from "../workspace/WorkspacePaths.ts";
 
 const decodeElysiaProjectFileJson = Schema.decodeEffect(ElysiaProjectFileFromJson);
 
@@ -33,10 +34,12 @@ export class ElysiaProjectFileLoader extends Context.Service<
   ElysiaProjectFileLoader,
   {
     /**
-     * Never fails: missing, unreadable, or invalid files resolve to `Option.none` (invalid files
-     * are logged as warnings).
+     * Missing, unreadable, or invalid files resolve to none; timeouts propagate so callers
+     * cannot cache an unavailable file as absent.
      */
-    readonly load: (workspaceRoot: string) => Effect.Effect<Option.Option<ElysiaProjectFile>>;
+    readonly load: (
+      workspaceRoot: string,
+    ) => Effect.Effect<Option.Option<ElysiaProjectFile>, ElysiaProjectFileLoadError>;
   }
 >()("@elysiatools/server/project/ElysiaProjectFileLoader") {}
 
@@ -79,22 +82,26 @@ export const make = Effect.gen(function* () {
     "ElysiaProjectFileLoader.load",
   )(function* (workspaceRoot) {
     const filePath = path.join(workspaceRoot, ELYSIA_PROJECT_FILE_NAME);
-    const raw = yield* readProjectFile(workspaceRoot).pipe(
+    const raw = yield* projectFileProbe(readProjectFile(workspaceRoot)).pipe(
       Effect.provideService(FileSystem.FileSystem, fileSystem),
       Effect.provideService(Path.Path, path),
       Effect.asSome,
       Effect.catchTags({
-        PlatformError: (error) =>
-          error.reason._tag === "NotFound"
-            ? Effect.succeed(Option.none<{ filePath: string; contents: string }>())
-            : logElysiaProjectFileLoadError(
-                new ElysiaProjectFileLoadError({
-                  operation: "read",
-                  workspaceRoot,
-                  filePath,
-                  cause: error,
-                }),
-              ).pipe(Effect.as(Option.none<{ filePath: string; contents: string }>())),
+        PlatformError: (error) => {
+          if (error.reason._tag === "NotFound")
+            return Effect.succeed(Option.none<{ filePath: string; contents: string }>());
+          const failure = new ElysiaProjectFileLoadError({
+            operation: "read",
+            workspaceRoot,
+            filePath,
+            cause: error,
+          });
+          return error.reason._tag === "TimedOut"
+            ? Effect.fail(failure)
+            : logElysiaProjectFileLoadError(failure).pipe(
+                Effect.as(Option.none<{ filePath: string; contents: string }>()),
+              );
+        },
       }),
     );
     if (Option.isNone(raw)) {

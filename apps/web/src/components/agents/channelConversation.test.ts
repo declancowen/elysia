@@ -1,9 +1,9 @@
+import { ComposerContextId } from "@elysiatools/contracts/composerContext";
 import {
-  ComposerContextId,
   OrchestrationV2TurnItem,
-  ThreadId,
   type OrchestrationV2ProjectedTurnItem,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/orchestrationV2";
+import { ThreadId } from "@elysiatools/contracts/baseSchemas";
 import {
   agentTaskHandoff,
   channelConversationItems,

@@ -1,19 +1,17 @@
+import { AuthSettingsWriteScope, EnvironmentAuthorizationError } from "@elysiatools/contracts/auth";
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import {
-  AuthSettingsWriteScope,
-  requiredScopesForServerSettingsPatch,
-  EnvironmentAuthorizationError,
   DEFAULT_SERVER_SETTINGS,
-  type EnvironmentId,
+  requiredScopesForServerSettingsPatch,
   type ProjectScopedServerSettingKey,
   type ServerSettings,
   type UnifiedSettings,
-} from "@elysiatools/contracts";
-import { useEnvironmentsWithScope, readEnvironmentScope } from "../../state/session";
+} from "@elysiatools/contracts/settings";
+import { readEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
-import { msg } from "gt-react";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import { msg, useMessages } from "gt-react";
 import { persistClientSettingsPatch, useMergedSettings } from "../../hooks/useSettings";
-import { m } from "../../i18n/messages";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { readEnvironment } from "../../state/environments";
 import { serverEnvironment } from "../../state/server";
@@ -22,6 +20,7 @@ import { toastManager } from "../ui/toast";
 import { useOptionalSettingsScope, useSettingsScope } from "./SettingsScopeContext";
 import {
   createScopedSettingsWriter,
+  narrowSettingsScope,
   pendingScopedWritesAtom,
   planProjectOverridesClear,
   planScopedSettingsClear,
@@ -31,7 +30,10 @@ import {
   settlePendingScopedWrites,
   type ProjectOverrideEntry,
   type ScopedSettingsPatch,
+  type ScopedSettingsTarget,
+  type SettingField,
 } from "./scopedSettings";
+import { targetsLackingModel } from "./useScopedModelAvailability";
 
 const readSettings = (environmentId: EnvironmentId) =>
   readEnvironment(environmentId)?.serverConfig?.settings ?? null;
@@ -55,6 +57,7 @@ export function useScopedSettingSource(keys: readonly (keyof ServerSettings)[]) 
 }
 
 function useRunScopedPlan() {
+  const m = useMessages();
   const persistServer = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: false });
   return (
     environments: Parameters<typeof writeScopedSettings>[0],
@@ -83,12 +86,19 @@ function useRunScopedPlan() {
       );
     appAtomRegistry.update(pendingScopedWritesAtom, (writes) => [
       ...writes,
-      ...plan.serverWrites.map(({ environmentId, patch }) => ({ save, environmentId, patch })),
+      ...plan.serverWrites.map((write) => ({ ...write, save, plan: planner })),
     ]);
     void writeScopedSettings(
       environments,
       planner,
       async (request) => {
+        appAtomRegistry.update(pendingScopedWritesAtom, (writes) =>
+          writes.map((write) =>
+            write.save === save && write.environmentId === request.environmentId
+              ? { ...write, patch: request.input.patch, plan: undefined }
+              : write,
+          ),
+        );
         const missing = requiredScopesForServerSettingsPatch(request.input.patch).find(
           (scope) => !readEnvironmentScope(request.environmentId, scope),
         );
@@ -136,35 +146,71 @@ function useRunScopedPlan() {
 }
 
 export function useUpdateScopedSettings() {
-  const { scope, environments, deviceOnly } = useSettingsScope();
+  const m = useMessages();
+  const { scope, environments, deviceOnly, targets, target } = useSettingsScope();
   const run = useRunScopedPlan();
-  /** `onFailed` runs when any target rejects or drops the patch, so a draft can fall back. */
-  return (patch: ScopedSettingsPatch, options?: { readonly onFailed?: () => void }) =>
+  /**
+   * `onFailed` runs when any target rejects or drops the patch, so a draft can fall back. `source`
+   * is the target the values come from, when that is not the one shown.
+   */
+  return (
+    patch: ScopedSettingsPatch,
+    options?: { readonly onFailed?: () => void; readonly source?: ScopedSettingsTarget },
+  ) => {
+    const source = options?.source ?? target;
+    const lacking = source && targets.length > 1 ? targetsLackingModel(targets, source, patch) : [];
+    if (lacking.length > 0) {
+      toastManager.add({
+        type: "warning",
+        title: m(
+          msg`Model unavailable on ${{ environments: [...new Set(lacking.map(({ label }) => label))].join(", ") }}. Kept the existing selection there.`,
+        ),
+      });
+      if (lacking.length === targets.length) {
+        options?.onFailed?.();
+        return;
+      }
+    }
+    const receivingScope =
+      lacking.length === 0
+        ? scope
+        : narrowSettingsScope(
+            scope,
+            targets.filter((candidate) => !lacking.includes(candidate)),
+          );
     run(
       environments,
-      (current) => planScopedSettingsPatch(scope, current, patch, { deviceOnly }),
+      (current) => planScopedSettingsPatch(receivingScope, current, patch, { deviceOnly }, m),
       options?.onFailed,
     );
+  };
 }
 
 export function useClearScopedSettings() {
+  const m = useMessages();
   const context = useOptionalSettingsScope();
   const run = useRunScopedPlan();
-  return (keys: readonly ProjectScopedServerSettingKey[]) => {
+  return (keys: readonly ProjectScopedServerSettingKey[], field?: SettingField) => {
     if (context === null) return;
-    run(context.environments, (current) => planScopedSettingsClear(context.scope, current, keys));
+    run(context.environments, (current) =>
+      planScopedSettingsClear(context.scope, current, keys, field, m),
+    );
   };
 }
 
 export function useClearProjectOverrides() {
+  const m = useMessages();
   const context = useOptionalSettingsScope();
   const run = useRunScopedPlan();
   return (
     entries: readonly ProjectOverrideEntry[],
     keys: readonly ProjectScopedServerSettingKey[],
+    field?: SettingField,
   ) => {
     if (context === null) return;
-    run(context.environments, (current) => planProjectOverridesClear(current, entries, keys));
+    run(context.environments, (current) =>
+      planProjectOverridesClear(current, entries, keys, field, m),
+    );
   };
 }
 

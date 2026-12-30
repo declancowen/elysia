@@ -1,6 +1,7 @@
 import { T, Var, useGT, useMessages } from "gt-react-native";
 import { useDelegatedWork } from "./useDelegatedAgents";
-import type { AgentGetDelegationResult, EnvironmentId, ThreadId } from "@elysiatools/contracts";
+import type { AgentGetDelegationResult } from "@elysiatools/contracts/agents";
+import type { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
 import { isAgentDelegationActive, type DelegatedAgent } from "@elysiatools/shared/agentMentions";
 import { useCallback, useEffect, useState } from "react";
 import { Modal, Platform, Pressable, ScrollView, View } from "react-native";

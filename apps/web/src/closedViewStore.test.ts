@@ -1,10 +1,7 @@
 import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
-import {
-  type EnvironmentId,
-  INCOGNITO_BROWSER_PROFILE_ID,
-  type PreviewSessionSnapshot,
-  ThreadId,
-} from "@elysiatools/contracts";
+import { type EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import { INCOGNITO_BROWSER_PROFILE_ID } from "@elysiatools/contracts/browserProfile";
+import type { PreviewSessionSnapshot } from "@elysiatools/contracts/preview";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { type ClosedViewEntry, useClosedViewStore } from "./closedViewStore";
 

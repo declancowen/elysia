@@ -1,12 +1,8 @@
 import { expect, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import {
-  ProjectId,
-  ThreadId,
-  IsoDateTime,
-  OrchestrationDispatchCommandError,
-  type AgentProfile,
-} from "@elysiatools/contracts";
+import { ProjectId, ThreadId, IsoDateTime } from "@elysiatools/contracts/baseSchemas";
+import { OrchestrationDispatchCommandError } from "@elysiatools/contracts/orchestrationDispatch";
+import { type AgentProfile } from "@elysiatools/contracts/agents";
 import * as Effect from "effect/Effect";
 import * as DateTime from "effect/DateTime";
 import * as Layer from "effect/Layer";

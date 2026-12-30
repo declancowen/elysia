@@ -1,9 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
-
 import { makeAcpMcpOverAcpBridge } from "./mcpOverAcpBridge.ts";
-
 describe("AcpMcpOverAcpBridge", () => {
   it.effect("forwards authenticated MCP requests and closes the negotiated session", () =>
     Effect.gen(function* () {
@@ -18,6 +16,7 @@ describe("AcpMcpOverAcpBridge", () => {
         readonly body: unknown;
       }> = [];
       let deletes = 0;
+      let initializes = 0;
       const bridge = yield* makeAcpMcpOverAcpBridge({
         endpoint: "http://127.0.0.1:1/mcp",
         authorization: "Bearer bridge-test",
@@ -35,8 +34,12 @@ describe("AcpMcpOverAcpBridge", () => {
             return new Response(null, { status: 503 });
           }
           if (body === null || typeof body !== "object") return new Response(null, { status: 202 });
-          const request = body as { readonly id?: unknown; readonly method?: unknown };
+          const request = body as {
+            readonly id?: unknown;
+            readonly method?: unknown;
+          };
           if (request.method === "initialize") {
+            initializes += 1;
             initializeStarted.resolve();
             await initializeResponse.promise;
           }
@@ -49,16 +52,22 @@ describe("AcpMcpOverAcpBridge", () => {
               id: request.id,
               result:
                 request.method === "initialize"
-                  ? { protocolVersion: "2025-06-18", capabilities: {}, serverInfo: {} }
+                  ? {
+                      protocolVersion: initializes === 1 ? "2025-06-18" : "2025-03-26",
+                      capabilities: {},
+                      serverInfo: {},
+                    }
                   : { tools: [] },
             }),
             {
-              headers: { "content-type": "application/json", "mcp-session-id": "session-42" },
+              headers: {
+                "content-type": "application/json",
+                "mcp-session-id": `session-${41 + initializes}`,
+              },
             },
           );
         },
       });
-
       const connected = yield* bridge.connect({ serverId: "elysia" });
       expect(connected).toEqual({ connectionId: "connection-1" });
       const initialize = yield* bridge
@@ -80,6 +89,8 @@ describe("AcpMcpOverAcpBridge", () => {
         connectionId: connected.connectionId,
         method: "notifications/initialized",
       });
+      // Re-initializing on the same connection starts a new MCP session.
+      yield* bridge.message({ connectionId: connected.connectionId, method: "initialize" });
       // Calls during a close are refused; a rejected close restores the connection for a retry.
       const rejected = yield* bridge
         .disconnect({ connectionId: connected.connectionId })
@@ -93,16 +104,25 @@ describe("AcpMcpOverAcpBridge", () => {
       expect((yield* Fiber.join(rejected)).message).toContain("HTTP 503");
       yield* bridge.disconnect({ connectionId: connected.connectionId });
       expect(deletes).toBe(2);
-
       expect(requests[0]?.headers.get("authorization")).toBe("Bearer bridge-test");
       expect(requests[1]?.headers.get("mcp-session-id")).toBe("session-42");
       expect(requests[1]?.headers.get("mcp-protocol-version")).toBe("2025-06-18");
       expect(requests[1]?.headers.get("elysia-tool-exposure")).toBe("deferred-proxy");
+      const reinitialize = requests.filter(
+        (request) =>
+          (
+            request.body as {
+              method?: unknown;
+            } | null
+          )?.method === "initialize",
+      )[1];
+      expect(reinitialize?.headers.has("mcp-session-id")).toBe(false);
+      expect(reinitialize?.headers.has("mcp-protocol-version")).toBe(false);
       expect(requests.at(-1)?.method).toBe("DELETE");
-      expect(requests.at(-1)?.headers.get("mcp-session-id")).toBe("session-42");
+      expect(requests.at(-1)?.headers.get("mcp-session-id")).toBe("session-43");
+      expect(requests.at(-1)?.headers.get("mcp-protocol-version")).toBe("2025-03-26");
     }),
   );
-
   it.effect("aborts an in-flight HTTP request when the ACP call is interrupted", () =>
     Effect.gen(function* () {
       const started = Promise.withResolvers<AbortSignal>();
@@ -125,7 +145,6 @@ describe("AcpMcpOverAcpBridge", () => {
       expect(signal.aborted).toBe(true);
     }),
   );
-
   it.effect("answers a call while a long call on the same connection is pending", () =>
     Effect.gen(function* () {
       const waitStarted = Promise.withResolvers<void>();
@@ -155,13 +174,11 @@ describe("AcpMcpOverAcpBridge", () => {
       });
       const { connectionId } = yield* bridge.connect({ serverId: "elysia" });
       yield* bridge.message({ connectionId, method: "initialize" });
-
       const wait = yield* bridge
         .message({ connectionId, method: "tools/call", params: { name: "elysia_thread_wait" } })
         .pipe(Effect.forkChild);
       yield* Effect.promise(() => waitStarted.promise);
       expect(yield* bridge.message({ connectionId, method: "tools/list" })).toEqual({ tools: [] });
-
       waitResponse.resolve(reply(2, { content: [] }));
       expect(yield* Fiber.join(wait)).toEqual({ content: [] });
     }),

@@ -1,6 +1,6 @@
 import { useGT } from "gt-react";
 import { use, useId, useRef, useState } from "react";
-import { type EnvironmentId } from "@elysiatools/contracts";
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import { type EnvironmentProject } from "@elysiatools/client-runtime/state/shell";
 import { formatAgentMention } from "@elysiatools/shared/agentMentions";
 import {
@@ -37,6 +37,7 @@ export function ScheduledTaskPrompt({
   onChange: (value: string) => void;
 }) {
   const gt = useGT();
+  const containerRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<ComposerPromptEditorHandle>(null);
   const [cursor, setCursor] = useState(() => collapseExpandedComposerCursor(value, value.length));
   const [highlighted, setHighlighted] = useState<string | null>(null);
@@ -95,6 +96,7 @@ export function ScheduledTaskPrompt({
   };
   return (
     <div
+      ref={containerRef}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) dismissTrigger(trigger);
       }}
@@ -150,6 +152,8 @@ export function ScheduledTaskPrompt({
       {!disabled && trigger?.kind === "path" ? (
         <ComposerCommandMenu
           listId={listId}
+          composerFormRef={containerRef}
+          onDismiss={() => dismissTrigger(trigger)}
           items={items}
           resolvedTheme={resolvedTheme}
           isLoading={false}

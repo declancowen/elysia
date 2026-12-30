@@ -36,7 +36,7 @@ describe("environmentBootstrap", () => {
 });
 
 // Exercise retained remote bootstrap only in this fixture; production connections remain disabled.
-vi.mock("@elysiatools/contracts", async (original) => ({
-  ...(await original<typeof import("@elysiatools/contracts")>()),
+vi.mock("@elysiatools/contracts/forkPolicy", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts/forkPolicy")>()),
   CONNECTIONS_ENABLED: true,
 }));

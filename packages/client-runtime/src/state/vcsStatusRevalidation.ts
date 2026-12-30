@@ -1,6 +1,7 @@
-// @effect-diagnostics globalTimers:off - The wake debounce runs in an atom subscription, outside an Effect runtime.
-import type { EnvironmentId } from "@elysiatools/contracts";
-import { Atom, type AtomRegistry } from "effect/reactivity";
+// oxlint-disable effecttsgo/global-timers -- The wake debounce runs in an atom subscription, outside an Effect runtime.
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import { type AtomCommand, type AtomCommandResult, runAtomCommand } from "./runtime.ts";
 

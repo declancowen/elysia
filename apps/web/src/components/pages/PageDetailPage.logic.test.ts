@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { PageId, type Page, ProjectId } from "@elysiatools/contracts";
+import { PageId, type Page } from "@elysiatools/contracts/page";
+import { ProjectId } from "@elysiatools/contracts/baseSchemas";
 import {
   pageHasUnsavedChanges,
   canAdoptPageSnapshot,

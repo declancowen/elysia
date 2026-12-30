@@ -1,8 +1,6 @@
-import {
-  type OrchestrationV2UserInputQuestion,
-  TrimmedNonEmptyString,
-} from "@elysiatools/contracts";
-import type { AcpAdapterV2Flavor } from "@elysiatools/provider-acp/server/adapter";
+import { TrimmedNonEmptyString } from "@elysiatools/contracts/baseSchemas";
+import type { OrchestrationV2UserInputQuestion } from "@elysiatools/contracts/orchestrationV2";
+import type { AcpAdapterFlavor } from "@elysiatools/provider-acp/server/adapter";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
@@ -58,7 +56,7 @@ const findChoice = (options: ReadonlyArray<Option>, value: string) =>
 // Multi-select forms stay with the generic mapping: it keeps the companion as its own
 // question, and clients cannot yet send selected choices and custom text as one answer.
 export const extractOpenCodeElicitationForm: NonNullable<
-  AcpAdapterV2Flavor["extractElicitationForm"]
+  AcpAdapterFlavor["extractElicitationForm"]
 > = (request) => {
   if (request.mode !== "form" || !isForm(request.requestedSchema)) return undefined;
   const { properties } = request.requestedSchema;

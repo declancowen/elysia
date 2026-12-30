@@ -1,6 +1,9 @@
 import { msg } from "gt-react";
-import { type KeybindingCommand, type ResolvedKeybindingsConfig } from "@elysiatools/contracts";
-import { type UsageChartMetric } from "./UsageProviderChart";
+import type {
+  KeybindingCommand,
+  ResolvedKeybindingsConfig,
+} from "@elysiatools/contracts/keybindings";
+import type { UsageChartMetric } from "./UsageProviderChart";
 import { resolveShortcutCommand, type ShortcutEventLike } from "../../keybindings";
 
 export type UsageMetric = UsageChartMetric | "limits";

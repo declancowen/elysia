@@ -2,7 +2,8 @@ import { parsePullRequestAnchor } from "@elysiatools/shared/pullRequestAnchor";
 import { resolveChangeRequestLinkTarget } from "@elysiatools/client-runtime/change-request-links";
 import { sourceControlClients } from "@elysiatools/client-runtime/source-control-clients";
 import type { EnvironmentProject } from "@elysiatools/client-runtime/state/shell";
-import { EnvironmentId, ProjectId, type IssueRef } from "@elysiatools/contracts";
+import { EnvironmentId, ProjectId } from "@elysiatools/contracts/baseSchemas";
+import type { IssueRef } from "@elysiatools/contracts/issue";
 
 /** The PullRequest route for a change request link from a project, or null for the browser. */
 export function nativePullRequestDestination(

@@ -1,15 +1,13 @@
-// @effect-diagnostics nodeBuiltinImport:off - publish commits and rollbacks
-// move exact directory entries with rename, which the FileSystem service does
-// not expose atomically.
+// oxlint-disable effecttsgo/node-builtin-import -- publish commits and rollbacks
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
-
 import {
   EnvironmentThemeFile,
   EnvironmentThemeId,
   environmentThemeFileHasColors,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/server";
 import { fromJsonStringPretty, fromLenientJson } from "@elysiatools/shared/schemaJson";
+import { themeCssLoadsRemoteFiles } from "@elysiatools/shared/themeCss";
 import { BUILT_IN_THEME_IDS, UNPUBLISHABLE_THEME_IDS } from "@elysiatools/shared/themePalettes";
 import * as Config from "effect/Config";
 import * as Console from "effect/Console";
@@ -19,22 +17,29 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import { Argument, Command, Flag } from "effect/cli";
-
+import * as Argument from "effect/cli/Argument";
+import * as CliError from "effect/cli/CliError";
+import * as Command from "effect/cli/Command";
+import * as Flag from "effect/cli/Flag";
+import { lock } from "proper-lockfile";
 import { writeFileStringAtomically } from "@elysiatools/shared/atomicWrite";
+import { resolveSymlinkTarget } from "@elysiatools/shared/symlink";
 import * as HostProcess from "@elysiatools/shared/HostProcess";
 import * as ServerConfig from "../config.ts";
 import {
-  acquireThemePublishLock,
+  CSS_LOADS_FILES,
   EnvironmentThemeRefusedError,
   MAX_THEME_FILE_BYTES,
+  acquireThemePublishLock,
   readPublishedThemes,
   readThemeFileGuarded,
 } from "../environmentTheme.ts";
 import { expandHomePath, resolveBaseDir } from "../os-jank.ts";
 import { isProcessAlive, readPersistedServerRuntimeState } from "../serverRuntimeState.ts";
 import { baseDirFlag } from "./config.ts";
-
+import { resolveHostCliHint } from "./invocation.ts";
+// move exact directory entries with rename, which the FileSystem service does
+// not expose atomically.
 const SparseSettings = Schema.Record(Schema.String, Schema.Unknown);
 const decodeSettingsJson = Schema.decodeUnknownEffect(fromLenientJson(SparseSettings));
 const encodeSettingsJson = Schema.encodeEffect(fromJsonStringPretty(SparseSettings));
@@ -43,7 +48,6 @@ const decodeThemeFileJsonExit = Schema.decodeUnknownExit(
 );
 const isEnvironmentThemeId = Schema.is(EnvironmentThemeId);
 const THEME_JSON_SUFFIX = /\.json$/i;
-
 export class ThemeSettingsUnreadableError extends Schema.TaggedError<ThemeSettingsUnreadableError>()(
   "ThemeSettingsUnreadableError",
   { settingsPath: Schema.String, cause: Schema.Defect() },
@@ -52,7 +56,6 @@ export class ThemeSettingsUnreadableError extends Schema.TaggedError<ThemeSettin
     return `Could not read ${this.settingsPath}. Fix its permissions, then run this again.`;
   }
 }
-
 export class ThemeSettingsMalformedError extends Schema.TaggedError<ThemeSettingsMalformedError>()(
   "ThemeSettingsMalformedError",
   { settingsPath: Schema.String, cause: Schema.Defect() },
@@ -61,7 +64,6 @@ export class ThemeSettingsMalformedError extends Schema.TaggedError<ThemeSetting
     return `${this.settingsPath} is not a JSON object. Fix or remove it, then run this again.`;
   }
 }
-
 export class ThemeSettingsBusyError extends Schema.TaggedError<ThemeSettingsBusyError>()(
   "ThemeSettingsBusyError",
   { settingsPath: Schema.String, attempts: Schema.Number },
@@ -70,7 +72,6 @@ export class ThemeSettingsBusyError extends Schema.TaggedError<ThemeSettingsBusy
     return `${this.settingsPath} kept changing while writing (gave up after ${this.attempts} attempts). Try again.`;
   }
 }
-
 export class ThemeSettingsWriteError extends Schema.TaggedError<ThemeSettingsWriteError>()(
   "ThemeSettingsWriteError",
   { settingsPath: Schema.String, cause: Schema.Defect() },
@@ -79,7 +80,6 @@ export class ThemeSettingsWriteError extends Schema.TaggedError<ThemeSettingsWri
     return `Could not write ${this.settingsPath}.`;
   }
 }
-
 export class ThemeFileUnreadableError extends Schema.TaggedError<ThemeFileUnreadableError>()(
   "ThemeFileUnreadableError",
   { filePath: Schema.String, cause: Schema.optional(Schema.Defect()) },
@@ -88,7 +88,6 @@ export class ThemeFileUnreadableError extends Schema.TaggedError<ThemeFileUnread
     return `Could not read ${this.filePath}.`;
   }
 }
-
 export class ThemeFileInvalidError extends Schema.TaggedError<ThemeFileInvalidError>()(
   "ThemeFileInvalidError",
   { filePath: Schema.String, cause: Schema.Defect() },
@@ -97,7 +96,6 @@ export class ThemeFileInvalidError extends Schema.TaggedError<ThemeFileInvalidEr
     return `${this.filePath} is not a valid theme file. Use a theme exported from Elysia, or a seeded file with name, appearance, canvas, and accent.`;
   }
 }
-
 export class ThemeFileTooLargeError extends Schema.TaggedError<ThemeFileTooLargeError>()(
   "ThemeFileTooLargeError",
   { filePath: Schema.String, limit: Schema.Number },
@@ -106,7 +104,6 @@ export class ThemeFileTooLargeError extends Schema.TaggedError<ThemeFileTooLarge
     return `${this.filePath} is larger than ${this.limit} bytes, which is more than a theme can publish.`;
   }
 }
-
 export class ThemeFileColorlessError extends Schema.TaggedError<ThemeFileColorlessError>()(
   "ThemeFileColorlessError",
   { filePath: Schema.String },
@@ -115,7 +112,6 @@ export class ThemeFileColorlessError extends Schema.TaggedError<ThemeFileColorle
     return `${this.filePath} has no colors to publish.`;
   }
 }
-
 export class ThemePublishError extends Schema.TaggedError<ThemePublishError>()(
   "ThemePublishError",
   { themesDir: Schema.String, cause: Schema.Defect() },
@@ -124,7 +120,6 @@ export class ThemePublishError extends Schema.TaggedError<ThemePublishError>()(
     return `Could not publish the theme into ${this.themesDir}.`;
   }
 }
-
 export class ThemeDestinationDirectoryError extends Schema.TaggedError<ThemeDestinationDirectoryError>()(
   "ThemeDestinationDirectoryError",
   { themeId: Schema.String, destinationPath: Schema.String },
@@ -133,12 +128,9 @@ export class ThemeDestinationDirectoryError extends Schema.TaggedError<ThemeDest
     return `${this.destinationPath} is a directory, so the theme cannot be published as "${this.themeId}". Move it, or pass another id with --id.`;
   }
 }
-
 const isThemeDestinationDirectoryError = Schema.is(ThemeDestinationDirectoryError);
-
 const INVALID_THEME_ID_REASON =
   "is not a valid theme id (lowercase letters, digits, and hyphens; not an appearance keyword)";
-
 export class ThemeIdUnknownError extends Schema.TaggedError<ThemeIdUnknownError>()(
   "ThemeIdUnknownError",
   { themeId: Schema.String, known: Schema.Array(Schema.String) },
@@ -147,7 +139,6 @@ export class ThemeIdUnknownError extends Schema.TaggedError<ThemeIdUnknownError>
     return `No theme named "${this.themeId}". Available: ${this.known.join(", ")}. Publish one by passing a theme file instead of an id.`;
   }
 }
-
 export class ThemeIdInvalidError extends Schema.TaggedError<ThemeIdInvalidError>()(
   "ThemeIdInvalidError",
   { themeId: Schema.String },
@@ -156,7 +147,6 @@ export class ThemeIdInvalidError extends Schema.TaggedError<ThemeIdInvalidError>
     return `"${this.themeId}" ${INVALID_THEME_ID_REASON}.`;
   }
 }
-
 export class ThemeFileIdInvalidError extends Schema.TaggedError<ThemeFileIdInvalidError>()(
   "ThemeFileIdInvalidError",
   { themeId: Schema.String, filePath: Schema.String },
@@ -165,7 +155,6 @@ export class ThemeFileIdInvalidError extends Schema.TaggedError<ThemeFileIdInval
     return `"${this.themeId}" ${INVALID_THEME_ID_REASON}. Pass one with --id.`;
   }
 }
-
 export class ThemeIdFlagUnusedError extends Schema.TaggedError<ThemeIdFlagUnusedError>()(
   "ThemeIdFlagUnusedError",
   { themeId: Schema.String },
@@ -174,25 +163,21 @@ export class ThemeIdFlagUnusedError extends Schema.TaggedError<ThemeIdFlagUnused
     return `--id names a theme file's published id, but "${this.themeId}" is a theme id, not a file.`;
   }
 }
-
 export class ThemeTargetMissingError extends Schema.TaggedError<ThemeTargetMissingError>()(
   "ThemeTargetMissingError",
-  {},
+  { clearCommand: Schema.String },
 ) {
   override get message(): string {
-    return "Provide a theme id or file, or run `elysia theme clear` to remove the theme.";
+    return `Provide a theme id or file, or run \`${this.clearCommand}\` to remove the theme.`;
   }
 }
-
 const envT3Home = Config.String("ELYSIA_HOME").pipe(Config.option);
 const DEV_STATE_PLACEHOLDER_URL = new URL("http://localhost");
-
 const hasLiveServer = (statePath: string) =>
   readPersistedServerRuntimeState(statePath).pipe(
     Effect.map((state) => Option.isSome(state) && isProcessAlive(state.value.pid)),
     Effect.orElseSucceed(() => false),
   );
-
 export const resolveSettingsPaths = Effect.fn(function* (explicitBaseDir: Option.Option<string>) {
   const envHome = Option.filter(yield* envT3Home, (value) => value.trim().length > 0);
   const configuredBaseDir = Option.orElse(explicitBaseDir, () => envHome);
@@ -215,7 +200,6 @@ export const resolveSettingsPaths = Effect.fn(function* (explicitBaseDir: Option
     themesDir: derivedPaths.environmentThemesDir,
   };
 });
-
 /** Propagate read errors to avoid overwriting unread settings with a sparse file. */
 export const readSettingsObject = Effect.fn(function* (settingsPath: string) {
   const fs = yield* FileSystem.FileSystem;
@@ -223,50 +207,107 @@ export const readSettingsObject = Effect.fn(function* (settingsPath: string) {
     .exists(settingsPath)
     .pipe(Effect.mapError((cause) => new ThemeSettingsUnreadableError({ settingsPath, cause })));
   if (!exists) return { raw: "", settings: {} };
-
   const raw = yield* fs
     .readFileString(settingsPath)
     .pipe(Effect.mapError((cause) => new ThemeSettingsUnreadableError({ settingsPath, cause })));
   if (raw.trim().length === 0) return { raw, settings: {} };
-
   const settings = yield* decodeSettingsJson(raw).pipe(
     Effect.mapError((cause) => new ThemeSettingsMalformedError({ settingsPath, cause })),
   );
   return { raw, settings };
 });
-
 /** The server's in-process semaphore cannot serialize writes from this process. */
 const CONCURRENT_WRITE_ATTEMPTS = 5;
-
-/** Rewrites only the keys `update` changes; a running server picks the file up as it is saved. */
+const SETTINGS_LOCK_RETRIES = 20;
+const SETTINGS_LOCK_STALE_MS = 30000;
+const isLockedError = (cause: unknown) =>
+  (
+    cause as {
+      readonly code?: unknown;
+    } | null
+  )?.code === "ELOCKED";
+/**
+ * Rewrites only the keys `update` changes; a running server picks the file up as it is saved.
+ * The lock serializes separate CLI processes, whose read-check-rename would otherwise each
+ * write back the keys they read and silently drop the other process's update.
+ */
 export const updateSettingsFile = Effect.fn(function* (
   settingsPath: string,
   update: (settings: Readonly<Record<string, unknown>>) => Record<string, unknown>,
 ) {
   const fs = yield* FileSystem.FileSystem;
-
-  for (let attempt = 1; ; attempt++) {
+  const path = yield* Path.Path;
+  const targetPath = yield* resolveSymlinkTarget(settingsPath).pipe(
+    Effect.mapError((cause) => new ThemeSettingsWriteError({ settingsPath, cause })),
+  );
+  const targetDirectory = path.dirname(targetPath);
+  yield* fs
+    .makeDirectory(targetDirectory, { recursive: true })
+    .pipe(Effect.mapError((cause) => new ThemeSettingsWriteError({ settingsPath, cause })));
+  const canonicalDirectory = yield* fs
+    .realPath(targetDirectory)
+    .pipe(Effect.mapError((cause) => new ThemeSettingsWriteError({ settingsPath, cause })));
+  const lockTargetPath = path.join(canonicalDirectory, path.basename(targetPath));
+  const lockfilePath = path.join(canonicalDirectory, `.${path.basename(targetPath)}.lock`);
+  const attemptUpdate = Effect.gen(function* () {
     const { raw, settings } = yield* readSettingsObject(settingsPath);
     const contents = yield* encodeSettingsJson(update(settings));
-    const current = yield* fs.readFileString(settingsPath).pipe(Effect.orElseSucceed(() => ""));
-    if (current !== raw) {
-      if (attempt >= CONCURRENT_WRITE_ATTEMPTS) {
-        return yield* new ThemeSettingsBusyError({
-          settingsPath,
-          attempts: CONCURRENT_WRITE_ATTEMPTS,
-        });
-      }
-      continue;
-    }
-
     yield* writeFileStringAtomically({
-      filePath: settingsPath,
+      filePath: lockTargetPath,
       contents: `${contents}\n`,
-    }).pipe(Effect.mapError((cause) => new ThemeSettingsWriteError({ settingsPath, cause })));
-    return;
-  }
+      // The server does not take the lock, and a process suspended past its lease loses it, so
+      // the file can still change until the rename.
+      beforeRename: fs.readFileString(lockTargetPath).pipe(
+        Effect.orElseSucceed(() => ""),
+        Effect.flatMap((current) =>
+          current === raw
+            ? Effect.void
+            : Effect.fail(
+                new ThemeSettingsBusyError({ settingsPath, attempts: CONCURRENT_WRITE_ATTEMPTS }),
+              ),
+        ),
+      ),
+    }).pipe(
+      Effect.catchTags({
+        PlatformError: (cause) => Effect.fail(new ThemeSettingsWriteError({ settingsPath, cause })),
+      }),
+    );
+  });
+  yield* Effect.scoped(
+    Effect.acquireRelease(
+      Effect.tryPromise({
+        try: () =>
+          lock(lockTargetPath, {
+            realpath: false,
+            lockfilePath,
+            stale: SETTINGS_LOCK_STALE_MS,
+            retries: {
+              retries: SETTINGS_LOCK_RETRIES,
+              factor: 1.5,
+              minTimeout: 20,
+              maxTimeout: 200,
+            },
+            // The check before the rename covers a lost lease; the default handler throws.
+            onCompromised: () => {},
+          }),
+        catch: (cause) =>
+          isLockedError(cause)
+            ? new ThemeSettingsBusyError({ settingsPath, attempts: SETTINGS_LOCK_RETRIES })
+            : new ThemeSettingsWriteError({ settingsPath, cause }),
+      }),
+      (release) => Effect.promise(() => release().catch(() => undefined)),
+    ).pipe(
+      Effect.andThen(
+        attemptUpdate.pipe(
+          Effect.retry({
+            times: CONCURRENT_WRITE_ATTEMPTS - 1,
+            while: (error) => error._tag === "ThemeSettingsBusyError",
+          }),
+        ),
+      ),
+    ),
+  );
 });
-
 const writeDefaultTheme = Effect.fn(function* (input: {
   readonly settingsPath: string;
   readonly themeId: string;
@@ -283,7 +324,6 @@ const writeDefaultTheme = Effect.fn(function* (input: {
         ),
   );
 });
-
 const publishThemeFile = Effect.fn(function* (input: {
   readonly themesDir: string;
   readonly filePath: string;
@@ -305,7 +345,6 @@ const publishThemeFile = Effect.fn(function* (input: {
       limit: MAX_THEME_FILE_BYTES,
     });
   }
-
   const resolvedSource = yield* fs
     .realPath(input.filePath)
     .pipe(
@@ -315,7 +354,6 @@ const publishThemeFile = Effect.fn(function* (input: {
   if (raw === null) {
     return yield* new ThemeFileUnreadableError({ filePath: input.filePath });
   }
-
   const decoded = decodeThemeFileJsonExit(raw);
   if (decoded._tag === "Failure") {
     return yield* new ThemeFileInvalidError({ filePath: input.filePath, cause: decoded.cause });
@@ -323,21 +361,23 @@ const publishThemeFile = Effect.fn(function* (input: {
   if (!environmentThemeFileHasColors(decoded.value)) {
     return yield* new ThemeFileColorlessError({ filePath: input.filePath });
   }
-
   const fileBasename = path.basename(input.filePath).replace(THEME_JSON_SUFFIX, "");
   const themeId = Option.getOrElse(input.explicitId, () => fileBasename);
   // Match watcher validation so published files will not be skipped.
   if (!isEnvironmentThemeId(themeId) || UNPUBLISHABLE_THEME_IDS.has(themeId)) {
     return yield* new ThemeFileIdInvalidError({ themeId, filePath: input.filePath });
   }
-
+  if (decoded.value.css !== undefined && themeCssLoadsRemoteFiles(decoded.value.css)) {
+    return yield* new EnvironmentThemeRefusedError({
+      themeId,
+      problem: CSS_LOADS_FILES,
+    });
+  }
   const destinationPath = path.join(input.themesDir, `${themeId}.json`);
   const stagingPath = `${destinationPath}.staging-${process.pid}`;
   const whileLocked = yield* acquireThemePublishLock(input.themesDir, themeId);
-
   const publishFailure = (cause: unknown) =>
     new ThemePublishError({ themesDir: input.themesDir, cause });
-
   const destinationIsDirectory = yield* Effect.try({
     try: () => NodeFS.lstatSync(destinationPath, { throwIfNoEntry: false })?.isDirectory() ?? false,
     catch: publishFailure,
@@ -345,9 +385,7 @@ const publishThemeFile = Effect.fn(function* (input: {
   if (destinationIsDirectory) {
     return yield* new ThemeDestinationDirectoryError({ themeId, destinationPath });
   }
-
   const publishedBefore = yield* readPublishedThemes(input.themesDir);
-
   // O_EXCL prevents following a symlink at the predictable staging path.
   // Preserve bytes exactly: even an added newline could exceed the watcher's size limit.
   const stagedIno = yield* Effect.try({
@@ -369,7 +407,6 @@ const publishThemeFile = Effect.fn(function* (input: {
     },
     catch: publishFailure,
   });
-
   const backupPath = yield* Effect.try({
     try: () => {
       // A fresh path leaves any backup from a crashed publish intact.
@@ -406,7 +443,6 @@ const publishThemeFile = Effect.fn(function* (input: {
       }),
     ),
   );
-
   const revert = whileLocked(
     Effect.sync(() => {
       try {
@@ -438,7 +474,6 @@ const publishThemeFile = Effect.fn(function* (input: {
       if (backupPath !== null) NodeFS.unlinkSync(backupPath);
     } catch {}
   });
-
   yield* Effect.try({
     try: () => NodeFS.renameSync(stagingPath, destinationPath),
     catch: publishFailure,
@@ -457,16 +492,13 @@ const publishThemeFile = Effect.fn(function* (input: {
     ),
     Effect.onError(() => revert),
   );
-
   return { themeId, revert, cleanup };
 });
-
 /** Web and desktop cannot resolve the mobile default, and mobile does not follow this setting. */
 const resolvableThemeIds = Effect.fn(function* (themesDir: string) {
   const published = yield* readPublishedThemes(themesDir);
   return [...BUILT_IN_THEME_IDS, ...published.map((theme) => theme.id)].toSorted();
 });
-
 const themeSetCommand = Command.make("set", {
   baseDir: baseDirFlag,
   id: Flag.String("id").pipe(
@@ -487,10 +519,11 @@ const themeSetCommand = Command.make("set", {
       const fs = yield* FileSystem.FileSystem;
       let target = yield* expandHomePath(flags.theme.trim());
       if (target.length === 0) {
-        return yield* new ThemeTargetMissingError();
+        return yield* new ThemeTargetMissingError({
+          clearCommand: yield* resolveHostCliHint("theme clear", flags.baseDir),
+        });
       }
       const paths = yield* resolveSettingsPaths(flags.baseDir);
-
       // A bare theme id must not publish a same-named file that happens to exist in cwd.
       const looksLikePath =
         THEME_JSON_SUFFIX.test(target) ||
@@ -536,7 +569,6 @@ const themeSetCommand = Command.make("set", {
       } else {
         return yield* new ThemeIdInvalidError({ themeId: target });
       }
-
       yield* writeDefaultTheme({ settingsPath: paths.settingsPath, themeId }).pipe(
         Effect.onError(() => revertPublish),
       );
@@ -546,10 +578,17 @@ const themeSetCommand = Command.make("set", {
           ? `Published ${target} as "${themeId}" and set it as the environment theme.\n`
           : `Environment theme set to "${themeId}" in ${paths.settingsPath}.\n`,
       );
-    }).pipe(Effect.scoped),
+    }).pipe(
+      Effect.scoped,
+      // Without a cause, the message is the whole story: print it, not a stack.
+      Effect.catchIf(
+        (error) => error.cause === undefined,
+        (error) =>
+          Effect.fail(new CliError.UserError({ cause: error, userMessage: error.message })),
+      ),
+    ),
   ),
 );
-
 const themeClearCommand = Command.make("clear", { baseDir: baseDirFlag }).pipe(
   Command.withDescription("Remove the environment's theme; clients keep what they have."),
   Command.withHandler((flags) =>
@@ -560,7 +599,6 @@ const themeClearCommand = Command.make("clear", { baseDir: baseDirFlag }).pipe(
     }),
   ),
 );
-
 const themeShowCommand = Command.make("show", { baseDir: baseDirFlag }).pipe(
   Command.withDescription("Show the environment's theme and its published themes."),
   Command.withHandler((flags) =>
@@ -571,11 +609,9 @@ const themeShowCommand = Command.make("show", { baseDir: baseDirFlag }).pipe(
         typeof settings.defaultTheme === "string" && settings.defaultTheme.length > 0
           ? settings.defaultTheme
           : null;
-
       const published = (yield* readPublishedThemes(paths.themesDir))
         .map((theme) => theme.id)
         .toSorted();
-
       yield* Console.log(
         defaultTheme === null
           ? "Environment theme: not set.\n"
@@ -589,7 +625,6 @@ const themeShowCommand = Command.make("show", { baseDir: baseDirFlag }).pipe(
     }),
   ),
 );
-
 export const themeCommand = Command.make("theme").pipe(
   Command.withDescription("Inspect and set environment-wide theme defaults."),
   Command.withSubcommands([themeSetCommand, themeClearCommand, themeShowCommand]),

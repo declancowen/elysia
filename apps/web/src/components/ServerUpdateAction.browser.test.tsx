@@ -1,32 +1,25 @@
 import { RegistryContext } from "@effect/atom-react";
-import {
-  AuthSessionState,
-  type EnvironmentId,
-  type ManagedPolicySummary,
-  type ServerInstallation,
-} from "@elysiatools/contracts";
+import { AuthSessionState } from "@elysiatools/contracts/auth";
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
-import { AsyncResult, Atom } from "effect/reactivity";
-import { useState, type ReactNode } from "react";
-import { page, userEvent } from "vite-plus/test/browser";
-import "~/index.css";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import { type ReactNode, useState } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { act, render, type Screen } from "../../test/render";
-import {
-  completeConfirmDialogClose,
-  readConfirmDialogState,
-  subscribeConfirmDialogHost,
-  resetConfirmDialogForTests,
-  respondToConfirmDialog,
-} from "~/confirmDialog";
+import { confirmDialogsFor, resetConfirmDialogForTests } from "~/confirmDialog";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import {
   ServerUpdateAction,
-  ServerUpdatesAction,
   ServerUpdateProgress,
+  ServerUpdatesAction,
   type ServerUpdateTarget,
 } from "./ServerUpdateAction";
+import { type ManagedPolicySummary } from "@elysiatools/contracts/managedPolicy";
+import { type ServerInstallation } from "@elysiatools/contracts/environment";
+import { page, userEvent } from "vite-plus/test/browser";
+import "~/index.css";
 import { BranchToolbarEnvironmentSelector } from "./BranchToolbarEnvironmentSelector";
 
 type SessionResult = AsyncResult.AsyncResult<AuthSessionState, Error>;
@@ -220,23 +213,33 @@ describe("ServerUpdateAction", () => {
   it("disables the existing update control when the company turns updates off", async () => {
     using _state = setup();
     setManagedPolicy(updatesOff);
-    await using screen = await renderAction();
-    expect(button(screen, "Update")!.disabled).toBe(true);
-    await click(screen, "Update");
+    await using screen = await renderAction({ appearance: "icon" });
+    const managedControl = screen.getByRole("group", {
+      name: "Example company manages Elysia updates.",
+    });
+    await expect.element(managedControl).toHaveAttribute("aria-disabled", "true");
+    expect(screen.container.querySelectorAll("button")).toHaveLength(1);
+    expect(button(screen)!.disabled).toBe(true);
+    expect(button(screen)!.getAttribute("aria-label")).toBe(
+      "Example company manages Elysia updates.",
+    );
+    await click(screen);
     expect(testState.updateServer).not.toHaveBeenCalled();
   });
 
   it("rechecks current company policy after desktop confirmation", async () => {
     using _state = setup();
-    using _host = { [Symbol.dispose]: subscribeConfirmDialogHost(() => {}) };
+    using _host = { [Symbol.dispose]: confirmDialogsFor(window).subscribe(() => {}) };
     await using screen = await renderAction({
       selfUpdate: "desktop-managed",
       desktopAppUpdate: true,
     });
     await click(screen, "Update");
-    expect(readConfirmDialogState().status).toBe("confirming");
+    expect(confirmDialogsFor(window).read().status).toBe("confirming");
     setManagedPolicy(updatesOff);
-    await act(async () => respondToConfirmDialog(true));
+    await act(async () =>
+      confirmDialogsFor(window).respond(confirmDialogsFor(window).read(), true),
+    );
     expect(testState.updateServer).not.toHaveBeenCalled();
     expect(testState.toast).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -354,7 +357,7 @@ describe("ServerUpdateAction", () => {
 
   it("updates remote desktop apps through the shared update flow after confirmation", async () => {
     using _state = setup();
-    using _host = { [Symbol.dispose]: subscribeConfirmDialogHost(() => {}) };
+    using _host = { [Symbol.dispose]: confirmDialogsFor(window).subscribe(() => {}) };
     testState.updateServer.mockResolvedValue(success("desktop-app", "0.0.34"));
 
     await using screen = await renderAction({
@@ -362,13 +365,15 @@ describe("ServerUpdateAction", () => {
       desktopAppUpdate: true,
     });
     await click(screen, "Update");
-    expect(readConfirmDialogState()).toEqual(
+    expect(confirmDialogsFor(window).read()).toEqual(
       expect.objectContaining({
         status: "confirming",
         message: expect.stringContaining("Test server"),
       }),
     );
-    await act(async () => respondToConfirmDialog(true));
+    await act(async () =>
+      confirmDialogsFor(window).respond(confirmDialogsFor(window).read(), true),
+    );
 
     expect(testState.updateServer).toHaveBeenCalledWith({
       environmentId: "env-test",
@@ -501,21 +506,23 @@ describe("ServerUpdatesAction", () => {
 
   it("asks once for desktop machines and cancels the entire batch", async () => {
     using _state = setup();
-    using _host = { [Symbol.dispose]: subscribeConfirmDialogHost(() => {}) };
+    using _host = { [Symbol.dispose]: confirmDialogsFor(window).subscribe(() => {}) };
     await using screen = await mount(
       targets.map((target, index) =>
         index < 2 ? { ...target, selfUpdate: "desktop-managed", desktopAppUpdate: true } : target,
       ),
     );
     await click(screen, "Update all");
-    expect(readConfirmDialogState()).toEqual(
+    expect(confirmDialogsFor(window).read()).toEqual(
       expect.objectContaining({
         status: "confirming",
         message: expect.stringContaining("Laptop, Office"),
       }),
     );
     expect(testState.updateServer).not.toHaveBeenCalled();
-    await act(async () => respondToConfirmDialog(false));
+    await act(async () =>
+      confirmDialogsFor(window).respond(confirmDialogsFor(window).read(), false),
+    );
     expect(testState.updateServer).not.toHaveBeenCalled();
     expect(button(screen, "Update all")!.disabled).toBe(false);
   });
@@ -589,7 +596,7 @@ describe("server updates from the environment selector", () => {
 
   it("confirms a locked chip update and honors cancellation before updating", async () => {
     using _state = setup();
-    using _host = { [Symbol.dispose]: subscribeConfirmDialogHost(() => {}) };
+    using _host = { [Symbol.dispose]: confirmDialogsFor(window).subscribe(() => {}) };
     testState.updateServer.mockResolvedValue(success("desktop-app"));
     await using _screen = await renderUpdate(
       <BranchToolbarEnvironmentSelector
@@ -601,18 +608,20 @@ describe("server updates from the environment selector", () => {
     );
     const chip = page.getByRole("button", { name: /Build box|Update/ });
     await userEvent.click(chip);
-    expect(readConfirmDialogState()).toMatchObject({
+    expect(confirmDialogsFor(window).read()).toMatchObject({
       status: "confirming",
       message: expect.stringContaining("Build box"),
     });
     expect(testState.updateServer).not.toHaveBeenCalled();
     await act(async () => {
-      respondToConfirmDialog(false);
-      completeConfirmDialogClose();
+      confirmDialogsFor(window).respond(confirmDialogsFor(window).read(), false);
+      confirmDialogsFor(window).completeClose(confirmDialogsFor(window).read());
     });
     expect(testState.updateServer).not.toHaveBeenCalled();
     await userEvent.click(chip);
-    await act(async () => respondToConfirmDialog(true));
+    await act(async () =>
+      confirmDialogsFor(window).respond(confirmDialogsFor(window).read(), true),
+    );
     expect(testState.updateServer).toHaveBeenCalledExactlyOnceWith({
       environmentId: localId,
       input: { targetVersion: "0.0.31" },
@@ -657,7 +666,7 @@ describe("server updates from the environment selector", () => {
 
   it("explains an unsupported desktop update in the picker without offering a runnable action", async () => {
     using _state = setup();
-    using _host = { [Symbol.dispose]: subscribeConfirmDialogHost(() => {}) };
+    using _host = { [Symbol.dispose]: confirmDialogsFor(window).subscribe(() => {}) };
     await using _screen = await renderUpdate(
       <BranchToolbarEnvironmentSelector
         environmentId={localId}
@@ -672,7 +681,7 @@ describe("server updates from the environment selector", () => {
     await expect.element(instruction).toBeVisible();
     await expect.element(instruction).toHaveAttribute("aria-disabled", "true");
     await userEvent.click(instruction, { force: true });
-    expect(readConfirmDialogState().status).toBe("idle");
+    expect(confirmDialogsFor(window).read().status).toBe("idle");
     expect(testState.updateServer).not.toHaveBeenCalled();
     expect(testState.openLink).not.toHaveBeenCalled();
   });

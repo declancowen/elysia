@@ -1,12 +1,11 @@
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
-  EnvironmentId,
-  ThreadId,
-  SourceControlProviderKind,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/auth";
+import { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import { SourceControlProviderKind } from "@elysiatools/contracts/sourceControl";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   useGitStackedAction,
@@ -21,6 +20,10 @@ const state = vi.hoisted(() => ({
   requests: [] as { action: string; environmentId: string | null }[],
 }));
 
+vi.mock("gt-react", async (importOriginal) => {
+  const gt = await importOriginal<typeof import("gt-react")>();
+  return { ...gt, useMessages: () => gt.mSource };
+});
 vi.mock("react", () => ({ useCallback: (callback: unknown) => callback }));
 vi.mock("@effect/atom-react", () => ({
   useAtomValue: () => ({ operation: null, error: null, isRunning: false }),

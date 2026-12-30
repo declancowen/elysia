@@ -1,4 +1,4 @@
-import { type ServerProvider } from "@elysiatools/contracts";
+import type { ServerProvider } from "@elysiatools/contracts/server";
 
 const CHECKED_AT_ONLY_KEYS = new Set(["usageLimits", "versionAdvisory"]);
 
@@ -25,15 +25,16 @@ function sameIgnoringCheckedAt(previous: object, next: object, nested: boolean):
 }
 
 /** Ignores checkedAt; requires config projection to preserve unchanged nested references. */
-export function reuseProvidersIgnoringCheckedAt(
-  previous: ReadonlyArray<ServerProvider> | null,
-  next: ReadonlyArray<ServerProvider>,
-): ReadonlyArray<ServerProvider> {
+export function reuseProvidersIgnoringCheckedAt<T extends ServerProvider>(
+  previous: ReadonlyArray<T> | null,
+  next: ReadonlyArray<T>,
+  key: (provider: T) => string = (provider) => provider.instanceId,
+): ReadonlyArray<T> {
   if (previous === null) return next;
-  const previousById = new Map(previous.map((provider) => [provider.instanceId, provider]));
+  const previousById = new Map(previous.map((provider) => [key(provider), provider]));
   let same = previous.length === next.length;
   const merged = next.map((provider, index) => {
-    const before = previousById.get(provider.instanceId);
+    const before = previousById.get(key(provider));
     const kept =
       before !== undefined && sameIgnoringCheckedAt(before, provider, false) ? before : provider;
     if (kept !== previous[index]) same = false;

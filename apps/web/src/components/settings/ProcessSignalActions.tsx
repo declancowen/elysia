@@ -1,5 +1,6 @@
-import { type ServerProcessSignal } from "@elysiatools/contracts";
+import type { ServerProcessSignal } from "@elysiatools/contracts/server";
 import { T, useGT, Var } from "gt-react";
+
 import { InlineButton } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 

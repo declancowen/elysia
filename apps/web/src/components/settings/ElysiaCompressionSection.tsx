@@ -3,11 +3,11 @@ import { useState } from "react";
 import {
   isElysiaCompressionMethod,
   resolveElysiaCompressionControl,
-  type EnvironmentId,
   type ProviderAuthState,
-  type ProviderInstanceId,
-  type ServerProvider,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/providerSetup";
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { type ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import { type ServerProvider } from "@elysiatools/contracts/server";
 import { settlePromise } from "@elysiatools/client-runtime/state/runtime";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentQuery } from "../../state/query";
@@ -45,7 +45,9 @@ export function ElysiaCompressionSection({
   const gt = useGT();
   const target = { environmentId, input: { instanceId } };
   const { data: auth } = useEnvironmentQuery(serverEnvironment.providerAuthState(target));
-  const start = useAtomCommand(serverEnvironment.startProviderAuth, "Change compression");
+  const start = useAtomCommand(serverEnvironment.startProviderAuth, {
+    label: "Change compression",
+  });
   const [pending, setPending] = useState(false);
   const compression = provider?.elysiaCompression;
   const { status, active, enabled, required, methodId, message, failed } = compressionPresentation(

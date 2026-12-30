@@ -1,8 +1,9 @@
+import * as PortScanner from "../../preview/PortScanner.ts";
+import * as ProviderEventLoggers from "@elysiatools/provider-core/server/ProviderEventLoggers";
+import { ClaudeSettings } from "@elysiatools/contracts/settings";
 import {
-  ClaudeSettings,
   CommandId,
   EnvironmentId,
-  ProviderInstanceId,
   ProviderSessionId,
   ProjectId,
   RunId,
@@ -10,7 +11,8 @@ import {
   NodeId,
   MessageId,
   ThreadId,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
 import { describe, it } from "@effect/vitest";
 import { expect } from "vite-plus/test";
 import * as Schema from "effect/Schema";
@@ -23,7 +25,7 @@ import * as Path from "effect/Path";
 import * as Layer from "effect/Layer";
 import * as DateTime from "effect/DateTime";
 import * as Stream from "effect/Stream";
-import type { ClaudeAgentSdkQueryOptions } from "./ClaudeAdapterV2.ts";
+import type { ClaudeAgentSdkQueryOptions } from "./ClaudeAdapter.ts";
 import * as IdAllocator from "@elysiatools/provider-core/server/IdAllocator";
 import * as CommandPolicy from "../CommandPolicy.ts";
 import { elysiaModelCatalog } from "../../provider/ElysiaModelCatalog.ts";
@@ -32,9 +34,21 @@ import type { McpProviderSessionConfig } from "@elysiatools/provider-core/server
 import {
   claudeMcpQueryOverrides,
   makeClaudeQueryOptions,
-  makeClaudeAdapterV2,
+  makeClaudeAdapter,
   ClaudeAgentSdkQueryRunner,
-} from "./ClaudeAdapterV2.ts";
+  layerQueryRunner,
+} from "./ClaudeAdapter.ts";
+
+const nativeQueryRunnerLayer = layerQueryRunner.pipe(
+  Layer.provide(PortScanner.layerTest),
+  Layer.provide(
+    Layer.succeed(
+      ProviderEventLoggers.ProviderEventLoggers,
+      ProviderEventLoggers.NoOpProviderEventLoggers,
+    ),
+  ),
+  Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+);
 
 const decodeClaudeSettings = Schema.decodeSync(ClaudeSettings);
 const modelCatalog = elysiaModelCatalog(["gpt-5-4", "deepseek-v4.1-flash"]);
@@ -56,7 +70,7 @@ describe("Elysia V2 runtime boundary", () => {
                 ? "x-portkey-config: fixture\nx-portkey-beta: use-responses-api"
                 : "x-portkey-config: fixture";
             let openedOptions: ClaudeAgentSdkQueryOptions | undefined;
-            const adapter = yield* makeClaudeAdapterV2({
+            const adapter = yield* makeClaudeAdapter({
               random: yield* SecureRandom.SecureRandom,
               instanceId,
               settings: decodeClaudeSettings({ homePath: profile }),
@@ -93,6 +107,7 @@ describe("Elysia V2 runtime boundary", () => {
                       mcpSubmitOAuthCallbackUrl: () => Effect.void,
                       reconnectMcpServer: () => Effect.void,
                       backgroundTasks: () => Effect.succeed(false),
+                      hasListeningServer: Effect.succeed(false),
                       mcpServerStatus: Effect.succeed([]),
                       readMcpResource: () => Effect.die("unexpected MCP resource read"),
                       callMcpTool: () => Effect.die("unexpected MCP tool call"),
@@ -192,7 +207,7 @@ describe("Elysia V2 runtime boundary", () => {
             Layer.mergeAll(
               NodeServices.layer,
               NodeCrypto.layer,
-              IdAllocator.layer,
+              IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layer)),
               McpProviderSessions.layer,
             ),
           ),
@@ -216,13 +231,20 @@ describe("Elysia V2 runtime boundary", () => {
             runtimeMode: "full-access",
             interactionMode: "default",
           } as const;
-          const adapter = yield* makeClaudeAdapterV2({
+          const transcriptDirectories: string[] = [];
+          const adapter = yield* makeClaudeAdapter({
             random: yield* SecureRandom.SecureRandom,
             instanceId,
             settings: decodeClaudeSettings({ homePath: profile }),
             environment: { ELYSIA_PROFILE_ROOT: profile },
             attachmentsDir: profile,
-            fileSystem,
+            fileSystem: {
+              ...fileSystem,
+              readDirectoryEntries: (directory) => {
+                transcriptDirectories.push(directory);
+                return fileSystem.readDirectoryEntries(directory);
+              },
+            },
             path,
             idAllocator: yield* IdAllocator.IdAllocatorV2,
             queryRunner: yield* ClaudeAgentSdkQueryRunner,
@@ -260,26 +282,41 @@ describe("Elysia V2 runtime boundary", () => {
           });
           const failure = yield* runtime.resumeThread({ providerThread }).pipe(Effect.flip);
           expect(failure._tag).toBe("ProviderAdapterResumeThreadError");
+          expect(failure.cause).toMatchObject({ _tag: "ClaudeAgentSdkQueryRunnerError" });
+          expect(transcriptDirectories).toEqual([]);
           const project = path.join(profile, "projects", "encoded-project");
           yield* fileSystem.makeDirectory(project, { recursive: true });
           yield* fileSystem.writeFileString(
             path.join(project, "native-resume-fixture.jsonl"),
-            "{}\n",
+            JSON.stringify({
+              type: "user",
+              uuid: "aaaaaaaa-0000-4000-8000-000000000001",
+              sessionId: "native-resume-fixture",
+              message: { role: "user", content: "Existing prompt" },
+            }) + "\n",
           );
-          expect((yield* runtime.resumeThread({ providerThread })).nativeThreadRef).toEqual(
-            providerThread.nativeThreadRef,
-          );
+          const resumed = yield* runtime.resumeThread({ providerThread }).pipe(Effect.result);
+          expect(transcriptDirectories).toEqual([path.join(profile, "projects")]);
+          expect(resumed).toMatchObject({
+            _tag: "Success",
+            success: { nativeThreadRef: providerThread.nativeThreadRef },
+          });
         }).pipe(
           Effect.provide(
             Layer.mergeAll(
               NodeServices.layer,
               NodeCrypto.layer,
-              IdAllocator.layer,
+              IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layer)),
               McpProviderSessions.layer,
-              Layer.mock(ClaudeAgentSdkQueryRunner)({
-                allocateSessionId: Effect.succeed("native-resume-fixture"),
-                open: () => Effect.die("Resume validation must precede any query or user prompt."),
-              }),
+              Layer.effect(
+                ClaudeAgentSdkQueryRunner,
+                Effect.map(ClaudeAgentSdkQueryRunner, (real) => ({
+                  ...real,
+                  allocateSessionId: Effect.succeed("native-resume-fixture"),
+                  open: () =>
+                    Effect.die("Resume validation must precede any query or user prompt."),
+                })),
+              ).pipe(Layer.provide(nativeQueryRunnerLayer)),
             ),
           ),
         ),
@@ -461,7 +498,7 @@ describe("Elysia V2 runtime boundary", () => {
   it.effect("forks through V2 portable context instead of the ambient Claude profile", () =>
     Effect.gen(function* () {
       const instanceId = ProviderInstanceId.make("claudeAgent");
-      const adapter = yield* makeClaudeAdapterV2({
+      const adapter = yield* makeClaudeAdapter({
         random: yield* SecureRandom.SecureRandom,
         instanceId,
         settings: decodeClaudeSettings({}),
@@ -494,10 +531,10 @@ describe("Elysia V2 runtime boundary", () => {
         Layer.mergeAll(
           NodeServices.layer,
           NodeCrypto.layer,
-          IdAllocator.layer,
+          IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layer)),
           McpProviderSessions.layer,
           CommandPolicy.layer,
-          Layer.mock(ClaudeAgentSdkQueryRunner)({}),
+          nativeQueryRunnerLayer,
         ),
       ),
     ),

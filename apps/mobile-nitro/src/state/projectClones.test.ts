@@ -1,5 +1,7 @@
-import { EnvironmentId, ProjectId, type ProjectCloneSnapshot } from "@elysiatools/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import { EnvironmentId, ProjectId } from "@elysiatools/contracts/baseSchemas";
+import type { ProjectCloneSnapshot } from "@elysiatools/contracts/projectClone";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { expect, it, vi } from "vite-plus/test";
 
 const { clones } = vi.hoisted(() => ({

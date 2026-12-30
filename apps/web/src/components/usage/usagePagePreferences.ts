@@ -1,4 +1,4 @@
-import { UsageProviderKind } from "@elysiatools/contracts";
+import { UsageProviderKind } from "@elysiatools/contracts/usage";
 import * as Schema from "effect/Schema";
 import { getLocalStorageItem, setLocalStorageItem } from "../../hooks/useLocalStorage";
 

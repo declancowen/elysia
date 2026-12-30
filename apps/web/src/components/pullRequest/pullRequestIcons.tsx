@@ -8,7 +8,7 @@ import {
   Unlink2Icon,
   TriangleAlertIcon,
 } from "~/icons";
-import { type PullRequestState } from "@elysiatools/contracts";
+import type { PullRequestState } from "@elysiatools/contracts/pullRequest";
 import { msg } from "gt-react";
 import type { Unresolved } from "~/i18n/messages";
 

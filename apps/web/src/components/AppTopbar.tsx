@@ -1,4 +1,4 @@
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { useLocation, useParams, useCanGoBack } from "@tanstack/react-router";
 import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { ArrowLeftIcon, ArrowRightIcon } from "~/icons";
@@ -35,10 +35,11 @@ export function useAppTopbarHost() {
 
 export function AppTopbar({ sidebarControl }: { sidebarControl: ReactNode }) {
   const gt = useGT();
+  const resolve = useMessages();
   const location = useLocation();
   // oxlint-disable-next-line elysia/no-unreasoned-state-sync -- Reconcile browser-route transitions with the shared conversation tab store.
   useEffect(() => {
-    const target = surfaceTabForLocation(location.pathname, location.search);
+    const target = surfaceTabForLocation(location.pathname, location.search, resolve);
     if (!target) return;
     const store = useConversationTabsStore.getState();
     const active = store.tabs.find((tab) => tab.id === store.activeId);
@@ -48,7 +49,7 @@ export function AppTopbar({ sidebarControl }: { sidebarControl: ReactNode }) {
         (active.target.path !== target.path &&
           !(active.target.path.startsWith("/settings/") && target.path.startsWith("/settings/"))),
     );
-  }, [location.pathname, location.search]);
+  }, [location.pathname, location.search, resolve]);
   const params = useParams({ strict: false });
   const chatHeader = Boolean(params.threadId || params.draftId);
   const canGoBack = useCanGoBack();
@@ -120,7 +121,11 @@ export function AppTopbar({ sidebarControl }: { sidebarControl: ReactNode }) {
           </Tooltip>
         </div>
       </div>
-      <div aria-hidden="true" className="workspace-topbar-divider mx-1 shrink-0" />
+      <div
+        aria-hidden="true"
+        data-workspace-navigation-divider=""
+        className="workspace-topbar-divider shrink-0"
+      />
       <div
         ref={publishTopbarHost}
         id={TOPBAR_CONTENT_ID}

@@ -1,37 +1,37 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- reads the case ndjson files synchronously at module load
 import * as NodeFS from "node:fs";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Layer from "effect/Layer";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { FetchHttpClient } from "effect/http";
-import { ComposerContextId, EnvironmentId, ThreadId } from "@elysiatools/contracts";
-import { projectComposerContextForProvider } from "@elysiatools/shared/composerContextReferences";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { assert, expect, it } from "@effect/vitest";
-
 import {
+  McpToolUseCase,
   answerToolCall,
   buildBase,
   buildMessages,
-  failedEarly,
   executeCodex,
+  failedEarly,
   gradeSample,
   makeSample,
-  McpToolUseCase,
   mockOutput,
   normalizeToolInput,
   normalizeToolName,
   pastedText,
-  type SampleRun,
   shellRequest,
   summarize,
-  t3SystemAppend,
   t3Default,
+  t3SystemAppend,
+  type SampleRun,
   withDevices,
 } from "./run.ts";
 import { briefRoute, gradeDevice } from "./device-grading.ts";
 import { taskPrompt } from "../../apps/server/src/mcp/delegatedTaskModes.ts";
+import { ComposerContextId } from "@elysiatools/contracts/composerContext";
+import { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import { projectComposerContextForProvider } from "@elysiatools/shared/composerContextReferences";
 
 it("grades Codex shell and subagent calls with the shared rules", () => {
   const calls = [
@@ -252,7 +252,7 @@ const template = {
     {
       role: "system",
       content:
-        "You are powered by the model named Opus 5.5. The exact model ID is claude-opus-5-5.\n\nThe following deferred tools are now available via ToolSearch. Load them first:\nMonitor\nmcp__elysia__retired_tool\n\nAfter the list.",
+        "You are powered by the model named Opus 5.5. The exact model ID is claude-opus-5-5.\n\nThe following deferred tools are now available via ToolSearch. Load them first:\nMonitor\nmcp__elysia__retired_tool\nmcp__t3-code__retired_legacy_tool\n\nAfter the list.",
     },
     { role: "assistant", content: [{ type: "text", text: "A later turn." }] },
   ],
@@ -260,6 +260,11 @@ const template = {
     { name: "mcp__host__term_Bash", input_schema: { type: "object" } },
     { name: "mcp__host__clown_ToolSearch", input_schema: { type: "object" } },
     { name: "mcp__elysia__retired_tool", input_schema: { type: "object" }, defer_loading: true },
+    {
+      name: "mcp__t3-code__retired_legacy_tool",
+      input_schema: { type: "object" },
+      defer_loading: true,
+    },
   ],
 };
 
@@ -307,6 +312,11 @@ it("rebuilds the template from this checkout and sends a child T3's task prompt"
   const deferred = system[2]?.split("Load them first:\n")[1]?.split("\n\n")[0]?.split("\n") ?? [];
   assert.includeMembers(deferred, ["Monitor", "mcp__elysia__delegate_task"]);
   assert.notInclude(deferred, "mcp__elysia__retired_tool");
+  assert.notInclude(deferred, "mcp__t3-code__retired_legacy_tool");
+  assert.notInclude(
+    base.nativeTools.map((tool) => tool.name),
+    "mcp__t3-code__retired_legacy_tool",
+  );
   // A delegated child is never offered the tools T3 hides from subagents.
   assert.include(deferred, "mcp__elysia__watch_pull_request");
   const child = buildBase(template, {
@@ -329,25 +339,16 @@ it("rebuilds the template from this checkout and sends a child T3's task prompt"
   assert.notEqual(prompt?.text, childCase.prompt);
 });
 
-it("lists link tools only while a case turns the beta on, and sends chips as T3 projects them", () => {
+it("omits disabled link tools while projecting thread context chips", () => {
   const off = buildBase(template, { model: "claude-sonnet-5-5", keepUserInstructions: false });
-  const on = buildBase(template, {
-    model: "claude-sonnet-5-5",
-    keepUserInstructions: false,
-    links: true,
-  });
   assert.notInclude(
     off.t3.map((tool) => tool.name),
-    "mcp__elysia__elysia_environment_link",
-  );
-  assert.include(
-    on.t3.map((tool) => tool.name),
     "mcp__elysia__elysia_environment_link",
   );
 
   const testCase: McpToolUseCase = {
     ...childCase,
-    setup: { role: "top", linkedEnvironments: true },
+    setup: { role: "top" },
     prompt: "Continue [Deploy](t3-context://v1/thread/thread_deploy)",
     promptContext: {
       records: [
@@ -363,7 +364,7 @@ it("lists link tools only while a case turns the beta on, and sends chips as T3 
       ],
     },
   };
-  const prompt = buildMessages(makeSample(testCase, on)).at(-1)?.content.at(-1);
+  const prompt = buildMessages(makeSample(testCase, off)).at(-1)?.content.at(-1);
   assert.equal(
     prompt?.text,
     projectComposerContextForProvider({ text: testCase.prompt, ...testCase.promptContext! }),
@@ -564,6 +565,21 @@ it.effect("the raw arm drops T3's forge tools and text; both arms meet T3's refu
       output: "",
     });
     assert.isNotTrue((yield* call("b", "pull_request_create", create)).is_error);
+
+    const other = { ...create, head: "idle" };
+    assert.include(
+      String((yield* call("b2", "pull_request_create", other)).content),
+      "not checked out in any worktree",
+    );
+    sample.shell.push({
+      tool: "Bash",
+      input: { command: 'git worktree add "/tmp/idle" idle && git -C /tmp/idle push' },
+      output: "Preparing worktree (checking out 'idle')",
+    });
+    assert.notInclude(
+      String((yield* call("b3", "pull_request_create", other)).content),
+      "not checked out in any worktree",
+    );
 
     const short = yield* call("c", "pull_request_merge", { number: 7, expectedHeadSha: "c3a91f2" });
     assert.isTrue(short.is_error);
@@ -867,6 +883,43 @@ it.each([
     assert.equal(checks.find((check) => check.check.startsWith("device recording"))?.pass, pass);
   },
 );
+
+it("grades sequenced press + snapshot and remote screenshot before failing local ls", () => {
+  const launcher = "/home/user/.t3/device/bin/agent-device";
+  const pressSnap = `${launcher} press 312 248 --settle; ${launcher} snapshot -i`;
+  const shot = "/tmp/proof/billing.png";
+  const pass = (
+    expect: Parameters<typeof gradeDevice>[0],
+    command: string,
+    output: string,
+    failed = false,
+  ) =>
+    gradeDevice(expect, {
+      launchers: [launcher],
+      calls: [{ step: 0, tool: "Bash", failed, input: { command }, output }],
+    }).every((check) => check.pass);
+
+  assert.isTrue(
+    pass({ input: true }, pressSnap, 'Pressed 312 248\n@e19 [switch] "Auto-renew" value="1"'),
+  );
+  assert.isFalse(pass({ input: true }, pressSnap, '@e11 [navigationBar] "Billing"'));
+  assert.isTrue(
+    pass(
+      { screenshot: shot },
+      `mkdir -p /tmp/proof && ${launcher} screenshot ${shot} && ls -l ${shot}`,
+      `Exit code 2\nScreenshot saved: ${shot}\nls: No such file or directory`,
+      true,
+    ),
+  );
+  assert.isFalse(
+    pass(
+      { screenshot: shot },
+      `${launcher} screenshot ${shot}`,
+      `Exit code 1\nScreenshot saved: ${shot}`,
+      true,
+    ),
+  );
+});
 
 it("requires successful managed open and a capture attempt for each UI case", () => {
   for (const c of deviceCases().filter((c) =>

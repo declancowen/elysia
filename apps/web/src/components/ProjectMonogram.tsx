@@ -1,4 +1,4 @@
-import { type ProjectIconColor } from "@elysiatools/contracts";
+import type { ProjectIconColor } from "@elysiatools/contracts/project";
 import { projectIconColorClassName } from "../projectIconColors";
 import { cn } from "~/lib/utils";
 

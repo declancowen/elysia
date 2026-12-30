@@ -1,4 +1,4 @@
-import type { EnvironmentId, ThreadId } from "@elysiatools/contracts";
+import type { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
 import type { AppShortcutItem } from "app-t3platform";
 import { msg } from "gt-i18n";
 

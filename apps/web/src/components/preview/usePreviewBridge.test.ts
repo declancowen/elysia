@@ -1,4 +1,5 @@
-import { ThreadId, type DesktopPreviewTabState } from "@elysiatools/contracts";
+import { ThreadId } from "@elysiatools/contracts/baseSchemas";
+import type { DesktopPreviewTabState } from "@elysiatools/contracts/ipc";
 import { describe, expect, it } from "vite-plus/test";
 
 import { buildReportInput } from "./usePreviewBridge";

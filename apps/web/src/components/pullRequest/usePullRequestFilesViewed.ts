@@ -1,8 +1,11 @@
 import { useMessages } from "gt-react";
-import { type EnvironmentId, type PullRequestRef } from "@elysiatools/contracts";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { PullRequestRef } from "@elysiatools/contracts/pullRequest";
 import { useSyncExternalStore } from "react";
+
 import { pullRequestEnvironment } from "~/state/pullRequests";
 import { useEnvironmentQuery } from "~/state/query";
+
 import { filesViewedScope } from "./filesViewedStore";
 import {
   countViewedFiles,

@@ -1,30 +1,25 @@
 import { type LegendListRef } from "@legendapp/list/react";
-import {
-  type AssistantCitation,
-  type MessageId,
-  type ScopedThreadRef,
-} from "@elysiatools/contracts";
-import { msg } from "gt-react";
-import { useEffect, useRef, type ReactNode, type RefObject } from "react";
+import { type AssistantCitation } from "@elysiatools/contracts/assistantCitations";
+import { type MessageId } from "@elysiatools/contracts/baseSchemas";
+import { type ScopedThreadRef } from "@elysiatools/contracts/environment";
+import { msg, type M, useMessages } from "gt-react";
+import { type ReactNode, type RefObject, useEffect, useRef } from "react";
 import {
   resolveAssistantCitationRange,
   type AssistantCitationSourceAnchor,
 } from "~/lib/assistantTextSelection";
-import { m } from "~/i18n/messages";
 import { toastManager } from "../ui/toast";
 import { observeResize } from "~/lib/observeResize";
-
 const CITATION_PULSE_DURATION_MS = 650;
 const CITATION_HIGHLIGHT_HOLD_MS = 1575;
 const CITATION_HIGHLIGHT_FADE_MS = 450;
 const CITATION_HIGHLIGHT_TOTAL_MS =
   1.5 * CITATION_PULSE_DURATION_MS + CITATION_HIGHLIGHT_HOLD_MS + CITATION_HIGHLIGHT_FADE_MS;
 const CITATION_HIGHLIGHT_OPACITY = "--assistant-citation-highlight-opacity";
-const CITATION_HIGHLIGHT_PEAK = 0.45;
+const CITATION_HIGHLIGHT_PEAK = 1;
 const COMMENT_HIGHLIGHT_NAME = "elysia-assistant-citation-comment";
-/** On the root while a comment quote is painted; its `::highlight` rule matches only under it. */
+/** The body belongs to this window. A pop-out mirrors the main window's root attributes. */
 const COMMENT_HIGHLIGHT_MARKER = "data-citation-comment-highlights";
-
 export function observeAssistantCitationCommentSource({
   anchor,
   citation,
@@ -34,8 +29,11 @@ export function observeAssistantCitationCommentSource({
   citation: AssistantCitation;
   onUnavailable: () => void;
 }): () => void {
-  const { source, range, viewport } = anchor;
-  const registry = typeof CSS !== "undefined" ? CSS.highlights : undefined;
+  const { source, viewport } = anchor;
+  const range = "frame" in anchor.range ? null : anchor.range;
+  const view = source.ownerDocument.defaultView;
+  const registry = view?.CSS?.highlights;
+  const body = source.ownerDocument.body;
   let highlight: Highlight | null = null;
   let stopped = false;
   const observer = new MutationObserver((records) => {
@@ -47,11 +45,11 @@ export function observeAssistantCitationCommentSource({
     if (stopped) return;
     stopped = true;
     observer.disconnect();
-    if (!highlight) return;
+    if (!highlight || !range) return;
     highlight.delete(range);
     if (highlight.size === 0 && registry?.get(COMMENT_HIGHLIGHT_NAME) === highlight) {
       registry.delete(COMMENT_HIGHLIGHT_NAME);
-      document.documentElement.removeAttribute(COMMENT_HIGHLIGHT_MARKER);
+      body.removeAttribute(COMMENT_HIGHLIGHT_MARKER);
     }
   };
   const unavailable = () => {
@@ -64,6 +62,7 @@ export function observeAssistantCitationCommentSource({
       unavailable();
       return false;
     }
+    if (!range) return true;
     if (
       sourceChanged ||
       range.collapsed ||
@@ -80,56 +79,66 @@ export function observeAssistantCitationCommentSource({
     }
     return true;
   };
-
   if (!validate(false)) return dispose;
-  if (typeof Highlight !== "undefined" && registry) {
+  if (range && view?.Highlight && registry) {
     const existing = registry.get(COMMENT_HIGHLIGHT_NAME);
-    highlight = existing ?? new Highlight();
+    highlight = existing ?? new view.Highlight();
     highlight.add(range);
     if (!existing) {
       registry.set(COMMENT_HIGHLIGHT_NAME, highlight);
-      document.documentElement.setAttribute(COMMENT_HIGHLIGHT_MARKER, "");
+      body.setAttribute(COMMENT_HIGHLIGHT_MARKER, "");
     }
   }
   observer.observe(viewport, { childList: true, subtree: true, characterData: true });
   return dispose;
 }
-
 export interface AssistantCitationRequest {
   citation: AssistantCitation;
   key: string;
 }
-
 /** Navigation owns activation state across virtual row remounts. */
 export interface AssistantCitationTarget extends AssistantCitationRequest {
   activationRef: RefObject<{
     scrolled: boolean;
     dismissed: boolean;
     cancelScroll?: () => void;
-    pulse?: { startedAt: number; reducedMotion: boolean };
+    pulse?: {
+      startedAt: number;
+      reducedMotion: boolean;
+    };
   }>;
   onComplete: () => void;
 }
-
-function observeAssistantCitationSource({
-  root,
-  itemKey,
-  request,
-  list,
-}: {
-  root: HTMLElement;
-  itemKey: string;
-  request: AssistantCitationTarget;
-  list: LegendListRef;
-}) {
+function observeAssistantCitationSource(
+  {
+    root,
+    itemKey,
+    request,
+    list,
+    textInFrame,
+  }: {
+    root: HTMLElement;
+    itemKey: string;
+    request: AssistantCitationTarget;
+    list: LegendListRef;
+    textInFrame: boolean;
+  },
+  m: M,
+) {
   const activation = request.activationRef.current;
   if (activation.dismissed) return;
   const scrollNode = list.getScrollableNode();
   if (!(scrollNode instanceof HTMLElement)) return;
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // The window that shows the quote paints it: a thread pop-out has its own highlight registry.
+  const view = root.ownerDocument.defaultView;
+  const registry = view?.CSS?.highlights;
   let highlighted: Highlight | null = null;
   let ownedRange: Range | null = null;
-  let selected: { range: Range; snapshot: Range } | null = null;
+  let selected: {
+    range: Range;
+    snapshot: Range;
+  } | null = null;
   let frame: number | null = null;
   let scrolling = false;
   let stopped = false;
@@ -144,8 +153,8 @@ function observeAssistantCitationSource({
     selected.range.endContainer === selected.snapshot.endContainer &&
     selected.range.endOffset === selected.snapshot.endOffset;
   const clear = () => {
-    if (highlighted && CSS.highlights.get("elysia-assistant-citation") === highlighted) {
-      CSS.highlights.delete("elysia-assistant-citation");
+    if (highlighted && registry?.get("elysia-assistant-citation") === highlighted) {
+      registry.delete("elysia-assistant-citation");
     }
     highlighted = null;
     ownedRange = null;
@@ -224,7 +233,7 @@ function observeAssistantCitationSource({
       ) {
         root.focus({ preventScroll: true });
       }
-      if (!range) {
+      if (!range && !textInFrame) {
         toastManager.add({
           type: "warning",
           title: m(msg("The quoted text has changed")),
@@ -236,9 +245,9 @@ function observeAssistantCitationSource({
       finishHighlight();
       return;
     }
-    if (typeof Highlight !== "undefined" && typeof CSS !== "undefined" && CSS.highlights) {
-      highlighted = new Highlight(range);
-      CSS.highlights.set("elysia-assistant-citation", highlighted);
+    if (view?.Highlight && registry) {
+      highlighted = new view.Highlight(range);
+      registry.set("elysia-assistant-citation", highlighted);
       ownedRange = range;
       root.dataset.citationHighlighted = "true";
     } else {
@@ -351,13 +360,13 @@ function observeAssistantCitationSource({
   };
   return dispose;
 }
-
 export function AssistantCitationSource({
   messageId,
   threadRef,
   itemKey,
   request,
   listRef,
+  textInFrame = false,
   children,
 }: {
   messageId: MessageId;
@@ -365,17 +374,19 @@ export function AssistantCitationSource({
   itemKey: string;
   request: AssistantCitationTarget | null;
   listRef: RefObject<LegendListRef | null>;
+  /** The text sits in a sandboxed frame, where a quote can be neither found nor called changed. */
+  textInFrame?: boolean;
   children: ReactNode;
 }) {
+  const m = useMessages();
   const rootRef = useRef<HTMLDivElement>(null);
   // oxlint-disable-next-line elysia/no-unreasoned-state-sync -- observes this message's DOM for a citation reveal request and scrolls the LegendList to it
   useEffect(() => {
     const root = rootRef.current;
     const list = listRef.current;
     if (!root || !list || !request || request.citation.messageId !== messageId) return;
-    return observeAssistantCitationSource({ root, itemKey, request, list });
-  }, [itemKey, listRef, messageId, request]);
-
+    return observeAssistantCitationSource({ root, itemKey, request, list, textInFrame }, m);
+  }, [itemKey, listRef, messageId, request, textInFrame, m]);
   return (
     <div
       ref={rootRef}

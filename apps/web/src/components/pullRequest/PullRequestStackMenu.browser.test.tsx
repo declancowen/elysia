@@ -1,5 +1,5 @@
 import { sourceControlClients } from "@elysiatools/client-runtime/source-control-clients";
-import { EnvironmentId, ProjectId } from "@elysiatools/contracts";
+import { EnvironmentId, ProjectId } from "@elysiatools/contracts/baseSchemas";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 import "~/index.css";
@@ -10,7 +10,7 @@ import { PullRequestStackMenu } from "./PullRequestStackMenu";
 const state = vi.hoisted(() => ({ detail: "", sent: [] as unknown[] }));
 
 vi.mock(import("~/state/use-atom-command"), async () => {
-  const { PullRequestOperationError } = await import("@elysiatools/contracts");
+  const { PullRequestOperationError } = await import("@elysiatools/contracts/pullRequest");
   const { Cause } = await import("effect");
   const { AsyncResult } = await import("effect/reactivity");
   return {

@@ -1,4 +1,4 @@
-import type { UsageProviderKind } from "@elysiatools/contracts";
+import type { UsageProviderKind } from "@elysiatools/contracts/usage";
 import type { TranscriptUsageFormat } from "@elysiatools/provider-core/server/usage";
 import { piUsageFormat } from "@elysiatools/provider-pi/server/usage";
 import { grokUsageFormat } from "./grokTranscriptUsage.ts";

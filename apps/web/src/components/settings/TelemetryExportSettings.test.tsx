@@ -1,13 +1,13 @@
 import { GTProvider } from "gt-react";
 import { act } from "../../../test/act";
-import { DEFAULT_SERVER_SETTINGS } from "@elysiatools/contracts";
+import { DEFAULT_SERVER_SETTINGS } from "@elysiatools/contracts/settings";
 import { type ReactNode } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { TelemetryExportSettings } from "./TelemetryExportSettings";
 
-vi.mock("@elysiatools/contracts", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@elysiatools/contracts")>()),
+vi.mock("@elysiatools/contracts/forkPolicy", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts/forkPolicy")>()),
   UPSTREAM_ANALYTICS_ENABLED: true,
 }));
 
@@ -17,7 +17,8 @@ const { state, updateSettings } = vi.hoisted(() => ({
 }));
 
 vi.mock("@effect/atom-react", () => ({ useAtomValue: () => true }));
-vi.mock("../../state/server", () => ({
+vi.mock("../../state/server", async (original) => ({
+  ...(await original<typeof import("../../state/server")>()),
   serverEnvironment: {
     updateSettings: "updateSettings",
     checkOtlpEndpoint: { permissionAtom: () => null },

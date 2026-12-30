@@ -1,4 +1,4 @@
-import type { ComposerContextClipboardFragment } from "@elysiatools/contracts";
+import type { ComposerContextClipboardFragment } from "@elysiatools/contracts/composerContextClipboard";
 import {
   formatComposerContextReference,
   replaceComposerContextReferences,

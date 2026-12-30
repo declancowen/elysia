@@ -1,5 +1,6 @@
 import type { ThreadFeedEntry } from "@elysiatools/client-runtime/work-log/thread-feed";
-import { ThreadId, type WorktreeSetupSnapshot } from "@elysiatools/contracts";
+import { ThreadId } from "@elysiatools/contracts/baseSchemas";
+import type { WorktreeSetupSnapshot } from "@elysiatools/contracts/worktreeSetup";
 import { describe, expect, it } from "@effect/vitest";
 
 import {

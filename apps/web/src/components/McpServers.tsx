@@ -1,9 +1,7 @@
 import { T, useGT } from "gt-react";
-import {
-  AuthProvidersManageScope,
-  type ElysiaMcpRegistration,
-  type EnvironmentId,
-} from "@elysiatools/contracts";
+import { AuthProvidersManageScope } from "@elysiatools/contracts/auth";
+import { type ElysiaMcpRegistration } from "@elysiatools/contracts/providerSetup";
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import { SettingsPageContainer, SettingsSection } from "./settings/settingsLayout";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";

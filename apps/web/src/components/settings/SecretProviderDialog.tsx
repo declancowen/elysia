@@ -1,11 +1,10 @@
-import {
-  type EnvironmentId,
-  type SecretProviderConfig,
-  type SecretProviderId,
-} from "@elysiatools/contracts";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { SecretProviderId } from "@elysiatools/contracts/secretReference";
+import type { SecretProviderConfig } from "@elysiatools/contracts/settings";
 import * as Result from "effect/Result";
 import { useState } from "react";
 import { T, useGT, useMessages, Var } from "gt-react";
+
 import { useUpdateEnvironmentSettings } from "../../hooks/useSettings";
 import { Button } from "../ui/button";
 import {

@@ -1,10 +1,10 @@
 import { thrownErrorMessage } from "@elysiatools/client-runtime/errors";
-import { m as resolveMessage, type MessageResolver } from "~/i18n/messages";
 import { useAtomValue } from "@effect/atom-react";
-import { type EnvironmentId } from "@elysiatools/contracts";
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import { isWindowsAbsolutePath } from "@elysiatools/shared/path";
 import { msg, useGT, useMessages } from "gt-react";
 import { useState } from "react";
+import { type MessageResolver } from "~/i18n/messages";
 import { primaryServerKeybindingsAtom } from "~/state/server";
 import { useTheme } from "~/hooks/useTheme";
 import { getLocalFileManagerName, isWindowsPlatform } from "~/lib/utils";
@@ -13,8 +13,8 @@ import { type CommandPaletteActionItem } from "../CommandPalette.logic";
 import { CommandPaletteResults } from "../CommandPaletteResults";
 import { PierreEntryIcon } from "../chat/PierreEntryIcon";
 import {
-  getProjectFilePickerMatches,
   PROJECT_FILE_PICKER_RESULT_LIMIT,
+  getProjectFilePickerMatches,
 } from "../files/ProjectFilePicker.logic";
 import { useProjectFilePickerQuery } from "../files/projectFilesQueryState";
 import { CommandDialog, CommandDialogPopup, CommandFooterAction } from "../ui/command";
@@ -124,7 +124,7 @@ export function ProjectFaviconPickerDialog(props: {
                           title: gt`Could not open image picker`,
                           description:
                             error instanceof Error
-                              ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
+                              ? (thrownErrorMessage(error, m) ?? error.message)
                               : gt`An error occurred.`,
                         });
                       })
@@ -135,7 +135,7 @@ export function ProjectFaviconPickerDialog(props: {
                 </CommandFooterAction>
               ) : null
             }
-            inputProps={{ placeholder: gt`Search image files…` }}
+            inputProps={{ dir: "ltr", placeholder: gt`Search image files…` }}
             mode="none"
             items={items.map((item) => item.value)}
             onItemHighlighted={(value) => {

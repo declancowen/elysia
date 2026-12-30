@@ -1,25 +1,25 @@
 import { assert, it } from "@effect/vitest";
-import type { ManagedPolicyDocument } from "@elysiatools/contracts";
+import { type ManagedPolicyDocument } from "@elysiatools/contracts/managedPolicy";
 import * as RelayTracing from "@elysiatools/shared/relayTracing";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import { FetchHttpClient } from "effect/http";
-import { vi } from "vite-plus/test";
-
-vi.mock("@elysiatools/contracts", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@elysiatools/contracts")>()),
-  UPSTREAM_ANALYTICS_ENABLED: true,
-}));
-
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import { allowedFor, relayLayer } from "./relayTracing.ts";
+import { vi } from "vite-plus/test";
+
+vi.mock("@elysiatools/contracts/forkPolicy", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@elysiatools/contracts/forkPolicy")>()),
+  UPSTREAM_ANALYTICS_ENABLED: true,
+}));
 
 const tracesTo = (policy?: ManagedPolicyDocument) =>
   Effect.service(RelayTracing.RelayClientTracer).pipe(
     Effect.provide(
       relayLayer(
         { serviceName: "t3code-server", runtime: "node", client: "environment-server" },
+        (set) => Effect.sync(() => set("minimal")),
         { tracesUrl: "https://traces.example.com", tracesDataset: "relay", tracesToken: "token" },
       ).pipe(Layer.provide(ManagedPolicy.layerTest(policy)), Layer.provide(FetchHttpClient.layer)),
     ),
@@ -44,6 +44,8 @@ it("reports the server's relay tracing policy to clients", () => {
   assert.isFalse(allowedFor({ T3CODE_TELEMETRY_ENABLED: "false" }, undefined));
   assert.isFalse(allowedFor({ CI: "true" }, undefined));
   assert.isTrue(allowedFor({ CI: "true", T3CODE_TELEMETRY_ENABLED: "true" }, undefined));
+  assert.isFalse(allowedFor({}, undefined, "off"));
+  assert.isFalse(allowedFor({ T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING: "1" }, undefined, "full"));
   assert.isFalse(
     allowedFor(
       { T3CODE_TELEMETRY_ENABLED: "true" },

@@ -10,8 +10,9 @@ import {
 import type { MenuRootActions } from "@base-ui/react/menu";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
-import { msg } from "gt-react";
-import { m } from "./i18n/messages";
+import { type M, mSource, msg } from "gt-react";
+import { focusedThreadPopout } from "./threadPopoutStore";
+import { PortalContainerContext } from "./components/ui/portal-container";
 import { Button } from "./components/ui/button";
 import {
   Menu,
@@ -28,11 +29,8 @@ import {
   MenuSubTrigger,
   MenuSubPopup,
 } from "./components/ui/menu";
-import {
-  type ContextMenuItem,
-  type ContextMenuSource,
-  type AgentProfile,
-} from "@elysiatools/contracts";
+import type { ContextMenuItem, ContextMenuSource } from "@elysiatools/contracts/ipc";
+import type { AgentProfile } from "@elysiatools/contracts/agents";
 import {
   AGENT_AVATAR_COLORS,
   AGENT_AVATAR_SHAPES,
@@ -65,6 +63,8 @@ import {
   FolderTreeIcon,
   GitBranchIcon,
   Link2Icon,
+  ListTreeIcon,
+  UngroupIcon,
   MailIcon,
   MessageSquareIcon,
   MonitorUpIcon,
@@ -86,6 +86,10 @@ import {
 
 const MENU_ICONS: Record<string, LucideIcon> = {
   "open-new-tab": SquareArrowOutUpRightIcon,
+  "square-arrow-out-up-right": SquareArrowOutUpRightIcon,
+  "square-arrow-down-left": SquareArrowOutUpRightIcon,
+  "list-tree": ListTreeIcon,
+  ungroup: UngroupIcon,
   "edit-03": Edit03Icon,
   archive: ArchiveIcon,
   "arrow-up": ArrowUpIcon,
@@ -145,7 +149,9 @@ function ContextMenuIcon({ name }: { name: string }) {
   const color = AGENT_AVATAR_COLORS.find((entry) => entry === colorName);
   if (preset && color) return <AgentAvatar avatar={{ preset, color }} animated={false} />;
   const Icon = MENU_ICONS[name];
-  return Icon ? <Icon /> : null;
+  return Icon ? (
+    <Icon className={name === "square-arrow-down-left" ? "rotate-180" : undefined} />
+  ) : null;
 }
 
 function ContextMenuSubmenu<T extends string>({
@@ -200,7 +206,11 @@ function ContextMenuItems<T extends string>({
       {items.map((item, index) => {
         const content = (
           <>
-            {item.icon ? <ContextMenuIcon name={item.icon} /> : null}
+            {item.iconImage ? (
+              <img src={item.iconImage} alt="" className="size-4 shrink-0" />
+            ) : item.icon ? (
+              <ContextMenuIcon name={item.icon} />
+            ) : null}
             <span className="min-w-0 flex-1 truncate">{item.label}</span>
             {item.detail ? <MenuItemDetail>{item.detail}</MenuItemDetail> : null}
           </>
@@ -253,6 +263,7 @@ function ContextMenuItems<T extends string>({
 let activeContextMenu: {
   dismiss: (restoreFocus?: boolean) => void;
   previousFocus: HTMLElement | null;
+  contains: (element: Element | null) => boolean;
 } | null = null;
 
 const contextMenuListeners = new Set<() => void>();
@@ -277,8 +288,8 @@ export function dismissContextMenu(restoreFocus = true): void {
   activeContextMenu?.dismiss(restoreFocus);
 }
 
-function deepestFocusedElement(): Element | null {
-  let element = document.activeElement;
+function deepestFocusedElement(ownerDocument = document): Element | null {
+  let element = ownerDocument.activeElement;
   while (element?.shadowRoot?.activeElement) element = element.shadowRoot.activeElement;
   return element;
 }
@@ -292,11 +303,18 @@ export function showContextMenuFallback<T extends string>(
   items: readonly ContextMenuItem<T>[],
   position = { x: 0, y: 0 },
   source?: ContextMenuSource,
+  m: M = mSource,
+  minWidth?: number,
 ): Promise<T | null> {
-  const focusedElement = deepestFocusedElement();
-  const previousFocus =
-    activeContextMenu?.previousFocus ??
-    (focusedElement instanceof HTMLElement ? focusedElement : null);
+  const popout = focusedThreadPopout();
+  const ownerDocument = popout?.window.document ?? document;
+  const view = ownerDocument.defaultView ?? window;
+  const focusedElement = deepestFocusedElement(ownerDocument);
+  const previousFocus = activeContextMenu?.contains(focusedElement)
+    ? activeContextMenu.previousFocus
+    : focusedElement !== null && "focus" in focusedElement
+      ? (focusedElement as HTMLElement)
+      : null;
   const openedFromKeyboard =
     source === "keyboard" ||
     (source === undefined &&
@@ -304,8 +322,8 @@ export function showContextMenuFallback<T extends string>(
       !previousFocus.matches('input, textarea, select, [contenteditable="true"]'));
   dismissContextMenu();
   return new Promise((resolve) => {
-    const host = document.createElement("div");
-    document.body.appendChild(host);
+    const host = ownerDocument.createElement("div");
+    ownerDocument.body.appendChild(host);
     const root = createRoot(host);
     const popups = new Set<HTMLDivElement>();
     const registerPopup = (element: HTMLDivElement | null) => {
@@ -316,14 +334,15 @@ export function showContextMenuFallback<T extends string>(
     const cleanup = (result: T | null, restoreFocusRequested = true) => {
       if (disposed) return;
       disposed = true;
+      view.removeEventListener("blur", onWindowBlur);
       if (activeContextMenu?.dismiss === dismiss) {
         activeContextMenu = null;
         notifyContextMenuChange();
       }
-      const focusedElement = deepestFocusedElement();
+      const focusedElement = deepestFocusedElement(ownerDocument);
       const restoreFocus =
         restoreFocusRequested &&
-        (focusedElement === document.body ||
+        (focusedElement === ownerDocument.body ||
           [...popups].some((popup) => popup.contains(focusedElement)));
       // Closing can be requested by a menu effect; unmount outside React's commit.
       queueMicrotask(() => {
@@ -335,59 +354,73 @@ export function showContextMenuFallback<T extends string>(
       });
     };
     const dismiss = (restoreFocus = true) => cleanup(null, restoreFocus);
-    activeContextMenu = { dismiss, previousFocus };
+    const onWindowBlur = () => cleanup(null, false);
+    view.addEventListener("blur", onWindowBlur);
+    activeContextMenu = {
+      dismiss,
+      previousFocus,
+      contains: (element) => [...popups].some((popup) => popup.contains(element)),
+    };
     notifyContextMenuChange();
     flushSync(() =>
       root.render(
-        <Menu
-          open
-          onOpenChange={(open, details) => {
-            if (
-              !open &&
-              (canSelect || details.reason === "escape-key" || details.reason === "focus-out")
-            )
-              cleanup(null);
-          }}
-        >
-          {/* The trigger registers the root for submenu navigation; the anchor below positions it. */}
-          <MenuTrigger hidden tabIndex={-1} aria-hidden />
-          <MenuPopup
-            aria-label={m(msg("Context menu"))}
-            align="start"
-            sideOffset={0}
-            finalFocus={false}
-            ref={registerPopup}
-            onBlurCapture={(event) => {
-              const target = event.relatedTarget;
+        <PortalContainerContext value={popout?.popups}>
+          <Menu
+            open
+            onOpenChange={(open, details) => {
               if (
-                target instanceof Element &&
-                !target.hasAttribute("data-base-ui-focus-guard") &&
-                ![...popups].some((popup) => popup.contains(target))
+                !open &&
+                (canSelect || details.reason === "escape-key" || details.reason === "focus-out")
               )
-                cleanup(null, false);
-            }}
-            onMouseDownCapture={preventHistoryNavigation}
-            onMouseUpCapture={preventHistoryNavigation}
-            onKeyDownCapture={(event) => {
-              if (!event.nativeEvent.isComposing && event.key === "Tab") {
-                event.preventDefault();
                 cleanup(null);
-                return;
-              }
-              if (!event.nativeEvent.isComposing && (event.key === "Enter" || event.key === " "))
-                canSelect = true;
             }}
-            anchor={{ getBoundingClientRect: () => new DOMRect(position.x, position.y, 1, 1) }}
           >
-            <ContextMenuItems
-              items={items}
-              registerPopup={registerPopup}
-              select={(id) => {
-                if (canSelect) cleanup(id);
+            {/* The trigger registers the root for submenu navigation; the anchor below positions it. */}
+            <MenuTrigger hidden tabIndex={-1} aria-hidden />
+            <MenuPopup
+              aria-label={previousFocus?.getAttribute("aria-label") ?? m(msg("Context menu"))}
+              minWidth={minWidth}
+              align="start"
+              sideOffset={0}
+              finalFocus={false}
+              ref={registerPopup}
+              onBlurCapture={(event) => {
+                const target = event.relatedTarget;
+                if (
+                  target !== null &&
+                  "nodeType" in target &&
+                  target.nodeType === 1 &&
+                  !(target as Element).hasAttribute("data-base-ui-focus-guard") &&
+                  ![...popups].some((popup) => popup.contains(target as Element))
+                )
+                  cleanup(null, false);
               }}
-            />
-          </MenuPopup>
-        </Menu>,
+              onMouseDownCapture={preventHistoryNavigation}
+              onMouseUpCapture={preventHistoryNavigation}
+              onKeyDownCapture={(event) => {
+                if (!event.nativeEvent.isComposing && event.key === "Tab") {
+                  event.preventDefault();
+                  cleanup(null);
+                  return;
+                }
+                if (!event.nativeEvent.isComposing && (event.key === "Enter" || event.key === " "))
+                  canSelect = true;
+              }}
+              anchor={{
+                contextElement: host,
+                getBoundingClientRect: () => new DOMRect(position.x, position.y, 1, 1),
+              }}
+            >
+              <ContextMenuItems
+                items={items}
+                registerPopup={registerPopup}
+                select={(id) => {
+                  if (canSelect) cleanup(id);
+                }}
+              />
+            </MenuPopup>
+          </Menu>
+        </PortalContainerContext>,
       ),
     );
     if (openedFromKeyboard)
@@ -431,14 +464,36 @@ export function ContextMenuButton({
       onClick={(event) => {
         event.stopPropagation();
         const rect = event.currentTarget.getBoundingClientRect();
+        const button = event.currentTarget;
+        button.focus({ preventScroll: true });
         const previousMenu = getActiveContextMenu();
-        const action = onOpen({ x: rect.left, y: rect.bottom + 4 });
-        const nextMenu = getActiveContextMenu();
-        const invoked = nextMenu !== previousMenu ? nextMenu : null;
-        setInvokedMenu(invoked);
-        void Promise.resolve(action).finally(() =>
-          setInvokedMenu((current) => (current === invoked ? null : current)),
-        );
+        let invoked: typeof activeContextMenu = null;
+        const captureMenu = () => {
+          const menu = getActiveContextMenu();
+          if (
+            invoked !== null ||
+            menu === null ||
+            menu === previousMenu ||
+            menu.previousFocus !== button
+          )
+            return;
+          invoked = menu;
+          setInvokedMenu(menu);
+          unsubscribe();
+        };
+        const unsubscribe = subscribeContextMenu(captureMenu);
+        let action: unknown;
+        try {
+          action = onOpen({ x: rect.left, y: rect.bottom + 4 });
+          captureMenu();
+        } catch (error) {
+          unsubscribe();
+          throw error;
+        }
+        void Promise.resolve(action).finally(() => {
+          unsubscribe();
+          setInvokedMenu((current) => (current === invoked ? null : current));
+        });
       }}
     />
   );

@@ -1,4 +1,6 @@
-import { ClientSettingsSchema, type ClientSettings } from "@elysiatools/contracts";
+import { ClientSettingsSchema, type ClientSettings } from "@elysiatools/contracts/settings";
+import { SavedClientSettings } from "@elysiatools/shared/clientSettingsFile";
+
 import { getLocalStorageItem, setLocalStorageItem } from "./hooks/useLocalStorage";
 
 const CLIENT_SETTINGS_STORAGE_KEY = "elysia:client-settings:v1";
@@ -12,7 +14,7 @@ export function readBrowserClientSettings(): ClientSettings | null {
     return null;
   }
 
-  return getLocalStorageItem(CLIENT_SETTINGS_STORAGE_KEY, ClientSettingsSchema);
+  return getLocalStorageItem(CLIENT_SETTINGS_STORAGE_KEY, SavedClientSettings);
 }
 
 export function writeBrowserClientSettings(settings: ClientSettings): void {

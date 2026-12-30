@@ -1,4 +1,4 @@
-import { DEFAULT_CLIENT_SETTINGS } from "@elysiatools/contracts";
+import { DEFAULT_CLIENT_SETTINGS } from "@elysiatools/contracts/settings";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 function createLocalStorageStub(): Storage {
@@ -38,8 +38,8 @@ afterEach(() => {
 });
 
 describe("clientPersistenceStorage", () => {
-  it.each(['{"wordWrap":"invalid"}'])(
-    "does not treat invalid saved settings as absent: %s",
+  it.each(['{"wordWrap":'])(
+    "does not treat malformed saved settings as absent: %s",
     async (value) => {
       const testWindow = getTestWindow();
       testWindow.localStorage.setItem("elysia:client-settings:v1", value);

@@ -1,4 +1,5 @@
-import { type DesktopPreviewRecordingInput } from "@elysiatools/contracts";
+import type { DesktopPreviewRecordingInput } from "@elysiatools/contracts/ipc";
+
 import { readPreviewAnnotationTheme } from "./annotationTheme";
 
 interface RecordingDecorationOptions {

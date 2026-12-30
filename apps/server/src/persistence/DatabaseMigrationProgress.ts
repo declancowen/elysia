@@ -1,4 +1,4 @@
-import type { DatabaseMigrationProgress as Progress } from "@elysiatools/contracts";
+import type { DatabaseMigrationProgress as Progress } from "@elysiatools/contracts/server";
 import * as Context from "effect/Context";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";

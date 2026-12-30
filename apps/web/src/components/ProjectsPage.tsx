@@ -1,11 +1,10 @@
-import { m } from "~/i18n/messages";
-import { msg, T, useGT } from "gt-react";
+import { getMessages, msg, T, useGT } from "gt-react";
 
 import {
   useDelegatedUnderParent,
   useAllEnvironmentProjectSnapshotsReady,
   useServerConfigs,
-  useThreadShells,
+  useVisibleThreadShells,
 } from "../state/entities";
 import { showContextMenuFallback, ContextMenuButton } from "../contextMenuFallback";
 import {
@@ -20,7 +19,7 @@ import {
 } from "@elysiatools/client-runtime/state/runtime";
 import { Link } from "@tanstack/react-router";
 import { useRef, useState } from "react";
-import { AuthOrchestrationOperateScope } from "@elysiatools/contracts";
+import { AuthOrchestrationOperateScope } from "@elysiatools/contracts/auth";
 import { useAtomValue } from "@effect/atom-react";
 import { useThreadActionMenu } from "../hooks/useThreadActionMenu";
 import { threadEnvironment } from "../state/threads";
@@ -56,11 +55,11 @@ import {
   SearchIcon,
 } from "../icons";
 import { cn } from "../lib/utils";
-import { type SidebarProjectSnapshot } from "../sidebarProjectGrouping";
+import type { SidebarProjectSnapshot } from "../sidebarProjectGrouping";
 import { useConversationRowClick } from "../hooks/useConversationRowClick";
 import { buildThreadRouteParams } from "../threadRoutes";
 import { formatRelativeTimeLabel } from "../timestampFormat";
-import { type ThreadShell } from "../types";
+import type { ThreadShell } from "../types";
 import { buildProjectsPageRows, projectThreadUpdatedAt } from "./ProjectsPage.logic";
 import { useSettingsProjectGroups } from "./settings/useSettingsProjectGroups";
 import { Button } from "./ui/button";
@@ -72,7 +71,8 @@ import { stackedThreadToast, toastManager } from "./ui/toast";
 import { WorkspaceSurfaceHeader } from "./WorkspaceSurfaceHeader";
 import { WorkspacePageContainer } from "./WorkspacePageContainer";
 
-function reportProjectActionFailure(title: string, error: unknown) {
+async function reportProjectActionFailure(title: string, error: unknown) {
+  const m = await getMessages();
   toastManager.add(
     stackedThreadToast({
       type: "error",
@@ -86,7 +86,7 @@ export function ProjectsPage() {
   const gt = useGT();
   useEscapeToGoBack();
   const groups = useSettingsProjectGroups();
-  const threads = useThreadShells();
+  const threads = useVisibleThreadShells();
   const delegatedUnderParent = useDelegatedUnderParent();
   const manualThreadOrder = useUiStateStore((state) => state.sidebarThreadOrder);
   const projectsReady = useAllEnvironmentProjectSnapshotsReady();

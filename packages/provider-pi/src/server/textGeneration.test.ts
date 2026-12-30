@@ -1,5 +1,5 @@
 import { assert, it } from "@effect/vitest";
-import { ProviderInstanceId } from "@elysiatools/contracts";
+import { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
 import { createModelSelection } from "@elysiatools/shared/model";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";

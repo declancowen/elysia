@@ -1,19 +1,13 @@
 import { act } from "../../test/act";
-import {
-  AuthProvidersManageScope,
-  EnvironmentId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
-} from "@elysiatools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import { AuthProvidersManageScope } from "@elysiatools/contracts/auth";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import { type ServerProvider } from "@elysiatools/contracts/server";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { useProviderUpdates } from "./ProviderUpdatesAction";
-import {
-  getProviderUpdateRunOutcome,
-  providerUpdateTargetName,
-} from "./ProviderUpdateLaunchNotification.logic";
+import { getProviderUpdateRunOutcome } from "./ProviderUpdateLaunchNotification.logic";
 import { describeUpdateEverything } from "./sidebar/updateEverything.logic";
 
 const state = vi.hoisted(() => ({
@@ -25,18 +19,26 @@ vi.mock("~/state/session", () => ({
   useEnvironmentsWithScope: (_environments: unknown, scope: string) =>
     scope === AuthProvidersManageScope ? state.manageableIds : new Set<EnvironmentId>(),
 }));
-vi.mock("~/state/environments", () => ({
-  useEnvironments: () => ({
-    environments: [
-      {
-        environmentId: EnvironmentId.make("local"),
-        label: "Work machine",
-        connection: { phase: "connected" },
-      },
-    ],
-  }),
-  useEnvironmentProviders: () => new Map([[EnvironmentId.make("local"), state.providers]]),
-}));
+vi.mock("~/state/environments", async () => {
+  const { reuseProviderUpdateCandidates } =
+    await import("./ProviderUpdateLaunchNotification.logic");
+  return {
+    useEnvironments: () => ({
+      environments: [
+        {
+          environmentId: EnvironmentId.make("local"),
+          label: "Work machine",
+          connection: { phase: "connected" },
+        },
+      ],
+    }),
+    useUncheckedProviders: () => new Map(),
+    useProviderUpdateCandidates: () =>
+      new Map([
+        [EnvironmentId.make("local"), reuseProviderUpdateCandidates(null, state.providers)],
+      ]),
+  };
+});
 vi.mock("~/state/use-atom-command", () => ({ useAtomCommand: () => state.update }));
 vi.mock("~/state/server", () => ({ serverEnvironment: { updateProvider: {} } }));
 
@@ -84,7 +86,7 @@ function UpdateHarness() {
     providerMachines: updates.machines.map((machine) => ({
       environmentId: machine.environmentId,
       label: machine.label,
-      providers: machine.candidates.map(providerUpdateTargetName),
+      candidates: machine.candidates,
     })),
   });
   return (

@@ -1,12 +1,14 @@
-import {
-  type ExecutionEnvironmentPlatformOs,
-  type FileManagerRevealKind,
-} from "@elysiatools/contracts";
-import { msg } from "gt-react";
-import { m, type MessageResolver } from "~/i18n/messages";
+import type { FileManagerRevealKind } from "@elysiatools/contracts/editor";
+import type { ExecutionEnvironmentPlatformOs } from "@elysiatools/contracts/environment";
+import { mSource, msg } from "gt-react";
+
+import type { MessageResolver } from "~/i18n/messages";
 
 /** Components pass `useMessages()` so labels follow a language switch. */
-export function revealInFileExplorerLabel(platform: string, resolve: MessageResolver = m): string {
+export function revealInFileExplorerLabel(
+  platform: string,
+  resolve: MessageResolver = mSource,
+): string {
   const normalized = platform.toLowerCase();
   if (normalized.includes("mac")) return resolve(msg("Reveal in Finder"));
   if (normalized.includes("win")) return resolve(msg("Reveal in File Explorer"));
@@ -15,7 +17,7 @@ export function revealInFileExplorerLabel(platform: string, resolve: MessageReso
 
 export function revealInFileExplorerLabelForOs(
   os: ExecutionEnvironmentPlatformOs,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (os === "darwin") return resolve(msg("Reveal in Finder"));
   if (os === "windows") return resolve(msg("Reveal in File Explorer"));
@@ -24,7 +26,7 @@ export function revealInFileExplorerLabelForOs(
 
 export function revealInFileExplorerLabelForKind(
   kind: FileManagerRevealKind,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (kind === "finder") return resolve(msg("Reveal in Finder"));
   if (kind === "file-explorer") return resolve(msg("Reveal in File Explorer"));

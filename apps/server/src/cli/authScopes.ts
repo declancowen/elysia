@@ -1,5 +1,5 @@
-import { AuthGrantScope } from "@elysiatools/contracts";
-import { Flag } from "effect/cli";
+import { AuthGrantScope } from "@elysiatools/contracts/auth";
+import * as Flag from "effect/cli/Flag";
 
 export const authScopesFlag = (defaults: ReadonlyArray<AuthGrantScope>) =>
   Flag.Literals("scope", AuthGrantScope.literals).pipe(

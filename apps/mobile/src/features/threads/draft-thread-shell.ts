@@ -1,16 +1,11 @@
 import { presentThreadShell } from "@elysiatools/client-runtime/state/shell";
-import type {
-  EnvironmentId,
-  ThreadId,
-  ProjectId,
-  ModelSelection,
-  RuntimeMode,
-  ProviderInteractionMode,
-} from "@elysiatools/contracts";
+import type { EnvironmentId, ThreadId, ProjectId } from "@elysiatools/contracts/baseSchemas";
+import type { ModelSelection } from "@elysiatools/contracts/modelSelection";
+import type { RuntimeMode, ProviderInteractionMode } from "@elysiatools/contracts/providerPolicy";
 import * as DateTime from "effect/DateTime";
-import { msg } from "gt-react-native";
+import { mSource, msg } from "gt-react-native";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 export function draftThreadShell(
   input: {
@@ -24,7 +19,7 @@ export function draftThreadShell(
     readonly worktreePath: string | null;
     readonly createdAt: string;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   const timestamp = DateTime.makeUnsafe(input.createdAt);
   return presentThreadShell(input.environmentId, {

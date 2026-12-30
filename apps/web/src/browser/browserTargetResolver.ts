@@ -1,8 +1,8 @@
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import type {
   BrowserNavigationTarget,
-  EnvironmentId,
   PreviewUrlResolution,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/previewAutomation";
 import { isLoopbackHost, normalizePreviewUrl } from "@elysiatools/shared/preview";
 import {
   isLocalLoopbackHost,

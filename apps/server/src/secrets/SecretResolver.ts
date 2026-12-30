@@ -1,5 +1,5 @@
 import * as SecretResolverCore from "@elysiatools/secret-provider-core/server/SecretResolver";
-import type { ServerSettings } from "@elysiatools/contracts";
+import type { ServerSettings } from "@elysiatools/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 

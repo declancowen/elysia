@@ -1,20 +1,20 @@
-import { T, Var, msg, useGT, useLocale } from "gt-react";
-import { m } from "~/i18n/messages";
+import { speechLanguageLabel } from "@elysiatools/client-runtime/speech-model-search";
+import { T, Var, msg, useGT, useLocale, useMessages } from "gt-react";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import {
   listBrowserMicrophones,
-  updateMicrophoneOrder,
   type BrowserMicrophone,
+  updateMicrophoneOrder,
 } from "../../speech/browserMicrophones";
+import { AuthSettingsWriteScope } from "@elysiatools/contracts/auth";
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   type EnvironmentSpeechModel,
   type EnvironmentSpeechStatus,
-  AuthSettingsWriteScope,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/speech";
 import { useNavigate } from "@tanstack/react-router";
 import { CircleAlertIcon, MicIcon, RefreshCwIcon } from "~/icons";
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { useClientSettings } from "../../hooks/useSettings";
 import {
   isSystemDefaultDeviceId,
@@ -22,16 +22,15 @@ import {
   preferMicrophone,
   preferredMicrophone,
 } from "../../speech/microphoneOrder";
-import { useEnvironment } from "../../state/environments";
+import { useEnvironmentLabel } from "../../state/environments";
 import { speechModelDownloadPercent } from "@elysiatools/shared/speech";
 import { useEnvironmentScope } from "../../state/session";
-import { languageLabel } from "../settings/SpeechLanguageSelect";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { WizardFooter, WizardHeader, WizardPanel, WizardPopup } from "../ui/wizard";
 
-export function VoiceInputSetup(props: {
+export const VoiceInputSetup = memo(function VoiceInputSetup(props: {
   environmentId: EnvironmentId | null;
   open: boolean;
   step: number;
@@ -47,11 +46,12 @@ export function VoiceInputSetup(props: {
   onCancelDownload(): void;
   onStartRecording(): void;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const locale = useLocale();
   const navigate = useNavigate();
-  const environment = useEnvironment(props.environmentId);
-  const languageName = props.language ? languageLabel(props.language, locale) : null;
+  const environmentLabel = useEnvironmentLabel(props.environmentId);
+  const languageName = props.language ? speechLanguageLabel(props.language, locale) : null;
   const canManage = useEnvironmentScope(props.environmentId, AuthSettingsWriteScope);
   const order = useClientSettings(microphoneOrder);
   const [microphones, setMicrophones] = useState<BrowserMicrophone[]>([]);
@@ -108,8 +108,8 @@ export function VoiceInputSetup(props: {
           title={props.step === 0 ? gt`Set up voice input` : gt`Voice input is ready`}
           description={
             props.step === 0
-              ? environment?.label != null
-                ? gt`Download a speech model once. Your audio is transcribed on ${{ destination: environment.label }}.`
+              ? environmentLabel !== null
+                ? gt`Download a speech model once. Your audio is transcribed on ${{ destination: environmentLabel }}.`
                 : gt`Download a speech model once. Your audio is transcribed on your transcription environment.`
               : gt`Pick a microphone, then start talking.`
           }
@@ -143,10 +143,10 @@ export function VoiceInputSetup(props: {
                         aria-valuemin={0}
                         aria-valuemax={100}
                         aria-valuenow={progress ?? undefined}
-                        className="h-1 overflow-hidden rounded-full bg-muted"
+                        className="h-1 overflow-hidden rounded-full bg-muted forced-colors:border"
                       >
                         <div
-                          className="h-full bg-primary transition-[width] duration-200"
+                          className="h-full bg-primary transition-[width] duration-200 forced-colors:bg-[Highlight]"
                           style={{ width: `${progress ?? 0}%` }}
                         />
                       </div>
@@ -290,4 +290,4 @@ export function VoiceInputSetup(props: {
       </WizardPopup>
     </Dialog>
   );
-}
+});

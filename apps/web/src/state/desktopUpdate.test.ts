@@ -1,6 +1,6 @@
-import { type DesktopUpdateState } from "@elysiatools/contracts";
+import { type DesktopUpdateState } from "@elysiatools/contracts/ipc";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { AtomRegistry } from "effect/reactivity";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { createDesktopUpdateStateAtom } from "./desktopUpdate";
 

@@ -1,5 +1,6 @@
 import { type KnownTerminalSession } from "@elysiatools/client-runtime/state/terminal";
-import { DEFAULT_TERMINAL_ID, type ProjectScript } from "@elysiatools/contracts";
+import type { ProjectScript } from "@elysiatools/contracts/project";
+import { DEFAULT_TERMINAL_ID } from "@elysiatools/contracts/terminal";
 import { fileBasename, isWindowsAbsolutePath } from "@elysiatools/shared/path";
 import { nextTerminalId } from "@elysiatools/shared/terminalLabels";
 import { resolveTerminalSessionLabel } from "@elysiatools/shared/terminalLabelsCopy";

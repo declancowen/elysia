@@ -11,7 +11,7 @@ describe("buildRuntimeInstructions", () => {
     const instructions = buildRuntimeInstructions({ harness: "Codex" });
     assert.include(instructions, "you are running in Elysia");
 
-    assert.include(instructions, "Link each PR you create, take over, or push to");
+    assert.include(instructions, "link each PR you create, take over, or push to");
     assert.include(instructions, "every stack layer");
     assert.include(instructions, "link_issue");
     assert.include(instructions, "Skip PRs you only read or review");

@@ -1,9 +1,10 @@
-import type {
-  ModelSelection as CursorSdkModelSelection,
-  ModelParameterValue,
-  SDKModel,
+import {
+  type ModelParameterValue,
+  type ModelSelection as CursorSdkModelSelection,
+  type SDKModel,
 } from "@cursor/sdk";
-import type { ModelSelection, ServerProviderModel } from "@elysiatools/contracts";
+import { type ModelSelection } from "@elysiatools/contracts/modelSelection";
+import { type ServerProviderModel } from "@elysiatools/contracts/server";
 import { getProviderOptionCurrentValue } from "@elysiatools/shared/model";
 
 const CURSOR_SDK_PARAMETER_TO_PROVIDER_OPTION: Readonly<Record<string, string>> = {
@@ -40,6 +41,16 @@ export function cursorSdkParameterPriority(parameterId: string): number {
   }
 }
 
+function findCursorModel(
+  models: ReadonlyArray<ServerProviderModel>,
+  modelId: string,
+): ServerProviderModel | undefined {
+  return (
+    models.find((model) => model.slug === modelId) ??
+    models.find((model) => model.aliases?.includes(modelId))
+  );
+}
+
 export function cursorContextWindowTokens(
   modelSelection: ModelSelection,
   models: ReadonlyArray<ServerProviderModel>,
@@ -48,9 +59,10 @@ export function cursorContextWindowTokens(
   const explicit = modelSelection.options?.find((option) => option.id === "contextWindow");
   let value = explicit?.value;
   if (explicit === undefined) {
-    const descriptor = models
-      .find((model) => model.slug === modelSelection.model)
-      ?.capabilities?.optionDescriptors?.find((option) => option.id === "contextWindow");
+    const descriptor = findCursorModel(
+      models,
+      modelSelection.model,
+    )?.capabilities?.optionDescriptors?.find((option) => option.id === "contextWindow");
     value = getProviderOptionCurrentValue(descriptor);
   }
   const match = /^(\d+)([km])$/i.exec(typeof value === "string" ? value.trim() : "");
@@ -83,9 +95,8 @@ export function cursorSdkModelSelection(
 ): CursorSdkModelSelection {
   const explicit = modelSelection.options ?? [];
   const descriptors =
-    models.find((model) => model.slug === modelSelection.model)?.capabilities?.optionDescriptors ??
-    [];
-  // Some Cursor plans reject runs that leave a catalog parameter unset; Elysia keeps Fast off until picked.
+    findCursorModel(models, modelSelection.model)?.capabilities?.optionDescriptors ?? [];
+  // Some Cursor plans reject runs that leave a catalog parameter unset; T3 keeps Fast off until picked.
   const defaults = descriptors.flatMap((descriptor) => {
     if (explicit.some((option) => option.id === descriptor.id)) return [];
     const value = descriptor.id === "fastMode" ? false : getProviderOptionCurrentValue(descriptor);
@@ -95,12 +106,19 @@ export function cursorSdkModelSelection(
     id: cursorSdkParameterId(option.id),
     value: String(option.value),
   }));
-  const sdkModel = sdkModels.find(
-    (model) => model.id === modelSelection.model || model.aliases?.includes(modelSelection.model),
-  );
+  const sdkModel =
+    sdkModels.find((model) => model.id === modelSelection.model) ??
+    sdkModels.find((model) => model.aliases?.includes(modelSelection.model));
   return {
     id: modelSelection.model === "auto" ? "default" : modelSelection.model,
     ...(params.length === 0 ? {} : { params }),
     ...(cursorSdkMaxMode(sdkModel, params) ? { maxMode: true } : {}),
   };
+}
+
+const CURSOR_SDK_EFFORT_PARAMETERS = new Set(["effort", "reasoning", "reasoning_effort"]);
+
+/** The effort level a run sends, under whichever name the model gives it. */
+export function cursorSdkReasoningEffort(selection: CursorSdkModelSelection): string | undefined {
+  return selection.params?.find((param) => CURSOR_SDK_EFFORT_PARAMETERS.has(param.id))?.value;
 }

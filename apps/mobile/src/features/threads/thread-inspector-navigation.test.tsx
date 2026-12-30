@@ -2,7 +2,8 @@ import * as NodeModule from "node:module";
 import * as React from "react";
 import { act, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
-import { EnvironmentId, ThreadId } from "@elysiatools/contracts";
+import { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+
 import { expect, it, vi } from "vite-plus/test";
 
 const harness = vi.hoisted(() => ({
@@ -13,8 +14,8 @@ const harness = vi.hoisted(() => ({
   connectionsEnabled: false,
 }));
 
-vi.mock("@elysiatools/contracts", async (original) => ({
-  ...(await original<typeof import("@elysiatools/contracts")>()),
+vi.mock("@elysiatools/contracts/forkPolicy", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts/forkPolicy")>()),
   get CONNECTIONS_ENABLED() {
     return harness.connectionsEnabled;
   },
@@ -36,7 +37,11 @@ vi.mock("@react-navigation/native", async () => {
   };
 });
 
-import { useOpenThreadInspector, useReturnToThread } from "./thread-inspector-navigation";
+import {
+  fileReturnToThread,
+  useOpenThreadInspector,
+  useReturnToThread,
+} from "./thread-inspector-navigation";
 import { useOpenLinkedThread, useOpenLinkedThreadRead } from "./useOpenLinkedThread";
 
 const requireNavigation = NodeModule.createRequire(
@@ -61,6 +66,7 @@ function setup(
     routeNames: [
       "Home",
       "Thread",
+      "ThreadFile",
       "ThreadAgents",
       "ThreadInspectorFullscreen",
       "LinkedThread",
@@ -157,6 +163,46 @@ it("opens a subagent from the Agents sheet without replacing the parent thread",
   });
 });
 
+it.each(["main chat", "parent chat", "delegate"])(
+  "returns from a file opened in the %s to the original chat in one action",
+  (origin) => {
+    using screen = setup(false);
+    const child = { ...screen.source, threadId: "child" };
+    if (origin !== "main chat") expect(screen.open({ type: "thread", ...child })).toBe(true);
+    const thread = origin === "delegate" ? child : screen.source;
+    const before = screen.state;
+    const paths = origin === "delegate" ? [["docs"], ["docs", "README.md"]] : [["README.md"]];
+    for (const path of paths) {
+      screen.dispatch(StackActions.push("ThreadFile", { ...thread, path }));
+    }
+    const { action, revealInspector } = fileReturnToThread(screen.state, thread);
+    expect(revealInspector).toBe(origin === "delegate");
+    // The text-selection guard swallows POP, so Return to chat must not be one.
+    expect(action.type).toBe("POP_TO");
+    screen.dispatch(action);
+    expect(screen.state.routes).toEqual(before.routes);
+    expect(screen.state.index).toBe(before.index);
+  },
+);
+
+it.each(["other environment", "maximized delegate"])(
+  "keeps the existing return-to-chat behavior for a file from the %s",
+  (origin) => {
+    using screen = setup(false);
+    const child = { ...screen.source, threadId: "child" };
+    expect(screen.open({ type: "thread", ...child })).toBe(true);
+    if (origin === "maximized delegate") {
+      screen.dispatch(StackActions.push("ThreadInspectorFullscreen", child));
+    }
+    const thread = origin === "other environment" ? { ...child, environmentId: "other" } : child;
+    const before = screen.state.routes;
+    screen.dispatch(StackActions.push("ThreadFile", { ...thread, path: ["README.md"] }));
+    screen.dispatch(fileReturnToThread(screen.state, thread).action);
+    expect(screen.state.routes.slice(0, -1)).toEqual(before);
+    expect(screen.state.routes.at(-1)).toMatchObject({ name: "Thread", params: thread });
+  },
+);
+
 it("opens a completion link in the parent inspector", () => {
   using screen = setup(false);
   screen.openLinked("child");
@@ -181,6 +227,7 @@ it.each(
   "opens a linked thread only when connections are enabled ($connectionsEnabled, inspector $inspectorSupported, from Agents $fromAgents)",
   ({ inspectorSupported, fromAgents, connectionsEnabled }) => {
     using screen = setup(fromAgents, false, inspectorSupported, connectionsEnabled);
+
     const thread = {
       environmentId: EnvironmentId.make("linked-vm"),
       threadId: ThreadId.make("there"),

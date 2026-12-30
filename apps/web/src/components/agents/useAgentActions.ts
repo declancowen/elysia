@@ -2,7 +2,7 @@ import { useGT } from "gt-react";
 import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
 import { settlePromise, squashAtomCommandFailure } from "@elysiatools/client-runtime/state/runtime";
 import { useNavigate } from "@tanstack/react-router";
-import { SINGLE_PROVIDER_UI } from "@elysiatools/contracts";
+import { SINGLE_PROVIDER_UI } from "@elysiatools/contracts/forkPolicy";
 import { useRef, useState } from "react";
 import { projectEnvironment } from "../../state/projects";
 import { threadEnvironment } from "../../state/threads";

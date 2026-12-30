@@ -1,10 +1,9 @@
-import { type SettingsScopeSearch } from "./settingsScope";
 import { useCodeWorkspace } from "~/hooks/useSettings";
 import {
   isSettingsPathVisibleInWorkspace,
   isSettingsTargetVisibleInWorkspace,
 } from "./settingsWorkspace";
-import { AuthEnvironmentMaintainScope } from "@elysiatools/contracts";
+import { AuthEnvironmentMaintainScope } from "@elysiatools/contracts/auth";
 import { useMessages } from "gt-react";
 import { hasFeatureFlag } from "@elysiatools/client-runtime/state/server";
 import { usePrimaryCloudLinkState } from "~/cloud/cloudLinkState";
@@ -17,7 +16,7 @@ import { usePeerLinkHosts } from "~/state/peerLinks";
 import { useEnvironmentQuery } from "~/state/query";
 import { useEnvironmentScope } from "~/state/session";
 import { isWslSettingsRowVisible } from "./ConnectionsSettings.logic";
-import { isProviderSettingsEnvironmentAvailable } from "./ProviderSettingsPanel.logic";
+import { isProviderSettingsEnvironmentAvailable } from "@elysiatools/client-runtime/provider-instance-settings";
 import {
   filterAvailableSettingsSearchItems,
   getThreadAutoSettlementSearchAvailability,
@@ -31,15 +30,7 @@ export function useHasSecretProvidersEnvironment() {
   );
 }
 
-/** Any environment with the Labs MCP gateway on; gates the Tools page, nav and search. */
-function useHasMcpGatewayEnvironment() {
-  const { environments } = useEnvironments();
-  return environments.some(
-    (environment) => environment.serverConfig?.settings.mcpGatewayEnabled === true,
-  );
-}
-
-export function useAvailableSettingsSearchItems(_scopeSearch: SettingsScopeSearch = {}) {
+export function useAvailableSettingsSearchItems() {
   const codeWorkspace = useCodeWorkspace();
   const { environments } = useEnvironments();
   // Explicit booleans keep flags out of the filter cache so environment updates do not rebuild the list.
@@ -59,6 +50,12 @@ export function useAvailableSettingsSearchItems(_scopeSearch: SettingsScopeSearc
         environment.connection.phase === "connected" &&
         environment.serverConfig?.environment.capabilities.fastWorktreeCheckout === true,
     ) === true;
+  const hasDeleteOldToolCallsEnvironment =
+    environments.some(
+      (environment) =>
+        environment.connection.phase === "connected" &&
+        environment.serverConfig?.environment.capabilities.deleteOldToolCalls === true,
+    ) === true;
   const hasAgentFeedbackEnvironment =
     environments.some(
       (environment) =>
@@ -72,7 +69,6 @@ export function useAvailableSettingsSearchItems(_scopeSearch: SettingsScopeSearc
         environment.serverConfig.managedPolicy?.limits?.providers?.allowedDrivers === undefined,
     ) === true;
   const hasSecretProvidersEnvironment = useHasSecretProvidersEnvironment();
-  const hasMcpGatewayEnvironment = useHasMcpGatewayEnvironment();
   const hasThreadAutoSettlement =
     getThreadAutoSettlementSearchAvailability(environments).eligibleEnvironmentIds.length > 0;
   const primaryEnvironmentId = usePrimaryEnvironmentId();
@@ -104,11 +100,11 @@ export function useAvailableSettingsSearchItems(_scopeSearch: SettingsScopeSearc
     managedTunnelActive,
     hasPeerLinkHost,
     hasFastWorktreeCheckoutEnvironment,
+    hasDeleteOldToolCallsEnvironment,
     hasAgentFeedbackEnvironment,
     hasTextGeneratorsEnvironment,
     hasPrimaryEnvironment: primaryEnvironmentId !== null,
     hasSecretProvidersEnvironment,
-    hasMcpGatewayEnvironment,
   }).filter(
     (item) =>
       isSettingsPathVisibleInWorkspace(item.to, codeWorkspace) &&

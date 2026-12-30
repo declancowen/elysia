@@ -1,9 +1,8 @@
-import { page } from "vite-plus/test/browser";
-import { EnvironmentId, ProjectId, type ProjectCloneSnapshot } from "@elysiatools/contracts";
+import { EnvironmentId, ProjectId } from "@elysiatools/contracts/baseSchemas";
+import { type ProjectCloneSnapshot } from "@elysiatools/contracts/projectClone";
 import { scopeProjectRef } from "@elysiatools/client-runtime/environment";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
-
+import { page, userEvent } from "vite-plus/test/browser";
 import { act, render } from "../../test/render";
 import {
   AddProjectToMachineDialogHost,
@@ -11,6 +10,7 @@ import {
 } from "./AddProjectToMachineDialog";
 import { ProjectCloneToastCoordinator } from "./ProjectCloneToastCoordinator";
 import { ToastProvider } from "./ui/toast";
+
 const searchableProjectRef = scopeProjectRef(
   EnvironmentId.make("environment-3"),
   ProjectId.make("project-3"),
@@ -69,23 +69,25 @@ vi.mock(import("../state/entities"), async (original) => {
     useProject: (() => useSyncExternalStore(project.subscribe, project.get)) as never,
   };
 });
-vi.mock(import("../state/environments"), async (original) => ({
-  ...(await original()),
-  useEnvironments: (() => ({
-    environments: [
-      { environmentId: EnvironmentId.make("environment-2") },
-      {
-        environmentId: EnvironmentId.make("environment-3"),
-        serverConfig: {
-          environment: {
-            platform: { machine: "linux" },
-            capabilities: { ignoredFileListing: true, ignoredFileSearch: true },
-          },
+vi.mock(import("../state/environments"), async (original) => {
+  const environments = [
+    { environmentId: EnvironmentId.make("environment-2") },
+    {
+      environmentId: EnvironmentId.make("environment-3"),
+      serverConfig: {
+        environment: {
+          platform: { machine: "linux" },
+          capabilities: { ignoredFileListing: true, ignoredFileSearch: true },
         },
       },
-    ],
-  })) as never,
-}));
+    },
+  ];
+  return {
+    ...(await original()),
+    useEnvironments: (() => ({ environments })) as never,
+    useEnvironmentIdentities: (() => environments) as never,
+  };
+});
 vi.mock(import("../state/projects"), async (original) => {
   const { AsyncResult, Atom } = await import("effect/reactivity");
   const actual = await original();

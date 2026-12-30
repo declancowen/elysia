@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import type { ServerProviderModel } from "@elysiatools/contracts";
+import type { ServerProviderModel } from "@elysiatools/contracts/server";
 import type * as ModelCatalog from "@elysiatools/provider-core/server/ModelCatalog";
 
 import { applyCodexModelCatalog } from "./codexModelCatalog.ts";

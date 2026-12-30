@@ -1,4 +1,5 @@
-import type { AssetResource, ThreadId } from "@elysiatools/contracts";
+import type { AssetResource } from "@elysiatools/contracts/assets";
+import type { ThreadId } from "@elysiatools/contracts/baseSchemas";
 import {
   audioMimeTypeFromExtension,
   mediaMimeType,

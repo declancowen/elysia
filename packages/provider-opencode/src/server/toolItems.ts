@@ -1,22 +1,32 @@
-import type { OrchestrationV2TurnItem } from "@elysiatools/contracts";
+import { type OrchestrationV2TurnItem } from "@elysiatools/contracts/orchestrationV2";
 import { splitsSurrogatePair } from "@elysiatools/shared/assistantCitations";
 import { parseGrepOutput } from "@elysiatools/shared/grepOutput";
 import { HTML_RENDER_TOOL_NAME } from "@elysiatools/shared/htmlRender";
-import { resolveElysiaMcpToolId } from "@elysiatools/shared/elysiaMcpToolPresentation";
-import { formatReadToolLabel, formatSearchToolLabel } from "@elysiatools/shared/toolActivity";
+import {
+  commandDescription,
+  formatReadToolLabel,
+  formatSearchToolLabel,
+} from "@elysiatools/shared/toolActivity";
 import {
   MAX_TOOL_OUTPUT_IMAGES,
-  readToolOutputImage,
   SEND_TO_USER_TOOL_NAME,
+  readToolOutputImage,
   sentMessageFromToolItem,
   type ToolOutputImage,
 } from "@elysiatools/shared/toolOutput";
-
+import { resolveElysiaMcpToolId } from "@elysiatools/shared/elysiaMcpToolPresentation";
 export function openCodeToolOutput(
   output: string | undefined,
-  files: ReadonlyArray<{ readonly uri: string; readonly mime: string }> = [],
+  files: ReadonlyArray<{
+    readonly uri: string;
+    readonly mime: string;
+  }> = [],
 ) {
-  const images: Array<ToolOutputImage & { type: "image" }> = [];
+  const images: Array<
+    ToolOutputImage & {
+      type: "image";
+    }
+  > = [];
   for (const file of files) {
     const match = /^data:(image\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/]+={0,2})$/i.exec(file.uri);
     if (match?.[1]?.toLowerCase() !== file.mime.toLowerCase()) continue;
@@ -29,10 +39,8 @@ export function openCodeToolOutput(
     ? output
     : { content: [...(output ? [{ type: "text", text: output }] : []), ...images] };
 }
-
 // Search results stay on the timeline wire, so keep their text a preview.
-const SEARCH_PREVIEW_MAX_CHARS = 8_000;
-
+const SEARCH_PREVIEW_MAX_CHARS = 8000;
 const searchPreview = (output: string) =>
   output.slice(
     0,
@@ -40,17 +48,22 @@ const searchPreview = (output: string) =>
       ? SEARCH_PREVIEW_MAX_CHARS - 1
       : SEARCH_PREVIEW_MAX_CHARS,
   );
-
 type ToolItemBase = Omit<
-  Extract<OrchestrationV2TurnItem, { type: "dynamic_tool" }>,
+  Extract<
+    OrchestrationV2TurnItem,
+    {
+      type: "dynamic_tool";
+    }
+  >,
   "type" | "toolName" | "input" | "output"
 >;
-
 function openCodeToolProjectionKind(
   toolName: string,
 ): "command_execution" | "file_change" | "file_search" | "web_search" | "dynamic_tool" {
   if (toolName.startsWith("mcp__") || resolveElysiaMcpToolId(toolName) !== null)
     return "dynamic_tool";
+  // Current and previously registered user MCP names do not imply a tool category.
+  if (toolName.startsWith("elysia_") || toolName.startsWith("t3u-")) return "dynamic_tool";
   const normalized = toolName.toLowerCase();
   if (normalized === "todowrite") {
     return "dynamic_tool";
@@ -77,7 +90,6 @@ function openCodeToolProjectionKind(
   }
   return "dynamic_tool";
 }
-
 function recordString(input: unknown, ...keys: ReadonlyArray<string>): string | undefined {
   if (typeof input !== "object" || input === null) return undefined;
   for (const key of keys) {
@@ -86,7 +98,6 @@ function recordString(input: unknown, ...keys: ReadonlyArray<string>): string | 
   }
   return undefined;
 }
-
 function recordText(input: Record<string, unknown>, ...keys: ReadonlyArray<string>) {
   for (const key of keys) {
     const value = input[key];
@@ -94,19 +105,95 @@ function recordText(input: Record<string, unknown>, ...keys: ReadonlyArray<strin
   }
   return undefined;
 }
-
-// Native apply_patch takes only patch text; the changed paths arrive in completed metadata.
-function applyPatchChanges(metadata: unknown) {
-  const files = (metadata as { readonly files?: unknown } | null | undefined)?.files;
+// OpenCode 1's apply_patch and OpenCode 2's patch take only patch text, not paths.
+function patchChanges(metadata: unknown) {
+  const files = (
+    metadata as
+      | {
+          readonly files?: unknown;
+        }
+      | null
+      | undefined
+  )?.files;
   return (Array.isArray(files) ? files : []).flatMap((file: unknown) => {
-    const operation = recordString(file, "type")?.trim();
-    const path = recordString(file, "filePath")?.trim();
+    const operation = recordString(file, "type", "status")?.trim();
+    const path = recordString(file, "filePath", "file")?.trim();
     if (operation === undefined || path === undefined) return [];
     const movePath = recordString(file, "movePath")?.trim();
     return [movePath ? { operation, path: movePath, oldPath: path } : { operation, path }];
   });
 }
-
+function singlePatchPath(input: Record<string, unknown>) {
+  const patch = recordText(input, "patchText");
+  if (!patch || /^\*\*\* Move to:/m.test(patch)) return undefined;
+  const [first, second] = patch.matchAll(/^\*\*\* (?:Update|Add|Delete) File:(.*)/gm);
+  if (second) return undefined;
+  return first?.[1]?.trim() || undefined;
+}
+function openCodeFileOperation(status: string | undefined) {
+  switch (status) {
+    case "added":
+      return "create" as const;
+    case "modified":
+      return "edit" as const;
+    case "deleted":
+      return "delete" as const;
+  }
+}
+// For calls without a file status, as in OpenCode 1. There an `edit` without `oldString` may create
+// or overwrite the file, so it stays unknown.
+function statuslessFileOperation(
+  toolName: string,
+  input: Record<string, unknown>,
+  completedMetadata: unknown,
+) {
+  if (toolName === "edit") return recordText(input, "oldString") ? "edit" : undefined;
+  if (toolName !== "write") return undefined;
+  const exists = (
+    completedMetadata as
+      | {
+          readonly exists?: unknown;
+        }
+      | null
+      | undefined
+  )?.exists;
+  return typeof exists === "boolean" ? (exists ? "edit" : "create") : undefined;
+}
+// OpenCode 2 reports each file's unified patch and line counts under metadata.files.
+function openCodeFilePatches(metadata: unknown) {
+  const files = (
+    metadata as
+      | {
+          readonly files?: unknown;
+        }
+      | null
+      | undefined
+  )?.files;
+  const patches: Array<string> = [];
+  let additions: number | undefined;
+  let deletions: number | undefined;
+  const count = (total: number | undefined, file: unknown, key: string) => {
+    const value = recordNumber(file, key);
+    return value !== undefined && Number.isSafeInteger(value) && value >= 0
+      ? (total ?? 0) + value
+      : total;
+  };
+  for (const file of Array.isArray(files) ? files : []) {
+    const patch = recordString(file, "patch");
+    if (patch === undefined) continue;
+    patches.push(patch.endsWith("\n") ? patch : `${patch}\n`);
+    additions = count(additions, file, "additions");
+    deletions = count(deletions, file, "deletions");
+  }
+  const single = Array.isArray(files) && files.length === 1 ? files[0] : undefined;
+  return {
+    diffStr: patches.length === 0 ? undefined : patches.join(""),
+    additions,
+    deletions,
+    path: recordString(single, "file"),
+    operation: openCodeFileOperation(recordString(single, "status")),
+  };
+}
 function recordNumber(input: unknown, ...keys: ReadonlyArray<string>): number | undefined {
   if (typeof input !== "object" || input === null) return undefined;
   for (const key of keys) {
@@ -115,7 +202,6 @@ function recordNumber(input: unknown, ...keys: ReadonlyArray<string>): number | 
   }
   return undefined;
 }
-
 function stableJson(value: unknown): string {
   if (typeof value === "string") return value;
   try {
@@ -124,7 +210,6 @@ function stableJson(value: unknown): string {
     return String(value);
   }
 }
-
 function nativeReadOutput(output: string): string {
   const header = /^<path>[^\r\n]+<\/path>\r?\n<type>(directory|file)<\/type>\r?\n/.exec(output);
   if (header === null) return output;
@@ -137,7 +222,6 @@ function nativeReadOutput(output: string): string {
   // OpenCode can append instructions after the envelope; keep that suffix verbatim.
   return envelope === null ? output : envelope[1] + body.slice(envelope[0].length);
 }
-
 /** OpenCode's shell tool succeeds when the command exits non-zero. */
 export function openCodeCommandFailed(toolName: string, completedMetadata: unknown): boolean {
   const exitCode = recordNumber(completedMetadata, "exit", "exitCode");
@@ -147,12 +231,14 @@ export function openCodeCommandFailed(toolName: string, completedMetadata: unkno
     exitCode !== 0
   );
 }
-
 function openCodeCodeModeToolCalls(
   completedMetadata: unknown,
   mcpServerName: string,
   toolName: string,
-): ReadonlyArray<{ readonly index: number; readonly input: Record<string, unknown> }> {
+): ReadonlyArray<{
+  readonly index: number;
+  readonly input: Record<string, unknown>;
+}> {
   if (typeof completedMetadata !== "object" || completedMetadata === null) return [];
   const toolCalls = (completedMetadata as Record<string, unknown>)["toolCalls"];
   if (!Array.isArray(toolCalls)) return [];
@@ -167,30 +253,39 @@ function openCodeCodeModeToolCalls(
       : [];
   });
 }
-
 /** Code Mode reports nested calls with their input but no result, so pages are found by input. */
 export function openCodeCodeModeHtmlRenders(
   completedMetadata: unknown,
   mcpServerName: string,
-): ReadonlyArray<{ readonly index: number; readonly input: Record<string, unknown> }> {
+): ReadonlyArray<{
+  readonly index: number;
+  readonly input: Record<string, unknown>;
+}> {
   return openCodeCodeModeToolCalls(completedMetadata, mcpServerName, HTML_RENDER_TOOL_NAME);
 }
-
 /** Code Mode reports nested calls with their input but no result, so sent messages are found by input. */
 export function openCodeCodeModeSentMessages(
   completedMetadata: unknown,
   mcpServerName: string,
-): ReadonlyArray<{ readonly index: number; readonly input: Record<string, unknown> }> {
+): ReadonlyArray<{
+  readonly index: number;
+  readonly input: Record<string, unknown>;
+}> {
   return openCodeCodeModeToolCalls(completedMetadata, mcpServerName, SEND_TO_USER_TOOL_NAME);
 }
-
 const MAX_JSON_STRING_UNWRAP_DEPTH = 4;
-
 function stripSentMessageFromJsonText(
   text: string,
   seen: ReadonlySet<string>,
   depth = 0,
-): { readonly changed: false } | { readonly changed: true; readonly text: string | undefined } {
+):
+  | {
+      readonly changed: false;
+    }
+  | {
+      readonly changed: true;
+      readonly text: string | undefined;
+    } {
   if (depth >= MAX_JSON_STRING_UNWRAP_DEPTH) return { changed: false };
   const trimmed = text.trim();
   if (!trimmed.startsWith("{") && !trimmed.startsWith("[") && !trimmed.startsWith('"')) {
@@ -216,7 +311,6 @@ function stripSentMessageFromJsonText(
     return { changed: false };
   }
 }
-
 function stripSentMessageFromValue(value: unknown, seen: ReadonlySet<string>, depth = 0): unknown {
   if (typeof value !== "object" || value === null) return value;
   if (Array.isArray(value)) {
@@ -274,7 +368,6 @@ function stripSentMessageFromValue(value: unknown, seen: ReadonlySet<string>, de
   if (!changed) return value;
   return entries.length === 0 ? undefined : Object.fromEntries(entries);
 }
-
 /** Remove a duplicate returned sentMessage from Code Mode text output while preserving other fields/images. */
 export function stripOpenCodeReturnedSentMessage(
   toolName: string,
@@ -287,7 +380,6 @@ export function stripOpenCodeReturnedSentMessage(
   const stripped = stripSentMessageFromJsonText(output, seenSentMessages);
   return stripped.changed ? stripped.text : output;
 }
-
 export function openCodeToolTurnItem(
   base: ToolItemBase,
   tool: {
@@ -295,7 +387,12 @@ export function openCodeToolTurnItem(
     readonly input: Record<string, unknown>;
     readonly output: string | undefined;
     readonly completedMetadata: unknown;
-    readonly files?: ReadonlyArray<{ readonly uri: string; readonly mime: string }> | undefined;
+    readonly files?:
+      | ReadonlyArray<{
+          readonly uri: string;
+          readonly mime: string;
+        }>
+      | undefined;
   },
 ): OrchestrationV2TurnItem {
   const { input, output } = tool;
@@ -306,6 +403,7 @@ export function openCodeToolTurnItem(
         ...base,
         type: "command_execution",
         input: recordString(input, "command", "cmd") ?? stableJson(input),
+        ...commandDescription(input),
         ...(output === undefined ? {} : { output }),
         ...(exitCode === undefined ? {} : { exitCode }),
       };
@@ -313,20 +411,39 @@ export function openCodeToolTurnItem(
     case "file_change": {
       const oldStr = recordText(input, "oldString", "oldText");
       const newStr = recordText(input, "newString", "content", "newText");
+      const filePatches = openCodeFilePatches(tool.completedMetadata);
       const diffStr =
         recordString(tool.completedMetadata, "diff", "patch") ??
+        filePatches.diffStr ??
         (base.status === "failed" && output?.trim() ? output : undefined);
-      const files = tool.name === "apply_patch" ? applyPatchChanges(tool.completedMetadata) : [];
+      const isPatch = tool.name === "apply_patch" || tool.name === "patch";
+      const files = isPatch ? patchChanges(tool.completedMetadata) : [];
       // Clients read the diff of a lone add or delete change as raw file contents.
       const lone = files.length === 1 && ["add", "delete"].includes(files[0]?.operation ?? "");
       const changes = lone ? [] : files;
+      const operation = lone
+        ? files[0]?.operation === "add"
+          ? "create"
+          : "delete"
+        : (filePatches.operation ??
+          statuslessFileOperation(tool.name, input, tool.completedMetadata));
       return {
         ...base,
         type: "file_change",
-        fileName: recordString(input, "filePath", "path", "file") ?? files[0]?.path ?? tool.name,
+        fileName:
+          recordString(input, "filePath", "path", "file") ??
+          files[0]?.path ??
+          filePatches.path ??
+          (isPatch && (base.status === "running" || base.status === "failed")
+            ? singlePatchPath(input)
+            : undefined) ??
+          tool.name,
         ...(oldStr === undefined ? {} : { oldStr }),
         ...(newStr === undefined ? {} : { newStr }),
         ...(diffStr === undefined ? {} : { diffStr }),
+        ...(filePatches.additions === undefined ? {} : { additions: filePatches.additions }),
+        ...(filePatches.deletions === undefined ? {} : { deletions: filePatches.deletions }),
+        ...(operation === undefined || changes.length > 1 ? {} : { operation }),
         ...(changes.length === 0 ? {} : { changes }),
       };
     }

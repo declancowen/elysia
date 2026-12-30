@@ -1,4 +1,4 @@
-import { MessageId, RunId } from "@elysiatools/contracts";
+import { MessageId, RunId } from "@elysiatools/contracts/baseSchemas";
 import { type ComponentProps } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { act, fakeTimers, render } from "../../../test/render";

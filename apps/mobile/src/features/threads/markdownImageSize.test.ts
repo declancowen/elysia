@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 
-import { resolveSvgImageSize } from "./markdownImageSize";
+import { resolveSvgImageSize } from "../../lib/svgImageSize";
 
 it("derives the missing SVG dimension from the viewBox aspect ratio", () => {
   expect(resolveSvgImageSize({ width: "48", viewBox: "0 0 24 24" })).toEqual({

@@ -1,12 +1,10 @@
-import { resolveHandoffEndpoints } from "./handoff.ts";
-import {
-  ProviderInstanceId,
-  RunId,
-  type OrchestrationV2ThreadProjection,
-  type ServerProvider,
-} from "@elysiatools/contracts";
+import { RunId } from "@elysiatools/contracts/baseSchemas";
+import { type OrchestrationV2ThreadProjection } from "@elysiatools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import { type ServerProvider } from "@elysiatools/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
 import {
+  resolveHandoffEndpoints,
   resolveModelSwitchChange,
   resolvePendingHandoff,
   type HandoffTimelineRun,

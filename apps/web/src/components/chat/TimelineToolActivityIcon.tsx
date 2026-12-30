@@ -1,28 +1,29 @@
+import { type WorkEntryIconName } from "@elysiatools/client-runtime/work-log/entry-icon";
+import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
+import { type ToolActivityIcon } from "@elysiatools/contracts/providerRuntime";
+import { toolActivityFaviconUrl } from "@elysiatools/shared/favicon";
+import { getProjectFaviconCacheKey } from "@elysiatools/shared/projectFavicon";
+import { use, useState } from "react";
 import { ElysiaWordmark } from "../ElysiaWordmark";
 import {
-  BubblesIcon,
   BrainIcon,
+  BubblesIcon,
   CheckIcon,
   CircleAlertIcon,
+  Code2Icon,
   EyeIcon,
   GlobeIcon,
+  HammerIcon,
   ListTodoIcon,
   MessageCircleIcon,
   SearchIcon,
   SmartphoneIcon,
   SquarePenIcon,
   TerminalIcon,
-  HammerIcon,
   WrenchIcon,
-  Code2Icon,
   XIcon,
   ZapIcon,
 } from "~/icons";
-import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
-import { type ToolActivityIcon } from "@elysiatools/contracts";
-import { toolActivityFaviconUrl } from "@elysiatools/shared/favicon";
-import { getProjectFaviconCacheKey } from "@elysiatools/shared/projectFavicon";
-import { use, useState } from "react";
 import { useAssetUrlState } from "../../assets/assetUrls";
 import { cn } from "~/lib/utils";
 import { TimelineRowCtx } from "./timelineRowContext";
@@ -32,29 +33,6 @@ export const failedToolIconClassName = "text-tool-error-icon/40";
 export function toolIconAcceptsTint(toolIcon: ToolActivityIcon | undefined): boolean {
   return toolIcon === undefined;
 }
-
-export type WorkEntryIconName =
-  | "bot"
-  | "brain"
-  | "browser"
-  | "check"
-  | "list-todo"
-  | "circle-alert"
-  | "computer"
-  | "code"
-  | "device"
-  | "eye"
-  | "globe"
-  | "hammer"
-  | "message-circle"
-  | "search"
-  | "square-pen"
-  | "terminal"
-  | "pull-request"
-  | "elysia"
-  | "wrench"
-  | "x"
-  | "zap";
 
 function BrowserAppIcon({ className }: { className: string }) {
   return (

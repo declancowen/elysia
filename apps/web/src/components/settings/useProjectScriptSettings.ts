@@ -1,13 +1,9 @@
 import { thrownErrorMessage } from "@elysiatools/client-runtime/errors";
-import {
-  AuthSettingsWriteScope,
-  EnvironmentAuthorizationError,
-  type EnvironmentId,
-  type ProjectId,
-  type ProjectScript,
-  type ResolvedKeybindingsConfig,
-  type ServerSettings,
-} from "@elysiatools/contracts";
+import { AuthSettingsWriteScope, EnvironmentAuthorizationError } from "@elysiatools/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@elysiatools/contracts/baseSchemas";
+import type { ResolvedKeybindingsConfig } from "@elysiatools/contracts/keybindings";
+import type { ProjectScript } from "@elysiatools/contracts/project";
+import type { ServerSettings } from "@elysiatools/contracts/settings";
 import { readEnvironmentScope } from "../../state/session";
 import {
   isAtomCommandInterrupted,
@@ -18,8 +14,8 @@ import {
 import { resolveProjectScripts } from "@elysiatools/shared/projectScripts";
 import { clearProjectSettingsOverrides } from "@elysiatools/shared/projectSettings";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
-import { msg } from "gt-react";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import { msg, useMessages, type M } from "gt-react";
 import { useRef, useState } from "react";
 import {
   decodeProjectScriptKeybindingRule,
@@ -34,11 +30,10 @@ import {
 import { useProjects } from "../../state/entities";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { type NewProjectScriptInput } from "../projectScriptEditor";
-import { m } from "../../i18n/messages";
+import type { NewProjectScriptInput } from "../projectScriptEditor";
 import { toastManager } from "../ui/toast";
 
-function reportScriptFailure(result: AtomCommandResult<unknown, unknown>) {
+function reportScriptFailure(result: AtomCommandResult<unknown, unknown>, m: M) {
   if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
     const error = squashAtomCommandFailure(result);
     toastManager.add({
@@ -61,6 +56,7 @@ export function useProjectScriptSettings(
     project?: { id: ProjectId; scripts: readonly ProjectScript[] };
   }[],
 ) {
+  const m = useMessages();
   const projects = useProjects();
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
@@ -103,6 +99,7 @@ export function useProjectScriptSettings(
             }),
           ),
         ),
+        m,
       );
     }
     savingRef.current = true;
@@ -119,7 +116,9 @@ export function useProjectScriptSettings(
     keybinding: string | null | undefined,
     onSettingsSaved: (() => void) | undefined,
   ): Promise<AtomCommandResult<void, unknown>> {
-    for (const { environmentId, settings, keybindings, project } of targets) {
+    const savedSettings = new Map<EnvironmentId, ServerSettings>();
+    for (const { environmentId, keybindings, project, settings: snapshot } of targets) {
+      let settings = savedSettings.get(environmentId) ?? snapshot;
       const current = project
         ? resolveProjectScripts(settings, project)
         : settings.defaultProjectScripts;
@@ -145,7 +144,9 @@ export function useProjectScriptSettings(
             : { defaultProjectScripts: nextScripts ?? [] },
         },
       });
-      if (result._tag === "Failure") return reportScriptFailure(result);
+      if (result._tag === "Failure") return reportScriptFailure(result, m);
+      settings = result.value;
+      savedSettings.set(environmentId, settings);
       onSettingsSaved?.();
       const changedIds = scriptId
         ? [scriptId]
@@ -174,9 +175,7 @@ export function useProjectScriptSettings(
               (other) =>
                 other.environmentId === environmentId &&
                 other.id !== project?.id &&
-                (project ? resolveProjectScripts(settings, other) : other.scripts).some(
-                  (script) => script.id === id,
-                ),
+                resolveProjectScripts(settings, other).some((script) => script.id === id),
             ));
         const bindingResult = next
           ? await upsertKeybinding({
@@ -186,7 +185,7 @@ export function useProjectScriptSettings(
           : previous && !retainedElsewhere
             ? await removeKeybinding({ environmentId, input: previous })
             : null;
-        if (bindingResult?._tag === "Failure") return reportScriptFailure(bindingResult);
+        if (bindingResult?._tag === "Failure") return reportScriptFailure(bindingResult, m);
       }
     }
     return AsyncResult.success(undefined);
@@ -226,6 +225,7 @@ export function useProjectScriptSettings(
       return Promise.resolve(
         reportScriptFailure(
           AsyncResult.failure(Cause.fail(new Error(m(msg("Script not found."))))),
+          m,
         ),
       );
     }

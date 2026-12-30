@@ -1,6 +1,7 @@
 import { act } from "../../../test/act";
 import { englishUi } from "../../test/englishUi";
-import { EnvironmentId, ThreadId, type ThreadPullRequestLink } from "@elysiatools/contracts";
+import { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import { type ThreadPullRequestLink } from "@elysiatools/contracts/threadPullRequest";
 import { create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { ThreadDetailsPrRows } from "./ThreadDetailsPrRows";

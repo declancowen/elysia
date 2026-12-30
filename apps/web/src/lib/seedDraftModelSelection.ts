@@ -1,6 +1,7 @@
-import { type ScopedProjectRef } from "@elysiatools/contracts";
+import type { ScopedProjectRef } from "@elysiatools/contracts/environment";
 import { resolveProjectSettings } from "@elysiatools/shared/projectSettings";
 import { resolveNewThreadModelSelection } from "@elysiatools/shared/usageLimits";
+
 import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { resolveProjectDefaultProviderModelSelection } from "../providerInstances";
 import { readProject } from "../state/entities";

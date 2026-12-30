@@ -1,4 +1,4 @@
-import { type EnvironmentId, type ProjectId } from "@elysiatools/contracts";
+import { type EnvironmentId, type ProjectId } from "@elysiatools/contracts/baseSchemas";
 import { type Project, type SidebarThreadSummary } from "./types";
 
 type ProjectIdentity = Pick<Project, "environmentId" | "id" | "agentProfile">;

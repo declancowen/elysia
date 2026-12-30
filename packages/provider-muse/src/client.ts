@@ -1,4 +1,4 @@
-import { ProviderDriverKind } from "@elysiatools/contracts";
+import { ProviderDriverKind } from "@elysiatools/contracts/providerInstance";
 import { defineProviderClient } from "@elysiatools/provider-core/client";
 
 import { MuseSettings } from "./settings.ts";

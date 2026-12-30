@@ -4,11 +4,11 @@
  *
  * @module managedLimits
  */
+import type { ServerAuthPolicy } from "@elysiatools/contracts/auth";
 import type {
   ManagedPolicyClient,
   ManagedPolicyDocument,
-  ServerAuthPolicy,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/managedPolicy";
 import {
   disableTailscaleServe,
   disableTailscaleServeTcp,

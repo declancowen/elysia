@@ -1,22 +1,19 @@
-import { ProviderDriverKind } from "@elysiatools/contracts";
-import { ProviderInstanceId } from "@elysiatools/contracts";
-import type { ServerProvider } from "@elysiatools/contracts";
-import { describe } from "vite-plus/test";
-import { expect } from "vite-plus/test";
-import { it } from "vite-plus/test";
-import { vi } from "vite-plus/test";
+import { ProviderDriverKind, ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import { type ServerProvider } from "@elysiatools/contracts/server";
+import { describe, expect, it, vi } from "vite-plus/test";
 import {
   applyProviderInstanceSettings,
   deriveProviderInstanceEntries,
   getDefaultProviderInstanceModel,
   isProviderInstancePickerReady,
   resolveDefaultProviderModelSelection,
+  resolveProviderInstanceInitials,
   resolveSelectableProviderInstance,
 } from "./providerInstances";
 
 // Retained upstream multi-provider fixtures; production still permits only Elysia.
-vi.mock("../../../packages/contracts/src/forkPolicy.ts", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@elysiatools/contracts")>()),
+vi.mock("@elysiatools/contracts/forkPolicy", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts/forkPolicy")>()),
   isEnabledProviderDriver: () => true,
 }));
 
@@ -351,5 +348,38 @@ describe("resolveDefaultProviderModelSelection", () => {
         null,
       ),
     ).toBeNull();
+  });
+});
+
+describe("resolveProviderInstanceInitials", () => {
+  const acpInstance = (instanceId: string, displayName: string) =>
+    provider({ provider: ProviderDriverKind.make("acpRegistry"), instanceId, displayName });
+
+  it("tells same-logo siblings apart by the words that differ", () => {
+    const entries = deriveProviderInstanceEntries([
+      acpInstance("acpRegistry_owen", "Job Harness · Owen"),
+      acpInstance("acpRegistry_angel", "Job Harness · Angel"),
+    ]);
+
+    expect(entries.map((entry) => resolveProviderInstanceInitials(entry, entries))).toEqual([
+      "OW",
+      "AN",
+    ]);
+  });
+
+  it("gives two groups of colliding siblings different pairs", () => {
+    const entries = deriveProviderInstanceEntries([
+      acpInstance("acpRegistry_job_owen", "Job Harness · Owen"),
+      acpInstance("acpRegistry_job_angel", "Job Harness · Angel"),
+      acpInstance("acpRegistry_build_owen", "Build Harness · Owen"),
+      acpInstance("acpRegistry_build_angel", "Build Harness · Angel"),
+    ]);
+
+    expect(entries.map((entry) => resolveProviderInstanceInitials(entry, entries))).toEqual([
+      "OW",
+      "AN",
+      "BO",
+      "BA",
+    ]);
   });
 });

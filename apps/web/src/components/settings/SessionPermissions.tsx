@@ -1,4 +1,5 @@
-import { type EnvironmentId, sessionGrantsScope } from "@elysiatools/contracts";
+import { sessionGrantsScope } from "@elysiatools/contracts/auth";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import {
   AUTH_SCOPE_OPTIONS,
   sessionPermissionsUnavailableMessage,

@@ -1,4 +1,4 @@
-import type { ServerProviderUsageWindow } from "@elysiatools/contracts";
+import type { ServerProviderUsageWindow } from "@elysiatools/contracts/providerUsageLimits";
 import type { CursorSettings } from "../settings.ts";
 import { CURSOR_USAGE_WINDOWS } from "@elysiatools/shared/usageLimits";
 import * as DateTime from "effect/DateTime";

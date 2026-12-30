@@ -1,16 +1,29 @@
-import { classifyMarkdownImageSource } from "@elysiatools/client-runtime/markdown-images";
+import {
+  classifyMarkdownImageSource,
+  markdownImageSourceFragment,
+} from "@elysiatools/client-runtime/markdown-images";
+import {
+  mediaReferenceFileName,
+  mediaUrlReference,
+} from "@elysiatools/client-runtime/media-reference";
 import { resolveMediaSource } from "@elysiatools/client-runtime/media-source";
-import type { AssetResource, EnvironmentId, ThreadId } from "@elysiatools/contracts";
+import type { AssetResource } from "@elysiatools/contracts/assets";
+import type { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
 import {
   normalizeMarkdownLinkDestination,
   parseMarkdownFileLink,
 } from "@elysiatools/shared/markdownLinks";
-import { mediaMimeTypeFromExtension } from "@elysiatools/shared/mediaPreview";
+import { splitFilePathPosition } from "@elysiatools/shared/fileLinks";
+import {
+  audioMimeTypeFromExtension,
+  mediaMimeTypeFromExtension,
+} from "@elysiatools/shared/mediaPreview";
 import { fileBasename } from "@elysiatools/shared/path";
 
 import type { ImageGalleryItem } from "../files/FilePreviews.tsx";
 import { forgeMediaSource } from "../forge/forgeMediaSource.ts";
 import type { MarkdownImage } from "../markdown/markdownDocument.ts";
+import type { MessageAudioSource } from "./MessageAudio.tsx";
 
 const DIRECT_SVG_DATA_URL = /^data:image\/svg\+xml\b/i;
 
@@ -65,6 +78,8 @@ export type ResolvedMessageMedia =
       readonly kind: "file-link";
       readonly href: string;
       readonly label: string;
+      /** The file is a clip: alone on a line it plays in place, as on apps/mobile. */
+      readonly audio?: { readonly name: string; readonly source: MessageAudioSource };
     }
   | {
       readonly kind: "unavailable";
@@ -104,13 +119,23 @@ export function resolveMessageMedia(
     return { kind: "unavailable", alt };
   }
 
-  // Non-media workspace files embedded with `![](...)` (e.g. `.pdf`, `.ts`) stay file links like RN.
+  // Non-media workspace files embedded with `![](...)` (e.g. `.pdf`, `Makefile`) stay file links like RN.
   if (classified._tag === "WorkspaceFile") {
     const basename = fileBasename(classified.path);
     const dot = basename.lastIndexOf(".");
     const ext = dot >= 0 ? basename.slice(dot).toLowerCase() : "";
-    if (ext.length > 0 && mediaMimeTypeFromExtension(ext) === null) {
-      return { kind: "file-link", href: normalized, label: alt || basename };
+    if (mediaMimeTypeFromExtension(ext) === null) {
+      const link = { kind: "file-link", href: normalized, label: alt || basename } as const;
+      if (audioMimeTypeFromExtension(ext) === null) return link;
+      const { path } = splitFilePathPosition(classified.path);
+      const resource: AssetResource | null = context.threadId
+        ? { _tag: "media-file", threadId: context.threadId, path }
+        : baseRoot !== null
+          ? { _tag: "draft-workspace-file", cwd: baseRoot, path }
+          : null;
+      if (resource === null) return link;
+      const source = { resource, srcFragment: markdownImageSourceFragment(normalized) };
+      return { ...link, audio: { name: basename, source } };
     }
   }
 
@@ -122,8 +147,19 @@ export function resolveMessageMedia(
 
   if (classified._tag === "Direct") {
     const uri = normalizeDirectUri(classified.uri);
-    const title = alt || media?.name || fileBasename(uri.split(/[?#]/)[0]!) || "Image";
-    if (media?.kind === "video") {
+    const reference = mediaUrlReference(uri);
+    const title =
+      alt ||
+      media?.name ||
+      (reference && mediaReferenceFileName(reference)) ||
+      fileBasename(uri.split(/[?#]/)[0]!) ||
+      "Image";
+    // Only audio resolves to null here.
+    if (media === null) {
+      const name = (reference && mediaReferenceFileName(reference)) || title;
+      return { kind: "file-link", href: uri, label: title, audio: { name, source: { uri } } };
+    }
+    if (media.kind === "video") {
       return { kind: "direct-video", uri, name: media.name, mimeType: media.mimeType, title, alt };
     }
     const forgeLocation =

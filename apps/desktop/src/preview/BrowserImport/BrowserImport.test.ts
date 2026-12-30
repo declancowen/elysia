@@ -5,7 +5,7 @@ import { assert, describe, it } from "@effect/vitest";
 import {
   BrowserImportSource,
   DesktopPreviewImportCookiesInputSchema,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/browserImport";
 import * as HostProcess from "@elysiatools/shared/HostProcess";
 import type { Session } from "electron";
 import * as Effect from "effect/Effect";

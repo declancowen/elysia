@@ -1,4 +1,4 @@
-import { DEFAULT_CLIENT_SETTINGS } from "@elysiatools/contracts";
+import { DEFAULT_CLIENT_SETTINGS } from "@elysiatools/contracts/settings";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { createElementTreeRenderer, elementText } from "../../test/reactElementTree";
 import { useSnapShotShortcutRecorder } from "./useSnapShotShortcutRecorder";
@@ -146,7 +146,8 @@ it("rejects modifier pairs on Wayland but accepts the next key chord", async () 
   recorder.input.props.onKeyDown(event("Shift", "ShiftLeft", { shiftKey: true }));
   recorder.input.props.onKeyDown(event("Shift", "ShiftRight", { shiftKey: true }));
   expect(recorded).not.toHaveBeenCalled();
-  expect(error).toHaveBeenCalledWith(expect.stringContaining("Add a letter, number"));
+  expect(render().hint).toContain("Add a letter, number");
+  expect(error).not.toHaveBeenCalled();
   expect(render().recording).toBe(true);
   render().input.props.onKeyDown(event("y", "KeyY", { ctrlKey: true, altKey: true }));
   expect(recorded).toHaveBeenCalledOnce();

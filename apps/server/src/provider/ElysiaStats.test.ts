@@ -1,19 +1,17 @@
-// @effect-diagnostics preferSchemaOverJson:off - Native HTTP fixtures deliberately include unknown fields.
 import { assert, it } from "@effect/vitest";
 import { describe } from "vite-plus/test";
-import {
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
-  type ElysiaAccountUsageSnapshot,
-} from "@elysiatools/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import { type ServerProvider } from "@elysiatools/contracts/server";
+import { type ElysiaAccountUsageSnapshot } from "@elysiatools/contracts/elysiaStats";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as TestClock from "effect/testing/TestClock";
-import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import { readElysiaStats, readElysiaAccountUsage } from "./ElysiaStats.ts";
 import { ProviderInstanceRegistry } from "./ProviderInstanceRegistry.ts";
 import type { ProviderInstance } from "@elysiatools/provider-core/server/driver";

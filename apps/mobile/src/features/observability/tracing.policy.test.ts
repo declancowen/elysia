@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { UPSTREAM_ANALYTICS_ENABLED } from "@elysiatools/contracts";
+import { UPSTREAM_ANALYTICS_ENABLED } from "@elysiatools/contracts/forkPolicy";
 import { layerRemoteHttpClient } from "@elysiatools/client-runtime/rpc";
 import { withRelayClientTracing } from "@elysiatools/shared/relayTracing";
 import * as Effect from "effect/Effect";

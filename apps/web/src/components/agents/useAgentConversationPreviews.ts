@@ -1,12 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopedProjectKey } from "@elysiatools/client-runtime/environment";
-import {
-  type AgentConversationPreviewsResult,
-  type EnvironmentId,
-  type ProjectId,
-} from "@elysiatools/contracts";
+import { type AgentConversationPreviewsResult } from "@elysiatools/contracts/agents";
+import { type EnvironmentId, type ProjectId } from "@elysiatools/contracts/baseSchemas";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { useEffect, useRef } from "react";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { projectEnvironment } from "../../state/projects";

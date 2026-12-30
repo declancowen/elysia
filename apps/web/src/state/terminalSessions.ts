@@ -7,17 +7,15 @@ import {
   type KnownTerminalSession,
   type TerminalSessionState,
 } from "@elysiatools/client-runtime/state/terminal";
-import {
-  EnvironmentId,
-  ThreadId,
-  AuthTerminalReadScope,
-  AuthTerminalOperateScope,
-  TerminalAttachInput,
-  type TerminalSummary,
-} from "@elysiatools/contracts";
+import { AuthTerminalReadScope, AuthTerminalOperateScope } from "@elysiatools/contracts/auth";
+import { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import { TerminalAttachInput, type TerminalSummary } from "@elysiatools/contracts/terminal";
+
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+
 import { formatEnvironmentQueryError } from "./query";
 import { terminalEnvironment } from "./terminal";
 import { environmentAtomList, environmentIdsKey } from "./environmentAtomList";
@@ -27,8 +25,7 @@ import {
   useEnvironmentScope,
   useEnvironmentsWithScope,
 } from "./session";
-import { msg } from "gt-react";
-import { m } from "../i18n/messages";
+import { mSource, msg } from "gt-react";
 
 const EMPTY_KNOWN_TERMINAL_SESSIONS = Object.freeze<ReadonlyArray<KnownTerminalSession>>([]);
 
@@ -140,17 +137,27 @@ const decodeAttachKey = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.Tuple([EnvironmentId, TerminalAttachInput])),
 );
 
+const SESSION_KEYS = Object.keys(EMPTY_TERMINAL_SESSION_STATE) as Array<keyof TerminalSessionState>;
+const sameTerminalSession = (a: TerminalSessionState, b: TerminalSessionState) =>
+  SESSION_KEYS.every((key) => a[key] === b[key]);
+
 // The family key carries the whole launch so an idle atom leaves nothing behind.
 const attachedTerminalSessionFamily = Atom.family((key: string) => {
   const decoded = decodeAttachKey(key);
   if (Option.isNone(decoded)) {
     return Atom.make<TerminalSessionState>({
       ...EMPTY_TERMINAL_SESSION_STATE,
-      error: m(msg("Invalid terminal launch input")),
+      error: msg("Invalid terminal launch input"),
       status: "error",
     }).pipe(Atom.withLabel(`web-terminal-session:${key}`));
   }
   const [environmentId, terminal] = decoded.value;
+  const metadataAtom = terminalEnvironment.metadata({ environmentId, input: null });
+  const summaryAtom = Atom.map(metadataAtom, (result) => {
+    const metadata = AsyncResult.getOrElse(result, () => null);
+    const group = metadata && terminalMetadataIndex(metadata).byThreadId.get(terminal.threadId);
+    return group?.find((candidate) => candidate.terminalId === terminal.terminalId) ?? null;
+  });
   return Atom.make((get): TerminalSessionState => {
     const session = get(environmentSession.sessionStateAtom(environmentId));
     const canRead = sessionHasScope(session, AuthTerminalReadScope);
@@ -165,27 +172,16 @@ const attachedTerminalSessionFamily = Atom.family((key: string) => {
             }),
           )
         : null;
-    const metadata = canRead
-      ? AsyncResult.getOrElse(
-          get(terminalEnvironment.metadata({ environmentId, input: null })),
-          () => null,
-        )
-      : null;
-    const summary =
-      (metadata === null
-        ? null
-        : terminalMetadataIndex(metadata)
-            .byThreadId.get(terminal.threadId)
-            ?.find((candidate) => candidate.terminalId === terminal.terminalId)) ?? null;
+    const summary = canRead ? get(summaryAtom) : null;
     const buffer =
       attach === null
         ? EMPTY_TERMINAL_BUFFER_STATE
         : AsyncResult.getOrElse(attach, () => EMPTY_TERMINAL_BUFFER_STATE);
     const state = combineTerminalSessionState(summary, buffer);
     return attach?._tag === "Failure"
-      ? { ...state, error: formatEnvironmentQueryError(attach.cause), status: "error" }
+      ? { ...state, error: formatEnvironmentQueryError(attach.cause, mSource), status: "error" }
       : state;
-  }).pipe(Atom.withLabel(`web-terminal-session:${key}`));
+  }).pipe(Atom.withEquality(sameTerminalSession), Atom.withLabel(`web-terminal-session:${key}`));
 });
 
 /**

@@ -2,8 +2,8 @@ import { managedRuntimeModeDenial } from "@elysiatools/client-runtime/contract-l
 import {
   clampManagedRuntimeMode,
   type ManagedPolicySummary,
-  type RuntimeMode,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/managedPolicy";
+import type { RuntimeMode } from "@elysiatools/contracts/providerPolicy";
 import { useGT, useMessages } from "gt-react-native";
 import { View } from "react-native";
 

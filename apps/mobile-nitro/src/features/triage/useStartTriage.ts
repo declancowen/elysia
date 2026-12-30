@@ -4,7 +4,8 @@ import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@elysiatools/client-runtime/state/runtime";
-import type { AuthClientPresentationMetadata, EnvironmentId } from "@elysiatools/contracts";
+import type { AuthClientPresentationMetadata } from "@elysiatools/contracts/auth";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import { msg } from "gt-i18n";
 import { Platform } from "nitro-ui-core";
 

@@ -3,22 +3,26 @@ import {
   type AgentGetDelegationInput,
   type AgentGetDelegationResult,
   type AgentDelegateResult,
-  ChatAttachment,
+} from "@elysiatools/contracts/agents";
+import { ChatAttachment } from "@elysiatools/contracts/chatAttachment";
+import {
   IsoDateTime,
   CommandId,
-  ComposerContextId,
   EventId,
   MessageId,
   TurnId,
   TurnItemId,
   RunId,
   ProjectId,
-  OrchestrationDispatchCommandError,
+} from "@elysiatools/contracts/baseSchemas";
+import { ComposerContextId } from "@elysiatools/contracts/composerContext";
+import { OrchestrationDispatchCommandError } from "@elysiatools/contracts/orchestrationDispatch";
+import {
   OrchestrationV2ConversationMessageJson,
   OrchestrationV2TurnItemJson,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2DomainEvent,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/orchestrationV2";
 import {
   replaceComposerContextReferences,
   remapComposerContextAttachments,

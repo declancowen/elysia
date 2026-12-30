@@ -1,4 +1,4 @@
-import { RuntimeRequestId } from "@elysiatools/contracts";
+import { RuntimeRequestId } from "@elysiatools/contracts/baseSchemas";
 import { renderEnglishMarkup as renderToStaticMarkup } from "../../test/englishUi";
 import { describe, expect, it } from "vite-plus/test";
 import { ComposerPendingApprovalPanel } from "./ComposerPendingApprovalPanel";

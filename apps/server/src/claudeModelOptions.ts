@@ -1,4 +1,4 @@
-import type { ModelSelection } from "@elysiatools/contracts";
+import type { ModelSelection } from "@elysiatools/contracts/modelSelection";
 import {
   getModelSelectionBooleanOptionValue,
   getModelSelectionStringOptionValue,

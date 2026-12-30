@@ -1,8 +1,11 @@
 import { Spinner } from "~/components/ui/spinner";
-import { threadSyncLabel, type ThreadSyncPhase } from "../../threadSync";
+import { threadSyncLabel } from "../../threadSync";
+import type { ThreadSyncPhase } from "@elysiatools/client-runtime/state/threads";
+import { useMessages } from "gt-react";
 import { ComposerBanner } from "./ComposerBanner";
 
 export function ComposerActivityRow({ phase }: { readonly phase: ThreadSyncPhase }) {
+  const m = useMessages();
   return (
     <ComposerBanner.Row>
       <ComposerBanner.Icon>
@@ -14,7 +17,7 @@ export function ComposerActivityRow({ phase }: { readonly phase: ThreadSyncPhase
           data-composer-sync-status={phase}
           role="status"
         >
-          {threadSyncLabel(phase)}
+          {threadSyncLabel(phase, m)}
         </span>
       </ComposerBanner.Content>
     </ComposerBanner.Row>

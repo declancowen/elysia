@@ -1,13 +1,11 @@
-import {
-  DEFAULT_SERVER_SETTINGS,
-  type ScopedProjectRef,
-  type ElysiaProjectFile,
-} from "@elysiatools/contracts";
+import type { ScopedProjectRef } from "@elysiatools/contracts/environment";
+import { DEFAULT_SERVER_SETTINGS } from "@elysiatools/contracts/settings";
+import type { ElysiaProjectFile } from "@elysiatools/contracts/elysiaProjectFile";
 import {
   resolveNewThreadEnvMode,
   resolveProjectSettings,
 } from "@elysiatools/shared/projectSettings";
-import { type DraftSessionState } from "../composerDraftStore";
+import type { DraftSessionState } from "../composerDraftStore";
 import { readProject, readThreadShells } from "../state/entities";
 import { readEnvironment } from "../state/environments";
 import { readUnloadedThreadCount } from "../state/olderSettledShelf";

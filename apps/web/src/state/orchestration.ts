@@ -1,4 +1,4 @@
-import { ORCHESTRATION_V2_WS_METHODS } from "@elysiatools/contracts";
+import { ORCHESTRATION_V2_WS_METHODS } from "@elysiatools/contracts/orchestrationV2";
 import { createOrchestrationEnvironmentAtoms } from "@elysiatools/client-runtime/state/orchestration";
 import { createEnvironmentRpcCommand } from "@elysiatools/client-runtime/state/runtime";
 import { connectionAtomRuntime } from "../connection/runtime";

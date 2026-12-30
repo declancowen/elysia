@@ -1,13 +1,14 @@
-import { pasteTextToFocusComposer, shouldRedirectInputToComposer } from "./composerFocusRedirect";
+import { shouldPasteToFocusComposer, shouldRedirectInputToComposer } from "./composerFocusRedirect";
 import { isPasteAsTextShortcut } from "@elysiatools/client-runtime/text-paste";
 import { useEffect, useRef } from "react";
 import { isMacPlatform } from "../../lib/utils";
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import { getTerminalFocusOwner } from "../../lib/terminalFocus";
 import { isInSideChatPane } from "../../lib/sideChatPane";
-import { type ThreadId } from "@elysiatools/contracts";
-import { type ComposerHandleRef } from "../../composerHandleContext";
-
+import { isPreviewFocused } from "../../lib/previewFocus";
+import { useOwnerWindow } from "../../lib/ownerWindow";
+import type { ThreadId } from "@elysiatools/contracts/baseSchemas";
+import type { ComposerHandleRef } from "../../composerHandleContext";
 /**
  * Paste-to-focus: the resting composer blurs on a click into the timeline, so a paste that
  * follows has no editable target and would be dropped. This sends it to the composer instead.
@@ -18,6 +19,7 @@ export function usePasteToFocusComposer(
   eventBoundaryRef?: { readonly current: HTMLElement | null },
 ) {
   const pasteAsTextShortcutUntilRef = useRef(0);
+  const view = useOwnerWindow();
   // oxlint-disable-next-line elysia/no-unreasoned-state-sync -- attaches window keydown and paste capture listeners that route stray pastes into the composer
   useEffect(() => {
     if (!activeThreadId) return;
@@ -25,36 +27,37 @@ export function usePasteToFocusComposer(
       if (eventBoundaryRef && !eventBoundaryRef.current?.contains(event.target as Node)) return;
       if (
         shouldRedirectInputToComposer(event) &&
-        isPasteAsTextShortcut(event, isMacPlatform(navigator.platform))
+        isPasteAsTextShortcut(event, isMacPlatform(view.navigator.platform))
       ) {
         pasteAsTextShortcutUntilRef.current = Date.now() + 1_000;
       }
     };
     const handler = (event: ClipboardEvent) => {
-      if (eventBoundaryRef && !eventBoundaryRef.current?.contains(event.target as Node)) return;
-      if (
-        !activeThreadId ||
-        isCommandPaletteOpen() ||
-        (!eventBoundaryRef && isInSideChatPane(event.target))
-      )
-        return;
-      if (getTerminalFocusOwner() !== null) return;
-      if (composerRef.current?.isModelPickerOpen()) return;
-      const text = pasteTextToFocusComposer(event);
-      const clipboardData = event.clipboardData;
-      if (text === null || clipboardData === null) return;
+      // Consumed by any paste, routed or not, so it cannot leak into the next one.
       const bypassAutoAttachment = Date.now() <= pasteAsTextShortcutUntilRef.current;
       pasteAsTextShortcutUntilRef.current = 0;
-      if (composerRef.current?.pasteTextAtEnd(clipboardData, { bypassAutoAttachment })) {
+      if (eventBoundaryRef && !eventBoundaryRef.current?.contains(event.target as Node)) return;
+      if (isCommandPaletteOpen(view) || (!eventBoundaryRef && isInSideChatPane(event.target)))
+        return;
+      if (getTerminalFocusOwner(view.document) !== null || isPreviewFocused(view.document)) return;
+      if (composerRef.current?.isModelPickerOpen()) return;
+      const clipboardData = event.clipboardData;
+      if (clipboardData === null || !shouldPasteToFocusComposer(event)) return;
+      if (
+        composerRef.current?.pasteTextAtEnd(clipboardData, {
+          bypassAutoAttachment,
+          trusted: event.isTrusted,
+        })
+      ) {
         event.preventDefault();
         event.stopPropagation();
       }
     };
-    window.addEventListener("keydown", keyHandler, true);
-    window.addEventListener("paste", handler, true);
+    view.addEventListener("keydown", keyHandler, true);
+    view.addEventListener("paste", handler, true);
     return () => {
-      window.removeEventListener("keydown", keyHandler, true);
-      window.removeEventListener("paste", handler, true);
+      view.removeEventListener("keydown", keyHandler, true);
+      view.removeEventListener("paste", handler, true);
     };
-  }, [activeThreadId, composerRef, eventBoundaryRef]);
+  }, [activeThreadId, composerRef, eventBoundaryRef, view]);
 }

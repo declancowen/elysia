@@ -1,5 +1,5 @@
 import { backgroundActivitySharedPolicySettings } from "./SettingsPanels.logic";
-import { DEFAULT_UNIFIED_SETTINGS } from "@elysiatools/contracts";
+import { DEFAULT_UNIFIED_SETTINGS } from "@elysiatools/contracts/settings";
 import * as Duration from "effect/Duration";
 import { describe, expect, it } from "vite-plus/test";
 import {

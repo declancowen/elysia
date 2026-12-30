@@ -1,7 +1,7 @@
 import {
   elysiaConnectTroubleshootingUrl,
   type ElysiaConnectTroubleshootingSection,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/environmentHttp";
 import type { RelayEnvironmentStatusResponse } from "@elysiatools/contracts/relay";
 import * as DateTime from "effect/DateTime";
 
@@ -11,7 +11,8 @@ import type {
   ConnectionHop,
   SupervisorConnectionState,
 } from "./model.ts";
-import { mFallback, msg } from "gt-i18n";
+import { presentConnectionState } from "./presentation.ts";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 export type ConnectionHopResult = "ok" | "failed" | "unchecked";
@@ -25,10 +26,11 @@ export interface ConnectionDiagnosisHop {
 export interface ConnectionDiagnosis {
   /** Names the part that failed, e.g. "Mac mini's tunnel is offline". */
   readonly headline: string;
+  readonly retryAttempt: number | null;
   readonly hops: ReadonlyArray<ConnectionDiagnosisHop>;
   readonly steps: ReadonlyArray<string>;
   readonly facts: ReadonlyArray<readonly [label: string, value: string]>;
-  /** The troubleshooting guide section for this failure. Null for direct routes, except a pending Connections sign-in. */
+  /** The troubleshooting guide section for this failure. Null for direct routes, except a missing Connections sign-in. */
   readonly moreInfoUrl: string | null;
 }
 
@@ -43,6 +45,7 @@ export interface ConnectionDiagnosisInput {
     "status" | "endpointFailure" | "endpointStatus" | "offlineReason"
   > | null;
   readonly clientVersion?: string | undefined;
+  /** From the last connection; the host may have been updated since. */
   readonly serverVersion?: string | null | undefined;
 }
 
@@ -72,7 +75,7 @@ function locate(input: ConnectionDiagnosisInput): Located | null {
   if (failure?._tag === "ConnectionBlockedError" && failure.serverUpdateRequired) {
     return { hop: "server", cause: "outdated" };
   }
-  if (failure?.reason === "session-pending") {
+  if (failure?.reason === "session-pending" && failure.failureCause === undefined) {
     return { hop: "device", cause: "session_pending" };
   }
   if (failure?.hop !== undefined) {
@@ -108,6 +111,8 @@ function headline(
       return resolve(msg("This device is offline"));
     case "session_pending":
       return resolve(msg("This device is still loading its Connections sign-in"));
+    case "sign_in_missing":
+      return resolve(msg("This device's Connections sign-in did not load"));
     case "approval_pending":
       return resolve(msg`${{ host }} is waiting for someone to approve this device`);
     case "outdated":
@@ -122,12 +127,14 @@ function headline(
       return resolve(msg`Elysia on ${{ host }} did not receive this device's sign-in`);
     case "dpop_proof_rejected":
       return located.hop === "relay"
-        ? resolve(msg("T3 Connect rejected this device's sign-in proof"))
+        ? resolve(msg("Connections rejected this device's sign-in proof"))
         : resolve(msg`Elysia on ${{ host }} rejected this device's sign-in proof`);
     case "not_linked":
       return resolve(msg`${{ host }} is not linked to your Connections account`);
     case "relay_error":
       return resolve(msg("Connections returned an error"));
+    case "server_error":
+      return resolve(msg`Elysia on ${{ host }} returned an error`);
     case "tunnel_pending":
       return resolve(msg`${{ host }}'s tunnel is still being set up`);
     case "tunnel_not_enabled":
@@ -155,6 +162,9 @@ function headline(
     case "device":
       return resolve(msg("This device could not prepare the connection"));
     case "relay":
+      if (failure?.reason === "timeout") {
+        return resolve(msg`${{ host: CONNECTIONS_NAME }} did not answer in time`);
+      }
       return failure?.reason === "authentication"
         ? resolve(msg("Connections did not accept this device's sign-in"))
         : resolve(msg("This device can't reach Connections"));
@@ -183,7 +193,7 @@ function steps(
   resolve: M,
 ): string[] {
   const checkHost = resolve(
-    msg`On ${{ host }}, check Settings > Sharing & access or run \`t3 connect status\`.`,
+    msg`On ${{ host }}, check Settings > Sharing & access or run \`elysia connect status\`.`,
   );
   switch (located.cause) {
     case "offline":
@@ -192,6 +202,11 @@ function steps(
       return [
         resolve(msg("Wait a moment. Elysia retries on its own.")),
         resolve(msg("If it keeps waiting, reload or restart Elysia on this device.")),
+      ];
+    case "sign_in_missing":
+      return [
+        resolve(msg("Reload or restart Elysia on this device.")),
+        resolve(msg("If it still does not load, sign in to Connections again in Settings.")),
       ];
     case "approval_pending": {
       const code =
@@ -205,7 +220,7 @@ function steps(
               msg`On a device already connected to ${{ host }}, open Settings > Sharing & access and approve this device.`,
             ),
         resolve(
-          msg`Or run \`t3 auth connect-device approve ${{ code: code ?? "<code>" }}\` on ${{ host }}.`,
+          msg`Or run \`elysia auth connect-device approve ${{ code: code ?? "<code>" }}\` on ${{ host }}.`,
         ),
       ];
     }
@@ -221,7 +236,7 @@ function steps(
       return [
         relayPath
           ? resolve(
-              msg`This device's session on ${{ host }} expired. Retry, or sign out of T3 Connect and sign in again.`,
+              msg`This device's session on ${{ host }} expired. Retry, or sign out of Connections and sign in again.`,
             )
           : resolve(
               msg`This device's session on ${{ host }} expired. Pair it again with a new pairing link from ${{ host }}.`,
@@ -240,7 +255,7 @@ function steps(
     case "missing_credential":
       return [
         relayPath
-          ? resolve(msg("Retry. If it keeps failing, sign out of T3 Connect and sign in again."))
+          ? resolve(msg("Retry. If it keeps failing, sign out of Connections and sign in again."))
           : resolve(
               msg`Check whether a reverse proxy in front of ${{ host }} is stripping the Authorization header, or pair this device again with a new pairing link from ${{ host }}.`,
             ),
@@ -248,7 +263,7 @@ function steps(
     case "dpop_proof_rejected":
       return [
         relayPath
-          ? resolve(msg("Retry. If it keeps failing, sign out of T3 Connect and sign in again."))
+          ? resolve(msg("Retry. If it keeps failing, sign out of Connections and sign in again."))
           : resolve(
               msg`Retry. If it keeps failing, check any proxy between this device and ${{ host }}, or pair this device again.`,
             ),
@@ -266,6 +281,13 @@ function steps(
       return [
         resolve(msg("Wait a few minutes. Elysia retries on its own.")),
         resolve(msg("If it keeps failing, copy the diagnostics and report it.")),
+      ];
+    case "server_error":
+      return [
+        resolve(msg`Retry. If it keeps failing, restart Elysia on ${{ host }}.`),
+        resolve(
+          msg`If that doesn't help, copy the diagnostics and check Elysia's log on ${{ host }} for the trace ID.`,
+        ),
       ];
     case "tunnel_not_enabled":
       return [
@@ -300,6 +322,13 @@ function steps(
         resolve(msg`If it keeps failing, remove ${{ host }} from this device and add it again.`),
       ];
     case "relay":
+      if (failure?.reason === "timeout") {
+        return [
+          resolve(msg("Wait a few minutes. Elysia retries on its own.")),
+          resolve(msg("A VPN, firewall, or ad blocker on this device can block Connections.")),
+          resolve(msg("Try another network, or add a direct route such as a Tailscale address.")),
+        ];
+      }
       return failure?.reason === "authentication"
         ? [resolve(msg("Sign out of Connections and sign in again."))]
         : [
@@ -320,7 +349,7 @@ function steps(
         return [
           relayPath
             ? resolve(
-                msg`This device's sign-in to ${{ host }} does not grant the required access. Retry, or sign out of T3 Connect and sign in again.`,
+                msg`This device's sign-in to ${{ host }} does not grant the required access. Retry, or sign out of Connections and sign in again.`,
               )
             : resolve(
                 msg`This device's sign-in to ${{ host }} does not grant the required access. Pair it again with a pairing link from ${{ host }} that grants the needed permissions.`,
@@ -331,7 +360,7 @@ function steps(
         ? [
             relayPath
               ? resolve(
-                  msg`Elysia on ${{ host }} did not accept this device's sign-in. Retry, or sign out of T3 Connect and sign in again.`,
+                  msg`Elysia on ${{ host }} did not accept this device's sign-in. Retry, or sign out of Connections and sign in again.`,
                 )
               : resolve(
                   msg`This device's sign-in to ${{ host }} expired or was revoked. Pair it again with a new pairing link from ${{ host }}.`,
@@ -356,6 +385,7 @@ function helpSection(
     case "clock_skew":
       return "the-clock-is-off";
     case "session_pending":
+    case "sign_in_missing":
     case "approval_pending":
     case "session_expired":
     case "session_revoked":
@@ -370,6 +400,8 @@ function helpSection(
     case "tunnel_down":
     case "tunnel_pending":
       return "the-hosts-tunnel-is-offline";
+    case "server_error":
+      return "t3-code-on-the-host-returned-an-error";
     case "origin_unreachable":
     case "invalid_response":
       return "the-tunnel-works-but-elysia-does-not-answer";
@@ -428,7 +460,7 @@ function hopLabel(hop: ConnectionHop, host: string, resolve: M): string {
  */
 export function presentConnectionDiagnosis(
   input: ConnectionDiagnosisInput,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): ConnectionDiagnosis | null {
   const located = locate(input);
   if (located === null) return null;
@@ -478,17 +510,19 @@ export function presentConnectionDiagnosis(
     relayPath ? "Connections" : resolve(msg({ context: "connection route" })`Direct`),
   );
   add(resolve(msg("App version")), input.clientVersion);
-  add(resolve(msg("Host version")), input.serverVersion);
+  add(resolve(msg("Last known host version")), input.serverVersion);
   add(resolve(msg({ context: "diagnostics field label" })`Error`), failure?.detail);
   add(resolve(msg("Trace ID")), failure?.traceId);
 
   return {
     headline: headline(host, located, failure, resolve),
+    retryAttempt:
+      presentConnectionState(input.state).phase === "reconnecting" ? input.state.attempt : null,
     hops,
     steps: steps(host, located, failure, relayPath, resolve),
     facts,
     moreInfoUrl:
-      relayPath || located.cause === "session_pending"
+      relayPath || located.cause === "session_pending" || located.cause === "sign_in_missing"
         ? elysiaConnectTroubleshootingUrl(helpSection(located, failure))
         : null,
   };

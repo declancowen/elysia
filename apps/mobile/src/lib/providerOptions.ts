@@ -1,11 +1,11 @@
 import type {
   ModelCapabilities,
-  ModelSelection,
-  ProviderInstanceId,
   ProviderOptionDescriptor,
   ProviderOptionSelection,
-  ServerProviderModel,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/model";
+import type { ModelSelection } from "@elysiatools/contracts/modelSelection";
+import type { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import type { ServerProviderModel } from "@elysiatools/contracts/server";
 import {
   buildProviderOptionSelectionsFromDescriptors,
   getProviderOptionDescriptors,

@@ -1,24 +1,20 @@
-import {
-  CONNECTIONS_ENABLED,
-  sessionHasLegacyPermissions,
-  type EnvironmentId,
-} from "@elysiatools/contracts";
+import { sessionHasLegacyPermissions } from "@elysiatools/contracts/auth";
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import { type AnyRouter } from "@tanstack/react-router";
 import { msg } from "gt-react";
 import * as Schema from "effect/Schema";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { getLocalStorageItem, setLocalStorageItem } from "../hooks/useLocalStorage";
-import { m } from "../i18n/messages";
+import { type MessageResolver } from "../i18n/messages";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentSummaries } from "../state/presentation";
 import { environmentSession } from "../state/session";
 import { toastManager } from "./ui/toast";
-
+import { CONNECTIONS_ENABLED } from "@elysiatools/contracts/forkPolicy";
 interface LegacyPermissionEnvironment {
   readonly environmentId: EnvironmentId;
   readonly label: string;
 }
-
 /** Environments whose settled session still carries pre-scope permissions. */
 const legacyPermissionEnvironmentsAtom = Atom.make((get) =>
   get(environmentSummaries.identitiesAtom).filter(({ environmentId }) => {
@@ -28,7 +24,6 @@ const legacyPermissionEnvironmentsAtom = Atom.make((get) =>
     );
   }),
 ).pipe(Atom.withLabel("web-legacy-permission-environments"));
-
 /** Environments not yet known to have scoped permissions; any other shown notice is withdrawn. */
 const unscopedEnvironmentIdsAtom = Atom.make((get) =>
   get(environmentSummaries.environmentIdsAtom).filter((environmentId) => {
@@ -38,14 +33,13 @@ const unscopedEnvironmentIdsAtom = Atom.make((get) =>
     );
   }),
 ).pipe(Atom.withLabel("web-unscoped-permission-environment-ids"));
-
 const dismissalKey = (environmentId: EnvironmentId) =>
   `elysia:permission-update:v1:${environmentId}`;
-
 /** Shows the notice and returns a withdraw that closes it without recording a dismissal. */
 function showPermissionNotice(
   router: AnyRouter,
   { environmentId, label }: LegacyPermissionEnvironment,
+  m: MessageResolver,
 ) {
   const key = dismissalKey(environmentId);
   let withdrawn = false;
@@ -86,12 +80,11 @@ function showPermissionNotice(
     toastManager.close(id);
   };
 }
-
 /**
  * Asks once per environment, until dismissed, to re-pair a connection that predates scoped
  * permissions. Removing it, or pairing it again with scoped permissions, withdraws its notice.
  */
-export function startPermissionUpdateNotices(router: AnyRouter): () => void {
+export function startPermissionUpdateNotices(router: AnyRouter, m: MessageResolver): () => void {
   if (!CONNECTIONS_ENABLED) return () => {};
   const shown = new Map<EnvironmentId, () => void>();
   const stopShowing = appAtomRegistry.subscribe(
@@ -109,7 +102,7 @@ export function startPermissionUpdateNotices(router: AnyRouter): () => void {
           )
             continue;
         } catch {}
-        shown.set(environment.environmentId, showPermissionNotice(router, environment));
+        shown.set(environment.environmentId, showPermissionNotice(router, environment, m));
       }
     },
     { immediate: true },
@@ -128,5 +121,7 @@ export function startPermissionUpdateNotices(router: AnyRouter): () => void {
   return () => {
     stopShowing();
     stopWithdrawing();
+    for (const withdraw of shown.values()) withdraw();
+    shown.clear();
   };
 }

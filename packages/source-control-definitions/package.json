@@ -3,17 +3,12 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./registry": {
-      "types": "./src/registry.ts",
-      "import": "./src/registry.ts"
-    }
-  },
-  "scripts": {
-    "typecheck": "effect-tsgo tsrs --noEmit"
+    "./registry": "./src/registry.ts"
   },
   "dependencies": {
     "@elysiatools/source-control-azure-devops": "workspace:*",
     "@elysiatools/source-control-bitbucket": "workspace:*",
+    "@elysiatools/source-control-bitbucket-data-center": "workspace:*",
     "@elysiatools/source-control-core": "workspace:*",
     "@elysiatools/source-control-cursor-origin": "workspace:*",
     "@elysiatools/source-control-forgejo": "workspace:*",

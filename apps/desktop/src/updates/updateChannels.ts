@@ -1,4 +1,4 @@
-import type { DesktopUpdateChannel } from "@elysiatools/contracts";
+import type { DesktopUpdateChannel } from "@elysiatools/contracts/ipc";
 
 const NIGHTLY_VERSION_PATTERN = /^[^-+]+-nightly\.\d{8}\.\d+$/;
 const STABLE_VERSION_PATTERN = /^\d+\.\d+\.\d+(?:\+[0-9A-Za-z.-]+)?$/;

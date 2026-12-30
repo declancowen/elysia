@@ -1,25 +1,19 @@
-import { proposedPlanTitle } from "@elysiatools/shared/proposedPlanText";
-import { stripDisplayedPlanMarkdown } from "@elysiatools/shared/proposedPlanText";
-import { msg } from "gt-react";
-import { T } from "gt-react";
-import { useGT } from "gt-react";
-import { useMessages } from "gt-react";
-import { Var } from "gt-react";
-import { memo } from "react";
-import { useState } from "react";
-import { useId } from "react";
-import type { ComponentProps } from "react";
+import { thrownErrorMessage } from "@elysiatools/client-runtime/errors";
+import {
+  proposedPlanTitle,
+  stripDisplayedPlanMarkdown,
+} from "@elysiatools/shared/proposedPlanText";
+import { T, Var, msg, useGT, useMessages } from "gt-react";
+import { memo, type ComponentProps, useId, useState } from "react";
 import { AssistantCitationSource } from "./AssistantCitationSource";
 import { findRevealRef } from "./markdownFindContext";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@elysiatools/client-runtime/state/runtime";
-import {
-  AuthFilesystemWriteScope,
-  type EnvironmentId,
-  type ScopedThreadRef,
-} from "@elysiatools/contracts";
+import { AuthFilesystemWriteScope } from "@elysiatools/contracts/auth";
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { type ScopedThreadRef } from "@elysiatools/contracts/environment";
 import {
   buildCollapsedProposedPlanPreviewMarkdown,
   buildProposedPlanMarkdownFilename,
@@ -32,6 +26,7 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { cn } from "~/lib/utils";
+import { textDirection } from "~/textDirection";
 import { Badge } from "../ui/badge";
 import {
   Dialog,
@@ -47,7 +42,6 @@ import { projectEnvironment } from "~/state/projects";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
-
 export const ProposedPlanCard = memo(function ProposedPlanCard({
   planMarkdown,
   environmentId,
@@ -99,14 +93,15 @@ export const ProposedPlanCard = memo(function ProposedPlanCard({
           type: "error",
           title: gt`Could not copy plan`,
           description:
-            error instanceof Error ? error.message : gt`An error occurred while copying.`,
+            error instanceof Error
+              ? (thrownErrorMessage(error, messages) ?? error.message)
+              : gt`An error occurred while copying.`,
         }),
       );
     },
   });
   const title = proposedPlanTitle(planMarkdown) ?? gt`Proposed plan`;
-  const lineCount = planMarkdown.split(/\r\n?|\n/).length;
-  const canCollapse = planMarkdown.length > 900 || lineCount > 20;
+  const canCollapse = planMarkdown.length > 900 || planMarkdown.split(/\r\n?|\n/, 21).length > 20;
   const displayedPlanMarkdown = stripDisplayedPlanMarkdown(planMarkdown);
   const collapsedPreview = canCollapse
     ? buildCollapsedProposedPlanPreviewMarkdown(planMarkdown, { maxLines: 10 }, messages)
@@ -117,15 +112,12 @@ export const ProposedPlanCard = memo(function ProposedPlanCard({
   const revealRef = findRevealRef(() => setExpanded(true));
   const downloadFilename = buildProposedPlanMarkdownFilename(planMarkdown);
   const saveContents = normalizePlanMarkdownForExport(planMarkdown);
-
   const handleDownload = () => {
     downloadPlanAsTextFile(downloadFilename, saveContents);
   };
-
   const handleCopyPlan = () => {
     copyToClipboard(saveContents);
   };
-
   const openSaveDialog = () => {
     if (!canWriteFiles) return;
     if (!workspaceRoot) {
@@ -140,7 +132,6 @@ export const ProposedPlanCard = memo(function ProposedPlanCard({
     }
     setIsSaveDialogOpen(true);
   };
-
   const handleSaveToWorkspace = (savePath: string) => {
     const relativePath = savePath.trim();
     if (!workspaceRoot || !readEnvironmentScope(environmentId, AuthFilesystemWriteScope)) {
@@ -153,17 +144,12 @@ export const ProposedPlanCard = memo(function ProposedPlanCard({
       });
       return;
     }
-
     setLastSavePath(savePath);
     setIsSavingToWorkspace(true);
     void (async () => {
       const result = await writeProjectFile({
         environmentId,
-        input: {
-          cwd: workspaceRoot,
-          relativePath,
-          contents: saveContents,
-        },
+        input: { cwd: workspaceRoot, relativePath, contents: saveContents },
       });
       setIsSavingToWorkspace(false);
       if (result._tag === "Success") {
@@ -188,13 +174,16 @@ export const ProposedPlanCard = memo(function ProposedPlanCard({
       }
     })();
   };
-
   return (
     <div className="rounded-2xl border border-border/80 bg-card/70 p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
           <Badge variant="secondary">{gt({ context: "badge, noun" })`Plan`}</Badge>
-          <h3 data-thread-find-text="true" className="truncate text-sm font-medium text-foreground">
+          <h3
+            data-thread-find-text="true"
+            className="truncate text-sm font-medium text-foreground"
+            dir={textDirection(title)}
+          >
             {title}
           </h3>
         </div>
@@ -278,7 +267,6 @@ export const ProposedPlanCard = memo(function ProposedPlanCard({
           </div>
         ) : null}
       </div>
-
       <Dialog
         open={isSaveDialogOpen}
         onOpenChange={(open) => {
@@ -302,7 +290,6 @@ export const ProposedPlanCard = memo(function ProposedPlanCard({
     </div>
   );
 });
-
 function SavePlanToWorkspaceForm({
   initialPath,
   placeholder,
@@ -358,6 +345,7 @@ function SavePlanToWorkspaceForm({
           </span>
           <Input
             id={savePathInputId}
+            dir="ltr"
             value={savePath}
             onChange={(event) => setSavePath(event.target.value)}
             placeholder={placeholder}

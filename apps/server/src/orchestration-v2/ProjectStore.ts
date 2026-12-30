@@ -1,15 +1,13 @@
+import { type ApplicationProjectEvent } from "@elysiatools/contracts/applicationEvent";
+import { IsoDateTime, NonNegativeInt, ProjectId } from "@elysiatools/contracts/baseSchemas";
+import { ThreadEnvMode } from "@elysiatools/contracts/environment";
+import { ModelSelection } from "@elysiatools/contracts/modelSelection";
+import { type OrchestrationProjectShell } from "@elysiatools/contracts/orchestrationProject";
 import {
-  type ApplicationProjectEvent,
-  AgentProfile,
-  IsoDateTime,
-  ModelSelection,
-  type OrchestrationProjectShell,
-  StoredProjectIcon,
-  ProjectId,
   ProjectScript,
   ProjectTrackedFolders,
-  ThreadEnvMode,
-} from "@elysiatools/contracts";
+  StoredProjectIcon,
+} from "@elysiatools/contracts/project";
 import * as Context from "effect/Context";
 import * as NodeSqliteClient from "@elysiatools/shared/nodeSqliteClient";
 import { isWindowsAbsolutePath, normalizeProjectPathForComparison } from "@elysiatools/shared/path";
@@ -19,6 +17,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlSchema from "effect/sql/SqlSchema";
+import { AgentProfile } from "@elysiatools/contracts/agents";
 
 export class ProjectStoreV2Error extends Schema.TaggedError<ProjectStoreV2Error>()(
   "ProjectStoreV2Error",
@@ -52,6 +51,8 @@ export const ProjectRow = Schema.Struct({
   deletedAt: Schema.NullOr(IsoDateTime),
 });
 export type ProjectRow = typeof ProjectRow.Type;
+
+const ProjectPage = Schema.Struct({ cursor: NonNegativeInt, limit: NonNegativeInt });
 
 const ProjectDbRow = Schema.Struct({
   ...ProjectRow.fields,
@@ -99,6 +100,7 @@ export class ProjectStoreV2 extends Context.Service<
       readonly projectIds?: ReadonlyArray<ProjectId>;
       readonly workspaceRoots?: ReadonlyArray<string>;
       readonly includeDeleted?: boolean;
+      readonly page?: typeof ProjectPage.Type;
     }) => Effect.Effect<ReadonlyArray<ProjectRow>, ProjectStoreV2Error>;
     /** Workspace roots match by exact string; callers normalize before asking. */
     readonly findActiveByWorkspaceRoot: (
@@ -126,6 +128,7 @@ export const make = Effect.gen(function* () {
       workspaceRoot: Schema.optional(Schema.String),
       workspaceRoots: Schema.optional(Schema.Array(Schema.String)),
       includeDeleted: Schema.Boolean,
+      page: Schema.optional(ProjectPage),
     }),
     Result: ProjectDbRow,
     execute: (request) => sql`
@@ -160,6 +163,7 @@ export const make = Effect.gen(function* () {
           : [sql.in("workspace_root", request.workspaceRoots)]),
       ])}
       ORDER BY created_at ASC, project_id ASC
+      ${request.page === undefined ? sql`` : sql`LIMIT ${request.page.limit} OFFSET ${request.page.cursor}`}
     `,
   });
 
@@ -248,6 +252,7 @@ export const make = Effect.gen(function* () {
       ...(options?.projectIds === undefined ? {} : { projectIds: options.projectIds }),
       ...(options?.workspaceRoots === undefined ? {} : { workspaceRoots: options.workspaceRoots }),
       includeDeleted: options?.includeDeleted === true,
+      page: options?.page,
     }).pipe(NodeSqliteClient.readOnly, mapError("list"));
 
   const findActiveByWorkspaceRoot: ProjectStoreV2["Service"]["findActiveByWorkspaceRoot"] = (

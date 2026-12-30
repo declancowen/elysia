@@ -2,7 +2,7 @@
 import type {
   GitPreparePullRequestThreadResult,
   GitResolvePullRequestResult,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/git";
 import { expect } from "e2e";
 
 import { run } from "./shell.ts";

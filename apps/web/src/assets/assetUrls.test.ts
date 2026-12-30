@@ -1,5 +1,8 @@
-import { EnvironmentId, ThreadId, type AssetResource } from "@elysiatools/contracts";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import { type AssetResource } from "@elysiatools/contracts/assets";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { describe, expect, it } from "vite-plus/test";
 import { makeRevisionedAssetUrlFamily } from "@elysiatools/client-runtime/state/assets";
 

@@ -1,15 +1,14 @@
-import {
-  type EnvironmentId,
-  type ServerConfig,
-  type ServerSelfUpdateCapability,
-} from "@elysiatools/contracts";
-import { type ServerUpdateState } from "@elysiatools/client-runtime/state/server";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { ServerSelfUpdateCapability } from "@elysiatools/contracts/environment";
+import type { ServerConfig } from "@elysiatools/contracts/server";
+import type { ServerUpdateState } from "@elysiatools/client-runtime/state/server";
 import { compareSemverVersions, parseSemver } from "@elysiatools/shared/semver";
 import * as Schema from "effect/Schema";
-import { msg } from "gt-react";
+import { mSource, msg } from "gt-react";
+
 import { APP_VERSION } from "./branding";
 import { getLocalStorageItem, setLocalStorageItem } from "./hooks/useLocalStorage";
-import { m, type MessageResolver } from "./i18n/messages";
+import type { MessageResolver } from "./i18n/messages";
 
 export interface VersionMismatch {
   readonly clientVersion: string;
@@ -47,7 +46,7 @@ function versionCore(version: string): string {
 export function resolveVersionMismatch(
   serverVersion: string | null | undefined,
   clientVersion: string = APP_VERSION,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): VersionMismatch | null {
   const normalizedClientVersion = normalizeVersion(clientVersion);
   const normalizedServerVersion = normalizeVersion(serverVersion);
@@ -82,7 +81,7 @@ export function resolveVersionMismatch(
 
 export function resolveServerConfigVersionMismatch(
   serverConfig: Pick<ServerConfig, "environment"> | null | undefined,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): VersionMismatch | null {
   return resolveVersionMismatch(serverConfig?.environment.serverVersion, APP_VERSION, resolve);
 }

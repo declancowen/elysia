@@ -4,7 +4,7 @@ vi.mock("vite-plus/test/browser", () => ({
 }));
 import { render as renderUi } from "../../../test/render";
 import { act } from "../../../test/act";
-import { EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts/baseSchemas";
 import { type ReactNode } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { makeThreadFixture } from "../../test-fixtures";

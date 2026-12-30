@@ -5,13 +5,12 @@ import * as Dialog from "./ui/Dialog";
 import { useOpenPullRequest } from "../native/useOpenPullRequest";
 import { SourceFileSurface } from "../features/files/SourceFileSurface";
 import { filePreviewKind } from "@elysiatools/shared/filePreview";
+import type { EnvironmentId, ProjectId } from "@elysiatools/contracts/baseSchemas";
 import type {
   ComposerContextRecord,
   ElementContextSource,
-  EnvironmentId,
-  ProjectId,
-  ScopedThreadRef,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/composerContext";
+import type { ScopedThreadRef } from "@elysiatools/contracts/environment";
 import { formatAttachmentSize } from "@elysiatools/client-runtime/state/attachments";
 import { useFormattingLocale } from "../i18n/formattingLocale";
 import { sourceControlClients } from "@elysiatools/client-runtime/source-control-clients";

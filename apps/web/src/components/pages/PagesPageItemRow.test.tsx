@@ -9,8 +9,8 @@ import { PagesPageItemRow } from "./PagesPageItemRow";
 
 // @vitest-environment jsdom
 
-vi.mock("@elysiatools/contracts", async (original) => ({
-  ...(await original<typeof import("@elysiatools/contracts")>()),
+vi.mock("@elysiatools/contracts/forkPolicy", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts/forkPolicy")>()),
   SINGLE_PROVIDER_UI: true,
 }));
 const open = vi.fn();

@@ -1,14 +1,15 @@
+import { isEnabledProviderDriver } from "@elysiatools/contracts/forkPolicy";
 import {
   DEFAULT_MODEL,
-  isEnabledProviderDriver,
   DEFAULT_MODEL_BY_PROVIDER,
+  type ModelCapabilities,
+} from "@elysiatools/contracts/model";
+import {
   defaultInstanceIdForDriver,
   ProviderDriverKind,
-  type ModelCapabilities,
   type ProviderInstanceId,
-  type ServerProvider,
-  type ServerProviderModel,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/providerInstance";
+import type { ServerProvider, ServerProviderModel } from "@elysiatools/contracts/server";
 import { createModelCapabilities, resolveSelectableModel } from "@elysiatools/shared/model";
 
 const EMPTY_CAPABILITIES: ModelCapabilities = createModelCapabilities({
@@ -20,6 +21,7 @@ const RUNTIME_MODEL_CATALOG_DRIVERS: ReadonlySet<string> = new Set([
   "opencode",
   "antigravity",
   "cursor",
+  "githubCopilot",
   "pi",
   "acpRegistry",
 ]);

@@ -1,10 +1,6 @@
 import { scopeProjectRef, scopeThreadRef } from "@elysiatools/client-runtime/environment";
-import {
-  type DesktopPendingSnapShot,
-  EnvironmentId,
-  ProjectId,
-  ThreadId,
-} from "@elysiatools/contracts";
+import { type DesktopPendingSnapShot } from "@elysiatools/contracts/ipc";
+import { EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts/baseSchemas";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { DraftId, useComposerDraftStore } from "../../composerDraftStore";
 import {

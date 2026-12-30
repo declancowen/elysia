@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
-import { SecretProviderId, SecretProviderKind } from "@elysiatools/contracts";
+import { SecretProviderId } from "@elysiatools/contracts/secretReference";
+import { SecretProviderKind } from "@elysiatools/contracts/settings";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

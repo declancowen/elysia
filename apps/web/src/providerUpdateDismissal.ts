@@ -1,5 +1,5 @@
 import * as Schema from "effect/Schema";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { type ProviderUpdateCheck } from "./components/ProviderUpdateLaunchNotification.logic";
 import { useLocalStorage } from "./hooks/useLocalStorage";
 

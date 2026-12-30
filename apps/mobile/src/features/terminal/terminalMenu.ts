@@ -1,15 +1,16 @@
 import { type KnownTerminalSession } from "@elysiatools/client-runtime/state/terminal";
-import { DEFAULT_TERMINAL_ID, type ProjectScript } from "@elysiatools/contracts";
+import type { ProjectScript } from "@elysiatools/contracts/project";
+import { DEFAULT_TERMINAL_ID } from "@elysiatools/contracts/terminal";
 import { fileBasename, isWindowsAbsolutePath } from "@elysiatools/shared/path";
 import { projectScriptMenuLabel } from "@elysiatools/shared/projectScriptsCopy";
 import { nextTerminalId } from "@elysiatools/shared/terminalLabels";
 import { resolveTerminalSessionLabel } from "@elysiatools/shared/terminalLabelsCopy";
 import * as Arr from "effect/Array";
 import * as Order from "effect/Order";
-import { msg } from "gt-react-native";
+import { mSource, msg } from "gt-react-native";
 
 import type { AppBarMenu, AppBarMenuItem } from "../../components/ui/AppBar.types";
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 export { resolveTerminalSessionLabel } from "@elysiatools/shared/terminalLabelsCopy";
 
@@ -47,7 +48,7 @@ export function getTerminalStatusLabel(
     readonly status: TerminalMenuSession["status"];
     readonly hasRunningSubprocess?: boolean;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (input.status === "running") {
     return input.hasRunningSubprocess
@@ -89,7 +90,7 @@ export function buildTerminalMenuSessions(
     readonly workspaceRoot: string | null;
     readonly currentSession?: TerminalMenuSession | null;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ReadonlyArray<TerminalMenuSession> {
   const sessionsById = new Map<string, TerminalMenuSession>();
 
@@ -180,7 +181,7 @@ export interface ThreadTerminalMenuInput {
 
 export function buildThreadTerminalMenu(
   props: ThreadTerminalMenuInput,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): AppBarMenu | null {
   if (!props.canOpenTerminal) return null;
   const terminalItems: AppBarMenuItem[] = [

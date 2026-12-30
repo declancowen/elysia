@@ -12,10 +12,11 @@ import {
   ThreadId,
   TurnId,
   EnvironmentId,
-  type TaskFolder,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/baseSchemas";
+import { type TaskFolder } from "@elysiatools/contracts/workspaceFolders";
 import * as Effect from "effect/Effect";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { GTProvider, initializeGT } from "gt-react";
 import { type DelegatedAgentView } from "../agents/useDelegatedAgents";
 import {

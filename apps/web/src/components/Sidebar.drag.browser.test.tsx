@@ -1,3 +1,4 @@
+import "../../test/upstreamUiPolicy";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { DEFAULT_CLIENT_SETTINGS } from "@elysiatools/contracts/settings";
 import type * as Context from "effect/Context";
@@ -28,11 +29,6 @@ vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (i
   ]);
   return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
 });
-
-vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
-  ...(await original()),
-  trackRpcRequestSent: () => {},
-}));
 
 it("shows the titled preview inside and outside search results from a collapsed folder", async () => {
   await page.viewport(1400, 900);
@@ -117,6 +113,7 @@ it("keeps focus in the search box when a click picks a search result", async () 
       <input aria-label="Search threads" />
       <ul role="listbox">
         <SidebarSearchResultRow
+          resultIndex={0}
           scrollIntoView={false}
           isSettled={false}
           thread={makeThreadFixture({ title: "Invoice export" })}

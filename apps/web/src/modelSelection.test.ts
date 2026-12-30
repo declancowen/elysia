@@ -1,32 +1,31 @@
-import { DEFAULT_SERVER_SETTINGS } from "@elysiatools/contracts";
-import { DEFAULT_CLIENT_SETTINGS } from "@elysiatools/contracts/settings";
-import { deriveProviderInstanceEntries } from "./providerInstances";
-import { defaultModelSelectionsAreMixed } from "./modelSelection";
-import { getAppModelOptionsForInstance } from "./modelSelection";
+import { ProjectId } from "@elysiatools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import { type ServerProvider } from "@elysiatools/contracts/server";
 import {
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
-} from "@elysiatools/contracts";
-import { DEFAULT_UNIFIED_SETTINGS } from "@elysiatools/contracts/settings";
-import type { UnifiedSettings } from "@elysiatools/contracts/settings";
-import { describe } from "vite-plus/test";
-import { expect } from "vite-plus/test";
-import { it } from "vite-plus/test";
-import { vi } from "vite-plus/test";
+  DEFAULT_CLIENT_SETTINGS,
+  DEFAULT_UNIFIED_SETTINGS,
+  type UnifiedSettings,
+} from "@elysiatools/contracts/settings";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { createModelSelection } from "@elysiatools/shared/model";
 import { resolveProjectSettings } from "@elysiatools/shared/projectSettings";
 import { deriveEffectiveComposerModelState } from "./composerDraftStore";
 import { getComposerProviderState } from "./components/chat/composerProviderState";
-
 import { resolveComposerProviderSelection } from "./components/ChatView.logic";
-import { NO_PROVIDER_MODEL_SELECTION, providerInstanceEntriesFor } from "./providerInstances";
 import {
+  NO_PROVIDER_MODEL_SELECTION,
+  deriveProviderInstanceEntries,
+  providerInstanceEntriesFor,
+} from "./providerInstances";
+import { resolveModelPickerSelectedModel } from "./components/chat/ModelPickerContent";
+import {
+  defaultModelSelectionsAreMixed,
+  getAppModelOptionsForInstance,
   resolveAppModelSelectionForInstance,
   resolveAppModelSelectionState,
   resolveEffectiveDefaultModelSelection,
 } from "./modelSelection";
+import { DEFAULT_SERVER_SETTINGS } from "@elysiatools/contracts/settings";
 
 function provider(input: {
   provider?: ProviderDriverKind;
@@ -537,6 +536,63 @@ describe("instance-scoped model selection", () => {
     expect(state.selectedModel).toBe("gpt-6.2-sol");
   });
 
+  it("keeps a started thread's saved model after the user hides it", () => {
+    const instanceId = ProviderInstanceId.make("codex");
+    const driver = ProviderDriverKind.make("codex");
+    const stored = createModelSelection(instanceId, "gpt-6.1-sol", [
+      { id: "effort", value: "xhigh" },
+    ]);
+    const codex = provider({
+      provider: driver,
+      instanceId,
+      models: ["gpt-6.1-sol", "gpt-6-astra"],
+    });
+    const providers = [
+      {
+        ...codex,
+        models: codex.models.map((model) => ({
+          ...model,
+          isDefault: model.slug === "gpt-6-astra",
+        })),
+      },
+    ];
+    const settings: UnifiedSettings = {
+      ...settingsWithProviderInstances(),
+      providerModelPreferences: {
+        [instanceId]: { hiddenModels: ["gpt-6.1-sol"], modelOrder: [] },
+      },
+    };
+    const state = deriveEffectiveComposerModelState({
+      threadStarted: true,
+      draft: null,
+      providers,
+      selectedProvider: driver,
+      selectedInstanceId: instanceId,
+      threadModelSelection: stored,
+      projectModelSelection: null,
+      settings,
+    });
+
+    expect(state.selectedModel).toBe("gpt-6.1-sol");
+    expect(state.modelOptions?.[instanceId]).toEqual(stored.options);
+    // ChatComposer builds the picker's options this way; the trigger label reads them.
+    const entry = deriveProviderInstanceEntries(providers)[0]!;
+    const pickerLabel = resolveModelPickerSelectedModel({
+      driverKind: driver,
+      model: state.selectedModel,
+      options: getAppModelOptionsForInstance(settings, entry, state.selectedModel, {
+        keepHiddenSelection: true,
+      }),
+    });
+    expect(pickerLabel?.slug).toBe("gpt-6.1-sol");
+    // A thread that has not picked the hidden model does not see it.
+    expect(
+      getAppModelOptionsForInstance(settings, entry, "gpt-6-astra", {
+        keepHiddenSelection: true,
+      }).map((option) => option.slug),
+    ).toEqual(["gpt-6-astra"]);
+  });
+
   it("preserves an explicit draft OpenCode selection while the catalog is empty", () => {
     const instanceId = ProviderInstanceId.make("opencode_work");
     const driver = ProviderDriverKind.make("opencode");
@@ -830,10 +886,8 @@ describe("resolveAppModelSelectionState in a project scope", () => {
 });
 
 // Exercise retained upstream provider behavior; Elysia policy has separate native-only tests.
-vi.mock("../../../packages/contracts/src/forkPolicy.ts", async (importOriginal) => ({
-  ...(await importOriginal<
-    Pick<typeof import("@elysiatools/contracts"), "isEnabledProviderDriver" | "SINGLE_PROVIDER_UI">
-  >()),
+vi.mock("@elysiatools/contracts/forkPolicy", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts/forkPolicy")>()),
   isEnabledProviderDriver: () => true,
   SINGLE_PROVIDER_UI: false,
 }));

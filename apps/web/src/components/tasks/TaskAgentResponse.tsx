@@ -2,7 +2,8 @@ import { T, useGT } from "gt-react";
 import { delegatedAgentsFromTurnItems } from "@elysiatools/shared/agentMentions";
 import { useDelegatedAgents } from "../agents/useDelegatedAgents";
 import { WorkspaceItemContextChip } from "../WorkspaceItemContextChip";
-import { type EnvironmentId, type ThreadId, type WorkTaskId } from "@elysiatools/contracts";
+import { type EnvironmentId, type ThreadId } from "@elysiatools/contracts/baseSchemas";
+import { type WorkTaskId } from "@elysiatools/contracts/workTask";
 import { scopeThreadRef, scopeProjectRef } from "@elysiatools/client-runtime/environment";
 import {
   useThreadProjection,

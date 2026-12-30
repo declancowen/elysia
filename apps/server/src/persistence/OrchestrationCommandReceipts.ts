@@ -4,7 +4,7 @@ import {
   NonNegativeInt,
   ProjectId,
   ThreadId,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/baseSchemas";
 import * as NodeSqliteClient from "@elysiatools/shared/nodeSqliteClient";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlSchema from "effect/sql/SqlSchema";

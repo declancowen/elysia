@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - `node:crypto` names the backup of an undecryptable catalog by its content.
+// oxlint-disable effecttsgo/node-builtin-import -- `node:crypto` names the backup of an undecryptable catalog by its content.
 import * as NodeCrypto from "node:crypto";
 
 import {
@@ -13,7 +13,7 @@ import {
   ConnectionCatalogDocument as RuntimeConnectionCatalogDocument,
   type ConnectionCatalogDocument as RuntimeConnectionCatalogDocumentType,
 } from "@elysiatools/client-runtime/platform";
-import type { PersistedSavedEnvironmentRecord } from "@elysiatools/contracts";
+import type { PersistedSavedEnvironmentRecord } from "@elysiatools/contracts/ipc";
 import { fromLenientJson } from "@elysiatools/shared/schemaJson";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

@@ -1,12 +1,9 @@
 import { scopeProjectRef } from "@elysiatools/client-runtime/environment";
-import { type EnvironmentThreadShell } from "@elysiatools/client-runtime/state/shell";
-import {
-  type EnvironmentId,
-  type ModelSelection,
-  type ProjectId,
-  type ScopedProjectRef,
-} from "@elysiatools/contracts";
-import { type ComposerThreadDraftState, type DraftThreadEnvMode } from "../composerDraftStore";
+import type { EnvironmentThreadShell } from "@elysiatools/client-runtime/state/shell";
+import type { EnvironmentId, ProjectId } from "@elysiatools/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@elysiatools/contracts/environment";
+import type { ModelSelection } from "@elysiatools/contracts/modelSelection";
+import type { ComposerThreadDraftState, DraftThreadEnvMode } from "../composerDraftStore";
 
 type ComposerModelSelectionState = Pick<
   ComposerThreadDraftState,

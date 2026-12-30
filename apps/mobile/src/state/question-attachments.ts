@@ -1,5 +1,5 @@
-import type { EnvironmentId, ThreadId } from "@elysiatools/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 import { appAtomRegistry } from "./atom-registry";
 
 export function questionAttachmentDraftPrefix(

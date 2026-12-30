@@ -1,22 +1,13 @@
+import { type DeviceHostSummary, type DevicePlatform } from "@elysiatools/contracts/device";
 import {
-  MenuRadioItemIndicator,
-  Menu,
-  MenuItem,
-  MenuPopup,
-  MenuSeparator,
-  MenuTrigger,
-  MenuRadioGroup,
-  MenuRadioItem,
-} from "~/components/ui/menu";
-import { MorphIcon } from "~/components/MorphIcon";
-import { type DeviceHostSummary, type DevicePlatform } from "@elysiatools/contracts";
-import {
+  Box,
   Camera,
   ChevronLeft,
   Home,
   Keyboard,
-  Box,
   Maximize,
+  Moon,
+  MoonIcon,
   MoreHorizontal,
   PictureInPicture2,
   Power,
@@ -24,22 +15,29 @@ import {
   SlidersHorizontal,
   Smartphone,
   Square,
+  Sun,
+  SunIcon,
   Type,
   X,
-  Moon,
-  Sun,
-  MoonIcon,
-  SunIcon,
 } from "~/icons";
-import { T, useGT, useMessages, msg } from "gt-react";
+import { T, msg, useGT, useMessages } from "gt-react";
 import { type ReactNode } from "react";
 import { Button } from "~/components/ui/button";
-
+import {
+  Menu,
+  MenuItem,
+  MenuPopup,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuRadioItemIndicator,
+  MenuSeparator,
+  MenuTrigger,
+} from "~/components/ui/menu";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { preloadThreadPreviewMiniPlayer } from "../preview/ThreadPreviewMiniPlayerHost";
-import type { DeviceStreamHandle } from "./DeviceStreamView";
-import type { DeviceViewControls } from "./DeviceStreamView";
-import type { DeviceControls } from "./useDeviceControls";
+import { type DeviceStreamHandle, type DeviceViewControls } from "./DeviceStreamView";
+import { type DeviceControls } from "./useDeviceControls";
+import { MorphIcon } from "~/components/MorphIcon";
 
 export function DeviceControlsRail(props: {
   platform: DevicePlatform;

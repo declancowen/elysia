@@ -1,10 +1,9 @@
 import { act, render as renderUi, type Screen } from "../../../test/render";
-import {
-  EnvironmentId,
-  ProjectId,
-  ThreadId,
-  type ThreadPullRequestLink,
-} from "@elysiatools/contracts";
+import { DEFAULT_SERVER_SETTINGS } from "@elysiatools/contracts/settings";
+import * as Atom from "effect/reactivity/Atom";
+import { serverEnvironment } from "../../state/server";
+import { EnvironmentId, ProjectId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import { type ThreadPullRequestLink } from "@elysiatools/contracts/threadPullRequest";
 import { type ComponentProps } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -45,13 +44,6 @@ vi.mock(import("~/state/entities"), async (importOriginal) => ({
   })) as never,
   useProject: (() => ({ workspaceRoot: "/tmp/project" })) as never,
   useThreadShellsForProjectRefs: () => [],
-  useServerConfigs: (() =>
-    new Map([
-      [
-        EnvironmentId.make("environment"),
-        { scratchWorkspaceRoot: "/scratch", environment: { capabilities: {} } },
-      ],
-    ])) as never,
 }));
 vi.mock(import("~/state/use-atom-command"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -73,7 +65,9 @@ vi.mock(import("../../hooks/useElysiaProjectFileScripts"), async (original) => (
   useElysiaProjectFileScripts: () => [],
 }));
 vi.mock(import("./ThreadAutomationsPanel"), () => ({ ThreadAutomationsPanel: () => null }));
-vi.mock(import("./ThreadRelationshipsControl"), () => ({ ThreadRelationshipsPanel: () => null }));
+vi.mock(import("./ThreadRelationshipsControl"), async () => ({
+  ThreadRelationshipsPanel: (await import("react")).memo(() => null),
+}));
 vi.mock(import("../pullRequest/usePullRequestActions"), async (original) => ({
   ...(await original()),
   usePullRequestHandoffs: () => ({ handoff: null, startAsk: vi.fn(), startHandoff: vi.fn() }),
@@ -141,6 +135,15 @@ let container: HTMLElement;
 async function setup() {
   setThreadDetailsExpanded(threadRef, "pullRequests", false);
   const resources = new AsyncDisposableStack();
+  resources.use(
+    vi.spyOn(serverEnvironment, "configValueAtom").mockReturnValue(
+      Atom.make({
+        scratchWorkspaceRoot: "/scratch",
+        settings: DEFAULT_SERVER_SETTINGS,
+        environment: { capabilities: {} },
+      }) as never,
+    ),
+  );
   resources.defer(async () => {
     vi.unstubAllGlobals();
     fixture.realRows = false;
@@ -260,7 +263,6 @@ it("keeps workspace controls after expanding and collapsing 70 linked pull reque
       usage={{
         providerInstanceId: null,
         model: null,
-        providers: [],
         sources: [],
         contextWindow: null,
       }}

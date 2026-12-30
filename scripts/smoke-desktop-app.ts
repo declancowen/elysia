@@ -1,19 +1,22 @@
-// @effect-diagnostics nodeBuiltinImport:off globalConsole:off globalTimers:off
-// Checks the packaged renderer and migrated history, preserving native CLI onboarding.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console, effecttsgo/global-timers -- standalone script with no Effect runtime: spawns the packaged app, prints progress, uses plain deadlines
+// Launches a packaged desktop app against a seeded Elysia home, opens a thread, and checks its
+// messages render. Release jobs run it so a build whose backend or bundle cannot start fails
+// before it is published.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeTimersPromises from "node:timers/promises";
 import * as NodeUtil from "node:util";
+import { type DesktopBridge, PRIMARY_LOCAL_ENVIRONMENT_ID } from "@elysiatools/contracts/ipc";
 import {
-  type DesktopBridge,
   ORCHESTRATION_PROTOCOL_HEADER,
   ORCHESTRATION_PROTOCOL_VERSION_TEXT,
+} from "@elysiatools/contracts/environment";
+import {
   OrchestrationV2ShellHttpSnapshot,
   OrchestrationV2ThreadDetailSnapshot,
-  PRIMARY_LOCAL_ENVIRONMENT_ID,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/orchestrationV2";
 import * as Schema from "effect/Schema";
 import { chromium, type Browser } from "playwright-core";
 
@@ -64,12 +67,18 @@ const waitForDevToolsEndpoint = (child: NodeChildProcess.ChildProcess) =>
       clearTimeout(timer);
       reject(new Error(`The app exited (code ${code}, signal ${signal}) before DevTools opened.`));
     };
+    const onError = (error: Error) => {
+      clearTimeout(timer);
+      child.off("exit", onExit);
+      reject(error);
+    };
     const timer = setTimeout(() => {
       child.off("exit", onExit);
       reject(new Error(`DevTools did not open within ${STEP_TIMEOUT_MS}ms.`));
     }, STEP_TIMEOUT_MS);
     child.stderr?.on("data", onData);
     child.once("exit", onExit);
+    child.once("error", onError);
   });
 
 let step = "launching the app";
@@ -203,34 +212,41 @@ try {
       `Desktop launch check passed: ${mode}; authenticated migrated chat and assistant message verified. ${limitation}`,
     );
   } catch (error) {
-    NodeFS.mkdirSync(artifactsDir, { recursive: true });
-    await page
-      .screenshot({ path: NodePath.join(artifactsDir, "window.png"), timeout: 10_000 })
-      .catch(() => {});
+    try {
+      NodeFS.mkdirSync(artifactsDir, { recursive: true });
+      await page.screenshot({ path: NodePath.join(artifactsDir, "window.png"), timeout: 10_000 });
+    } catch (artifactError) {
+      console.error("Could not save the smoke check screenshot.", artifactError);
+    }
     throw error;
   }
 } catch (error) {
   console.error(`Desktop launch check failed while ${step}.`);
-  NodeFS.mkdirSync(artifactsDir, { recursive: true });
   console.error(error instanceof Error ? error.message : error);
-  const logs = NodePath.join(elysiaHome, "userdata/logs");
-  if (NodeFS.existsSync(logs)) {
-    NodeFS.cpSync(logs, NodePath.join(artifactsDir, "logs"), { recursive: true });
-    const serverLog = NodePath.join(logs, "server-child.log");
-    if (NodeFS.existsSync(serverLog)) {
-      console.error("\nLast backend output (server-child.log):");
-      console.error(NodeFS.readFileSync(serverLog, "utf8").split("\n").slice(-20).join("\n"));
+  try {
+    NodeFS.mkdirSync(artifactsDir, { recursive: true });
+    const logs = NodePath.join(elysiaHome, "userdata/logs");
+    if (NodeFS.existsSync(logs)) {
+      NodeFS.cpSync(logs, NodePath.join(artifactsDir, "logs"), { recursive: true });
+      const serverLog = NodePath.join(logs, "server-child.log");
+      if (NodeFS.existsSync(serverLog)) {
+        console.error("\nLast backend output (server-child.log):");
+        console.error(NodeFS.readFileSync(serverLog, "utf8").split("\n").slice(-20).join("\n"));
+      }
     }
+  } catch (artifactError) {
+    console.error("Could not save smoke check artifacts.", artifactError);
   }
   process.exitCode = 1;
 } finally {
-  await browser?.close().catch(() => {});
-  if (child && child.exitCode === null && child.signalCode === null) {
+  if (child?.pid !== undefined && child.exitCode === null && child.signalCode === null) {
     // Let the app quit cleanly, but a hung app never does; kill it so the job does not wait.
     const exited = new Promise((resolve) => child?.once("exit", resolve));
     child.kill("SIGTERM");
     await Promise.race([exited, NodeTimersPromises.setTimeout(10_000, undefined, { ref: false })]);
     child.kill("SIGKILL");
   }
+  // Closing while the app still runs can wait 30s for a reply that never comes.
+  await browser?.close().catch(() => {});
   NodeFS.rmSync(home, { recursive: true, force: true, maxRetries: 5 });
 }

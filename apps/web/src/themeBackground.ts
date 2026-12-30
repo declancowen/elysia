@@ -1,6 +1,7 @@
 import { resolveAssetUrl } from "@elysiatools/client-runtime/state/assets";
 import { executeAtomQuery } from "@elysiatools/client-runtime/state/runtime";
-import { type EnvironmentId } from "@elysiatools/contracts";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+
 import { appAtomRegistry, subscribeAtomChanges } from "./rpc/atomRegistry";
 import { assetEnvironment } from "./state/assets";
 import { localEnvironmentIdAtom } from "./state/primaryEnvironment";

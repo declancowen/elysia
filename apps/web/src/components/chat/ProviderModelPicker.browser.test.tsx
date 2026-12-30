@@ -1,15 +1,13 @@
 import { render as renderUi, render, act, fakeTimers } from "../../../test/render";
 import type { Screen } from "../../../test/render";
 
-import {
-  ANTIGRAVITY_DEFAULT_MODEL,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
-  DEFAULT_CLIENT_SETTINGS,
-} from "@elysiatools/contracts";
+import { ANTIGRAVITY_DEFAULT_MODEL } from "@elysiatools/contracts/model";
+import { ProviderDriverKind, ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import { type ServerProvider } from "@elysiatools/contracts/server";
+import { DEFAULT_CLIENT_SETTINGS } from "@elysiatools/contracts/settings";
 import { RegistryContext, useAtomSet, useAtomValue } from "@effect/atom-react";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { type ReactNode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { compileResolvedKeybindingsConfig } from "@elysiatools/shared/keybindings";
@@ -22,18 +20,13 @@ import { ProviderModelPicker } from "./ProviderModelPicker";
 import { type ModelEsque } from "./providerIconUtils";
 
 // Retained upstream picker behavior is exercised without enabling it in the shipped app.
-vi.mock("@elysiatools/contracts", async (original) => ({
-  ...(await original<typeof import("@elysiatools/contracts")>()),
+vi.mock("@elysiatools/contracts/forkPolicy", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts/forkPolicy")>()),
   SINGLE_PROVIDER_UI: false,
   isEnabledProviderDriver: () => true,
 }));
 
 // Retained upstream provider fixtures; this does not change the shipped provider policy.
-vi.mock("../../../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
-  ...(await original<typeof import("@elysiatools/contracts")>()),
-  isEnabledProviderDriver: () => true,
-  SINGLE_PROVIDER_UI: false,
-}));
 
 const favoritesAtom = Atom.make<ReadonlyArray<{ provider: ProviderInstanceId; model: string }>>(
   [],

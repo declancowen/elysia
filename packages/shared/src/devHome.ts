@@ -1,4 +1,4 @@
-import { APP_DATA_DIRECTORY } from "@elysiatools/contracts";
+import { APP_DATA_DIRECTORY } from "@elysiatools/contracts/forkPolicy";
 /** Worktrees use isolated .elysia state; ambient ELYSIA_HOME could otherwise select the live userdata database. */
 
 import * as Effect from "effect/Effect";

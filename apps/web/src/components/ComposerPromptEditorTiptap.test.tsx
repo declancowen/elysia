@@ -1,5 +1,5 @@
 import { isMacPlatform } from "../lib/utils";
-import { render as renderUi } from "../../test/render";
+import { fakeTimers, render as renderUi } from "../../test/render";
 import { act } from "../../test/act";
 import { createRef, Suspense, useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
@@ -31,10 +31,10 @@ afterEach(() => {
 });
 
 it("preserves the controlled draft when a floating composer suspends and remounts", async () => {
-  vi.useFakeTimers();
   const container = document.createElement("div");
   document.body.append(container);
   await using root = await renderUi(null, { container: container, router: false });
+  using _timers = fakeTimers();
   const editorRef = createRef<ComposerPromptEditorHandle>();
   let suspended = false;
   const waiting = new Promise<void>(() => {});
@@ -83,10 +83,10 @@ it("preserves the controlled draft when a floating composer suspends and remount
     expect(container.querySelector('[role="textbox"]')?.textContent).toBe("Updated task context");
   } finally {
     await act(async () => root.unmount());
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
     container.remove();
-    vi.useRealTimers();
-    Reflect.deleteProperty(Range.prototype, "getClientRects");
-    Reflect.deleteProperty(Range.prototype, "getBoundingClientRect");
   }
 });
 
@@ -94,6 +94,7 @@ it("formats a selected word once and arms bold typing at a collapsed cursor", as
   const container = document.createElement("div");
   document.body.append(container);
   await using root = await renderUi(null, { container, router: false });
+  using _timers = fakeTimers();
   const onChange = vi.fn();
   try {
     function ControlledComposer() {
@@ -118,6 +119,9 @@ it("formats a selected word once and arms bold typing at a collapsed cursor", as
       );
     }
     await root.rerender(<ControlledComposer />);
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
     const element = container.querySelector<
       HTMLElement & { editor: import("@tiptap/core").Editor }
     >(".tiptap")!;
@@ -147,6 +151,9 @@ it("formats a selected word once and arms bold typing at a collapsed cursor", as
     expect(onChange.mock.calls.at(-1)?.[0]).toBe("**ship** it");
   } finally {
     await root.unmount();
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
     container.remove();
   }
 });

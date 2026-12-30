@@ -1,8 +1,6 @@
-import {
-  CustomModelSetting,
-  makeProviderSettingsSchema,
-  TrimmedString,
-} from "@elysiatools/contracts";
+import { TrimmedString } from "@elysiatools/contracts/baseSchemas";
+import { CustomModelSetting } from "@elysiatools/contracts/model";
+import { makeProviderSettingsSchema } from "@elysiatools/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

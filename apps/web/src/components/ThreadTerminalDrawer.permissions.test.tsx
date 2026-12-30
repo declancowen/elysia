@@ -1,19 +1,15 @@
 import { act } from "../../test/act";
-import {
-  AuthTerminalOperateScope,
-  EnvironmentId,
-  ThreadId,
-  type AuthEnvironmentScope,
-} from "@elysiatools/contracts";
+import { AuthTerminalOperateScope, type AuthEnvironmentScope } from "@elysiatools/contracts/auth";
+import { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
 import { DEFAULT_CLIENT_SETTINGS } from "@elysiatools/contracts/settings";
 import { nextTerminalAttachSeedState } from "@elysiatools/client-runtime/state/terminal";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import {
   type GhosttyTerminalSurface,
   type GhosttyTerminalSurfaceOptions,
-} from "~/terminal/ghostty/surface";
+} from "@elysiatools/terminal-ghostty/surface";
 import { TerminalViewport } from "./ThreadTerminalDrawer";
 
 const state = vi.hoisted(() => ({
@@ -44,7 +40,8 @@ vi.mock("../browser/useOpenInSystemBrowser", () => ({
   useOpenInSystemBrowser: () => state.otherCommand,
 }));
 vi.mock("../localApi", () => ({ readLocalApi: () => null }));
-vi.mock("../state/server", () => ({
+vi.mock("../state/server", async (original) => ({
+  ...(await original<typeof import("../state/server")>()),
   serverEnvironment: { configValueAtom: () => "config" },
 }));
 vi.mock("../state/preview", () => ({ previewEnvironment: { open: "open" } }));
@@ -58,15 +55,16 @@ vi.mock("../state/terminalSessions", () => ({
 vi.mock("../rpc/atomRegistry", () => ({
   appAtomRegistry: { get: () => session, subscribe: () => () => {} },
 }));
-vi.mock("~/terminal/ghostty/surface", () => ({
+vi.mock("@elysiatools/terminal-ghostty/surface", () => ({
   GhosttyTerminalSurface: { create: state.createSurface },
 }));
-vi.mock("../state/session", async () => {
+vi.mock("../state/session", async (original) => {
   const { useSyncExternalStore } = await import("react");
   const readEnvironmentScope = (id: EnvironmentId | null, scope: AuthEnvironmentScope) =>
     id !== null &&
     (scope !== AuthTerminalOperateScope || id !== threadRef.environmentId || state.allowed);
   return {
+    ...(await original<typeof import("../state/session")>()),
     readEnvironmentScope,
     useEnvironmentScope: (id: EnvironmentId | null, scope: AuthEnvironmentScope) =>
       useSyncExternalStore(
@@ -100,6 +98,7 @@ beforeEach(() => {
     querySelector: () => null,
     createElement: () => ({ getContext: () => null }),
   });
+  vi.stubGlobal("window", { document: globalThis.document });
   vi.stubGlobal("getComputedStyle", () => ({
     colorScheme: "light",
     backgroundColor: "",
@@ -129,7 +128,13 @@ it("rechecks the target terminal grant when a retained surface callback reports 
         visible={true}
         keybindings={[]}
       />,
-      { createNodeMock: () => ({ closest: () => null, contains: () => false }) },
+      {
+        createNodeMock: () => ({
+          closest: () => null,
+          contains: () => false,
+          ownerDocument: { activeElement: null, defaultView: window },
+        }),
+      },
     );
   });
   expect(state.createSurface).toHaveBeenCalledOnce();

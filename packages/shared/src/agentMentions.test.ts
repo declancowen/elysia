@@ -1,13 +1,13 @@
 import * as DateTime from "effect/DateTime";
+import { ComposerContextId } from "@elysiatools/contracts/composerContext";
 import {
-  ComposerContextId,
   EventId,
   ProjectId,
   ThreadId,
   MessageId,
   TurnItemId,
-  type OrchestrationV2TurnItem,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/baseSchemas";
+import { type OrchestrationV2TurnItem } from "@elysiatools/contracts/orchestrationV2";
 import { describe, expect, it } from "vite-plus/test";
 import {
   agentTaskHandoff,

@@ -1,6 +1,8 @@
-import { type EnvironmentId, type EnvironmentMachineKind } from "@elysiatools/contracts";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@elysiatools/contracts/environment";
 import { useGT } from "gt-react";
-import { type SidebarProjectSnapshot } from "~/sidebarProjectGrouping";
+
+import type { SidebarProjectSnapshot } from "~/sidebarProjectGrouping";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 

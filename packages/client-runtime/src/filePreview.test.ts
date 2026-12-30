@@ -27,6 +27,13 @@ describe("readFilePreviewResponse", () => {
     expect(result.truncated).toBe(true);
     expect(cancelled).toBe(true);
   });
+
+  it("rejects a file that ends before its known size", async () => {
+    const signal = new AbortController().signal;
+    await expect(readFilePreviewResponse(new Response("half"), signal, 8)).rejects.toThrow(
+      "could not be loaded",
+    );
+  });
 });
 
 it.each([4, FILE_TEXT_PREVIEW_MAX_BYTES + 16])(

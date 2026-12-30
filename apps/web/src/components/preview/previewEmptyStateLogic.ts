@@ -1,4 +1,4 @@
-import { type ProjectScript } from "@elysiatools/contracts";
+import type { ProjectScript } from "@elysiatools/contracts/project";
 
 export function getConfiguredPreviewUrls(
   scripts: ReadonlyArray<ProjectScript> | undefined,

@@ -1,4 +1,4 @@
-import { trimAsciiWhitespace } from "@elysiatools/contracts";
+import { trimAsciiWhitespace } from "@elysiatools/contracts/baseSchemas";
 
 export function parseRemoteNamesInGitOrder(stdout: string): ReadonlyArray<string> {
   const remoteNames: Array<string> = [];

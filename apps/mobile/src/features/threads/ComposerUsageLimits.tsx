@@ -1,5 +1,6 @@
 import { providerClients } from "@elysiatools/client-runtime/provider-clients";
-import type { EnvironmentId, UsageLimitsReport } from "@elysiatools/contracts";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { UsageLimitsReport } from "@elysiatools/contracts/providerUsageLimits";
 import { T, useGT } from "gt-react-native";
 import { Pressable, ScrollView, View } from "react-native";
 

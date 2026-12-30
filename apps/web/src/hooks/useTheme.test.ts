@@ -90,6 +90,7 @@ describe("theme failure handling", () => {
       }),
       matchMedia: () => ({ matches: false }),
     });
+    vi.stubGlobal("requestAnimationFrame", vi.fn());
     vi.stubGlobal("document", {
       documentElement: {
         classList: { toggle: vi.fn() },
@@ -111,7 +112,7 @@ describe("theme failure handling", () => {
     expect(JSON.stringify(attributes)).not.toContain(cause.message);
   });
 
-  it("retries a failed storage read only after a relevant storage event", async () => {
+  it("retries failed reads on subscription and storage events without duplicate reports", async () => {
     const cause = new Error("persistent storage failure");
     const themeGetItem = vi.fn((): string | null => {
       throw cause;
@@ -156,10 +157,26 @@ describe("theme failure handling", () => {
     expect(errorLog).toHaveBeenCalledTimes(1);
 
     const unsubscribe = subscribeToTheme?.(() => undefined);
+    expect(themeGetItem).toHaveBeenCalledTimes(2);
+    expect(errorLog).toHaveBeenCalledTimes(1);
+    readSnapshot?.();
+    storageHandler?.({ key: "unrelated-preference" } as StorageEvent);
+    readSnapshot?.();
+    expect(themeGetItem).toHaveBeenCalledTimes(2);
     storageHandler?.({ key: "elysia:theme" } as StorageEvent);
     readSnapshot?.();
 
-    expect(themeGetItem).toHaveBeenCalledTimes(2);
+    expect(themeGetItem).toHaveBeenCalledTimes(3);
+    expect(errorLog).toHaveBeenCalledTimes(1);
+
+    themeGetItem.mockReturnValueOnce("midnight");
+    storageHandler?.({ key: "elysia:theme" } as StorageEvent);
+    readSnapshot?.();
+    expect(themeGetItem).toHaveBeenCalledTimes(4);
+    expect(errorLog).toHaveBeenCalledTimes(1);
+    storageHandler?.({ key: "elysia:theme" } as StorageEvent);
+    readSnapshot?.();
+    expect(themeGetItem).toHaveBeenCalledTimes(5);
     expect(errorLog).toHaveBeenCalledTimes(2);
     unsubscribe?.();
   });

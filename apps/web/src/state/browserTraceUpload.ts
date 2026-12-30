@@ -1,4 +1,7 @@
-import { AsyncResult, Atom } from "effect/reactivity";
+import { UPSTREAM_ANALYTICS_ENABLED } from "@elysiatools/contracts/forkPolicy";
+import { appAtomRegistry } from "../rpc/atomRegistry";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import * as Option from "effect/Option";
 
 import { environmentCatalog } from "../connection/catalog";
@@ -6,11 +9,16 @@ import { primaryEnvironmentIdAtom } from "./primaryEnvironment";
 import { environmentSession } from "./session";
 import { environmentShell } from "./shell";
 
+const syncingViews = Atom.make(0).pipe(Atom.keepAlive, Atom.withLabel("web-syncing-primary-views"));
+export function holdBrowserTraceUploads() {
+  appAtomRegistry.update(syncingViews, (count) => count + 1);
+  return () => appAtomRegistry.update(syncingViews, (count) => count - 1);
+}
 const legacyPolicy = { gzip: false, sampleRoutineSpans: false };
 
 export const browserTraceUploadAtom = Atom.make((get) => {
   const id = get(primaryEnvironmentIdAtom);
-  if (id === null) return null;
+  if (!UPSTREAM_ANALYTICS_ENABLED || id === null || get(syncingViews) > 0) return null;
   const connection = AsyncResult.getOrElse(get(environmentCatalog.stateAtom(id)), () => null);
   if (connection?.phase !== "connected") return null;
   const config = get(environmentSession.initialConfigValueAtom(id));

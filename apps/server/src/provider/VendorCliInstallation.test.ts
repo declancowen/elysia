@@ -1,7 +1,8 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import { ProviderDriverKind, type ProviderInstallState } from "@elysiatools/contracts";
+import { ProviderDriverKind } from "@elysiatools/contracts/providerInstance";
+import type { ProviderInstallState } from "@elysiatools/contracts/providerSetup";
 import { withVendorCliInstallPath } from "@elysiatools/provider-core/server/instanceEnvironment";
 import * as HostProcess from "@elysiatools/shared/HostProcess";
 import type { VendorCliInstallDriver } from "@elysiatools/shared/vendorCliInstall";

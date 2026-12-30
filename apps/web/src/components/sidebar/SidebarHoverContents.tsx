@@ -1,4 +1,4 @@
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { WorkspaceSidebarContentHost } from "./WorkspaceSidebarContent";
 import { PullRequestsHoverSidebar } from "../pullRequest/PullRequestsHoverSidebar";
 import {
@@ -9,11 +9,8 @@ import {
   type DragEvent,
   type ReactNode,
 } from "react";
-import {
-  AuthOrchestrationOperateScope,
-  type PageSummary,
-  type PageSaveInput,
-} from "@elysiatools/contracts";
+import { AuthOrchestrationOperateScope } from "@elysiatools/contracts/auth";
+import { type PageSummary, type PageSaveInput } from "@elysiatools/contracts/page";
 import { squashAtomCommandFailure } from "@elysiatools/client-runtime/state/runtime";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
@@ -146,6 +143,7 @@ function CollectionSection({
 }
 
 export function CollectionSidebar({ kind }: { kind: "tasks" | "pages" }) {
+  const messages = useMessages();
   const gt = useGT();
   const environmentId = usePrimaryEnvironmentId();
   const navigate = useNavigate();
@@ -190,15 +188,28 @@ export function CollectionSidebar({ kind }: { kind: "tasks" | "pages" }) {
     project: "",
     sort: "updated",
   });
-  const taskGroups = groupTasks(taskRows, grouping.tasks, grouping.taskSubgroups, projects, true);
-  const pageGroups = groupPages(pagesQuery.data?.pages ?? [], projects, {
-    search,
-    groupByProject: grouping.pages === "project",
-    groupByType: grouping.pages === "type",
-    subgroup: grouping.pageSubgroups,
-    sort: "updated",
-    hideEmpty: true,
-  });
+  const taskGroups = groupTasks(
+    taskRows,
+    grouping.tasks,
+    grouping.taskSubgroups,
+    projects,
+    true,
+    [],
+    messages,
+  );
+  const pageGroups = groupPages(
+    pagesQuery.data?.pages ?? [],
+    projects,
+    {
+      search,
+      groupByProject: grouping.pages === "project",
+      groupByType: grouping.pages === "type",
+      subgroup: grouping.pageSubgroups,
+      sort: "updated",
+      hideEmpty: true,
+    },
+    messages,
+  );
   const renderTaskGroup = (group: TaskGroup, level = 0) => (
     <div key={group.key}>
       <CollectionSection

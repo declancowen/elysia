@@ -1,5 +1,6 @@
 import { useGT } from "gt-react-native";
-import type { EnvironmentId, ServerSettingsPatch } from "@elysiatools/contracts";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { ServerSettingsPatch } from "@elysiatools/contracts/settings";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,

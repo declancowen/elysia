@@ -13,3 +13,5 @@ gh run list --repo declancowen/elysia --workflow release-elysia.yml
 Follow the dispatched run using its run ID. A push or successful dispatch is not publication. Verify the release’s installers, updater metadata and stable feed after the workflow completes. Report build, signing or publication failures explicitly.
 
 macOS releases require Developer ID signing, notarization and stapling for both architectures. The workflow verifies the signed app, Elysia bundle identity, updater cache and resource-monitor binary before upload. Preserve the existing signing secrets and optional Windows signing configuration; never point the feed at upstream releases.
+
+The packaged launch smoke fixture is a frozen old database for forward-upgrade verification; never regenerate it for a schema change. Released managed-policy fixtures must also retain their original keys.

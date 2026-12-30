@@ -1,11 +1,8 @@
-import {
-  type EnvironmentId,
-  type OrchestrationV2ProviderFailureClass,
-  type ProviderInstanceId,
-  type ServerProvider,
-  type ThreadId,
-} from "@elysiatools/contracts";
-import { type Dispatch, type SetStateAction } from "react";
+import type { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import type { OrchestrationV2ProviderFailureClass } from "@elysiatools/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import type { ServerProvider } from "@elysiatools/contracts/server";
+import type { Dispatch, SetStateAction } from "react";
 import {
   dismissProviderStatusBannerForSession,
   ProviderStatusBanner,

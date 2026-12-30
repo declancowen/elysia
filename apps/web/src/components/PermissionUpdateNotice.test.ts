@@ -1,6 +1,9 @@
-import { Atom, AtomRegistry } from "effect/reactivity";
+import { mSource } from "gt-react";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
-import { EnvironmentId, type AuthEnvironmentScope } from "@elysiatools/contracts";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { type AuthEnvironmentScope } from "@elysiatools/contracts/auth";
 import { type AnyRouter } from "@tanstack/react-router";
 import { startPermissionUpdateNotices } from "./PermissionUpdateNotice";
 
@@ -21,8 +24,8 @@ const state = vi.hoisted(() => ({
   close: vi.fn(),
   navigate: vi.fn(),
 }));
-vi.mock("@elysiatools/contracts", async (original) => ({
-  ...(await original<typeof import("@elysiatools/contracts")>()),
+vi.mock("@elysiatools/contracts/forkPolicy", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts/forkPolicy")>()),
   get CONNECTIONS_ENABLED() {
     return state.enabled;
   },
@@ -78,7 +81,7 @@ afterEach(() => {
 it("does not subscribe or direct Elysia users to disabled pairing settings", () => {
   state.enabled = false;
   const subscribe = vi.spyOn(state.registry!, "subscribe");
-  const stop = startPermissionUpdateNotices(router);
+  const stop = startPermissionUpdateNotices(router, mSource);
   expect(subscribe).not.toHaveBeenCalled();
   expect(state.add).not.toHaveBeenCalled();
   expect(state.navigate).not.toHaveBeenCalled();
@@ -87,7 +90,7 @@ it("does not subscribe or direct Elysia users to disabled pairing settings", () 
 it("reacts only to settled legacy sessions and stops observing when disposed", () => {
   const session = state.sessions.get(id)!;
   state.registry!.set(session, { ...readSession(), waiting: true });
-  const stop = startPermissionUpdateNotices(router);
+  const stop = startPermissionUpdateNotices(router, mSource);
   expect(state.add).not.toHaveBeenCalled();
   state.registry!.set(session, readSession());
   expect(state.add).toHaveBeenCalledTimes(1);
@@ -101,12 +104,12 @@ it("reacts only to settled legacy sessions and stops observing when disposed", (
 });
 it.each(["elysia", "t3code"])("retains an existing %s dismissal on upgrade", (prefix) => {
   state.storage.set(`${prefix}:permission-update:v1:${id}`, true);
-  const stop = startPermissionUpdateNotices(router);
+  const stop = startPermissionUpdateNotices(router, mSource);
   expect(state.add).not.toHaveBeenCalled();
   stop();
 });
 it("persists a dismissal immediately and opens the matching connection settings", () => {
-  const stop = startPermissionUpdateNotices(router);
+  const stop = startPermissionUpdateNotices(router, mSource);
   const notice = state.add.mock.calls[0]![0] as {
     actionProps: { onClick: () => void };
     data: { secondaryActionProps: { onClick: () => void } };
@@ -123,7 +126,7 @@ it("does not warn for a granular grant", () => {
     ...readSession(),
     value: { authenticated: true, permissions: ["filesystem:read"] },
   });
-  const stop = startPermissionUpdateNotices(router);
+  const stop = startPermissionUpdateNotices(router, mSource);
   expect(state.add).not.toHaveBeenCalled();
   stop();
 });

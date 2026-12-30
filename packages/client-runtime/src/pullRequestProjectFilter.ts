@@ -1,4 +1,4 @@
-import type { EnvironmentId, ProjectId } from "@elysiatools/contracts";
+import type { EnvironmentId, ProjectId } from "@elysiatools/contracts/baseSchemas";
 
 interface FilterProject {
   readonly id: ProjectId;

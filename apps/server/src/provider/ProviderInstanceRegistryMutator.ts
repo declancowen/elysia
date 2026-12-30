@@ -2,8 +2,8 @@
 import type {
   ProviderInstanceConfigMap,
   ProviderInstanceId,
-  SecretReference,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/providerInstance";
+import type { SecretReference } from "@elysiatools/contracts/secretReference";
 import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
 

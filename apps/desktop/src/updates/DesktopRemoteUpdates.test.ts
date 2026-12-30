@@ -5,7 +5,7 @@ import type {
   DesktopTelemetryCommitDesktopUpdate,
   DesktopTelemetryCancelDesktopUpdate,
   DesktopUpdateStatusReport,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/resourceTelemetry";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -153,6 +153,44 @@ describe("DesktopRemoteUpdates", () => {
       }),
     );
   });
+
+  it.effect.each([
+    { current: "1.2.3", cached: "1.2.4", published: "1.2.5" },
+    {
+      current: "1.2.4-nightly.20261001.1",
+      cached: "1.2.4-nightly.20261002.2",
+      published: "1.2.5-nightly.20261003.3",
+    },
+  ])(
+    "refreshes $cached behind a 1.2.5 fleet target without switching tracks",
+    ({ current, cached, published }) => {
+      const harness = makeHarness({
+        appVersion: current,
+        checkForUpdates: Effect.sync(() =>
+          harness.emit("update-available", { version: published }),
+        ),
+        downloadUpdate: Effect.sync(() =>
+          harness.emit("update-downloaded", { version: published }),
+        ),
+      });
+      return runRemoteUpdatesTest(harness, ({ requests, takeTerminalReport }) =>
+        Effect.scoped(
+          Effect.gen(function* () {
+            const updates = yield* DesktopUpdates.DesktopUpdates;
+            const { changes } = yield* updates.subscribe;
+            harness.emit("update-downloaded", { version: cached });
+            yield* Stream.runHead(changes);
+            yield* Queue.offer(requests, { ...request("newer"), targetVersion: "1.2.5" });
+            yield* TestClock.adjust("1 second");
+            const prepared = yield* takeTerminalReport;
+            assert.equal(prepared.outcome, "ready-to-install");
+            assert.equal(prepared.state.downloadedVersion, published);
+            assert.equal(harness.downloadCount(), 1);
+          }),
+        ),
+      );
+    },
+  );
 
   it.effect("does not renew the preparation lease when a retry recovers its token", () => {
     const harness = makeHarness();
@@ -649,7 +687,7 @@ describe("DesktopRemoteUpdates", () => {
 });
 
 // Retained upstream tracks; ElysiaUpdates exercises the unchanged stable-only policy.
-vi.mock("@elysiatools/contracts", async (original) => ({
-  ...(await original<typeof import("@elysiatools/contracts")>()),
+vi.mock("@elysiatools/contracts/forkPolicy", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts/forkPolicy")>()),
   APP_NAME: "UpstreamFixture",
 }));

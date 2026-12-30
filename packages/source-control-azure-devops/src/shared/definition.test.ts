@@ -1,4 +1,4 @@
-import { SourceControlProviderKind } from "@elysiatools/contracts";
+import { SourceControlProviderKind } from "@elysiatools/contracts/sourceControl";
 import type { ChangeRequestProjectIdentity } from "@elysiatools/source-control-core/shared/definition";
 import {
   makeSourceControlDefinitionRegistry,

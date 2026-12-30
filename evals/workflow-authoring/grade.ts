@@ -1,5 +1,3 @@
-// Grades a workflow file the way the server would use it: loaded by the real loader, registered
-// in the real engine on a throwaway database, and driven with a stand-in for agents.
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeSqliteClient from "@elysiatools/shared/nodeSqliteClient";
@@ -10,7 +8,6 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
-
 import WorkflowsMigration from "../../apps/server/src/persistence/Migrations/117_Workflows.ts";
 import WorkflowSkippedRunsMigration from "../../apps/server/src/persistence/Migrations/120_WorkflowSkippedRuns.ts";
 import WorkflowRunIndexesMigration from "../../apps/server/src/persistence/Migrations/121_WorkflowRunIndexes.ts";
@@ -22,15 +19,18 @@ import WorkflowOpenedRunReceiptsMigration from "../../apps/server/src/persistenc
 import WorkflowRunTagIndexMigration from "../../apps/server/src/persistence/Migrations/130_WorkflowRunTagIndex.ts";
 import WorkflowRunReferenceLookupMigration from "../../apps/server/src/persistence/Migrations/132_WorkflowRunReferenceLookup.ts";
 import WorkflowRunResultPreviewsMigration from "../../apps/server/src/persistence/Migrations/138_WorkflowRunResultPreviews.ts";
-import type { WorkflowDefinition } from "../../apps/server/src/workflows/workflow.ts";
+import WorkflowStepMessageMigration from "../../apps/server/src/persistence/Migrations/189_WorkflowStepMessage.ts";
+import { type WorkflowDefinition } from "../../apps/server/src/workflows/workflow.ts";
 import {
-  type AgentResult,
   WorkflowAgents,
+  type AgentResult,
 } from "../../apps/server/src/workflows/WorkflowAgents.ts";
 import * as WorkflowEngine from "../../apps/server/src/workflows/WorkflowEngine.ts";
 import { loadDefinitions } from "../../apps/server/src/workflows/WorkflowRuntime.ts";
 import * as Workflows from "../../apps/server/src/workflows/Workflows.ts";
-import type { WorkflowRun } from "../../apps/server/src/workflows/WorkflowStore.ts";
+import { type WorkflowRun } from "../../apps/server/src/workflows/WorkflowStore.ts";
+// Grades a workflow file the way the server would use it: loaded by the real loader, registered
+// in the real engine on a throwaway database, and driven with a stand-in for agents.
 
 export type AgentTurnInput = Parameters<WorkflowAgents["Service"]["start"]>[0];
 
@@ -96,6 +96,7 @@ const world = Effect.fn("gradeWorkflow.world")(function* (
       Effect.andThen(WorkflowRunTagIndexMigration),
       Effect.andThen(WorkflowRunReferenceLookupMigration),
       Effect.andThen(WorkflowRunResultPreviewsMigration),
+      Effect.andThen(WorkflowStepMessageMigration),
     ),
     database,
   );

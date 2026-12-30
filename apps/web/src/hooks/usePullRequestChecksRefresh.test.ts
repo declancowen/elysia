@@ -1,5 +1,5 @@
 import { act } from "../../test/act";
-import { type PullRequestCheck } from "@elysiatools/contracts";
+import { type PullRequestCheck } from "@elysiatools/contracts/pullRequest";
 import { createElement } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { expect, it, vi } from "vite-plus/test";
@@ -12,7 +12,7 @@ it.each(["pending", "action-required"] as const)(
     vi.setSystemTime(1_000_000);
     const document = Object.assign(new EventTarget(), { visibilityState: "visible" });
     vi.stubGlobal("document", document);
-    vi.stubGlobal("window", new EventTarget());
+    vi.stubGlobal("window", Object.assign(new EventTarget(), { document }));
 
     const refresh = vi.fn();
     let renderer: ReactTestRenderer | undefined;

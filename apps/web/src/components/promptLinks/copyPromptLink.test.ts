@@ -1,5 +1,6 @@
 import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
-import { EnvironmentId, ThreadId, type ComposerContextId } from "@elysiatools/contracts";
+import { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
+import type { ComposerContextId } from "@elysiatools/contracts/composerContext";
 import { formatComposerContextReference } from "@elysiatools/shared/composerContextReferences";
 import { parseNewThreadLink } from "@elysiatools/client-runtime/prompt-links";
 import { describe, expect, it } from "vite-plus/test";

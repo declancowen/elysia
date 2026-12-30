@@ -1,40 +1,40 @@
 import { offersLinkedEnvironments } from "@elysiatools/client-runtime/link-request";
 import { sessionDeniesScope } from "@elysiatools/client-runtime/state/session";
 import {
-  CONNECTIONS_ENABLED,
   AuthOrchestrationOperateScope,
-  type AuthSessionState,
-  type EnvironmentId,
-  type ServerConfig,
   sessionGrantsScope,
-} from "@elysiatools/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
-
+  type AuthSessionState,
+} from "@elysiatools/contracts/auth";
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { type ServerConfig } from "@elysiatools/contracts/server";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { canShareWithGuest } from "@elysiatools/client-runtime/state/guest-share";
-
+import { CONNECTIONS_ENABLED } from "@elysiatools/contracts/forkPolicy";
 export interface ThreadRowPermissions {
   readonly canOperateThread: boolean;
   readonly triageOnly: boolean;
   readonly canShareWithGuest: boolean;
   readonly canMoveThreads: boolean;
+  /** The machine has Thread groups on and this connection may change its threads. */
+  readonly canGroupThreads: boolean;
 }
-
 export const DEFAULT_THREAD_ROW_PERMISSIONS: ThreadRowPermissions = {
   canOperateThread: false,
   triageOnly: true,
   canShareWithGuest: false,
   canMoveThreads: false,
+  canGroupThreads: false,
 };
-
 function samePermissions(left: ThreadRowPermissions, right: ThreadRowPermissions): boolean {
   return (
     left.canOperateThread === right.canOperateThread &&
     left.triageOnly === right.triageOnly &&
     left.canShareWithGuest === right.canShareWithGuest &&
-    left.canMoveThreads === right.canMoveThreads
+    left.canMoveThreads === right.canMoveThreads &&
+    left.canGroupThreads === right.canGroupThreads
   );
 }
-
 function sessionHasOperateScope(result: AsyncResult.AsyncResult<AuthSessionState, unknown>) {
   const session = AsyncResult.getOrElse(result, () => null);
   return (
@@ -43,7 +43,6 @@ function sessionHasOperateScope(result: AsyncResult.AsyncResult<AuthSessionState
     sessionGrantsScope(session, AuthOrchestrationOperateScope)
   );
 }
-
 export function createThreadRowPermissionsAtom(input: {
   readonly environmentIdsAtom: Atom.Atom<Iterable<EnvironmentId>>;
   readonly configsAtom: Atom.Atom<ReadonlyMap<EnvironmentId, ServerConfig>>;
@@ -76,6 +75,7 @@ export function createThreadRowPermissionsAtom(input: {
           CONNECTIONS_ENABLED &&
           get(input.moveThreadPermissionAtom(environmentId)) &&
           offersLinkedEnvironments(config),
+        canGroupThreads: canOperateThread && config?.settings.threadGroupsEnabled === true,
       };
       const prior = previous.get(environmentId);
       if (prior !== undefined && samePermissions(prior, computed)) {

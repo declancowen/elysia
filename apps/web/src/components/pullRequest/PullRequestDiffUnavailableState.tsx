@@ -1,6 +1,7 @@
-import { type SourceControlProviderKind, type ScopedThreadRef } from "@elysiatools/contracts";
+import { type ScopedThreadRef } from "@elysiatools/contracts/environment";
+import { type SourceControlProviderKind } from "@elysiatools/contracts/sourceControl";
+import { T, Var, useMessages } from "gt-react";
 import { ExternalLinkIcon, TriangleAlertIcon } from "~/icons";
-import { T, useMessages, Var } from "gt-react";
 import { useOpenLink } from "~/browser/useOpenLink";
 import { getSourceControlPresentationForKind } from "~/sourceControlPresentation";
 import { Button } from "../ui/button";

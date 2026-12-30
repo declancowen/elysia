@@ -1,10 +1,9 @@
 import { RegistryContext } from "@effect/atom-react";
-import {
-  EnvironmentId,
-  type AssetCreateUrlResult,
-  type ProjectEntry,
-} from "@elysiatools/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { type AssetCreateUrlResult } from "@elysiatools/contracts/assets";
+import { type ProjectEntry } from "@elysiatools/contracts/project";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { act, render } from "../../../test/render";
 import { expect, it, vi } from "vite-plus/test";
 import "~/index.css";

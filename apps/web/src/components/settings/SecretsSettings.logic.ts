@@ -1,19 +1,24 @@
+import { EasDeviceHostConfig, SimlockDeviceHostConfig } from "@elysiatools/contracts/device";
 import {
-  CLOUD_SPEECH_LABELS,
-  CloudSpeechProvider,
-  EasDeviceHostConfig,
-  isSecretReference,
-  secretReferencesInSettings,
   type ServerSettings,
-  SimlockDeviceHostConfig,
   TextGeneratorConfig,
   UsageLimitSourceConfig,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/settings";
+import {
+  isSecretReference,
+  secretReferencesInSettings,
+} from "@elysiatools/contracts/settingsSecretValue";
+import { CLOUD_SPEECH_LABELS, CloudSpeechProvider } from "@elysiatools/contracts/speech";
 import { getProviderClient } from "@elysiatools/client-runtime/provider-clients";
 import { sourceControlClients } from "@elysiatools/client-runtime/source-control-clients";
-import { msg } from "gt-react";
-import { m, type MessageResolver } from "../../i18n/messages";
-import { deriveProviderSettingsFields, type SettingsFormDefinition } from "./ProviderSettingsForm";
+import { mSource, msg } from "gt-react";
+
+import type { MessageResolver } from "../../i18n/messages";
+
+import {
+  deriveProviderSettingsFields,
+  type SettingsFormDefinition,
+} from "@elysiatools/client-runtime/provider-settings-form";
 
 type SecretUseSettings = Pick<
   ServerSettings,
@@ -35,7 +40,7 @@ interface SecretProviderUse {
 export function secretProviderUses(
   settings: SecretUseSettings,
   providerId: string,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ReadonlyArray<SecretProviderUse> {
   const uses = (
     definition: SettingsFormDefinition,

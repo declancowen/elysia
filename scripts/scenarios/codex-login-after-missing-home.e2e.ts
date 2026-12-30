@@ -1,4 +1,4 @@
-import { ProviderDriverKind, ProviderInstanceId } from "@elysiatools/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
 import { writeFakeCli } from "@elysiatools/provider-testing/fakeCli";
 import { expect } from "e2e";
 import * as Duration from "effect/Duration";

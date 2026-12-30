@@ -1,8 +1,8 @@
 import type {
   ProviderDriverKind,
   ProviderInstanceId,
-  ServerProvider,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/providerInstance";
+import type { ServerProvider } from "@elysiatools/contracts/server";
 import type * as Stream from "effect/Stream";
 import type { ManagedServerProvider } from "@elysiatools/provider-core/server/snapshot";
 

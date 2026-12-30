@@ -1,4 +1,4 @@
-import type { AgentProfile } from "@elysiatools/contracts";
+import type { AgentProfile } from "@elysiatools/contracts/agents";
 import { expect, it } from "vite-plus/test";
 import { AGENT_AVATAR_SHAPES, resolveAgentAvatar } from "./agentAvatar.ts";
 

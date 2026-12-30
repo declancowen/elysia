@@ -1,7 +1,3 @@
-import { T, useGT } from "gt-react";
-import { Tooltip, TooltipTrigger, TooltipPopup, TooltipProvider } from "../ui/tooltip";
-
-import { useSearchableSetting } from "./settingsSearch";
 import {
   CheckIcon,
   CopyIcon,
@@ -13,21 +9,21 @@ import {
   Trash2Icon,
   UploadIcon,
 } from "~/icons";
-import { useState, type ReactElement } from "react";
-import { ELYSIA_THEMES, INITIAL_THEME_ID } from "@elysiatools/shared/themePalettes";
+import { type ReactElement, useState } from "react";
 import { useEnvironmentThemeDefinitions } from "../../hooks/useEnvironmentTheme";
 import { readThemeHalvesRaw } from "../../hooks/useTheme";
 import { cn } from "../../lib/utils";
+import { textDirection } from "../../textDirection";
 import {
+  BUILT_IN_THEMES,
   getThemeDefinition,
-  singleAppearanceOf,
   getThemeModes,
   removeCustomThemes,
   serializeThemeFile,
+  singleAppearanceOf,
   type ThemeAppearance,
   type ThemeDefinition,
   type ThemeHalves,
-  BUILT_IN_THEMES,
 } from "../../themePalette";
 import {
   AlertDialog,
@@ -42,20 +38,21 @@ import { Button } from "../ui/button";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { ThemeImportDialog } from "./ThemeImportDialog";
-
+import { useSearchableSetting } from "./settingsSearch";
 import { useThemeEditorStore } from "./themeEditorStore";
 import {
   STANDARD_THEME_CARDS,
+  ThemePreviewCircle,
+  ThemePreviewCircles,
   getThemeCardDefinition,
   previewColorsOf,
-  ThemePreviewCircles,
-  ThemePreviewCircle,
   type ThemeCardDefinition,
   type ThemeMode,
 } from "./ThemePreviewCircles";
 import { ThemeWireframe } from "./ThemeWireframe";
-import { plural, part } from "gt-react";
-
+import { T, part, plural, useGT } from "gt-react";
+import { Tooltip, TooltipPopup, TooltipProvider, TooltipTrigger } from "../ui/tooltip";
+import { ELYSIA_THEMES, INITIAL_THEME_ID } from "@elysiatools/shared/themePalettes";
 const BUILT_IN_THEME_CARDS = [
   ...STANDARD_THEME_CARDS,
   ...ELYSIA_THEMES.map(getThemeCardDefinition),
@@ -63,7 +60,6 @@ const BUILT_IN_THEME_CARDS = [
 ].sort(
   (left, right) => Number(right.id === INITIAL_THEME_ID) - Number(left.id === INITIAL_THEME_ID),
 );
-
 function collectionVariantLabels(themes: ReadonlyArray<ThemeDefinition>): ReadonlyArray<string> {
   if (themes.length === 0) return [];
   const words = themes.map((theme) => theme.label.trim().split(/\s+/));
@@ -72,23 +68,24 @@ function collectionVariantLabels(themes: ReadonlyArray<ThemeDefinition>): Readon
     words.some((labelWords) => labelWords[index]?.toLocaleLowerCase() !== word.toLocaleLowerCase()),
   );
   const prefixLength = sharedWordCount === -1 ? firstWords.length - 1 : sharedWordCount;
-
   return themes.map((theme, index) => {
     const shortLabel = words[index]?.slice(Math.max(0, prefixLength)).join(" ").trim();
     return shortLabel || theme.label;
   });
 }
-
 function downloadThemeFile(filename: string, contents: string): void {
-  const url = URL.createObjectURL(new Blob([contents], { type: "application/json" }));
+  const url = URL.createObjectURL(
+    new Blob([contents], {
+      type: "application/json",
+    }),
+  );
   const anchor = document.createElement("a");
   anchor.href = url;
   anchor.download = filename;
   anchor.click();
   // Delay revocation so browsers can open the download stream.
-  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
-
 function ThemeVariantTooltip({
   label,
   children,
@@ -109,7 +106,6 @@ function ThemeVariantTooltip({
     />
   );
 }
-
 function ThemeLibraryRow({
   theme,
   isActive,
@@ -160,7 +156,6 @@ function ThemeLibraryRow({
   const hasOpenRadialPicker = radialModeGroups.some(
     (group) => group.mode === radialModeOpen && group.options.length > 1,
   );
-
   return (
     <Tooltip disabled={radialModeOpen !== null}>
       <TooltipTrigger
@@ -259,7 +254,9 @@ function ThemeLibraryRow({
                           className="pointer-events-none absolute bottom-0 left-1/2 inline-flex max-w-24 -translate-x-1/2 items-center gap-1 text-2xs font-medium text-foreground"
                           style={{ marginLeft: rootOffsetX }}
                         >
-                          <span className="truncate">{selected.option.label}</span>
+                          <span dir="auto" className="truncate">
+                            {selected.option.label}
+                          </span>
                           {options.length > 1 ? (
                             <span className="shrink-0 rounded-full bg-muted px-1 text-3xs text-muted-foreground">
                               +{options.length - 1}
@@ -279,7 +276,9 @@ function ThemeLibraryRow({
                                   label={gt`Use ${{ label: option.label }} for ${{ mode: mode }} mode`}
                                 >
                                   <button
-                                    aria-label={gt`Use ${{ label: option.label }} for ${{ mode: mode }} mode${{ value: optionIsActive ? ", currently active" : "" }}`}
+                                    aria-label={gt`Use ${{ label: option.label }} for ${{ mode: mode }} mode${{
+                                      value: optionIsActive ? ", currently active" : "",
+                                    }}`}
                                     aria-pressed={optionIsActive}
                                     className={cn(
                                       "absolute left-1/2 top-1 z-30 flex size-7 items-center justify-center rounded-full bg-background shadow-sm outline-none transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
@@ -336,6 +335,7 @@ function ThemeLibraryRow({
                     }}${{ valueValue: isActive ? ", currently active" : "" }}`}
                     aria-pressed={isActive}
                     className="min-w-0 cursor-pointer truncate rounded-sm text-left text-sm font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+                    dir={textDirection(variantNavigation?.collectionLabel ?? theme.label)}
                     type="button"
                     onClick={(event) => {
                       event.stopPropagation();
@@ -421,7 +421,9 @@ function ThemeLibraryRow({
                           <Button
                             aria-label={
                               variantNavigation
-                                ? gt`Remove themes from ${{ collectionLabel: variantNavigation.collectionLabel }}`
+                                ? gt`Remove themes from ${{
+                                    collectionLabel: variantNavigation.collectionLabel,
+                                  }}`
                                 : gt`Remove ${{ label: theme.label }}`
                             }
                             size="icon-xs"
@@ -456,7 +458,6 @@ function ThemeLibraryRow({
     </Tooltip>
   );
 }
-
 function CustomThemeCollectionCard({
   themes,
   activeModesFor,
@@ -482,9 +483,7 @@ function CustomThemeCollectionCard({
   });
   const safeIndex = Math.min(variantIndex, themes.length - 1);
   const theme = themes[safeIndex];
-
   if (variantIndex !== safeIndex) setVariantIndex(safeIndex);
-
   if (!theme) return null;
   const collectionLabel = theme.collection?.label ?? theme.label;
   const variantLabels = collectionVariantLabels(themes);
@@ -499,7 +498,6 @@ function CustomThemeCollectionCard({
     if (defaultDarkTheme) onUseMode(defaultDarkTheme, "dark");
     setVariantIndex(0);
   };
-
   return (
     <ThemeLibraryRow
       activeModes={activeModesFor(theme.id)}
@@ -535,7 +533,6 @@ function CustomThemeCollectionCard({
     />
   );
 }
-
 export function ThemeLibrary({
   theme,
   setTheme,
@@ -577,7 +574,6 @@ export function ThemeLibrary({
   const canRemoveCollection = removeDialogCollectionThemes.length > 1;
   const removeDialogCollectionLabel =
     removeDialogTheme?.collection?.label ?? removeDialogTheme?.label;
-
   const notifyThemeSaveFailure = () => {
     toastManager.add(
       stackedThreadToast({
@@ -587,7 +583,6 @@ export function ThemeLibrary({
       }),
     );
   };
-
   const notifyThemeRemovalFailure = () => {
     toastManager.add(
       stackedThreadToast({
@@ -597,13 +592,11 @@ export function ThemeLibrary({
       }),
     );
   };
-
   const persistTheme = (nextTheme: string) => {
     const didSave = setTheme(nextTheme);
     if (!didSave) notifyThemeSaveFailure();
     return didSave;
   };
-
   const handleRemoveTheme = (
     customTheme: ThemeDefinition,
     collectionThemes: ReadonlyArray<ThemeDefinition>,
@@ -612,7 +605,6 @@ export function ThemeLibrary({
     setThemeIdsToRemove(collectionThemes.length > 1 ? [] : [customTheme.id]);
     setIsThemeRemovalOpen(true);
   };
-
   const handleConfirmRemoveTheme = () => {
     if (!themeRemovalTarget) return;
     const removedIds = new Set(themeIdsToRemove);
@@ -641,11 +633,9 @@ export function ThemeLibrary({
     }
     setIsThemeRemovalOpen(false);
   };
-
   const baseCardId = getThemeDefinition(theme)?.id ?? null;
   const lightOwner = themeHalves?.light ?? baseCardId;
   const darkOwner = themeHalves?.dark ?? baseCardId;
-
   const assignHalf = (appearance: ThemeAppearance, cardId: string | null) => {
     const otherAppearance = appearance === "light" ? "dark" : "light";
     // To restore one default appearance, move the themed base to the opposite explicit half.
@@ -664,40 +654,32 @@ export function ThemeLibrary({
       notifyThemeSaveFailure();
     }
   };
-
   const activeThemeForAppearance =
     getThemeDefinition((initialAppearance === "light" ? lightOwner : darkOwner) ?? "") ?? null;
-
   const cardDefById = (id: string | null): ThemeCardDefinition => {
     if (id === null) return STANDARD_THEME_CARDS[0]!;
     const definition = getThemeDefinition(id);
     return definition ? getThemeCardDefinition(definition) : STANDARD_THEME_CARDS[0]!;
   };
-
   const pickColors = (id: string | null, appearance: ThemeAppearance) => {
     const card = cardDefById(id);
     return previewColorsOf(card, appearance) ?? card.previews[0]!.colors;
   };
-
   const setMode = (mode: ThemeMode) => {
     if (!setAppearanceMode(mode)) notifyThemeSaveFailure();
   };
-
   const handlePairPick = (cardId: string | null) => (mode: ThemeMode) => {
     if (mode === "system") return;
     assignHalf(mode, cardId);
   };
-
   const pickedModesFor = (cardId: string | null): ThemeMode[] => {
     const rings: ThemeMode[] = [];
     if ((lightOwner ?? "default") === (cardId ?? "default")) rings.push("light");
     if ((darkOwner ?? "default") === (cardId ?? "default")) rings.push("dark");
     return rings;
   };
-
   const wireframeColors = (appearance: ThemeAppearance) =>
     pickColors(appearance === "light" ? lightOwner : darkOwner, appearance);
-
   const renderWireframe = (mode: ThemeMode) => (
     <ThemeWireframe
       className="h-[8.75rem]"
@@ -711,7 +693,6 @@ export function ThemeLibrary({
       }
     />
   );
-
   const renderModeTiles = () => (
     <div aria-label={gt`Appearance mode`} className="grid w-full grid-cols-3 gap-3" role="group">
       {(["system", "light", "dark"] as const).map((mode) => {
@@ -726,7 +707,7 @@ export function ThemeLibrary({
               // The accent ring marks the picked tile; focus is a neutral ring set inside it with a gap.
               "flex cursor-pointer flex-col items-stretch gap-1.5 rounded-xl border p-2 outline-none transition-colors focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-7 focus-visible:outline-foreground/60",
               isActive
-                ? "border-transparent bg-accent/30 ring-2 ring-inset ring-ring"
+                ? "border-transparent bg-accent/30 ring-2 ring-inset ring-ring forced-colors:bg-[Highlight]"
                 : "border-border/70 bg-card/60 hover:bg-accent/10",
             )}
             key={mode}
@@ -747,7 +728,6 @@ export function ThemeLibrary({
       })}
     </div>
   );
-
   const customThemeCollections = [
     ...customThemes
       .reduce((groups, customTheme) => {
@@ -761,7 +741,6 @@ export function ThemeLibrary({
       }, new Map<string, ThemeDefinition[]>())
       .entries(),
   ];
-
   const renderThemeRows = () => (
     // One shared provider so every tooltip in the list hands off instantly to
     // the next hovered trigger instead of stacking on top of it.
@@ -854,7 +833,6 @@ export function ThemeLibrary({
       </div>
     </TooltipProvider>
   );
-
   return (
     <div className="space-y-3">
       <h3 className="flex min-h-7 items-center px-3 text-base font-semibold text-foreground sm:px-4">
@@ -996,7 +974,10 @@ export function ThemeLibrary({
                         </span>
                       ))}
                     </span>
-                    <p className="max-w-full truncate text-center text-base font-medium text-foreground sm:text-sm">
+                    <p
+                      dir="auto"
+                      className="max-w-full truncate text-center text-base font-medium text-foreground sm:text-sm"
+                    >
                       {customTheme.label}
                     </p>
                   </label>
@@ -1014,7 +995,9 @@ export function ThemeLibrary({
               onClick={handleConfirmRemoveTheme}
             >
               {canRemoveCollection
-                ? gt`Remove selected${{ value: themeIdsToRemove.length > 0 ? ` (${themeIdsToRemove.length})` : "" }}`
+                ? gt`Remove selected${{
+                    value: themeIdsToRemove.length > 0 ? ` (${themeIdsToRemove.length})` : "",
+                  }}`
                 : gt`Remove theme`}
             </Button>
           </AlertDialogFooter>

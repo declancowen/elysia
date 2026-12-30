@@ -1,11 +1,7 @@
 import { Link } from "@tanstack/react-router";
-import {
-  PageId,
-  WorkTaskId,
-  ProjectId,
-  ScheduledTaskId,
-  type EnvironmentId,
-} from "@elysiatools/contracts";
+import { PageId } from "@elysiatools/contracts/page";
+import { WorkTaskId } from "@elysiatools/contracts/workTask";
+import { ProjectId, ScheduledTaskId, type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import * as Schema from "effect/Schema";
 import { Files01Icon, TaskEdit02Icon, FolderIcon, ClockIcon } from "../icons";
 import { usePrimaryEnvironmentId } from "../state/environments";

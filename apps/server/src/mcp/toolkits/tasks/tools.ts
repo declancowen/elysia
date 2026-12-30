@@ -4,10 +4,11 @@ import {
   WorkTaskLookupInput,
   WorkTaskMutationResult,
   WorkTaskSaveInput,
-  OrchestratorMcpFailure,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/workTask";
+import { OrchestratorMcpFailure } from "@elysiatools/contracts/orchestratorMcp";
 import * as Schema from "effect/Schema";
-import { Tool, Toolkit } from "effect/ai";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 import * as TaskService from "../../../tasks/TaskService.ts";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";

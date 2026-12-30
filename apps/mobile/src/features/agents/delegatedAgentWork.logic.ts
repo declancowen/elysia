@@ -1,6 +1,6 @@
-import { m, type MessageResolver } from "../../i18n/messages";
-import { msg, plural, part } from "gt-react-native";
-import type { AgentGetDelegationResult } from "@elysiatools/contracts";
+import { type MessageResolver } from "../../i18n/messages";
+import { mSource, msg, plural, part } from "gt-react-native";
+import type { AgentGetDelegationResult } from "@elysiatools/contracts/agents";
 import type { EnvironmentThreadShell } from "@elysiatools/client-runtime/state/shell";
 import { isAgentDelegationActive } from "@elysiatools/shared/agentMentions";
 
@@ -34,7 +34,7 @@ export function delegationShellRevision(
 
 export function delegatedAgentStatusLabel(
   status: AgentGetDelegationResult["status"],
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   switch (status) {
     case "queued":
@@ -56,7 +56,7 @@ export function delegatedAgentStatusLabel(
 
 export function delegatedAgentsStatusLabel(
   statuses: ReadonlyArray<AgentGetDelegationResult["status"]>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   const working = statuses.filter(isAgentDelegationActive).length;
   if (working)

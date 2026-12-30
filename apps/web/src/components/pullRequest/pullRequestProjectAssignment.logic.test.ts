@@ -1,15 +1,13 @@
-import {
-  type EnvironmentId,
-  type ProjectId,
-  type PullRequestProviderSummary,
-} from "@elysiatools/contracts";
-import { describe, expect, it } from "vite-plus/test";
+import type { EnvironmentId, ProjectId } from "@elysiatools/contracts/baseSchemas";
+import type { PullRequestProviderSummary } from "@elysiatools/contracts/pullRequest";
 import {
   assignProjectsToEnvironments,
   rememberPullRequestHosts,
-  resolvePickableEnvironments,
   type AssignableProject,
-} from "./pullRequestProjectAssignment.logic";
+} from "@elysiatools/client-runtime/pull-request-list-merge";
+import { describe, expect, it } from "vite-plus/test";
+
+import { resolvePickableEnvironments } from "./pullRequestProjectAssignment.logic";
 
 const project = (
   id: string,

@@ -1,10 +1,11 @@
-import { m } from "~/i18n/messages";
-import { msg } from "gt-react";
+import { getMessages, msg } from "gt-react";
+
 import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@elysiatools/client-runtime/state/runtime";
-import { CONNECTIONS_ENABLED, type EnvironmentId } from "@elysiatools/contracts";
+import { CONNECTIONS_ENABLED } from "@elysiatools/contracts/forkPolicy";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import {
   ensureClientSettingsHydrated,
   getClientSettings,
@@ -24,6 +25,7 @@ const starterAgentCreation = new Map<EnvironmentId, Promise<void>>();
 
 /** Finishes first-run setup after its starter agent is available. */
 export async function completeOnboarding(): Promise<void> {
+  const m = await getMessages();
   await ensureClientSettingsHydrated();
   const environmentId = appAtomRegistry.get(primaryEnvironmentIdAtom);
   const providers = appAtomRegistry.get(primaryServerProvidersAtom);

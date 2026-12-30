@@ -1,8 +1,6 @@
-import {
-  EnvironmentId,
-  ProviderDriverKind,
-  type AcpRegistrySearchAgent,
-} from "@elysiatools/contracts";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { ProviderDriverKind } from "@elysiatools/contracts/providerInstance";
+import { type AcpRegistrySearchAgent } from "@elysiatools/contracts/acpRegistry";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { act, render } from "../../../test/render";
@@ -76,6 +74,7 @@ function Step({
   const registry = useAcpRegistrySearch(environmentId, true);
   return (
     <AcpRegistrySearchStep
+      onLocalConfiguration={() => {}}
       environmentId={environmentId}
       registry={registry}
       providerInstances={
@@ -114,7 +113,7 @@ it("rechecks the grant before preparing an agent", async () => {
   await using _screen = await render(<Step onPrepared={onPrepared} />);
   state.canManage = false;
 
-  await page.getByRole("button", { name: "Add Gemini CLI" }).click();
+  await page.getByRole("button", { name: "Choose Gemini CLI" }).click();
 
   expect(state.prepare).not.toHaveBeenCalled();
   expect(onPrepared).not.toHaveBeenCalled();
@@ -149,19 +148,20 @@ it("leaves out Registry agents that Elysia supports as their own providers", asy
   };
   await using _screen = await render(<Step />);
 
-  expect(page.getByRole("button", { name: "Add Gemini CLI" }).query()).not.toBeNull();
-  expect(page.getByRole("button", { name: "Add Codex" }).query()).toBeNull();
-  expect(page.getByRole("button", { name: "Add Cursor" }).query()).toBeNull();
-  expect(page.getByRole("button", { name: "Add Grok Build" }).query()).toBeNull();
+  expect(page.getByRole("button", { name: "Choose Gemini CLI" }).query()).not.toBeNull();
+  expect(page.getByRole("button", { name: "Choose Codex" }).query()).toBeNull();
+  expect(page.getByRole("button", { name: "Choose Cursor" }).query()).toBeNull();
+  expect(page.getByRole("button", { name: "Choose Grok Build" }).query()).toBeNull();
 });
 
 it("shows an existing registry configuration as already added", async () => {
   setup();
   state.result = { agents: [gemini] };
   await using _screen = await render(<Step configured />);
+  await expect.element(page.getByText("Added", { exact: true })).toBeVisible();
   await expect
-    .element(page.getByRole("button", { name: "Already added Gemini CLI" }))
-    .toBeDisabled();
+    .element(page.getByRole("button", { name: "Choose Gemini CLI" }))
+    .not.toBeInTheDocument();
 });
 
 it("ignores an older prepare completion after a newer attempt starts", async () => {
@@ -180,7 +180,7 @@ it("ignores an older prepare completion after a newer attempt starts", async () 
   state.result = { agents: [gemini] };
   const onPrepared = vi.fn();
   await using _screen = await render(<Step onPrepared={onPrepared} />);
-  const add = document.querySelector<HTMLButtonElement>('button[aria-label="Add Gemini CLI"]')!;
+  const add = document.querySelector<HTMLButtonElement>('button[aria-label="Choose Gemini CLI"]')!;
   await act(async () => {
     add.click();
     add.click();

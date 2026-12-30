@@ -1,10 +1,9 @@
+import type { SecretReference } from "@elysiatools/contracts/secretReference";
+import { secretSettingsFields, type ServerSettings } from "@elysiatools/contracts/settings";
 import {
   isSecretReference,
   secretReferencesInSettings,
-  secretSettingsFields,
-  type SecretReference,
-  type ServerSettings,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/settingsSecretValue";
 import type * as SecretResolver from "@elysiatools/secret-provider-core/server/SecretResolver";
 import * as Effect from "effect/Effect";
 

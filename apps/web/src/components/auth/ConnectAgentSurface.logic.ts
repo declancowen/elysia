@@ -2,9 +2,9 @@ import {
   type AuthMcpApprovalDecision,
   type AuthMcpApprovalDetails,
   type AuthMcpClientAccess,
-  isRuntimeModeAbove,
   parseMcpApprovalCode,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/auth";
+import { isRuntimeModeAbove } from "@elysiatools/contracts/providerPolicy";
 import { isLoopbackHost } from "@elysiatools/shared/preview";
 
 /**

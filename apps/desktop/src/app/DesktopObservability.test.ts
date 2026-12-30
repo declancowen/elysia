@@ -3,8 +3,8 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import { vi } from "vite-plus/test";
 
-vi.mock("@elysiatools/contracts", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@elysiatools/contracts")>()),
+vi.mock("@elysiatools/contracts/forkPolicy", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@elysiatools/contracts/forkPolicy")>()),
   UPSTREAM_ANALYTICS_ENABLED: true,
 }));
 import * as ConfigProvider from "effect/ConfigProvider";

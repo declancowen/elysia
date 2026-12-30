@@ -1,12 +1,13 @@
+import { PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@elysiatools/contracts/chatAttachment";
+import { type ScopedThreadRef } from "@elysiatools/contracts/environment";
 import {
   DESKTOP_PREVIEW_RECORDING_CAPTURE_TRIGGER,
-  PreviewCaptureFailure,
   type DesktopPreviewRecordingArtifact,
-  type ScopedThreadRef,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/ipc";
+import { PreviewCaptureFailure } from "@elysiatools/contracts/previewCapture";
 import { useAtomValue } from "@effect/atom-react";
 import * as Schema from "effect/Schema";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { previewBridge } from "~/components/preview/previewBridge";
 import { ensureClientSettingsHydrated, getClientSettings } from "~/hooks/useSettings";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
@@ -124,12 +125,18 @@ interface StartingBrowserRecordingLifecycle {
   readonly setQueuedForGrant: (queued: boolean) => void;
 }
 
+/**
+ * A recording too large to read back from its saved file keeps the recorder's own bytes, so a
+ * chat can upload them. Whoever holds this result holds those bytes.
+ */
+export type SavedBrowserRecording = DesktopPreviewRecordingArtifact & { readonly blob?: Blob };
+
 type BrowserRecordingLifecycle =
   | StartingBrowserRecordingLifecycle
   | { readonly phase: "recording" }
   | {
       readonly phase: "stopping";
-      readonly stopPromise: Promise<DesktopPreviewRecordingArtifact | null>;
+      readonly stopPromise: Promise<SavedBrowserRecording | null>;
     };
 
 interface ActiveRecording {
@@ -688,12 +695,12 @@ export async function startBrowserRecording(
 const finalizeBrowserRecording = async (
   bridge: NonNullable<typeof previewBridge>,
   recording: ActiveRecording,
-): Promise<DesktopPreviewRecordingArtifact | null> => {
+): Promise<SavedBrowserRecording | null> => {
   const { tabId } = recording;
   let result:
     | {
         readonly _tag: "Success";
-        readonly artifact: DesktopPreviewRecordingArtifact | null;
+        readonly artifact: SavedBrowserRecording | null;
       }
     | { readonly _tag: "Failure"; readonly error: unknown };
   try {
@@ -736,7 +743,11 @@ const finalizeBrowserRecording = async (
           mimeType,
           new Uint8Array(await blob.arrayBuffer()),
         );
-        result = { _tag: "Success", artifact };
+        result = {
+          _tag: "Success",
+          artifact:
+            blob.size > PROVIDER_SEND_TURN_MAX_FILE_BYTES ? { ...artifact, blob } : artifact,
+        };
       } catch (cause) {
         throw new BrowserRecordingOperationError({
           operation: "save-artifact",
@@ -815,9 +826,7 @@ const discardBrowserRecording = async (
   }
 };
 
-export function stopBrowserRecording(
-  tabId: string,
-): Promise<DesktopPreviewRecordingArtifact | null> {
+export function stopBrowserRecording(tabId: string): Promise<SavedBrowserRecording | null> {
   const bridge = previewBridge;
   const recording = activeRecordings.get(tabId);
   if (!bridge || !recording) return Promise.resolve(null);

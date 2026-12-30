@@ -1,8 +1,9 @@
 import { formatProviderSkillDisplayName } from "@elysiatools/shared/inlineSkills";
-import { type ServerProviderSkill } from "@elysiatools/contracts";
+import type { ServerProviderSkill } from "@elysiatools/contracts/server";
 import {
   dedupeProviderSkillsByName,
   isProviderSkillUserInvocable,
+  providerSkillSearchText,
 } from "@elysiatools/client-runtime/providerSkills";
 import {
   insertRankedSearchResult,
@@ -10,12 +11,13 @@ import {
   scoreQueryMatch,
 } from "@elysiatools/shared/searchRanking";
 
-export function scoreProviderSkill(skill: ServerProviderSkill, query: string): number | null {
-  const normalizedName = skill.name.toLowerCase();
-  const normalizedLabel = formatProviderSkillDisplayName(skill).toLowerCase();
-  const normalizedShortDescription = skill.shortDescription?.toLowerCase() ?? "";
-  const normalizedDescription = skill.description?.toLowerCase() ?? "";
-  const normalizedScope = skill.scope?.toLowerCase() ?? "";
+export function scoreProviderSkill(skill: ServerProviderSkill, rawQuery: string): number | null {
+  const query = providerSkillSearchText(rawQuery);
+  const normalizedName = providerSkillSearchText(skill.name);
+  const normalizedLabel = providerSkillSearchText(formatProviderSkillDisplayName(skill));
+  const normalizedShortDescription = providerSkillSearchText(skill.shortDescription);
+  const normalizedDescription = providerSkillSearchText(skill.description);
+  const normalizedScope = providerSkillSearchText(skill.scope);
 
   const scores = [
     scoreQueryMatch({

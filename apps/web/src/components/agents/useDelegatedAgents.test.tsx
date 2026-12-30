@@ -6,8 +6,8 @@ import {
   MessageId,
   ProjectId,
   ThreadId,
-  type AgentGetDelegationResult,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/baseSchemas";
+import { type AgentGetDelegationResult } from "@elysiatools/contracts/agents";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterAll, afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { makeThreadFixture } from "../../test-fixtures";

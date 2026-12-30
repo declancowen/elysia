@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { ChildThreadApproval } from "@elysiatools/client-runtime/state/thread-requests";
-import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@elysiatools/contracts";
+import { AuthOrchestrationOperateScope } from "@elysiatools/contracts/auth";
+import type { ScopedThreadRef } from "@elysiatools/contracts/environment";
 import { msg } from "gt-i18n";
 import { ScrollView, ScrollViewContent, Text, View } from "nitro-ui-renderer";
 

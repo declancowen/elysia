@@ -1,6 +1,6 @@
-import { type ManagedPolicySummary } from "@elysiatools/contracts";
-import { BuildingIcon } from "~/icons";
+import { type ManagedPolicySummary } from "@elysiatools/contracts/managedPolicy";
 import { T, Var } from "gt-react";
+import { BuildingIcon } from "~/icons";
 import { type ReactNode } from "react";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 

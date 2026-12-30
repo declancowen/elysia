@@ -24,6 +24,7 @@ vi.mock("@elysiatools/client-runtime/state/thread-workflows", () => ({
 vi.mock("../../state/entities", () => ({
   useQuietThreadProjection: () => state.projection,
   useQuietThreadShell: () => null,
+  useQuietThreadShellSelector: (_ref: unknown, select: (shell: null) => unknown) => select(null),
 }));
 
 vi.mock("../../state/threads", () => ({
@@ -95,6 +96,7 @@ describe("QueuedRunsControl automatic completion delivery", () => {
     const html = renderToStaticMarkup(
       <GTProvider locale="en" translations={{}}>
         <QueuedRunsControl
+          canOperateThread
           onImageExpand={() => {}}
           editBlockedReason={null}
           timestampFormat="locale"
@@ -147,6 +149,7 @@ describe("QueuedRunsControl attachments and edit mode", () => {
         renderer = create(
           <GTProvider locale="en" translations={{}}>
             <QueuedRunsControl
+              canOperateThread
               onImageExpand={() => {}}
               ref={control}
               editBlockedReason={null}
@@ -208,6 +211,7 @@ describe("QueuedRunsControl attachments and edit mode", () => {
     const html = renderToStaticMarkup(
       <GTProvider locale="en" translations={{}}>
         <QueuedRunsControl
+          canOperateThread
           onImageExpand={() => {}}
           editBlockedReason={null}
           timestampFormat="locale"
@@ -239,6 +243,7 @@ describe("QueuedRunsControl attachments and edit mode", () => {
     const html = renderToStaticMarkup(
       <GTProvider locale="en" translations={{}}>
         <QueuedRunsControl
+          canOperateThread
           onImageExpand={() => {}}
           editBlockedReason={null}
           timestampFormat="locale"

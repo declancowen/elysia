@@ -1,8 +1,8 @@
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
-import { type UsageProviderKind } from "@elysiatools/contracts";
+import type { UsageProviderKind } from "@elysiatools/contracts/usage";
 import { T, useGT, useLocale, useMessages } from "gt-react";
 import { useLayoutEffect, useRef, useState } from "react";
-import { type DailyTotals, type HourlyTotals } from "@elysiatools/shared/usageMerge";
+import type { DailyTotals, HourlyTotals } from "@elysiatools/shared/usageMerge";
 import {
   formatDayShort,
   formatHourShort,

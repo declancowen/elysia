@@ -1,4 +1,5 @@
 import { RegistryContext } from "@effect/atom-react";
+import { it as effectIt } from "@effect/vitest";
 import {
   type DeleteProjectInput,
   type UpdateProjectInput,
@@ -6,14 +7,12 @@ import {
 import {
   AuthOrchestrationOperateScope,
   AuthSettingsWriteScope,
-  DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
   type AuthEnvironmentScope,
   type AuthSessionState,
-} from "@elysiatools/contracts";
-import { DEFAULT_CLIENT_SETTINGS } from "@elysiatools/contracts/settings";
+} from "@elysiatools/contracts/auth";
+import { EnvironmentId, ProjectId } from "@elysiatools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import { DEFAULT_SERVER_SETTINGS, DEFAULT_CLIENT_SETTINGS } from "@elysiatools/contracts/settings";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@elysiatools/shared/keybindings";
 import {
   createMemoryHistory,
@@ -23,7 +22,14 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import * as Cause from "effect/Cause";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as Effect from "effect/Effect";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import { createProjectFaviconUrlAtomFamily } from "@elysiatools/client-runtime/state/assets";
+import { WS_METHODS } from "@elysiatools/contracts/rpc";
+import * as ClientStory from "../../../../../packages/client-runtime/testkit/story/Story.ts";
+import { makeAtomRuntime } from "../../../../../packages/client-runtime/testkit/story/Runner.ts";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { act, render, type Screen } from "../../../test/render";
@@ -31,7 +37,7 @@ import { type Project } from "../../types";
 import { scopeProjectRef } from "@elysiatools/client-runtime/environment";
 import { DraftId, useComposerDraftStore } from "../../composerDraftStore";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
-import { assetEnvironment } from "../../state/assets";
+import { projectFaviconUrlAtom } from "../../state/assets";
 import { buildSidebarProjectSnapshots } from "../../sidebarProjectGrouping";
 import { ProjectSettingsPanel } from "./ProjectSettingsPanel";
 import { ProjectsSettings } from "./ProjectsSettings";
@@ -41,9 +47,10 @@ import { validateSettingsScopeSearch, type SettingsScopeSearch } from "./setting
 import { retainSettingsScope, validateSettingsRouteSearch } from "./settingsScopeNavigation";
 
 // Retained upstream multi-environment scope fixtures; shipped Elysia remains local-only.
-vi.mock("@elysiatools/contracts", async (original) => ({
-  ...(await original<typeof import("@elysiatools/contracts")>()),
+vi.mock("@elysiatools/contracts/forkPolicy", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts/forkPolicy")>()),
   SINGLE_PROVIDER_UI: false,
+  CONNECTIONS_ENABLED: true,
 }));
 
 type SessionResult = AsyncResult.AsyncResult<AuthSessionState, Error>;
@@ -62,7 +69,7 @@ const state = vi.hoisted(() => ({
       (request: {
         environmentId: EnvironmentId;
         input: DeleteProjectInput;
-      }) => Promise<AsyncResult.Success<void>>
+      }) => Promise<AsyncResult.Success<void> | AsyncResult.Failure<void, Error>>
     >(),
   confirm: vi.fn<() => Promise<boolean>>(),
   releaseUploads: vi.fn(),
@@ -93,10 +100,19 @@ vi.mock(import("~/state/environments"), async (original) => ({
 vi.mock(import("~/state/entities"), async (original) => ({
   ...(await original()),
   useProjects: (() => state.projects) as never,
-  useThreadShells: () => [],
+  readThreadShells: () => [],
   useServerConfigs: (() =>
     new Map(
       environments.map((environment) => [environment.environmentId, environment.serverConfig]),
+    )) as never,
+  useProjectOrganizationEnvironmentIds: (() =>
+    new Set(
+      environments
+        .filter(
+          (environment) =>
+            environment.serverConfig?.environment.capabilities.projectOrganization === true,
+        )
+        .map((environment) => environment.environmentId),
     )) as never,
   waitForProjectRemoval: async () => true,
 }));
@@ -423,6 +439,24 @@ describe("project settings permissions", () => {
     expect(screen.router.state.location.href).toBe(initialHref);
   });
 
+  it("does not navigate when removal finishes after leaving for another project", async () => {
+    setup();
+    state.projects = [state.projects[0]!];
+    const deletion = deferred<AsyncResult.Success<void>>();
+    state.delete.mockReturnValueOnce(deletion.promise);
+    await using screen = await mountPanel();
+
+    await userEvent.click(page.getByRole("button", { name: "Remove project" }));
+    await vi.waitFor(() => expect(state.delete).toHaveBeenCalledOnce());
+    await screen.router.navigate({ to: "/settings/projects", search: { project: "another" } });
+    await act(async () => deletion.resolve(AsyncResult.success(undefined)));
+
+    await vi.waitFor(() => expect(state.releaseUploads).toHaveBeenCalledOnce());
+    await vi.waitFor(() =>
+      expect(screen.router.state.location.search).toEqual({ project: "another" }),
+    );
+  });
+
   it("moves a draft on the removed checkout to a remaining checkout of the group", async () => {
     setup();
     const draftId = DraftId.make("draft-handed-off");
@@ -448,11 +482,17 @@ describe("project settings permissions", () => {
       { group: { id: "release", name: "Release work" } },
     );
     drafts.setPrompt(groupDraftId, "keep this group prompt");
+    let ownerAtRelease: EnvironmentId | undefined;
+    state.releaseUploads.mockImplementationOnce(() => {
+      ownerAtRelease = drafts.getDraftSession(draftId)?.environmentId;
+    });
     await using screen = await mountPanel();
 
     await userEvent.click(removeCheckout(screen, "/work/remote"));
     await vi.waitFor(() => expect(state.releaseUploads).toHaveBeenCalledOnce());
 
+    // Released any earlier, the draft's files would go with the checkout.
+    expect(ownerAtRelease).toBe(primaryId);
     for (const [id, prompt] of [
       [draftId, "keep this prompt"],
       [groupDraftId, "keep this group prompt"],
@@ -463,6 +503,35 @@ describe("project settings permissions", () => {
       });
       expect(useComposerDraftStore.getState().getComposerDraft(id)?.prompt).toBe(prompt);
     }
+  });
+
+  it("keeps a removed checkout's draft when removing the rest of the project fails", async () => {
+    setup();
+    const draftId = DraftId.make("draft-partial-removal");
+    const [primaryProject, remoteProject] = state.projects;
+    const drafts = useComposerDraftStore.getState();
+    drafts.setLogicalProjectDraftThreadId(
+      "github.com/example/shared-repo",
+      scopeProjectRef(primaryId, primaryProject!.id),
+      draftId,
+    );
+    drafts.setPrompt(draftId, "keep this prompt");
+    state.delete.mockImplementation(async ({ environmentId }) =>
+      environmentId === primaryId
+        ? AsyncResult.success(undefined)
+        : AsyncResult.failure(Cause.fail(new Error("Disconnected"))),
+    );
+    await using screen = await mountPanel();
+
+    await userEvent.click(removeAll(screen));
+    await vi.waitFor(() => expect(state.releaseUploads).toHaveBeenCalledOnce());
+
+    expect(state.delete).toHaveBeenCalledTimes(2);
+    expect(drafts.getDraftSession(draftId)).toMatchObject({
+      environmentId: remoteId,
+      projectId: remoteProject!.id,
+    });
+    expect(drafts.getComposerDraft(draftId)?.prompt).toBe("keep this prompt");
   });
 
   it("rechecks every removal target after confirmation before deleting or clearing drafts", async () => {
@@ -591,37 +660,76 @@ describe("project identity reset", () => {
     ]);
   });
 
-  it("refreshes a saved checkout's icon when a later checkout update fails", async () => {
+  effectIt.live("refreshes a saved checkout's icon when a later checkout update fails", () => {
     setup();
     state.projects = state.projects.map((project) => ({ ...project, faviconPath: "logo.png" }));
+    const primary = ClientStory.Host.define(primaryId, {
+      label: "primary",
+      httpBaseUrl: "https://primary.example.test",
+    });
     let iconExists = false;
-    const iconUrl = Atom.make(() =>
-      AsyncResult.success({
-        expiresAt: 4_000_000_000_000,
-        relativeUrl: iconExists ? "/restored-icon.svg" : "/project-favicon-missing",
+    return ClientStory.make({ name: "project-icon-reset", hosts: [primary] })(
+      ClientStory.do("serve the checkout icon", (fixture) => {
+        fixture.host(primary).setRpcHandler(WS_METHODS.assetsCreateUrl, ({ socket, request }) =>
+          Effect.sync(() =>
+            socket.sendExitSuccess(request.id, {
+              expiresAt: 4_000_000_000_000,
+              relativeUrl: iconExists
+                ? "/api/assets/restored/icon.svg"
+                : "/api/assets/missing/project-favicon-missing",
+            }),
+          ),
+        );
       }),
-    );
-    using _mount = { [Symbol.dispose]: appAtomRegistry.mount(iconUrl) };
-    const createUrl = assetEnvironment.createUrl;
-    using _createUrl = vi
-      .spyOn(assetEnvironment, "createUrl")
-      .mockImplementation((target) =>
-        target.environmentId === primaryId ? iconUrl : createUrl(target),
-      );
-    state.update
-      .mockResolvedValueOnce(AsyncResult.success(undefined))
-      .mockResolvedValueOnce(AsyncResult.failure(Cause.fail(new Error("Save failed"))));
-    await using screen = await mountPanel();
-    expect(appAtomRegistry.get(iconUrl).value.relativeUrl).toBe("/project-favicon-missing");
+      ClientStory.Client.registerBearer(primary),
+      ClientStory.Client.awaitConnected(primary),
+      ClientStory.do("reset the saved checkout before a later save fails", (fixture) =>
+        Effect.gen(function* () {
+          const runtime = yield* makeAtomRuntime(fixture);
+          const favicon = createProjectFaviconUrlAtomFamily({ runtime });
+          yield* Effect.promise(async () => {
+            const registry = AtomRegistry.make();
+            using _registry = { [Symbol.dispose]: () => registry.dispose() };
+            const target = { environmentId: primaryId, cwd: "/work/primary", faviconPath: null };
+            const iconUrl = favicon(target);
+            using _mount = { [Symbol.dispose]: registry.mount(iconUrl) };
+            using _refresh = vi
+              .spyOn(projectFaviconUrlAtom.refresh, "run")
+              .mockImplementation((_registry, input) => favicon.refresh.run(registry, input));
+            state.update
+              .mockResolvedValueOnce(AsyncResult.success(undefined))
+              .mockResolvedValueOnce(AsyncResult.failure(Cause.fail(new Error("Save failed"))));
+            await using screen = await mountPanel();
+            await vi.waitFor(() =>
+              expect(registry.get(iconUrl)).toBe(
+                "https://primary.example.test/api/assets/missing/project-favicon-missing",
+              ),
+            );
 
-    iconExists = true;
-    await userEvent.click(resetButton(screen, "project icon")!);
+            iconExists = true;
+            await userEvent.click(resetButton(screen, "project icon")!);
 
-    await vi.waitFor(() =>
-      expect(appAtomRegistry.get(iconUrl).value.relativeUrl).toBe("/restored-icon.svg"),
-    );
-    expect(state.toast).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "Failed to update project icon on remote" }),
+            await vi.waitFor(() =>
+              expect(registry.get(iconUrl)).toBe(
+                "https://primary.example.test/api/assets/restored/icon.svg",
+              ),
+            );
+            expect(state.update.mock.calls.map(([input]) => input)).toEqual([
+              {
+                environmentId: primaryId,
+                input: { projectId: state.projects[0]!.id, faviconPath: null, projectIcon: null },
+              },
+              {
+                environmentId: remoteId,
+                input: { projectId: state.projects[1]!.id, faviconPath: null, projectIcon: null },
+              },
+            ]);
+            expect(state.toast).toHaveBeenCalledWith(
+              expect.objectContaining({ title: "Failed to update project icon on remote" }),
+            );
+          });
+        }),
+      ),
     );
   });
 });

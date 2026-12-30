@@ -1,4 +1,5 @@
-import type { ProviderDriverKind, ServerProvider } from "@elysiatools/contracts";
+import type { ProviderDriverKind } from "@elysiatools/contracts/providerInstance";
+import type { ServerProvider } from "@elysiatools/contracts/server";
 
 import type { ProviderInstance } from "@elysiatools/provider-core/server/driver";
 import type { ServerProviderDraft } from "@elysiatools/provider-core/server/snapshotProbe";

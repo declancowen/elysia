@@ -1,5 +1,5 @@
 import { assert, it } from "@effect/vitest";
-import { EnvironmentId, MessageId, ThreadId } from "@elysiatools/contracts";
+import { EnvironmentId, MessageId, ThreadId } from "@elysiatools/contracts/baseSchemas";
 import { serializeAssistantCitation } from "@elysiatools/shared/assistantCitations";
 import * as NodeSqliteClient from "@elysiatools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";

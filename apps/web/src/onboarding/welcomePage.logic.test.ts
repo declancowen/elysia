@@ -1,15 +1,14 @@
-import { vi } from "vite-plus/test";
-import { ProjectId, type ServerSettings } from "@elysiatools/contracts";
-import { turnedOnInstance, welcomeOffersPhone } from "./welcomePage.logic";
-import { type ManagedPolicySummary, resolveProviderInstanceEnabled } from "@elysiatools/contracts";
+import { withProviderEnabled } from "@elysiatools/client-runtime/provider-instance-settings";
+import { ProviderDriverKind, ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import { type ServerProvider } from "@elysiatools/contracts/server";
+import { describe, expect, it, vi } from "vite-plus/test";
+import { groupWelcomeAgents, welcomeOffersPhone } from "./welcomePage.logic";
+import { ProjectId } from "@elysiatools/contracts/baseSchemas";
 import {
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
-} from "@elysiatools/contracts";
-import { describe, expect, it } from "vite-plus/test";
-
-import { groupWelcomeAgents } from "./welcomePage.logic";
+  resolveProviderInstanceEnabled,
+  type ServerSettings,
+} from "@elysiatools/contracts/settings";
+import { type ManagedPolicySummary } from "@elysiatools/contracts/managedPolicy";
 
 function provider(name: string, overrides: Partial<ServerProvider> = {}): ServerProvider {
   return {
@@ -159,11 +158,14 @@ describe("groupWelcomeAgents", () => {
   });
 });
 
-describe("turnedOnInstance", () => {
+describe("withProviderEnabled", () => {
   it("turns an agent on even when older settings keep it off inside its config", () => {
     const pi = ProviderDriverKind.make("pi");
-    expect(resolveProviderInstanceEnabled(turnedOnInstance({ driver: pi }))).toBe(true);
-    const migrated = turnedOnInstance({ driver: pi, config: { enabled: false, binaryPath: "pi" } });
+    expect(resolveProviderInstanceEnabled(withProviderEnabled({ driver: pi }, true))).toBe(true);
+    const migrated = withProviderEnabled(
+      { driver: pi, config: { enabled: false, binaryPath: "pi" } },
+      true,
+    );
     expect(resolveProviderInstanceEnabled(migrated)).toBe(true);
     expect(migrated.config).toEqual({ enabled: true, binaryPath: "pi" });
   });
@@ -196,7 +198,7 @@ describe("welcomeOffersPhone", () => {
 });
 
 // Retained provider fixtures exercise the upstream owner without changing Elysia policy.
-vi.mock("../../../../packages/contracts/src/forkPolicy.ts", async (original) => ({
-  ...(await original<typeof import("@elysiatools/contracts")>()),
+vi.mock("@elysiatools/contracts/forkPolicy", async (original) => ({
+  ...(await original<typeof import("@elysiatools/contracts/forkPolicy")>()),
   isEnabledProviderDriver: () => true,
 }));

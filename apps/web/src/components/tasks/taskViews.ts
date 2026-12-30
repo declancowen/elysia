@@ -1,13 +1,14 @@
-import { m, type MessageResolver } from "~/i18n/messages";
-import { msg } from "gt-react";
-import {
-  ComposerContextId,
-  type WorkTaskSummary,
-  type WorkTaskSaveInput,
-  type WorkTaskStatus,
-  type OrchestrationV2ConversationMessage,
-  type WorkTaskId,
-} from "@elysiatools/contracts";
+import type { MessageResolver } from "~/i18n/messages";
+import { mSource, msg } from "gt-react";
+
+import { ComposerContextId } from "@elysiatools/contracts/composerContext";
+import type {
+  WorkTaskSummary,
+  WorkTaskSaveInput,
+  WorkTaskStatus,
+  WorkTaskId,
+} from "@elysiatools/contracts/workTask";
+import type { OrchestrationV2ConversationMessage } from "@elysiatools/contracts/orchestrationV2";
 import { collectComposerContextReferences } from "@elysiatools/shared/composerContextReferences";
 
 export function isTaskRequest(text: string, id: WorkTaskId) {
@@ -48,7 +49,7 @@ export const TASK_STATUS_LABELS: Record<WorkTaskStatus, string> = {
   done: msg("Done"),
   canceled: msg("Canceled"),
 };
-export function taskActivity(status: WorkTaskStatus, resolve: MessageResolver = m) {
+export function taskActivity(status: WorkTaskStatus, resolve: MessageResolver = mSource) {
   if (status === "done")
     return {
       label: resolve(msg("Completed")),
@@ -85,7 +86,7 @@ export function groupTasks(
   parents: readonly Pick<WorkTaskSummary, "id" | "title">[] = tasks.filter(
     (task) => !task.parentTaskId,
   ),
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): TaskGroup[] {
   if (grouping === "none")
     return [
@@ -154,7 +155,7 @@ export function taskMetadata(
   group: TaskGroup["drop"],
   projects: readonly { id: WorkTaskSummary["projectId"]; title: string }[],
   parents: readonly Pick<WorkTaskSummary, "id" | "title">[],
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   return {
     status: group.status === undefined ? resolve(TASK_STATUS_LABELS[task.status]) : null,

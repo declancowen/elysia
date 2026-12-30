@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@elysiatools/contracts";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import {
   htmlRenderTheme,
   HTML_RENDER_DEFAULT_FONTS,
@@ -63,17 +63,7 @@ describe("HtmlRenderFrame", () => {
     expect(onFullscreenChange).toHaveBeenLastCalledWith(false);
   });
   it("grows past the agent's height to fit the page the client lays out", async () => {
-    const url = URL.createObjectURL(
-      new Blob([injectHtmlRenderBootstrap('<div style="height:2345px"></div>')], {
-        type: "text/html",
-      }),
-    );
-    using _url = {
-      [Symbol.dispose]() {
-        URL.revokeObjectURL(url);
-      },
-    };
-    assetUrl.current = url;
+    setup();
     await using screen = await render(
       <HtmlRenderFrame
         environmentId={EnvironmentId.make("environment-1")}
@@ -82,6 +72,10 @@ describe("HtmlRenderFrame", () => {
       />,
     );
     const box = screen.container.firstElementChild as HTMLElement;
+    screen
+      .getByTitle("Tall page")
+      .element()
+      .setAttribute("srcdoc", injectHtmlRenderBootstrap('<div style="height:2345px"></div>'));
     // The bootstrap adds 8px of padding above and below the page.
     await expect.poll(() => box.style.height).toBe("2361px");
     expect(box.querySelector("iframe")?.clientHeight).toBe(2361);
@@ -89,11 +83,7 @@ describe("HtmlRenderFrame", () => {
 
   it("reopens at the page height it last measured", async () => {
     setup();
-    using page = (() => {
-      const html = `<script>parent.postMessage(${JSON.stringify(sizeChanged(1500))}, "*");</script>`;
-      const url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
-      return { url, [Symbol.dispose]: () => URL.revokeObjectURL(url) };
-    })();
+    const html = `<script>parent.postMessage(${JSON.stringify(sizeChanged(1500))}, "*");</script>`;
     const frame = () => (
       <HtmlRenderFrame
         environmentId={EnvironmentId.make("environment")}
@@ -104,9 +94,9 @@ describe("HtmlRenderFrame", () => {
     const frameHeight = (screen: Screen) =>
       screen.getByTitle("Mockup").element().parentElement?.style.height;
 
-    assetUrl.current = page.url;
     {
       await using first = await render(frame());
+      first.getByTitle("Mockup").element().setAttribute("srcdoc", html);
       await vi.waitFor(() => expect(frameHeight(first)).toBe("1500px"));
     }
 

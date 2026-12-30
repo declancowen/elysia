@@ -1,10 +1,14 @@
-import { type PreviewCard as PreviewCardPrimitive } from "@base-ui/react/preview-card";
-import { type EnvironmentId, type IssueDetail, type IssueRef } from "@elysiatools/contracts";
+import type { PreviewCard as PreviewCardPrimitive } from "@base-ui/react/preview-card";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { IssueDetail, IssueRef } from "@elysiatools/contracts/issue";
 import { T, Var } from "gt-react";
 import { useRef, useState, type ComponentPropsWithoutRef, type ReactElement } from "react";
+
 import { RelativeTime } from "~/components/RelativeTime";
 import { issueEnvironment } from "~/state/issues";
 import { useEnvironmentQuery } from "~/state/query";
+import { textDirection } from "~/textDirection";
+
 import { PullRequestActorAvatar } from "../pullRequest/pullRequestPresentation";
 import { PreviewCard, PreviewCardPopup, PreviewCardTrigger } from "../ui/preview-card";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -93,7 +97,10 @@ function IssuePreviewCardBody({ detail }: { detail: IssueDetail }) {
           {state.label}
         </span>
       </div>
-      <p className="mt-1 text-sm font-medium leading-snug text-foreground text-pretty">
+      <p
+        dir={textDirection(detail.title)}
+        className="mt-1 text-sm font-medium leading-snug text-foreground text-pretty"
+      >
         {detail.title}
       </p>
       <div className="mt-2 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">

@@ -1,9 +1,7 @@
-import {
-  AuthFilesystemReadScope,
-  FILESYSTEM_METADATA_PATH_MAX_LENGTH,
-  type EnvironmentId,
-  type ScopedThreadRef,
-} from "@elysiatools/contracts";
+import { AuthFilesystemReadScope } from "@elysiatools/contracts/auth";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@elysiatools/contracts/environment";
+import { FILESYSTEM_METADATA_PATH_MAX_LENGTH } from "@elysiatools/contracts/filesystem";
 import {
   joinPath,
   parseFileUrlHref,

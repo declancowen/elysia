@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - exercise the real native Python subprocess and owned profile filesystem.
+// oxlint-disable effecttsgo/node-builtin-import -- exercise the real native Python subprocess and owned profile filesystem.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeEvents from "node:events";
 import * as NodeFS from "node:fs";
@@ -7,7 +7,8 @@ import * as NodePath from "node:path";
 import { afterEach, expect, it } from "vite-plus/test";
 import { it as effectIt } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { ClaudeSettings, ProviderInstanceId } from "@elysiatools/contracts";
+import { ClaudeSettings } from "@elysiatools/contracts/settings";
+import { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
 import { SpawnExecutableResolution } from "@elysiatools/shared/shell";
 import {
   Architecture as HostProcessArchitecture,
@@ -18,7 +19,7 @@ import * as Fiber from "effect/Fiber";
 import * as Schema from "effect/Schema";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
-import { ChildProcessSpawner } from "effect/process";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import {
   ELYSIA_CLI_BRIDGE,
   makeElysiaCli,

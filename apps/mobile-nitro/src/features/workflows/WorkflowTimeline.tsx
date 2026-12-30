@@ -11,7 +11,7 @@ import {
   type WorkflowFeedRow,
   type WorkflowRunNode,
 } from "@elysiatools/client-runtime/workflows";
-import type { WorkflowQuestion } from "@elysiatools/contracts";
+import type { WorkflowQuestion } from "@elysiatools/contracts/workflow";
 import { themeColorWithAlpha } from "@elysiatools/shared/mobileTheme";
 import { msg, plural, part } from "gt-i18n";
 import type { ReactNode } from "react";
@@ -119,7 +119,7 @@ function TimelineRow(props: {
   const verbTone = props.verbTone ?? "working";
   const verbColor =
     verbTone === "working"
-      ? theme.primary
+      ? theme.primaryText
       : verbTone === "input"
         ? theme.warningForeground
         : theme.muted;

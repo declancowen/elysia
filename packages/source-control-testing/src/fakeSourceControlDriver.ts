@@ -1,8 +1,8 @@
-import {
-  SourceControlProviderKind,
-  type PullRequestReviewCapabilities,
-  type PullRequestReviewerCapabilities,
-} from "@elysiatools/contracts";
+import type {
+  PullRequestReviewCapabilities,
+  PullRequestReviewerCapabilities,
+} from "@elysiatools/contracts/pullRequest";
+import { SourceControlProviderKind } from "@elysiatools/contracts/sourceControl";
 import {
   providerAuth,
   type SourceControlProviderDiscoverySpec,

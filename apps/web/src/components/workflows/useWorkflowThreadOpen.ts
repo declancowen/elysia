@@ -2,8 +2,9 @@ import {
   type LinkedThreadOpen,
   resolveLinkedThreadOpen,
 } from "@elysiatools/client-runtime/linked-thread";
-import { type EnvironmentId } from "@elysiatools/contracts";
-import { useConnectedEnvironmentIds, useEnvironment } from "../../state/environments";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+
+import { useConnectedEnvironmentIds, useEnvironmentLabel } from "../../state/environments";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 
 /**
@@ -14,7 +15,7 @@ export function useWorkflowThreadOpen(
   viaEnvironmentId: EnvironmentId,
   environmentId: EnvironmentId,
 ): { readonly open: LinkedThreadOpen; readonly label: string | null } {
-  const own = useEnvironment(environmentId);
+  const ownLabel = useEnvironmentLabel(environmentId);
   const connected = useConnectedEnvironmentIds().includes(environmentId);
   const linkedLabel = useLinkedEnvironments(
     connected || environmentId === viaEnvironmentId ? null : viaEnvironmentId,
@@ -23,8 +24,8 @@ export function useWorkflowThreadOpen(
   const open = resolveLinkedThreadOpen({
     environmentId,
     viaEnvironmentId,
-    own: own === null ? undefined : { connected },
+    own: ownLabel === null ? undefined : { connected },
     linked: linkedLabel !== undefined,
   });
-  return { open, label: open === "linked" ? (linkedLabel ?? null) : (own?.label ?? null) };
+  return { open, label: open === "linked" ? (linkedLabel ?? null) : (ownLabel ?? null) };
 }

@@ -1,16 +1,14 @@
-import { type DesktopBridge, type DesktopUpdateState } from "@elysiatools/contracts";
-
+import { type DesktopBridge, type DesktopUpdateState } from "@elysiatools/contracts/ipc";
 const FALLBACK_TRIAGE_COMMAND = "elysia triage";
 const DOWNLOAD_URL = "https://github.com/declancowen/elysia/releases/latest";
 const ISSUE_URL = "https://github.com/declancowen/elysia/issues/new";
 const LAST_FAILURE_KEY = "t3code:boot-failed-at";
-const REPEAT_FAILURE_MS = 5 * 60_000;
+const REPEAT_FAILURE_MS = 5 * 60000;
 const MAX_CAUSES = 3;
-const MAX_ERROR_CHARS = 6_000;
+const MAX_ERROR_CHARS = 6000;
 const COPY_BLOCKED = "Copy was blocked. The text is selected so you can copy it manually.";
 const UPDATE_DOWNLOAD_FAILED = "The update download failed. Try Download update again.";
 const UPDATE_INSTALL_FAILED = "The update install failed. Try Restart to update again.";
-
 /** The Windows launcher is a `.cmd` run from PowerShell, which needs `&` to run a quoted path. */
 function launcherCommand(launcherPath: string) {
   if (launcherPath.endsWith(".cmd")) {
@@ -22,21 +20,22 @@ function launcherCommand(launcherPath: string) {
     ? launcherPath
     : `'${launcherPath.replaceAll("'", `'"'"'`)}'`;
 }
-
 /** Desktop can run its bundled launcher without Node; other clients use the Elysia CLI on PATH. */
 export async function resolveTriageCommand(bridge: DesktopBridge | undefined) {
   try {
     const state = await bridge?.cliCommand.getState();
     // Windows reports onPath from its PATH entry alone; only an existing launcher proves it runs.
     if (state?.launcherPath) {
-      return state.onPath ? "elysia triage" : `${launcherCommand(state.launcherPath)} triage`;
+      // In WSL-only mode onPath describes the distro, not the host shell this command is pasted into.
+      return state.onPath && state.wslDistro === undefined
+        ? "elysia triage"
+        : `${launcherCommand(state.launcherPath)} triage`;
     }
   } catch (error) {
     console.warn("Could not read the desktop CLI state.", error);
   }
   return FALLBACK_TRIAGE_COMMAND;
 }
-
 /** The update button only appears when the desktop updater has a newer build to offer. */
 function updateActionFor(state: DesktopUpdateState | null | undefined) {
   switch (state?.status) {
@@ -50,7 +49,6 @@ function updateActionFor(state: DesktopUpdateState | null | undefined) {
       return null;
   }
 }
-
 function safeString(value: unknown) {
   try {
     return String(value);
@@ -58,7 +56,6 @@ function safeString(value: unknown) {
     return "";
   }
 }
-
 function describeOne(value: unknown) {
   if (value instanceof Error) {
     const header = value.message ? `${value.name}: ${value.message}` : value.name;
@@ -75,14 +72,12 @@ function describeOne(value: unknown) {
     return safeString(value);
   }
 }
-
 /** Hosts can name private machines, and pairing tokens live in query strings and hashes. */
 function redact(text: string) {
   return text
     .replace(/\b[a-z][\w+.-]*:\/\/[^\s/?#'"()]+/gi, "")
     .replace(/[?#][^\s'"()]*=[^\s'"()]*?((?::\d+){1,2})?(?=[\s'"()]|$)/g, "$1");
 }
-
 export interface BootErrorEnvironment {
   readonly version: string;
   readonly channel: string;
@@ -91,7 +86,6 @@ export interface BootErrorEnvironment {
   readonly userAgent: string;
   readonly time: string;
 }
-
 /** Plain text that is shown and copied as-is, so users see exactly what they share. */
 export function buildErrorReport(error: unknown, environment: BootErrorEnvironment) {
   const parts: Array<string> = [];
@@ -121,7 +115,6 @@ export function buildErrorReport(error: unknown, environment: BootErrorEnvironme
     `Time: ${environment.time}`,
   ].join("\n");
 }
-
 function clientPlatform(bridge: DesktopBridge | undefined) {
   try {
     return bridge?.getClientPlatform() ?? navigator.platform;
@@ -129,7 +122,6 @@ function clientPlatform(bridge: DesktopBridge | undefined) {
     return navigator.platform;
   }
 }
-
 function readEnvironment(bridge: DesktopBridge | undefined): BootErrorEnvironment {
   const version = import.meta.env.APP_VERSION;
   return {
@@ -142,7 +134,6 @@ function readEnvironment(bridge: DesktopBridge | undefined): BootErrorEnvironmen
     time: new Date().toISOString(),
   };
 }
-
 /** Opens More options by default when startup already failed in this tab a moment ago. */
 function isRepeatFailure(now: number) {
   try {
@@ -153,14 +144,12 @@ function isRepeatFailure(now: number) {
     return false;
   }
 }
-
 const icon = (paths: string) =>
   `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
 const COPY_ICON = icon(
   '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
 );
 const CHECK_ICON = icon('<path d="M20 6 9 17l-5-5"/>');
-
 function element<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   props: Partial<HTMLElementTagNameMap[K]> = {},
@@ -170,7 +159,6 @@ function element<K extends keyof HTMLElementTagNameMap>(
   node.append(...children);
   return node;
 }
-
 function selectContents(target: HTMLElement) {
   const range = document.createRange();
   range.selectNodeContents(target);
@@ -178,7 +166,6 @@ function selectContents(target: HTMLElement) {
   selection?.removeAllRanges();
   selection?.addRange(range);
 }
-
 function copySelection() {
   try {
     return document.execCommand("copy");
@@ -186,7 +173,6 @@ function copySelection() {
     return false;
   }
 }
-
 /** Plain http has no Clipboard API, but the legacy copy command still works on a selection. */
 function copyText(target: HTMLElement, onCopied: () => void, onBlocked: (hint: string) => void) {
   const fallback = () => {
@@ -200,7 +186,6 @@ function copyText(target: HTMLElement, onCopied: () => void, onBlocked: (hint: s
   if (typeof clipboard?.writeText !== "function") return fallback();
   clipboard.writeText(target.textContent ?? "").then(onCopied, fallback);
 }
-
 function mountUpdateButton(
   bridge: DesktopBridge,
   button: HTMLButtonElement,
@@ -256,16 +241,13 @@ function mountUpdateButton(
     console.warn("Could not read the desktop update state.", error);
   }
 }
-
 export function showBootError(error: unknown) {
   console.error("Elysia failed to start.", error);
   const bootShell = document.getElementById("boot-shell");
   if (!bootShell) return;
-
   const bridge = window.desktopBridge;
   const environment = readEnvironment(bridge);
   const offline = !bridge && navigator.onLine === false;
-
   const status = element("span", { className: "boot-error-sr" });
   status.setAttribute("aria-live", "polite");
   // Clearing first makes screen readers announce a repeated message.
@@ -275,7 +257,6 @@ export function showBootError(error: unknown) {
     status.textContent = "";
     announcement = setTimeout(() => (status.textContent = text), 100);
   };
-
   const message = element("div", {}, [
     element("h1", { textContent: "Elysia failed to start" }),
     element("p", {
@@ -285,7 +266,6 @@ export function showBootError(error: unknown) {
     }),
   ]);
   message.setAttribute("role", "alert");
-
   const reload = element("button", {
     id: "boot-error-reload",
     type: "button",
@@ -295,7 +275,6 @@ export function showBootError(error: unknown) {
   const update = element("button", { id: "boot-error-update", type: "button", hidden: true });
   const updateNote = element("p", { id: "boot-error-update-note", hidden: true });
   if (bridge) mountUpdateButton(bridge, update, updateNote, announce);
-
   const command = element("code", { textContent: FALLBACK_TRIAGE_COMMAND });
   const copyCommand = element("button", {
     className: "boot-error-icon",
@@ -326,7 +305,6 @@ export function showBootError(error: unknown) {
     ),
   );
   void resolveTriageCommand(bridge).then((value) => (command.textContent = value));
-
   let report = "(no error message)";
   try {
     report = buildErrorReport(error, environment);
@@ -349,7 +327,6 @@ export function showBootError(error: unknown) {
       },
     ),
   );
-
   const issue = new URL(ISSUE_URL);
   issue.searchParams.set("template", "bug_report.yml");
   issue.searchParams.set("title", "Elysia failed to start");
@@ -359,7 +336,6 @@ export function showBootError(error: unknown) {
   const link = (href: string, textContent: string) =>
     element("a", { href, textContent, target: "_blank", rel: "noreferrer" });
   const nightly = environment.channel === "nightly";
-
   const more = element("details", { open: isRepeatFailure(Date.now()) }, [
     element("summary", { textContent: "More options if it keeps failing" }),
     ...(bridge
@@ -390,7 +366,6 @@ export function showBootError(error: unknown) {
       ]),
     ]),
   ]);
-
   bootShell.replaceChildren(
     element("div", { id: "boot-error" }, [
       message,

@@ -1,11 +1,11 @@
-import type { ServerProviderUpdateRequiredModel } from "@elysiatools/contracts";
+import { TrimmedNonEmptyString } from "@elysiatools/contracts/baseSchemas";
+import type { ServerProviderUpdateRequiredModel } from "@elysiatools/contracts/server";
 import * as ModelCatalog from "@elysiatools/provider-core/server/ModelCatalog";
 import type { ServerProviderDraft } from "@elysiatools/provider-core/server/snapshotProbe";
 import { codexModelFamily } from "@elysiatools/shared/model";
 import { compareSemverVersions, parseSemver } from "@elysiatools/shared/semver";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { TrimmedNonEmptyString } from "@elysiatools/contracts";
 
 const CODEX_MATCHING: ModelCatalog.CatalogMatching = { family: codexModelFamily };
 

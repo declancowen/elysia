@@ -5,10 +5,9 @@ import {
   EventId,
   MessageId,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ThreadId,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -16,19 +15,19 @@ import * as Option from "effect/Option";
 import { formatAgentMention } from "@elysiatools/shared/agentMentions";
 import { withChannelReply, readChannelReply } from "@elysiatools/shared/channelReplies";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
-import { CodexProviderCapabilitiesV2 } from "./Adapters/CodexAdapterV2.ts";
+import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
-import type { ProviderAdapterV2 } from "@elysiatools/provider-core/server/ProviderAdapter";
-import { layerWithRegistry } from "./testkit/ProviderReplayHarness.ts";
+import type { ProviderAdapter } from "@elysiatools/provider-core/server/ProviderAdapter";
+import { layerWithRegistry } from "../../testkit/ProviderReplayHarness.ts";
 const instanceId = ProviderInstanceId.make("claudeAgent");
 const modelSelection = { instanceId, model: "deepseek-v4.1-flash" };
-const adapter: ProviderAdapterV2["Service"] = {
+const adapter: ProviderAdapter["Service"] = {
   instanceId,
   driver: ProviderDriverKind.make("claudeAgent"),
-  getCapabilities: () => Effect.succeed(CodexProviderCapabilitiesV2),
+  getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
   planSelectionTransition: (input) =>
     Effect.succeed(
       input.current.model === input.target.model

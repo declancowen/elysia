@@ -1,12 +1,11 @@
-import { truncatePreviewTitle } from "@elysiatools/contracts";
-import type {
-  DesktopPreviewTabState,
-  PreviewReportStatusInput,
-  PreviewSessionSnapshot,
-  ScopedThreadRef,
-  ThreadId,
-} from "@elysiatools/contracts";
-
+import { type ThreadId } from "@elysiatools/contracts/baseSchemas";
+import { type ScopedThreadRef } from "@elysiatools/contracts/environment";
+import { type DesktopPreviewTabState } from "@elysiatools/contracts/ipc";
+import {
+  truncatePreviewTitle,
+  type PreviewReportStatusInput,
+  type PreviewSessionSnapshot,
+} from "@elysiatools/contracts/preview";
 import { useEffect, useEffectEvent, useRef } from "react";
 import { recordFaviconForThread } from "~/browserFaviconStore";
 import { useBrowserPointerStore } from "~/browser/browserPointerStore";

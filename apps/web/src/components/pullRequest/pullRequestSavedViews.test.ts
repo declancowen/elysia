@@ -1,4 +1,4 @@
-import { EnvironmentId, ProjectId } from "@elysiatools/contracts";
+import { EnvironmentId, ProjectId } from "@elysiatools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 import {
   pullRequestListPreferences,

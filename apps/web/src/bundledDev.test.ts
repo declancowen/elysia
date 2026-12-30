@@ -1,8 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- inspects the bundled development subprocess and its files.
-// @effect-diagnostics nodeBuiltinImport:off - Verifies the bundled bootstrap through Node process and filesystem fixtures.
-import * as NodeEvents from "node:events";
-import { createLogger, createServer } from "vite-plus";
-import { tailwindPlugins } from "../vite/tailwind";
+// oxlint-disable effecttsgo/node-builtin-import -- builds and executes real dev bundles on disk.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
@@ -10,9 +6,11 @@ import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 import * as NodeUtil from "node:util";
 import react from "@vitejs/plugin-react";
+import { createLogger, createServer } from "vite-plus";
 import { expect, it } from "vite-plus/test";
-
-// @effect-diagnostics nodeBuiltinImport:off - builds and executes real dev bundles on disk.
+import * as NodeEvents from "node:events";
+import { tailwindPlugins } from "../vite/tailwind";
+// oxlint-disable effecttsgo/node-builtin-import -- builds and executes real dev bundles on disk.
 
 const execFile = NodeUtil.promisify(NodeChildProcess.execFile);
 

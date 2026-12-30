@@ -1,10 +1,9 @@
+import type { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
 import {
   CONFIGURED_LOCAL_SERVER_URLS_MAX_ITEMS,
   PREVIEW_URL_MAX_LENGTH,
   type DiscoveredLocalServer,
-  type EnvironmentId,
-  type ThreadId,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/preview";
 import { isLoopbackHost } from "@elysiatools/shared/preview";
 import { previewEnvironment } from "./state/preview";
 import { useEnvironmentQuery } from "./state/query";

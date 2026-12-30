@@ -1,6 +1,5 @@
-import { type ContextMenuItem } from "@elysiatools/contracts";
-import { msg } from "gt-react";
-import { m } from "../../i18n/messages";
+import { type ContextMenuItem } from "@elysiatools/contracts/ipc";
+import { getMessages, msg, type M } from "gt-react";
 
 type ExternalLinkContextMenuAction =
   | "open-in-preview"
@@ -31,10 +30,13 @@ const EXTERNAL_LINK_CONTEXT_MENU_ITEMS = [
   { id: "copy-link", label: msg("Copy Link"), icon: "copy", separatorBefore: true },
 ] as const satisfies readonly ContextMenuItem<ExternalLinkContextMenuAction>[];
 
-function externalLinkContextMenuItems(options: {
-  readonly canOpenInPreview: boolean;
-  readonly threadLinkAction?: "link-to-thread" | "unlink-from-thread" | undefined;
-}): readonly ContextMenuItem<ExternalLinkContextMenuAction>[] {
+function externalLinkContextMenuItems(
+  options: {
+    readonly canOpenInPreview: boolean;
+    readonly threadLinkAction?: "link-to-thread" | "unlink-from-thread" | undefined;
+  },
+  m: M,
+): readonly ContextMenuItem<ExternalLinkContextMenuAction>[] {
   const items = (
     options.canOpenInPreview
       ? EXTERNAL_LINK_CONTEXT_MENU_ITEMS
@@ -104,10 +106,11 @@ export async function showExternalLinkContextMenu({
   updateThreadLink,
   reportFailure,
 }: ShowExternalLinkContextMenuOptions): Promise<void> {
+  const m = await getMessages();
   let action: ExternalLinkContextMenuAction | null;
   try {
     action = await showContextMenu(
-      externalLinkContextMenuItems({ canOpenInPreview, threadLinkAction }),
+      externalLinkContextMenuItems({ canOpenInPreview, threadLinkAction }, m),
       position,
     );
   } catch (cause) {

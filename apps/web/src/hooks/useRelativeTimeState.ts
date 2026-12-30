@@ -4,8 +4,13 @@ import {
   formatRelativeElapsed,
   msUntilRelativeTimeChange,
   relativeTimeElapsedMs,
-  type RelativeTimeState,
-} from "../timestampFormat";
+  type RelativeTimeParts,
+} from "@elysiatools/client-runtime/relative-time";
+
+export type RelativeTimeState =
+  | { status: "missing" }
+  | { status: "invalid" }
+  | ({ status: "relative" } & RelativeTimeParts);
 
 export function useRelativeTimeState(isoDate: string | null): RelativeTimeState {
   const resolve = useMessages();

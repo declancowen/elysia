@@ -1,8 +1,7 @@
-import { Link } from "@tanstack/react-router";
-import { useLocation } from "@tanstack/react-router";
-import { useNavigate } from "@tanstack/react-router";
-import type { ReactNode } from "react";
-import { memo } from "react";
+import { Link, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
+
+import { type ReactNode, memo } from "react";
+
 import { T, useGT } from "gt-react";
 import {
   getEnvironmentIdentificationMode,
@@ -32,10 +31,10 @@ import {
 
 import { useAtomValue } from "@effect/atom-react";
 
-import { SINGLE_PROVIDER_UI } from "@elysiatools/contracts";
-import { useRouter } from "@tanstack/react-router";
-import { useConversationTabsStore } from "../../conversationTabsStore";
-import type { ConversationTabTarget } from "../../conversationTabsStore";
+import { SINGLE_PROVIDER_UI } from "@elysiatools/contracts/forkPolicy";
+
+import { useConversationTabsStore, type ConversationTabTarget } from "../../conversationTabsStore";
+
 import { useConversationRowClick } from "../../hooks/useConversationRowClick";
 import {
   useConversationSectionNavigation,
@@ -49,6 +48,7 @@ import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { observeResize } from "~/lib/observeResize";
 import { useScratchProject } from "../../hooks/useScratchProject";
 
+import { isHomeDraftOpen } from "../../homeDraft";
 import { cn } from "../../lib/utils";
 import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environments";
 import {
@@ -211,6 +211,7 @@ export function SidebarBrandWidthProbe({
 
 function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
   const gt = useGT();
+  const router = useRouter();
   return (
     <Link
       aria-label={gt`Go to threads`}
@@ -219,8 +220,14 @@ function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
         SINGLE_PROVIDER_UI ? "flex" : "hidden md:@[10rem]/sidebar-brand:flex",
         onBackdrop ? "text-white" : "text-foreground",
       )}
+      onClick={(event) => {
+        // Modified clicks open another tab or window.
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        // Home would replace itself with this same draft, leaving a duplicate Back stop.
+        if (isHomeDraftOpen(router)) event.preventDefault();
+        setAgentSidebarActive(false);
+      }}
       to="/"
-      onClick={() => setAgentSidebarActive(false)}
     >
       <ElysiaWordmark aria-label={gt`Elysia`} className="h-5 w-auto shrink-0" />
     </Link>
@@ -310,7 +317,8 @@ function SidebarUtilityItem({
   onClick: () => void;
 }) {
   return (
-    <SidebarMenuItem className="shrink-0">
+    // Shrinks only when the footer row runs out of room.
+    <SidebarMenuItem className="min-w-0 *:max-w-full">
       <SharedTooltipTrigger
         render={
           <SidebarMenuButton aria-label={label} onClick={onClick} size="icon">
@@ -441,17 +449,23 @@ export const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
 
 export const SidebarChromeFooter = memo(function SidebarChromeFooter({
   showUndoNotice = true,
+  isElectron = false,
 }: {
   showUndoNotice?: boolean;
+  isElectron?: boolean;
 }) {
   const { isMobile } = useSidebarMobile();
   return (
-    <SidebarFooter>
+    <SidebarFooter className="@container">
       <SidebarHostPressureWarning />
       {showUndoNotice ? <SidebarThreadUndoNotice /> : null}
       {!SINGLE_PROVIDER_UI ? <SidebarProviderUpdatePill /> : null}
       <SidebarUpdateArchitectureWarning />
-      {!SINGLE_PROVIDER_UI || isMobile ? <SidebarUtilityMenu /> : null}
+      {!SINGLE_PROVIDER_UI || isMobile ? (
+        <div className={cn(isElectron && "drag-region")}>
+          <SidebarUtilityMenu />
+        </div>
+      ) : null}
     </SidebarFooter>
   );
 });
@@ -483,7 +497,7 @@ function AppRailButton({
   };
   const click = useConversationRowClick(onClick, openInTab);
   return (
-    <Tooltip open={hoverSection && hover?.section === hoverSection ? false : undefined}>
+    <Tooltip disabled={Boolean(hoverSection && hover?.section === hoverSection)}>
       <TooltipTrigger
         render={
           <Button
@@ -681,13 +695,13 @@ export const AppNavigationRail = memo(function AppNavigationRail() {
         />
         <AppRailButton
           label="MCP"
-          tabTarget={{ kind: "surface", path: "/mcp", title: "MCP" }}
-          onIntent={() => void router.preloadRoute({ to: "/mcp" })}
+          tabTarget={{ kind: "surface", path: "/integrations/mcp", title: "MCP" }}
+          onIntent={() => void router.preloadRoute({ to: "/integrations/mcp" })}
           icon={<Plug2Icon className="size-5" />}
-          active={pathname === "/mcp"}
+          active={pathname === "/integrations/mcp"}
           onClick={() => {
             if (navigateToTabSection("mcp")) return;
-            void navigate({ to: "/mcp" });
+            void navigate({ to: "/integrations/mcp" });
           }}
         />
         <AppRailButton

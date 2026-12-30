@@ -1,16 +1,19 @@
+import { environmentThreadShells } from "../state/threads";
 import { T, useGT } from "gt-react";
 import { lazy, Suspense, useLayoutEffect, useRef, useState } from "react";
 import { useAtomValue } from "@effect/atom-react";
+import { ComposerContextId } from "@elysiatools/contracts/composerContext";
+import { DEFAULT_SERVER_SETTINGS } from "@elysiatools/contracts/settings";
 import {
-  ComposerContextId,
-  DEFAULT_SERVER_SETTINGS,
   ProviderDriverKind,
   defaultInstanceIdForDriver,
+} from "@elysiatools/contracts/providerInstance";
+import {
   type EnvironmentId,
   type ProjectId,
   type ThreadId,
-  type WorkspaceChatTarget,
-} from "@elysiatools/contracts";
+} from "@elysiatools/contracts/baseSchemas";
+import { type WorkspaceChatTarget } from "@elysiatools/contracts/workspaceChat";
 import { scopeProjectRef, scopeThreadRef } from "@elysiatools/client-runtime/environment";
 import { settlePromise, squashAtomCommandFailure } from "@elysiatools/client-runtime/state/runtime";
 import { resolveProjectSettings } from "@elysiatools/shared/projectSettings";
@@ -25,7 +28,7 @@ import {
   useComposerDraftStore,
   type DraftId,
 } from "../composerDraftStore";
-import { useThreadShells, waitForProject, waitForThreadShell } from "../state/entities";
+import { waitForProject, waitForThreadShell } from "../state/entities";
 import { projectEnvironment } from "../state/projects";
 import { serverEnvironment, environmentServerConfigsAtom } from "../state/server";
 import { useEnvironmentQuery } from "../state/query";
@@ -59,7 +62,7 @@ export function useWorkspaceSideChat({
   const link = useAtomCommand(serverEnvironment.linkWorkspaceChat, { reportFailure: false });
   const ensureScratch = useAtomCommand(projectEnvironment.ensureScratch, { reportFailure: false });
   const projects = useRegularProjects();
-  const shells = useThreadShells();
+  const shells = useAtomValue(environmentThreadShells.threadShellsAtom);
   const configs = useAtomValue(environmentServerConfigsAtom);
   const targetKey = target ? `${environmentId}:${target.kind}:${target.id}` : "";
   const [openTargetKey, setOpenTargetKey] = useState<string | null>(null);

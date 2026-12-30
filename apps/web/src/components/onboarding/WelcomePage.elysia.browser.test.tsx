@@ -1,12 +1,9 @@
 import { RegistryContext } from "@effect/atom-react";
-import {
-  CONNECTIONS_ENABLED,
-  EnvironmentId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
-} from "@elysiatools/contracts";
-import { type Atom } from "effect/reactivity";
+import { CONNECTIONS_ENABLED } from "@elysiatools/contracts/forkPolicy";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import { type ServerProvider } from "@elysiatools/contracts/server";
+import type * as Atom from "effect/reactivity/Atom";
 import { act, render } from "../../../test/render";
 import { expect, it, vi } from "vite-plus/test";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
@@ -30,6 +27,8 @@ vi.mock(import("../../state/server"), async (original) => {
   return {
     ...actual,
     primaryServerProvidersAtom: state.providers,
+    environmentProvidersIgnoringCheckedAtAtom: (() =>
+      state.providers) as typeof actual.environmentProvidersIgnoringCheckedAtAtom,
     serverEnvironment: {
       ...actual.serverEnvironment,
       providersValueAtom: (() => state.providers) as never,

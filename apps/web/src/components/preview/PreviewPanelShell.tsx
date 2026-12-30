@@ -1,4 +1,4 @@
-import { SINGLE_PROVIDER_UI } from "@elysiatools/contracts";
+import { SINGLE_PROVIDER_UI } from "@elysiatools/contracts/forkPolicy";
 import {
   type CSSProperties,
   type ReactNode,

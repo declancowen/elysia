@@ -1,6 +1,6 @@
-import { SourceControlProviderKind } from "@elysiatools/contracts";
+import { GitCommandError } from "@elysiatools/contracts/git";
+import { SourceControlProviderKind } from "@elysiatools/contracts/sourceControl";
 import { assert, describe, it } from "@effect/vitest";
-import { GitCommandError } from "@elysiatools/contracts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -8,7 +8,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
-import { ChildProcessSpawner } from "effect/process";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as HostProcess from "@elysiatools/shared/HostProcess";
 import * as TestSourceControlHost from "@elysiatools/source-control-testing/TestSourceControlHost";
 

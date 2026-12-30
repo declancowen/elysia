@@ -1,4 +1,5 @@
-import { type DiscoveredLocalServer, type EnvironmentId } from "@elysiatools/contracts";
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { type DiscoveredLocalServer } from "@elysiatools/contracts/preview";
 import { isLoopbackHost } from "@elysiatools/shared/preview";
 import { resolveDiscoveredServerUrl } from "~/browser/browserTargetResolver";
 import { useDiscoveredPortsState } from "~/portDiscoveryState";

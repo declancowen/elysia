@@ -1,4 +1,4 @@
-import { OrchestrationGetWorkflowScriptError } from "@elysiatools/contracts";
+import { OrchestrationGetWorkflowScriptError } from "@elysiatools/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
 import { readContainedWorkflowFile } from "./workflowFileRead.ts";
 

@@ -1,17 +1,21 @@
+import { setLocalStorageItem, removeLocalStorageItem } from "../../hooks/useLocalStorage";
 import { GTProvider, initializeGT } from "gt-react";
 import { act } from "../../../test/act";
-import {
-  AuthOrchestrationOperateScope,
-  EnvironmentId,
-  type EditorId,
-} from "@elysiatools/contracts";
+import { AuthOrchestrationOperateScope } from "@elysiatools/contracts/auth";
+import { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
+import { EditorId } from "@elysiatools/contracts/editor";
+import { shortcutLabelForCommand } from "../../keybindings";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@elysiatools/shared/keybindings";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { cloneElement, useState, type ReactElement, type ReactNode } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { type RemoteOpenState } from "../../remoteOpen";
 import { OpenInPicker } from "./OpenInPicker";
+
+vi.hoisted(() => {
+  vi.stubGlobal("window", new EventTarget());
+});
 
 const state = vi.hoisted(() => ({
   allowed: new Set<string>(),
@@ -146,6 +150,7 @@ beforeEach(() => {
       events.removeEventListener(type, callback);
     },
   });
+  removeLocalStorageItem("elysia:last-editor");
 });
 
 afterEach(async () => {
@@ -160,7 +165,9 @@ async function renderPicker(availableEditors: readonly EditorId[] = editors, pan
     const node = (
       <OpenInPicker
         environmentId={selected}
-        keybindings={DEFAULT_RESOLVED_KEYBINDINGS}
+        openFavoriteEditorShortcutLabel={
+          shortcutLabelForCommand(DEFAULT_RESOLVED_KEYBINDINGS, "editor.openFavorite") ?? null
+        }
         availableEditors={availableEditors}
         openInCwd="/work/project"
         displayMode={panel ? "panel" : "toolbar"}
@@ -191,10 +198,11 @@ it.each(["local-exec", "remote-links"] as const)(
   async (mode) => {
     state.allowed.add(selected);
     state.clientEditors = ["cursor", "vscode"];
+    setLocalStorageItem("elysia:last-editor", "cursor", EditorId);
     state.remote =
       mode === "local-exec" ? { mode } : { mode, host: { kind: "ssh-alias", host: "test-host" } };
     await renderPicker(["cursor", "vscode"], true);
-    expect(renderer!.root.findByProps({ "aria-label": "Open in Cursor" })).toBeDefined();
+    expect(renderer!.root.findByProps({ "aria-label": "Open in Grok Build" })).toBeDefined();
     await act(async () => {
       renderer!.root.findByProps({ children: "VS Code" }).parent!.props.onClick();
     });
@@ -207,7 +215,7 @@ it.each(["local-exec", "remote-links"] as const)(
     if (mode === "local-exec") {
       expect(state.run).toHaveBeenCalledExactlyOnceWith({
         environmentId: selected,
-        input: { cwd: "/work/project", editor: "vscode" },
+        input: { cwd: "/work/project", editor: "vscode", position: {} },
       });
     } else {
       expect(state.openUrl).toHaveBeenCalledExactlyOnceWith(
@@ -251,7 +259,7 @@ describe("host editor access", () => {
     await act(async () => primaryButton().props.onClick());
     expect(state.run).toHaveBeenCalledExactlyOnceWith({
       environmentId: selected,
-      input: { cwd: "/work/project", editor: "vscode" },
+      input: { cwd: "/work/project", editor: "vscode", position: {} },
     });
   });
 });

@@ -76,15 +76,15 @@ it("comes back with the folders it left collapsed when remounted under the same 
   expect(findTreeRow("src/beta/two.ts")).toBeNull();
 });
 
-it("keeps a collapsed folder from a later page collapsed when that page loads again after a remount", async () => {
+it("keeps a collapsed parent folder from a later page collapsed after a remount and when it gains a folder", async () => {
   const firstPage = [
     { path: "early/one.ts", status: "modified" as const },
     { path: "other/two.ts", status: "modified" as const },
   ];
   const allPages = [
     ...firstPage,
-    { path: "late/a.ts", status: "modified" as const },
-    { path: "late/b.ts", status: "modified" as const },
+    { path: "late/a/one.ts", status: "modified" as const },
+    { path: "late/b/two.ts", status: "modified" as const },
   ];
   const paged = (entries: typeof allPages) => (
     <div className="flex h-[400px] w-[300px]">
@@ -100,16 +100,21 @@ it("keeps a collapsed folder from a later page collapsed when that page loads ag
     await using screen = await render(paged(firstPage));
     await vi.waitFor(() => expect(findTreeRow("early/one.ts")).not.toBeNull());
     await screen.rerender(paged(allPages));
-    await vi.waitFor(() => expect(findTreeRow("late/a.ts")).not.toBeNull());
+    await vi.waitFor(() => expect(findTreeRow("late/a/one.ts")).not.toBeNull());
     findTreeRow("late/")!.click();
-    await vi.waitFor(() => expect(findTreeRow("late/a.ts")).toBeNull());
+    await vi.waitFor(() => expect(findTreeRow("late/a/one.ts")).toBeNull());
   }
 
   await using screen = await render(paged(firstPage));
   await vi.waitFor(() => expect(findTreeRow("early/one.ts")).not.toBeNull());
   await screen.rerender(paged(allPages));
   await vi.waitFor(() => expect(findTreeRow("late/")).not.toBeNull());
-  expect(findTreeRow("late/a.ts")).toBeNull();
+  expect(findTreeRow("late/a/")).toBeNull();
+
+  await screen.rerender(paged([...allPages, { path: "late/c/three.ts", status: "modified" }]));
+  await vi.waitFor(() => expect(document.body.textContent).toContain("Files5"));
+  expect(findTreeRow("late/")).not.toBeNull();
+  expect(findTreeRow("late/c/")).toBeNull();
 });
 
 describe("diff tree file activation", () => {
@@ -118,6 +123,7 @@ describe("diff tree file activation", () => {
     container.style.cssText = "display: flex; flex-direction: column; width: 320px; height: 480px";
     const screen = await render(null, { container });
     const targets: CodeViewScrollTarget[] = [];
+    let requestedReveals = 0;
     const viewer = {
       getInstance: () => ({ getRenderedItems: () => [] }),
       getItem: () => ({}),
@@ -143,7 +149,10 @@ describe("diff tree file activation", () => {
           ariaLabel="Working tree files"
           selectedPath={selectedPath}
           revealRequestId={revealRequestId}
-          onSelectFile={(path) => reveal.request(`${path}\0${path}`)}
+          onSelectFile={(path) => {
+            requestedReveals += 1;
+            reveal.request(`${path}\0${path}`);
+          }}
         />
       );
     }
@@ -173,6 +182,8 @@ describe("diff tree file activation", () => {
     }
 
     async function activate(target: string | HTMLElement, modifiers: MouseEventInit = {}) {
+      const previousTargets = targets.length;
+      const previousRequests = requestedReveals;
       await act(async () => {
         (typeof target === "string" ? row(target) : target).dispatchEvent(
           new MouseEvent("click", {
@@ -184,6 +195,9 @@ describe("diff tree file activation", () => {
           }),
         );
       });
+      await vi.waitFor(() =>
+        expect(targets).toHaveLength(previousTargets + requestedReveals - previousRequests),
+      );
     }
 
     return {

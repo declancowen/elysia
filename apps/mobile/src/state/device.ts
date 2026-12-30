@@ -1,9 +1,10 @@
 import { createDeviceEnvironmentAtoms } from "@elysiatools/client-runtime/state/device";
 import { resolveDeviceHubAccess } from "@elysiatools/client-runtime/state/deviceHubAccess";
-import type { EnvironmentId, ThreadId } from "@elysiatools/contracts";
+import type { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { useAtomValue } from "@effect/atom-react";
 
 import { connectionAtomRuntime } from "../connection/runtime";

@@ -2,7 +2,10 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
-import { SourceControlProviderError, SourceControlProviderKind } from "@elysiatools/contracts";
+import {
+  SourceControlProviderError,
+  SourceControlProviderKind,
+} from "@elysiatools/contracts/sourceControl";
 import { CURSOR_ORIGIN_WEB_BASE_URL } from "../shared/definition.ts";
 import * as SourceControlProvider from "@elysiatools/source-control-core/server/SourceControlProvider";
 import * as SourceControlHost from "@elysiatools/source-control-core/server/SourceControlHost";

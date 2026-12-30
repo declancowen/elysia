@@ -1,11 +1,6 @@
 /// <reference lib="dom" />
-import {
-  CommandId,
-  type ProjectId,
-  ThreadId,
-  type PullRequestActivity,
-  type PullRequestDetail,
-} from "@elysiatools/contracts";
+import { CommandId, ThreadId, type ProjectId } from "@elysiatools/contracts/baseSchemas";
+import type { PullRequestActivity, PullRequestDetail } from "@elysiatools/contracts/pullRequest";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 

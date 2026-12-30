@@ -1,9 +1,11 @@
-import { type ProviderDriverKind } from "@elysiatools/contracts";
+import type { ProviderDriverKind } from "@elysiatools/contracts/providerInstance";
 import { FolderGit2Icon, FolderIcon, GitBranchIcon, MessageCircleIcon } from "~/icons";
 import { T } from "gt-react";
 import { ProjectFavicon, type ProjectFaviconProject } from "./ProjectFavicon";
 import { ProviderInstanceIcon } from "./chat/ProviderInstanceIcon";
 import { cn } from "~/lib/utils";
+import { textDirection } from "~/textDirection";
+
 import { MiddleTruncate } from "./ui/middle-truncate";
 
 export type ThreadCommandSubtitleVariant =
@@ -31,6 +33,7 @@ function WorkspaceIcon(props: { variant: ThreadCommandSubtitleVariant; isWorktre
 
 export function ThreadCommandSubtitle(props: {
   project: ProjectFaviconProject | null;
+  projectIconFallbacks: ReadonlyArray<ProjectFaviconProject>;
   projectTitle: string | null;
   projectless?: boolean;
   environmentLabel?: string | null;
@@ -64,26 +67,32 @@ export function ThreadCommandSubtitle(props: {
         props.className,
       )}
     >
-      {projectLabel || environmentLabel ? (
-        <span className="inline-flex min-w-0 items-center gap-1">
-          {props.projectless ? (
-            <MessageCircleIcon aria-hidden className="size-3 shrink-0" />
-          ) : projectLabel && props.project ? (
-            <ProjectFavicon project={props.project} className="size-3 shrink-0" />
-          ) : null}
-          {projectLabel ? <span className="min-w-0 truncate">{projectLabel}</span> : null}
-          {projectLabel && environmentLabel ? <CommandPaletteMetaDot /> : null}
-          {environmentLabel ? <span className="shrink-0">{environmentLabel}</span> : null}
+      {props.projectless ? (
+        <MessageCircleIcon aria-hidden className="size-3 shrink-0" />
+      ) : projectLabel && props.project ? (
+        <ProjectFavicon
+          project={props.project}
+          fallbackProjects={props.projectIconFallbacks}
+          className="size-3 shrink-0"
+        />
+      ) : null}
+      {projectLabel ? (
+        <span className="max-w-max flex-1 truncate" dir={textDirection(projectLabel)}>
+          {projectLabel}
+        </span>
+      ) : null}
+      {projectLabel && environmentLabel ? <CommandPaletteMetaDot /> : null}
+      {environmentLabel ? (
+        <span className="max-w-max flex-1 truncate" dir={textDirection(environmentLabel)}>
+          {environmentLabel}
         </span>
       ) : null}
 
       {branchLabel ? (
         <>
           {projectLabel || environmentLabel ? <CommandPaletteMetaDot /> : null}
-          <span className="inline-flex min-w-0 items-center gap-1">
-            <WorkspaceIcon variant={variant} isWorktree={isWorktree} />
-            <MiddleTruncate value={branchLabel} />
-          </span>
+          <WorkspaceIcon variant={variant} isWorktree={isWorktree} />
+          <MiddleTruncate value={branchLabel} className="max-w-max flex-1" />
         </>
       ) : null}
 
@@ -105,7 +114,7 @@ export function ThreadCommandSubtitle(props: {
           {projectLabel || environmentLabel || branchLabel || showHarness ? (
             <CommandPaletteMetaDot />
           ) : null}
-          <span className="shrink-0">
+          <span className="max-w-max flex-1 truncate">
             <T>Current thread</T>
           </span>
         </>

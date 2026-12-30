@@ -1,12 +1,12 @@
 import {
-  type ConnectMcpApprovalCall,
   createConnectMcpApprovalCommand,
+  type ConnectMcpApprovalCall,
 } from "@elysiatools/client-runtime/state/connectMcpApproval";
 import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@elysiatools/client-runtime/state/runtime";
-import { type EnvironmentId } from "@elysiatools/contracts";
+import type { EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import * as Result from "effect/Result";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";

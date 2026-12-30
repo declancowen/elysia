@@ -1,7 +1,7 @@
 import { pickProjectFavicon } from "./window.ts";
 import { assert, describe, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import type { ManagedPolicyLimits } from "@elysiatools/contracts";
+import type { ManagedPolicyLimits } from "@elysiatools/contracts/managedPolicy";
 import * as HostProcess from "@elysiatools/shared/HostProcess";
 import { ManagedPolicyFileError } from "@elysiatools/shared/managedPolicyFile";
 
@@ -15,8 +15,8 @@ import { vi } from "vite-plus/test";
 import type * as Electron from "electron";
 
 const forkPolicy = vi.hoisted(() => ({ connections: true }));
-vi.mock("@elysiatools/contracts", async (original) => {
-  const actual = await original<typeof import("@elysiatools/contracts")>();
+vi.mock("@elysiatools/contracts/forkPolicy", async (original) => {
+  const actual = await original<typeof import("@elysiatools/contracts/forkPolicy")>();
   return {
     ...actual,
     get CONNECTIONS_ENABLED() {
@@ -43,6 +43,7 @@ import * as DesktopManagedPolicy from "../../app/DesktopManagedPolicy.ts";
 import * as DesktopWslEnvironment from "../../wsl/DesktopWslEnvironment.ts";
 import * as ElectronDialog from "../../electron/ElectronDialog.ts";
 import * as ElectronWindow from "../../electron/ElectronWindow.ts";
+import * as DesktopWindow from "../../window/DesktopWindow.ts";
 import * as ElectronTheme from "../../electron/ElectronTheme.ts";
 
 import * as DesktopConfig from "../../app/DesktopConfig.ts";
@@ -183,7 +184,7 @@ describe("pickFolder", () => {
   const pick = (
     targetEnvironmentId: string,
     selectedFolder: string,
-    { wslOnly = false, instances = [defaultWslInstance] } = {},
+    { wslOnly = false, instances = [defaultWslInstance], wslInstalled = true } = {},
   ) =>
     pickFolder.handler({ targetEnvironmentId }).pipe(
       Effect.provide(
@@ -205,6 +206,7 @@ describe("pickFolder", () => {
           // Debian became the Windows default after wsl:default started on Ubuntu.
           DesktopWslEnvironment.layerTest({
             isAvailable: true,
+            recheckAvailability: () => wslInstalled,
             distros: [
               { name: "Ubuntu", isDefault: false, version: 2 },
               { name: "Debian", isDefault: true, version: 2 },
@@ -238,6 +240,8 @@ describe("pickFolder", () => {
         yield* pick("wsl:Ubuntu", "\\\\wsl$\\Ubuntu\\tmp\\demo", primaryOnly),
         "/tmp/demo",
       );
+      // WSL uninstalled while the picker still targets it: no dialog, and no wsl.exe behind it.
+      assert.isNull(yield* pick("wsl:default", debian, { wslInstalled: false }));
     }),
   );
 });
@@ -408,6 +412,41 @@ describe("readMedia", () => {
       });
     }),
   );
+  it.effect("rejects a declared oversized Content-Length without reading the body", () =>
+    Effect.gen(function* () {
+      let pulls = 0;
+      let cancelled = false;
+      const body = new ReadableStream<Uint8Array>({
+        pull: (controller) => {
+          pulls++;
+          controller.enqueue(new Uint8Array(1024 * 1024));
+        },
+        cancel: () => {
+          cancelled = true;
+        },
+      });
+      const fetch = vi.fn(
+        async () =>
+          new Response(body, { headers: { "content-length": String(1024 * 1024 * 1024) } }),
+      );
+      const main = {
+        webContents: { id: 1, session: { fetch } },
+      } as unknown as Electron.BrowserWindow;
+
+      const result = yield* readMedia
+        .handler("https://example.com/huge.mp4", { sender: { id: 1 } })
+        .pipe(
+          Effect.provide(
+            Layer.mock(ElectronWindow.ElectronWindow)({ main: Effect.succeedSome(main) }),
+          ),
+        );
+
+      assert.deepEqual(result, { status: 413, mimeType: "", data: new Uint8Array() });
+      assert.isTrue(cancelled);
+      // The stream pulls once to fill its queue before anyone reads.
+      assert.isAtMost(pulls, 1);
+    }),
+  );
 });
 
 describe("getWindowFullscreenState", () => {
@@ -572,9 +611,10 @@ describe("pasteAsText", () => {
         assert.equal(paste.mock.calls.length, 1);
       }).pipe(
         Effect.provide(
-          Layer.mock(ElectronWindow.ElectronWindow)({
-            main: Effect.succeedSome(window),
-          }),
+          Layer.merge(
+            Layer.mock(ElectronWindow.ElectronWindow)({ main: Effect.succeedSome(window) }),
+            Layer.mock(DesktopWindow.DesktopWindow)({ threadPopout: () => Effect.succeedNone }),
+          ),
         ),
       );
     },
@@ -632,6 +672,7 @@ describe("pickProjectFavicon", () => {
               {
                 name: "Images",
                 extensions: [
+                  "apng",
                   "avif",
                   "bmp",
                   "gif",

@@ -1,8 +1,5 @@
-import {
-  ProviderSetupError,
-  type ProviderAuthMethod,
-  type ProviderInstanceId,
-} from "@elysiatools/contracts";
+import type { ProviderInstanceId } from "@elysiatools/contracts/providerInstance";
+import { ProviderSetupError, type ProviderAuthMethod } from "@elysiatools/contracts/providerSetup";
 import * as ProviderAuthFlow from "@elysiatools/provider-core/server/providerAuthFlow";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

@@ -1,14 +1,31 @@
-import { T, msg, useGT, useMessages } from "gt-react";
-import { scopeThreadRef, scopedThreadKey } from "@elysiatools/client-runtime/environment";
-import { isScratchProject } from "@elysiatools/client-runtime/state/projects";
+import { foldSearchText } from "@elysiatools/shared/path";
 import { thrownErrorMessage } from "@elysiatools/client-runtime/errors";
-import { type ContextMenuSource, SINGLE_PROVIDER_UI } from "@elysiatools/contracts";
+import type { ContextMenuSource } from "@elysiatools/contracts/ipc";
+import { SINGLE_PROVIDER_UI } from "@elysiatools/contracts/forkPolicy";
+import { isScratchProject } from "@elysiatools/client-runtime/state/projects";
 import { contextMenuSourceOf } from "../../contextMenuSource";
-import { m as resolveMessage } from "~/i18n/messages";
+
 import { settingsScopeEnvironmentLabels } from "./settingsScopeAxis";
 import { Spinner } from "~/components/ui/spinner";
-import { ArchiveIcon, ArchiveX, Trash2Icon, FolderIcon, MessageCircle } from "~/icons";
+import {
+  ArchiveIcon,
+  ArchiveX,
+  CircleCheckIcon,
+  SearchIcon,
+  Trash2Icon,
+  XIcon,
+  FolderIcon,
+  MessageCircle,
+} from "~/icons";
+import { scopeThreadRef, scopedThreadKey } from "@elysiatools/client-runtime/environment";
 import { presentThreadShell } from "@elysiatools/client-runtime/state/shell";
+import { threadSearchSubject } from "@elysiatools/client-runtime/state/thread-search";
+import {
+  foldSearchQuery,
+  projectSearchPathTerm,
+  scoreThreadSearch,
+} from "@elysiatools/shared/paletteSearch";
+
 import {
   type AtomCommandResult,
   isAtomCommandInterrupted,
@@ -24,16 +41,26 @@ import { readLocalApi } from "../../localApi";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { RelativeTime } from "../RelativeTime";
 import { Button } from "../ui/button";
-import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
 import { stackedThreadToast, toastManager } from "../ui/toast";
-import { ArchivedAgentsSection } from "./ArchivedAgentsSection";
-import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
-import { sortArchivedThreads, type ArchivedThreadSort } from "./SettingsPanels.logic";
-import { useSettingsScope } from "./SettingsScopeContext";
+import {
+  SettingsPageContainer,
+  SettingsRow,
+  SettingsSearchTarget,
+  SettingsSection,
+} from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
+import { PageEmptyState, PageEmptyTile, PageEmptyTiles } from "../PageEmptyState";
 
+import { msg, T, useGT, useMessages, Var } from "gt-react";
+
+import { ArchivedAgentsSection } from "./ArchivedAgentsSection";
+import { useSettingsScope } from "./SettingsScopeContext";
+import { sortArchivedThreads, type ArchivedThreadSort } from "./SettingsPanels.logic";
+import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { observeIntersection } from "~/lib/observeIntersection";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { textDirection } from "~/textDirection";
 
 const ARCHIVE_ACTIONS = [
   {
@@ -104,6 +131,8 @@ export function ArchivedThreadsPanel() {
   const [sort, setSort] = useState<ArchivedThreadSort>("project");
   const { unarchiveThread, confirmAndDeleteThread } = useThreadActions();
   const pendingActionsRef = useRef(new Set<string>());
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const [searchQuery, setSearchQuery] = useState("");
   const [pendingKeys, setPendingKeys] = useState<ReadonlySet<string>>(() => new Set());
   const {
     snapshots: archivedSnapshots,
@@ -127,7 +156,15 @@ export function ArchivedThreadsPanel() {
                 selectedProjectKeys.has(`${environmentId}:${project.id}`)),
           )
           .map(
-            (project) => [`${environmentId}:${project.id}`, { ...project, environmentId }] as const,
+            (project) =>
+              [
+                `${environmentId}:${project.id}`,
+                {
+                  ...project,
+                  environmentId,
+                  searchPath: projectSearchPathTerm(project.workspaceRoot),
+                },
+              ] as const,
           ),
       ),
     );
@@ -138,19 +175,19 @@ export function ArchivedThreadsPanel() {
       }),
     );
     const threads = archivedSnapshots.flatMap(({ environmentId, snapshot }) =>
-      snapshot.threads.map((thread) => ({
-        ...presentThreadShell(environmentId, thread),
-        environmentLabel: environmentLabels.get(environmentId) ?? environmentId,
-      })),
+      snapshot.threads.flatMap((thread) => {
+        const project = projectsByEnvironmentAndId.get(`${environmentId}:${thread.projectId}`);
+        if (!project) return [];
+        return [
+          {
+            ...presentThreadShell(environmentId, thread),
+            environmentLabel: environmentLabels.get(environmentId) ?? environmentId,
+            project,
+          },
+        ];
+      }),
     );
-    const hasMultipleEnvironments =
-      new Set(
-        threads
-          .filter((thread) =>
-            projectsByEnvironmentAndId.has(`${thread.environmentId}:${thread.projectId}`),
-          )
-          .map((thread) => thread.environmentId),
-      ).size > 1;
+    const hasMultipleEnvironments = new Set(threads.map((thread) => thread.environmentId)).size > 1;
     const logicalGroupsByProjectKey = new Map(
       projectGroups.flatMap((group) =>
         group.memberProjectRefs.map(
@@ -169,12 +206,7 @@ export function ArchivedThreadsPanel() {
       }
     >();
     for (const project of archivedProjects) {
-      const projectThreads: Array<(typeof threads)[number]> = [];
-      for (const thread of threads) {
-        if (thread.projectId === project.id && thread.environmentId === project.environmentId) {
-          projectThreads.push(thread);
-        }
-      }
+      const projectThreads = threads.filter((thread) => thread.project === project);
       if (projectThreads.length > 0) {
         const physicalProjectKey = `${project.environmentId}:${project.id}` as const;
         const logicalGroup = hasMultipleEnvironments
@@ -253,8 +285,59 @@ export function ArchivedThreadsPanel() {
       </SelectPopup>
     </Select>
   );
+  const filteredGroups = (() => {
+    const query = foldSearchText(searchQuery.trim());
+    const foldedQuery = foldSearchQuery(searchQuery);
+    const matches = (text: string) => foldSearchText(text).includes(query);
+    const filtered = [];
+    let firstRow = 0;
+    for (const group of archivedGroups) {
+      let threads = group.threads;
+      if (query && !matches(group.title)) {
+        // As in rankSearchItems, only try typos without a strong match. Keep archive order.
+        for (const typos of [false, true]) {
+          let strong = false;
+          threads = [];
+          for (const thread of group.threads) {
+            if (
+              matches(thread.project.title) ||
+              matches(thread.project.searchPath) ||
+              (hasMultipleEnvironments && matches(thread.environmentLabel))
+            ) {
+              strong = true;
+              threads.push(thread);
+              continue;
+            }
+            if (!foldedQuery) continue;
+            const match = scoreThreadSearch(
+              foldedQuery,
+              threadSearchSubject(
+                thread,
+                group.title,
+                hasMultipleEnvironments ? thread.environmentLabel : undefined,
+              ),
+              0,
+              { typos, picks: false },
+            );
+            if (match?.strong) strong = true;
+            if (match) threads.push(thread);
+          }
+          if (strong || !foldedQuery) break;
+        }
+      }
+      if (threads.length === 0) continue;
+      filtered.push({ ...group, threads, firstRow });
+      firstRow += threads.length;
+    }
+    return filtered;
+  })();
 
   type ArchivedThread = (typeof archivedGroups)[number]["threads"][number];
+
+  const clearSearch = () => {
+    setSearchQuery("");
+    searchInputRef.current?.focus();
+  };
 
   const reportFailure = (result: AtomCommandResult<unknown, unknown> | null, title: string) => {
     if (result?._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
@@ -265,7 +348,7 @@ export function ArchivedThreadsPanel() {
         title,
         description:
           error instanceof Error
-            ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
+            ? (thrownErrorMessage(error, m) ?? error.message)
             : gt`An error occurred.`,
       }),
     );
@@ -332,14 +415,19 @@ export function ArchivedThreadsPanel() {
             contextMenuSourceOf(event),
           );
         }}
-        title={thread.title}
+        title={<span dir={textDirection(thread.title)}>{thread.title}</span>}
         description={
           <span className={hasMultipleEnvironments ? "block truncate" : undefined}>
             {hasMultipleEnvironments ? `${thread.environmentLabel} · ` : null}
             <T>
-              Archived <RelativeTime timestamp={thread.archivedAt ?? thread.createdAt} />
+              Archived{" "}
+              <Var>
+                <RelativeTime timestamp={thread.archivedAt ?? thread.createdAt} />
+              </Var>
               {" \u00b7 Created "}
-              <RelativeTime timestamp={thread.createdAt} />
+              <Var>
+                <RelativeTime timestamp={thread.createdAt} />
+              </Var>
             </T>
           </span>
         }
@@ -369,11 +457,39 @@ export function ArchivedThreadsPanel() {
     );
   };
 
+  const empty = archivedGroups.length === 0 && !isLoadingArchive && !archiveError;
   return (
-    <SettingsPageContainer>
+    <SettingsPageContainer className={empty ? "min-h-full" : ""}>
       <ArchivedAgentsSection environmentIds={scope.environmentIds} />
       <ArchivedAgentsSection environmentIds={scope.environmentIds} channels />
-      {archivedGroups.length === 0 ? (
+      {empty ? (
+        <SettingsSection
+          id={searchableSetting("archive").id}
+          title={searchableSetting("archive").title}
+          hideTitle
+          variant="plain"
+          className="flex flex-1 flex-col justify-center pt-20"
+        >
+          <PageEmptyState
+            icon={<ArchiveIcon />}
+            title={gt`No archived threads`}
+            description={gt`Threads you archive stay here and can be restored at any time.`}
+          >
+            <PageEmptyTiles>
+              <PageEmptyTile
+                icon={<ArchiveIcon />}
+                title={gt`Archive a thread`}
+                description={gt`From its menu in the sidebar.`}
+              />
+              <PageEmptyTile
+                icon={<CircleCheckIcon />}
+                title={gt`Settled threads`}
+                description={gt`Cleared from Settled.`}
+              />
+            </PageEmptyTiles>
+          </PageEmptyState>
+        </SettingsSection>
+      ) : archivedGroups.length === 0 ? (
         <SettingsSection
           id={isLoadingArchive ? undefined : searchableSetting("archive").id}
           title={searchableSetting("archive").title}
@@ -389,56 +505,109 @@ export function ArchivedThreadsPanel() {
                 )}
                 {isLoadingArchive
                   ? gt`Loading archived threads`
-                  : archiveError
-                    ? gt`Could not load archived threads`
-                    : gt`No archived threads`}
+                  : gt`Could not load archived threads`}
               </span>
             }
-            description={
-              isLoadingArchive
-                ? SINGLE_PROVIDER_UI
-                  ? gt`Loading archived chats.`
-                  : gt`Checking connected environments.`
-                : (archiveError ?? gt`Archived threads will appear here.`)
-            }
+            description={isLoadingArchive ? gt`Loading archived chats.` : archiveError}
           />
         </SettingsSection>
       ) : (
-        archivedGroups.map(({ key, project, title, firstRow, threads: projectThreads }, index) => (
-          <SettingsSection
-            key={key}
-            id={index === 0 ? searchableSetting("archive").id : undefined}
-            title={!project || isChatProject(project) ? gt`Chats` : title}
-            icon={
-              project && !isChatProject(project) ? (
-                SINGLE_PROVIDER_UI ? (
-                  <FolderIcon className="size-3.5" />
-                ) : (
-                  <ProjectFavicon project={project} />
-                )
-              ) : (
-                <MessageCircle className="size-3.5" />
-              )
-            }
-            headerAction={index === 0 ? sortControl : undefined}
-          >
-            {Array.from(
-              { length: Math.ceil(projectThreads.length / ARCHIVED_ROW_CHUNK_SIZE) },
-              (_, chunkIndex) => {
-                const start = chunkIndex * ARCHIVED_ROW_CHUNK_SIZE;
-                const rows = projectThreads.slice(start, start + ARCHIVED_ROW_CHUNK_SIZE);
-                return (
-                  <ArchivedThreadChunk
-                    key={chunkIndex}
-                    rowCount={rows.length}
-                    initiallyMounted={firstRow + start < ARCHIVED_ROW_CHUNK_SIZE}
-                    renderRows={() => rows.map(renderRow)}
-                  />
-                );
-              },
-            )}
-          </SettingsSection>
-        ))
+        <>
+          <SettingsSearchTarget {...searchableSetting("archive")}>
+            <InputGroup
+              onKeyDown={(event) => {
+                if (event.key !== "Escape" || event.defaultPrevented) return;
+                if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                const composing = event.nativeEvent.isComposing || event.keyCode === 229;
+                if (composing) {
+                  event.stopPropagation();
+                  return;
+                }
+                if (searchQuery.length === 0 && !event.repeat) return;
+                event.preventDefault();
+                event.stopPropagation();
+                clearSearch();
+              }}
+            >
+              <InputGroupAddon>
+                <SearchIcon aria-hidden />
+              </InputGroupAddon>
+              {/* Native search inputs clear on Escape even during IME composition. */}
+              <InputGroupInput
+                ref={searchInputRef}
+                type="text"
+                role="searchbox"
+                enterKeyHint="search"
+                spellCheck={false}
+                autoComplete="off"
+                aria-label={gt`Search archived threads`}
+                placeholder={gt`Search archived threads`}
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.currentTarget.value)}
+              />
+              {searchQuery.length > 0 ? (
+                <InputGroupAddon align="inline-end">
+                  <Button
+                    type="button"
+                    size="icon-micro"
+                    variant="ghost-muted"
+                    aria-label={gt`Clear search`}
+                    onClick={clearSearch}
+                  >
+                    <XIcon className="size-3" />
+                  </Button>
+                </InputGroupAddon>
+              ) : null}
+            </InputGroup>
+          </SettingsSearchTarget>
+          {filteredGroups.length === 0 ? (
+            <div role="status">
+              <PageEmptyState
+                icon={<SearchIcon />}
+                title={gt`No matching archived threads`}
+                description={gt`Try another title, project, or environment.`}
+                className="py-12"
+              />
+            </div>
+          ) : (
+            filteredGroups.map(
+              ({ key, project, title, firstRow, threads: projectThreads }, index) => (
+                <SettingsSection
+                  key={key}
+                  title={!project || isChatProject(project) ? gt`Chats` : title}
+                  headerAction={index === 0 ? sortControl : undefined}
+                  icon={
+                    project && !isChatProject(project) ? (
+                      SINGLE_PROVIDER_UI ? (
+                        <FolderIcon className="size-3.5" />
+                      ) : (
+                        <ProjectFavicon project={project} />
+                      )
+                    ) : (
+                      <MessageCircle className="size-3.5" />
+                    )
+                  }
+                >
+                  {Array.from(
+                    { length: Math.ceil(projectThreads.length / ARCHIVED_ROW_CHUNK_SIZE) },
+                    (_, chunkIndex) => {
+                      const start = chunkIndex * ARCHIVED_ROW_CHUNK_SIZE;
+                      const rows = projectThreads.slice(start, start + ARCHIVED_ROW_CHUNK_SIZE);
+                      return (
+                        <ArchivedThreadChunk
+                          key={chunkIndex}
+                          rowCount={rows.length}
+                          initiallyMounted={firstRow + start < ARCHIVED_ROW_CHUNK_SIZE}
+                          renderRows={() => rows.map(renderRow)}
+                        />
+                      );
+                    },
+                  )}
+                </SettingsSection>
+              ),
+            )
+          )}
+        </>
       )}
     </SettingsPageContainer>
   );

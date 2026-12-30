@@ -1,12 +1,12 @@
+import { foldSearchText } from "@elysiatools/shared/path";
 import { type ArchivedSnapshotEntry } from "@elysiatools/client-runtime/state/threads";
 import {
-  type EnvironmentProject,
-  type EnvironmentThreadShell,
   scopeProject,
   scopeThreadShell,
+  type EnvironmentProject,
+  type EnvironmentThreadShell,
 } from "@elysiatools/client-runtime/state/shell";
-import { threadSearchSubject } from "@elysiatools/client-runtime/state/thread-search";
-import { type EnvironmentId } from "@elysiatools/contracts";
+import { type EnvironmentId } from "@elysiatools/contracts/baseSchemas";
 import {
   foldSearchQuery,
   projectSearchPathTerm,
@@ -16,6 +16,8 @@ import {
 import * as Arr from "effect/Array";
 import * as Order from "effect/Order";
 import { scopedProjectKey } from "../../lib/scopedEntities";
+import { threadOpens } from "../../state/threadOpens";
+
 export type ArchivedThreadSortOrder = "newest" | "oldest";
 export interface ArchivedThreadGroup {
   readonly key: string;
@@ -27,7 +29,7 @@ function archiveTimestamp(thread: EnvironmentThreadShell): number {
   return Number.isNaN(timestamp) ? 0 : timestamp;
 }
 function matchesQuery(value: string | null, query: string): boolean {
-  return value?.toLocaleLowerCase().includes(query) ?? false;
+  return value !== null && foldSearchText(value).includes(query);
 }
 export function buildArchivedThreadGroups(input: {
   readonly snapshots: ReadonlyArray<ArchivedSnapshotEntry>;
@@ -36,7 +38,7 @@ export function buildArchivedThreadGroups(input: {
   readonly searchQuery: string;
   readonly sortOrder: ArchivedThreadSortOrder;
 }): ReadonlyArray<ArchivedThreadGroup> {
-  const query = input.searchQuery.trim().toLocaleLowerCase();
+  const query = foldSearchText(input.searchQuery.trim());
   const foldedQuery = foldSearchQuery(input.searchQuery);
   const groups: ArchivedThreadGroup[] = [];
   for (const entry of input.snapshots) {
@@ -66,7 +68,7 @@ export function buildArchivedThreadGroups(input: {
       const matchingThreads = groupMatches
         ? projectThreads
         : rankSearchItems(projectThreads, (thread, options) =>
-            scoreThreadSearch(foldedQuery, threadSearchSubject(thread, null), 0, {
+            scoreThreadSearch(foldedQuery, threadOpens.subject(thread, null), 0, {
               ...options,
               picks: false,
             }),

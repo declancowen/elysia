@@ -1,6 +1,7 @@
-import { type DesktopSnapShotState } from "@elysiatools/contracts";
-import { msg } from "gt-react";
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { DesktopSnapShotState } from "@elysiatools/contracts/ipc";
+import { mSource, msg } from "gt-react";
+
+import type { MessageResolver } from "../../i18n/messages";
 
 export type CaptureSetupStep = "access" | "shortcut";
 
@@ -53,7 +54,7 @@ export function captureSetupMacPermissionsReady(
 
 export function captureSetupCheckMessage(
   state: DesktopSnapShotState,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   const backend = captureSetupBackend(state);
   const gnome = backend === "gnome";

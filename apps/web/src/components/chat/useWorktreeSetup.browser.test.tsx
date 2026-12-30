@@ -1,6 +1,6 @@
 import { render as renderUi } from "../../../test/render";
 import { act } from "../../../test/act";
-import { EnvironmentId, ThreadId } from "@elysiatools/contracts";
+import { EnvironmentId, ThreadId } from "@elysiatools/contracts/baseSchemas";
 import { scopeThreadRef } from "@elysiatools/client-runtime/environment";
 import { expect, it, vi } from "vite-plus/test";
 import { useWorktreeSetup } from "./useWorktreeSetup";
@@ -23,7 +23,8 @@ it("renders ordinary threads when the route reference is rebuilt on each render"
       ownerKey: "ordinary-thread",
       activeThread: { id: threadId, worktreePath: null },
       threadRef: scopeThreadRef(environmentId, threadId),
-      serverProjection: null,
+      threadDetailRef: null,
+      runs: [],
       activityRun: null,
       localPreparing: false,
       sendQueuesBehindSetup: false,

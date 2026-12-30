@@ -1,5 +1,6 @@
 import { makeWindow } from "@elysiatools/shared/usageFormat";
-import { type ServerProviderModel, type UsageBucket } from "@elysiatools/contracts";
+import { type ServerProviderModel } from "@elysiatools/contracts/server";
+import { type UsageBucket } from "@elysiatools/contracts/usage";
 import { type DailyTotals } from "@elysiatools/shared/usageMerge";
 import { formatModelSlugName } from "@elysiatools/shared/model";
 

@@ -1,4 +1,5 @@
-import type { ChatAttachment, ScopedThreadRef } from "@elysiatools/contracts";
+import type { ChatAttachment } from "@elysiatools/contracts/chatAttachment";
+import type { ScopedThreadRef } from "@elysiatools/contracts/environment";
 import { imageMimeType } from "@elysiatools/shared/image";
 import type { StackNavigationProp } from "nitro-ui-navigation";
 import type { View } from "nitro-ui-renderer/hybrids";

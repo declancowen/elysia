@@ -18,6 +18,8 @@ export interface MarkdownIslandOptions {
   readonly staticElement: (node: Element) => Element;
   /** Separates static HTML that `staticElement` renders differently, such as a heading offset. */
   readonly variant: string;
+  /** Everything `isIsland` reads besides the node; equal values mean the same islands. */
+  readonly islandInputs: ReadonlyArray<unknown>;
 }
 
 const VOID_ELEMENTS = new Set(
@@ -179,6 +181,15 @@ function renderContent(
  * without one become static HTML, which the browser builds without React reconciling each node.
  */
 export function renderHastWithIslands(tree: Root, options: MarkdownIslandOptions): ReactNode {
+  const cached = renderedTrees.get(tree);
+  if (
+    cached?.components === options.components &&
+    cached.variant === options.variant &&
+    sameInputs(cached.islandInputs, options.islandInputs)
+  ) {
+    const node = cached.node.deref();
+    if (node !== undefined) return node;
+  }
   // The same elements again let React skip the block; islands still follow their context.
   let signature = options.variant;
   const plan: Plan = { islands: new Set(), ancestors: new Set() };
@@ -201,19 +212,34 @@ export function renderHastWithIslands(tree: Root, options: MarkdownIslandOptions
     return below;
   };
   visit(tree);
-  const cached = renderedTrees.get(tree);
-  if (cached?.signature === signature && cached.components === options.components) {
-    const node = cached.node.deref();
-    if (node !== undefined) return node;
-  }
-  const node = tree.children.map((child, index) => renderContent(child, index, options, plan));
-  renderedTrees.set(tree, { signature, components: options.components, node: new WeakRef(node) });
+  const node =
+    cached?.signature === signature && cached.components === options.components
+      ? (cached.node.deref() ??
+        tree.children.map((child, index) => renderContent(child, index, options, plan)))
+      : tree.children.map((child, index) => renderContent(child, index, options, plan));
+  renderedTrees.set(tree, {
+    signature,
+    components: options.components,
+    variant: options.variant,
+    islandInputs: options.islandInputs,
+    node: new WeakRef(node),
+  });
   return node;
+}
+
+function sameInputs(a: ReadonlyArray<unknown>, b: ReadonlyArray<unknown>): boolean {
+  return a.length === b.length && a.every((value, index) => Object.is(value, b[index]));
 }
 
 const renderedTrees = new WeakMap<
   Root,
-  { signature: string; components: Partial<Components>; node: WeakRef<ReadonlyArray<ReactNode>> }
+  {
+    signature: string;
+    components: Partial<Components>;
+    variant: string;
+    islandInputs: ReadonlyArray<unknown>;
+    node: WeakRef<ReadonlyArray<ReactNode>>;
+  }
 >();
 
 export function withProperties(node: Element, properties: Properties): Element {

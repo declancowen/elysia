@@ -1,12 +1,7 @@
-import { vi } from "vite-plus/test";
-import type { DesktopBridge } from "@elysiatools/contracts";
-import type { DesktopCliCommandState } from "@elysiatools/contracts";
-import { describe } from "vite-plus/test";
-import { expect } from "vite-plus/test";
-import { it } from "vite-plus/test";
-import type { BootErrorEnvironment } from "./bootError";
-import { buildErrorReport } from "./bootError";
-import { resolveTriageCommand } from "./bootError";
+import type { DesktopBridge, DesktopCliCommandState } from "@elysiatools/contracts/ipc";
+import { describe, expect, it, vi } from "vite-plus/test";
+
+import { type BootErrorEnvironment, buildErrorReport, resolveTriageCommand } from "./bootError";
 
 const desktopWith = (getState: () => Promise<DesktopCliCommandState>) =>
   ({ cliCommand: { getState } }) as unknown as DesktopBridge;
@@ -43,6 +38,16 @@ describe("resolveTriageCommand", () => {
     await expect(
       resolveTriageCommand(desktopWith(() => Promise.reject(new Error("ipc closed")))),
     ).resolves.toBe("elysia triage");
+  });
+
+  it("in WSL-only mode runs the Windows launcher whatever the distro's PATH says", async () => {
+    const launcher = "C:\\Users\\me\\.elysia\\bin\\elysia.cmd";
+    for (const onPath of [false, true]) {
+      const state = { ...notOnPath(launcher), onPath, wslDistro: "Ubuntu" };
+      await expect(resolveTriageCommand(desktopWith(async () => state))).resolves.toBe(
+        `${launcher} triage`,
+      );
+    }
   });
 });
 
